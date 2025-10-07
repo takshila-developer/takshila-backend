@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use App\Models\GeneratedImage;
+use App\Models\Product;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Calculation\TextData\Replace;
+use App\Services\S3StorageService;
+use App\Services\ImageUrlService;
+use Illuminate\Support\Facades\Log;
+
+class CommunityController extends Controller
+{
+    public function index()
+    {
+        // Fetch user's generated images
+        $generatedImages = Product::where('is_community_uploaded', true)
+            ->where('is_active', true)
+            ->with('user') // Eager load user relationship
+            ->latest()
+            ->paginate(12);
+
+        // Transform the data into an array format
+        $imageUrlService = new ImageUrlService();
+        $data = $generatedImages->map(function ($item) use ($imageUrlService) {
+            $metaData = json_decode($item->meta_data, true) ?? []; // Decode meta_data JSON with fallback
+            $images = json_decode($item->images, true) ?? []; // Decode images JSON with fallback
+
+            return [
+                'id' => $item->id,
+                'name' => $item->name ?? 'Untitled',
+                'user_name' => $item->user->name ?? 'Unknown User',
+                'user_id' => $item->user_id,
+                'description' => $metaData['description'] ?? 'No description provided',
+                'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
+                'meta_data' => $metaData,
+                'images' => $images,
+                'price' => $item->getDisplayPrice(), // Use dynamic pricing
+                'created_at' => $item->created_at->format('Y-m-d H:i:s'),
+            ];
+        })->toArray();
+
+        return view('pages.community', compact('data', 'generatedImages'));
+    }
+
+
+
+    public function uploadToCommunity(Request $request)
+    {
+        $item = Product::find($request->item_id);
+
+        if (!$item) {
+            return response()->json(['success' => false, 'message' => 'Item not found'], 404);
+        }
+
+        // Update the existing product
+        $item->update([
+            'is_community_uploaded' => true,
+            'name' => $request->jewelry_name, // Update name if provided
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Product updated successfully']);
+    }
+
+    public function removeFromCommunity(Request $request)
+    {
+        $item = Product::find($request->item_id);
+
+        if (!$item) {
+            return response()->json(['success' => false, 'message' => 'Item not found'], 404);
+        }
+
+        // Update the existing product to remove from community
+        $item->update([
+            'is_community_uploaded' => false,
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Product removed from community successfully']);
+    }
+
+
+
+    public function postDesign(Request $request)
+    {
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'description' => 'required|string',
+            'price' => 'required|numeric|min:0',
+            'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
+        ]);
+
+        $images = [];
+        if ($request->hasFile('images')) {
+            $s3Service = new S3StorageService();
+
+            foreach ($request->file('images') as $index => $image) {
+                try {
+                    // Generate a unique name with timestamp & random string
+                    $uniqueName = 'uploaded/' . uniqid('img_') . '_' . time() . '.' . $image->getClientOriginalExtension();
+
+                    // Store image using S3 service with fallback
+                    $filePath = "designs/uploaded/{$uniqueName}";
+                    $storageResult = $s3Service->storeFile($filePath, file_get_contents($image), 'public');
+
+                    if ($storageResult['success']) {
+                        $images["image_" . ($index + 1)] = $storageResult['path'];
+
+                        Log::info('Community image stored successfully', [
+                            'storage_type' => $storageResult['storage_type'],
+                            'path' => $storageResult['path']
+                        ]);
+                    } else {
+                        Log::error('Failed to store community image', [
+                            'error' => $storageResult['error'],
+                            'index' => $index
+                        ]);
+                        throw new \Exception('Failed to store image: ' . $storageResult['error']);
+                    }
+                } catch (\Exception $e) {
+                    Log::error('Community image storage failed', [
+                        'error' => $e->getMessage(),
+                        'index' => $index
+                    ]);
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Failed to upload image: ' . $e->getMessage()
+                    ], 500);
+                }
+            }
+        }
+
+        try {
+            Product::create([
+                'name' => $request->name,
+                'user_id' => Auth::id(),
+                'meta_data' => $request->meta_data, // Only store description
+                'images' => json_encode($images),
+                'price' => $request->price,
+                'is_community_uploaded' => true,
+            ]);
+
+            return response()->json(['success' => true, 'message' => 'Design posted successfully!']);
+        } catch (\Exception $e) {
+            Log::error('Failed to create community product', [
+                'error' => $e->getMessage(),
+                'user_id' => Auth::id()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to post design: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function show($id)
+    {
+        // Find the product with user relationship
+        $product = Product::with('user')->findOrFail($id);
+
+        // Check if the product is community uploaded and active
+        if (!$product->is_community_uploaded || !$product->is_active) {
+            abort(404, 'Product not found or not available in community');
+        }
+
+        // Transform the product data similar to index method
+        $imageUrlService = new ImageUrlService();
+        $metaData = json_decode($product->meta_data, true) ?? [];
+        $images = json_decode($product->images, true) ?? [];
+
+        $productData = [
+            'id' => $product->id,
+            'name' => $product->name ?? 'Untitled',
+            'user_name' => $product->user->name ?? 'Unknown User',
+            'user_id' => $product->user_id,
+            'description' => $metaData['description'] ?? 'No description provided',
+            'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
+            'meta_data' => $metaData,
+            'images' => $images,
+            'price' => $product->price ?? '0.00',
+            'created_at' => $product->created_at->format('Y-m-d H:i:s'),
+        ];
+
+        // Pass single product as array for compatibility with existing view
+        $data = [$productData];
+
+        // Create a mock paginator with single item for compatibility
+        $generatedImages = new \Illuminate\Pagination\LengthAwarePaginator(
+            collect([$product]),
+            1,
+            12,
+            1,
+            ['path' => request()->url()]
+        );
+
+        return view('pages.community', compact('data', 'generatedImages'));
+    }
+}

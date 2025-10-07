@@ -1,0 +1,63 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Models\User;
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Yajra\DataTables\Facades\DataTables;
+use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\OrderStatusController;
+
+Route::get('/login', [App\Http\Controllers\Admin\AuthController::class, 'showLoginForm'])->name('login.form');
+Route::post('/login', [App\Http\Controllers\Admin\AuthController::class, 'login'])->name('login');
+
+
+Route::middleware(['web', 'admin'])->group(function () {
+
+    Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/users', [App\Http\Controllers\Admin\UserController::class, 'index']);
+    Route::post('/users', [App\Http\Controllers\Admin\UserController::class, 'userToggleStatus']);
+    Route::delete('/users/delete/{id}', [App\Http\Controllers\Admin\UserController::class, 'destroy']);
+
+    // Show form to create a product
+    Route::get('/products/create', [App\Http\Controllers\Admin\ProductController::class, 'create'])->name('products.create');
+
+    // Handle form submission and store product
+    Route::post('/products', [App\Http\Controllers\Admin\ProductController::class, 'store'])->name('products.store');
+
+    // List products
+    Route::get('/products', [App\Http\Controllers\Admin\ProductController::class, 'index'])->name('products.index');
+
+    // Show a single product (optional)
+    Route::get('/products/{id}', [App\Http\Controllers\Admin\ProductController::class, 'show'])->name('products.show');
+
+    // Show edit form
+    Route::get('/products/{id}/edit', [App\Http\Controllers\Admin\ProductController::class, 'edit'])->name('products.edit');
+
+    // Update product
+    Route::put('/products/{id}', [App\Http\Controllers\Admin\ProductController::class, 'update'])->name('products.update');
+
+
+    Route::post('/products/toggle-active', [App\Http\Controllers\Admin\ProductController::class, 'productToggleActive']);
+    Route::post('/products/toggle-community', [App\Http\Controllers\Admin\ProductController::class, 'productToggleCommunity']);
+    Route::get('/products/details/{id}', [App\Http\Controllers\Admin\ProductController::class, 'productDetails']);
+    Route::delete('/products/delete/{id}', [App\Http\Controllers\Admin\ProductController::class, 'destroy']);
+
+    Route::get('/jewelry-settings/edit-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'editAll'])->name('jewelry_settings.edit_all');
+    Route::post('/jewelry-settings/update-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'updateAll'])->name('jewelry_settings.update_all');
+
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('admin.orders.show');
+
+    // Order Status Management Routes
+    Route::post('/orders/{orderId}/status', [OrderStatusController::class, 'updateStatus'])->name('orders.status.update');
+    Route::post('/orders/{orderId}/processing', [OrderStatusController::class, 'markAsProcessing'])->name('orders.mark.processing');
+    Route::post('/orders/{orderId}/shipped', [OrderStatusController::class, 'markAsShipped'])->name('orders.mark.shipped');
+    Route::post('/orders/{orderId}/completed', [OrderStatusController::class, 'markAsCompleted'])->name('orders.mark.completed');
+    Route::post('/orders/{orderId}/cancelled', [OrderStatusController::class, 'markAsCancelled'])->name('orders.mark.cancelled');
+    Route::post('/orders/{orderId}/send-status-email', [OrderStatusController::class, 'sendStatusEmail'])->name('orders.send.status.email');
+
+});
+
