@@ -117,7 +117,7 @@
                 {{-- <div class="col-sm-5 d-none">
                     <div class="w-100 d-flex flex-wrap form-generate">
                         <div class="col-sm-5">
-                            <img src="https://ai.takshila.co/public/storage/generated_images/generated_679fb8c86c759.png"
+                            <img src="{{env('ASSET_URL')}}/storage/generated_images/generated_679fb8c86c759.png"
                                 class="img-fluid img-generate">
                             <h6 class="text-dark mt-2 order-view">No. Of Order: <strong> 30</strong> Like: <strong> 147
                                 </strong> </h6>

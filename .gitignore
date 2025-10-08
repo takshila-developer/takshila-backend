@@ -5,6 +5,9 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/framework/views/*.php
+/storage/logs/*.log
+/storage/debugbar
 /vendor
 .env
 .env.backup

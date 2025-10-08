@@ -61,7 +61,7 @@
                 <div class="col-sm-3 px-sm-2 tools-box-side">
                     <button class="close-sidebar position-absolute">X</button>
                     <a href="https://takshila.co" target="_blank" class="d-block text-center mx-auto mb-2 mt-2"><img
-                            src="https://ai.takshila.co/public/assets/images/3d-logo-tak.png" width="70"></a>
+                            src="{{env('ASSET_URL')}}/assets/images/3d-logo-tak.png" width="70"></a>
                     <form id="ringForm1" class="p-2"
                         data-tour="step: 1; title: Choose Your Materials; content: Use the left column to pick your metal, diamond shape, carat weight, ring size, and quality grade. The live price bar in the upper-right updates instantly - including the commission you’ll earn if you share the design with the TAKSHILA community.">
                         <label for="goldType" class="form-label text-white d-block">
