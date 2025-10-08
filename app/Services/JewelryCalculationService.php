@@ -138,7 +138,7 @@ class JewelryCalculationService
                 $rodiumCost +
                 $workingChargesCost +
                 $diamondSettingCost
-            ) * 2;
+            ) * 1.3;
 
             // Add certification and shipment costs separately
             $totalPrice = $baseTotalPrice + $certificationCost + $shipmentCost;
