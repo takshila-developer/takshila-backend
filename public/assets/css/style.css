@@ -615,7 +615,7 @@ h1.typewriter {
 }
 
 .loader-frame {
-    /*background-image: url(https://ai.takshila.co/public/assets/images/loader-frame.png);*/
+    /*background-image: url(/assets/images/loader-frame.png);*/
     /*background-size: 80%;*/
     /*background-repeat: no-repeat;*/
     /*background-position: center 27%;*/
@@ -636,7 +636,7 @@ h1.typewriter {
 
 .bg-static-frame {
     height: 708px;
-    background-image: url(https://ai.takshila.co/public/assets/images/loader-frame.png);
+    background-image: url(/assets/images/loader-frame.png);
     background-repeat: no-repeat;
     background-size: 100%;
     margin: auto;
