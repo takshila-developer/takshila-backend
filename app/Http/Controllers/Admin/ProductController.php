@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
 use App\Services\S3StorageService;
+use App\Services\ImageUrlService;
 use Illuminate\Support\Facades\Log;
 
 class ProductController extends Controller
@@ -19,23 +20,20 @@ class ProductController extends Controller
     {
         if ($request->ajax()) {
             $products = Product::select(['id', 'name', 'user_id', 'meta_data', 'images', 'price', 'is_active', 'is_community_uploaded'])->latest()->get();
+            $imageUrlService = new ImageUrlService();
 
             return DataTables::of($products)
-                ->addColumn('images', function ($product) {
+                ->addColumn('images', function ($product) use ($imageUrlService) {
                     $images = json_decode($product->images, true);
-                    $imageUrl = isset($images['image_1']) ? asset($images['image_1']) : asset('default-product.png');
+                    if (isset($images['image_1'])) {
+                        $imageUrl = $imageUrlService->getImageUrl($images['image_1']);
+                    } else {
+                        $imageUrl = env('ASSET_URL') . '/assets/images/no-image.jpeg';
+                    }
                     return '<img src="' . $imageUrl . '" alt="Product Image" class="rounded" width="50">';
                 })
                 ->editColumn('price', function ($product) {
                     $dynamicPrice = $product->getDisplayPrice();
-                    $storedPrice = $product->price;
-
-                    // Show both prices if they differ
-                    if (abs($dynamicPrice - $storedPrice) > 0.01) {
-                        return '<span class="text-success fw-bold">$' . number_format($dynamicPrice, 2) . '</span><br>' .
-                            '<small class="text-muted"><s>$' . number_format($storedPrice, 2) . '</s></small>';
-                    }
-
                     return '$' . number_format($dynamicPrice, 2);
                 })
                 ->addColumn('is_active', function ($product) {
@@ -64,7 +62,7 @@ class ProductController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['images', 'is_active', 'is_community_uploaded', 'action'])
+                ->rawColumns(['images', 'price', 'is_active', 'is_community_uploaded', 'action'])
                 ->make(true);
         }
         return view('admin.pages.products.index');
@@ -112,11 +110,6 @@ class ProductController extends Controller
 
                     if ($storageResult['success']) {
                         $images["image_" . ($index + 1)] = $storageResult['path'];
-
-                        Log::info('Admin product image stored successfully', [
-                            'storage_type' => $storageResult['storage_type'],
-                            'path' => $storageResult['path']
-                        ]);
                     } else {
                         Log::error('Failed to store admin product image', [
                             'error' => $storageResult['error'],
@@ -169,7 +162,21 @@ class ProductController extends Controller
 
     public function productDetails($id)
     {
-        return response()->json(Product::findOrFail($id));
+        $product = Product::findOrFail($id);
+        $imageUrlService = new ImageUrlService();
+
+        // Convert image paths to full URLs
+        $images = json_decode($product->images, true) ?? [];
+        $imageUrls = [];
+        foreach ($images as $key => $imagePath) {
+            $imageUrls[$key] = $imageUrlService->getImageUrl($imagePath);
+        }
+
+        // Return product with converted image URLs
+        $productData = $product->toArray();
+        $productData['image_urls'] = $imageUrls;
+
+        return response()->json($productData);
     }
 
     public function destroy($id)

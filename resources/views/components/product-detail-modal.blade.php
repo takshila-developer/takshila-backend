@@ -17,8 +17,7 @@
                             <div class="col-sm-6">
                                 <div class="mb-3">
                                     <div class="mb-1 text-brown text-end">
-                                        <img src="{{env('ASSET_URL')}}/assets/images/price-icon.png"
-                                            width="38">
+                                        <img src="{{ env('ASSET_URL') }}/assets/images/price-icon.png" width="38">
                                         <i class="fa fa-dollar-sign me-0"></i>
                                         <span id="modalPriceDisplay" class="fs19px">$13212.80</span>
                                         <a class="text-white rounded-circle ques-icon" data-bs-toggle="tooltip"
@@ -28,13 +27,13 @@
                                     </div>
                                     <hr class="text-white my-0 ms-auto" style="opacity: 0.8; height:2px; width:140px;">
                                     <div class="text-brown text-end">
-                                        <img src="{{env('ASSET_URL')}}/assets/images/discount-icon.png"
+                                        <img src="{{ env('ASSET_URL') }}/assets/images/discount-icon.png"
                                             width="38">
                                         <i class="fa fa-percentage me-0"></i>
                                         <span id="modalCommissionDisplay" class="fs17px">$462.45</span>
                                         <a class="text-white rounded-circle ques-icon" data-bs-toggle="tooltip"
-                                            aria-label="The Payout you’ll earn if someone buys your design, to start earning simple Post your Design on Community."
-                                            data-bs-original-title="The Payout you’ll earn if someone buys your design, to start earning simple Post your Design on Community."><i
+                                            aria-label="The Payout you'll earn if someone buys your design, to start earning simple Post your Design on Community."
+                                            data-bs-original-title="The Payout you'll earn if someone buys your design, to start earning simple Post your Design on Community."><i
                                                 class="fa fa-question"></i></a>
                                     </div>
                                 </div>

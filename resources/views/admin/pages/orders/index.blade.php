@@ -181,12 +181,12 @@
                     if (!billingHTML) billingHTML = '<li>N/A</li>';
                     $('#orderBilling').html(billingHTML);
 
-                    // Attachments
+                    // Attachments (backend already provides full URLs)
                     let attachmentHTML = '';
                     if (res.attachments?.length) {
-                        res.attachments.forEach(file => {
+                        res.attachments.forEach(fileUrl => {
                             attachmentHTML +=
-                                `<img src="/storage/${file}" width="120" class="rounded">`;
+                                `<img src="${fileUrl}" width="120" class="rounded" alt="Attachment">`;
                         });
                     } else {
                         attachmentHTML = 'No attachments';
@@ -204,12 +204,13 @@
                     }
                     $('#productMetaData').html(metaHTML);
 
+                    // Product Images (backend already provides full URLs)
                     let imageHTML = '';
                     for (let key in p.images) {
                         imageHTML +=
-                            `<img src="{{ asset('/') }}${p.images[key]}" width="120" class="rounded">`;
+                            `<img src="${p.images[key]}" width="120" class="rounded" alt="Product Image">`;
                     }
-                    $('#productImages').html(imageHTML);
+                    $('#productImages').html(imageHTML || 'No images available');
 
                     // Product Owner
                     if (res.product_owner) {

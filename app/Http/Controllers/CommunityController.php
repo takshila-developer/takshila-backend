@@ -108,11 +108,6 @@ class CommunityController extends Controller
 
                     if ($storageResult['success']) {
                         $images["image_" . ($index + 1)] = $storageResult['path'];
-
-                        Log::info('Community image stored successfully', [
-                            'storage_type' => $storageResult['storage_type'],
-                            'path' => $storageResult['path']
-                        ]);
                     } else {
                         Log::error('Failed to store community image', [
                             'error' => $storageResult['error'],

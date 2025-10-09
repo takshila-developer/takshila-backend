@@ -61,11 +61,6 @@ class CheckoutController extends Controller
 
                     if ($storageResult['success']) {
                         $attachmentPaths[] = $storageResult['path'];
-
-                        Log::info('Order attachment stored successfully', [
-                            'storage_type' => $storageResult['storage_type'],
-                            'path' => $storageResult['path']
-                        ]);
                     } else {
                         Log::error('Failed to store order attachment', [
                             'error' => $storageResult['error'],
@@ -120,13 +115,6 @@ class CheckoutController extends Controller
         $commission = isset($productOptions['commission']) ? (float) $productOptions['commission'] : 0;
         $royalties = isset($productOptions['royalties']) ? (float) $productOptions['royalties'] : 0;
 
-        Log::info('Creating order with cart data', [
-            'cart_id' => $cartItem->id,
-            'product_id' => $product->id,
-            'price' => $price,
-            'product_options' => $productOptions
-        ]);
-
         // Create order with JSON columns
         $order = Order::create([
             'user_id' => Auth::id(),
@@ -142,13 +130,6 @@ class CheckoutController extends Controller
             'commission' => $commission,
             'royalties' => $royalties,
             'order_number' => $orderNumber,
-        ]);
-
-        Log::info('Order created with data', [
-            'order_id' => $order->id,
-            'customer_info' => $customerInfo,
-            'order_info' => $productOptions,
-            'shipping_address' => $shippingInfo,
         ]);
 
         // Mark cart item as ordered
@@ -209,14 +190,6 @@ class CheckoutController extends Controller
                 ];
 
                 Mail::to($recipients)->send(new OrderMail($order, 'confirmation', $customerInfo));
-                Log::info('Order confirmation email sent', [
-                    'order_id' => $order->id,
-                    'customer_email' => $customerEmail,
-                    'customer_info' => $customerInfo,
-                    'order_info' => $order->order_info,
-                    'product_id' => $order->product_id,
-                    'product_name' => $order->product?->name
-                ]);
             }
         } catch (\Exception $e) {
             Log::error('Failed to send order confirmation email', [
@@ -245,14 +218,6 @@ class CheckoutController extends Controller
         if (is_string($shippingAddress)) {
             $shippingAddress = json_decode($shippingAddress, true) ?? [];
         }
-
-        // Log successful order confirmation processing
-        Log::info('Order confirmation processed successfully', [
-            'order_id' => $order->id,
-            'has_customer_info' => !empty($customerInfo),
-            'has_order_info' => !empty($orderInfo),
-            'has_shipping_address' => !empty($shippingAddress),
-        ]);
 
         $orderNumber = $order->order_number ?? $order->id;
         $customerName = ($customerInfo['firstName'] ?? '') . (isset($customerInfo['lastName']) ? ' ' . $customerInfo['lastName'] : '');

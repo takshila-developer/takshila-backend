@@ -34,18 +34,21 @@
 
     <!-- Product Details Modal -->
     <div class="modal fade" id="productModal" tabindex="-1" aria-labelledby="productModalLabel" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="productModalLabel">Product Details</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content bg-dark text-white">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title text-white" id="productModalLabel">Product Details</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <p><strong>Name:</strong> <span id="productName"></span></p>
-                    <p><strong>Price:</strong> <span id="productPrice"></span></p>
-                    <p><strong>Meta Data:</strong></p>
-                    <pre id="productMetaData"></pre>
-                    <p><strong>Images:</strong></p>
+                    <p class="text-white"><strong>Name:</strong> <span id="productName"></span></p>
+                    <p class="text-white"><strong>Price:</strong> <span id="productPrice"></span></p>
+                    <hr class="border-secondary">
+                    <p class="text-white"><strong>Meta Data:</strong></p>
+                    <div id="productMetaData" class="text-white"></div>
+                    <hr class="border-secondary">
+                    <p class="text-white"><strong>Images:</strong></p>
                     <div id="productImages"></div>
                 </div>
             </div>
@@ -145,13 +148,15 @@
                     metaHtml += "</ul>";
                     $('#productMetaData').html(metaHtml);
 
+                    // Display images using converted URLs from backend
                     let imagesHtml = '';
-                    let images = product.images ? JSON.parse(product.images) : {};
-                    for (let key in images) {
-                        imagesHtml +=
-                            `<img src="{{ asset('/') }}${images[key]}" width="100" class="m-2">`;
+                    if (product.image_urls) {
+                        for (let key in product.image_urls) {
+                            imagesHtml +=
+                                `<img src="${product.image_urls[key]}" width="100" class="m-2" alt="Product Image">`;
+                        }
                     }
-                    $('#productImages').html(imagesHtml);
+                    $('#productImages').html(imagesHtml || 'No images available');
 
                     $('#productModal').modal('show');
                 });

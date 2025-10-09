@@ -61,7 +61,7 @@
                 <div class="col-sm-3 px-sm-2 tools-box-side">
                     <button class="close-sidebar position-absolute">X</button>
                     <a href="https://takshila.co" target="_blank" class="d-block text-center mx-auto mb-2 mt-2"><img
-                            src="{{env('ASSET_URL')}}/assets/images/3d-logo-tak.png" width="70"></a>
+                            src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="70"></a>
                     <form id="ringForm1" class="p-2"
                         data-tour="step: 1; title: Choose Your Materials; content: Use the left column to pick your metal, diamond shape, carat weight, ring size, and quality grade. The live price bar in the upper-right updates instantly - including the commission you’ll earn if you share the design with the TAKSHILA community.">
                         <label for="goldType" class="form-label text-white d-block">
@@ -546,6 +546,13 @@
 
                 $("#modalProductId").val(productId);
 
+                // Reset Buy Now button state
+                const $buyNowBtn = $('#homePageBuyNowBtn');
+                $buyNowBtn.html(
+                        '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-cart me-1" viewBox="0 0 16 16"><path d="M0 1.5A.5.5 0 0 1 .5 1H2a.5.5 0 0 1 .485.379L2.89 3H14.5a.5.5 0 0 1 .491.592l-1.5 8A.5.5 0 0 1 13 12H4a.5.5 0 0 1-.491-.408L2.01 3.607 1.61 2H.5a.5.5 0 0 1-.5-.5M3.102 4l1.313 7h8.17l1.313-7zM5 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4m7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4m-7 1a1 1 0 1 1 0 2 1 1 0 0 1 0-2m7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2" /></svg><span class="align-middle"> Buy Now </span>'
+                        )
+                    .prop('disabled', false);
+
                 $.ajax({
                     url: `/product-data/${productId}`,
                     method: "GET",
@@ -553,18 +560,42 @@
                         console.log("=== HOME PAGE PRODUCT DATA ===");
                         console.log("Full response:", response);
 
-                        $("#modalImage").attr("src", response.product.image);
+                        const product = response.product;
+
+                        // Populate product details
+                        $("#modalImage").attr("src", product.image);
+                        $("#jewelryNameInput").val(product.name ?? '');
+                        $("#modalUserName").text(product.user?.name ?? 'Unknown User');
+
+                        // Populate price and commission display (calculated price from product)
+                        console.log("Product price:", product.price);
+                        console.log("Product commission:", product.attributes?.commission);
+
+                        $("#modalPriceDisplay").text(`$${product.price}`);
+                        if (product.attributes && product.attributes.commission) {
+                            $("#modalCommissionDisplay").text(
+                                `$${product.attributes.commission}`);
+                        } else {
+                            $("#modalCommissionDisplay").text("$0.00");
+                        }
+
+                        // Populate details field
+                        if (product.details) {
+                            console.log("Details found in product:", product.details);
+                            $("#jewelryDetailsInput").val(product.details);
+                        } else {
+                            console.log("No details found in product");
+                            $("#jewelryDetailsInput").val('');
+                        }
 
                         let attributesData;
 
                         try {
-                            attributesData = typeof response.product.attributes == "string" ?
-                                JSON.parse(response.product.attributes) :
-                                response.product.attributes;
-
+                            attributesData = typeof product.attributes == "string" ?
+                                JSON.parse(product.attributes) :
+                                product.attributes;
 
                             // Filter out calculated price and other pricing fields from display
-                            // These are outdated - we'll recalculate when adding to cart
                             const fieldsToHide = [
                                 // Old pricing fields
                                 'calculatedPrice', 'commission', 'qualityCost',
@@ -579,50 +610,27 @@
                             ];
 
                             console.log("Parsed attributes:", attributesData);
-                            console.log("Fields to hide:", fieldsToHide);
 
                             // Generate HTML for attributes table - excluding pricing fields
                             let attributesHtml = "";
                             Object.entries(attributesData).forEach(([key, value]) => {
-                                console.log(`Processing field: ${key} = ${value}`);
-
                                 // Skip pricing and internal fields
                                 if (!fieldsToHide.includes(key)) {
-                                    console.log(`Showing field: ${key}`);
                                     // Format key to be more readable
                                     let displayKey = key
-                                        .replace(/([A-Z])/g,
-                                            ' $1') // Add space before capital letters
-                                        .replace(/^./, str => str
-                                            .toUpperCase()) // Capitalize first letter
-                                        .replace(/\b\w/g, l => l
-                                            .toUpperCase()); // Capitalize each word
+                                        .replace(/([A-Z])/g, ' $1')
+                                        .replace(/^./, str => str.toUpperCase())
+                                        .replace(/\b\w/g, l => l.toUpperCase());
 
                                     attributesHtml +=
                                         `<tr><td><strong>${displayKey}</strong></td><td>${value}</td></tr>`;
-                                } else {
-                                    console.log(`Hiding field: ${key}`);
                                 }
                             });
-
-                            $("#jewelryNameInput").val(response.product.name ?? '');
-
-                            // Populate details field
-                            if (response.product.details) {
-                                console.log("Details found in product:", response.product
-                                    .details);
-                                $("#jewelryDetailsInput").val(response.product.details);
-                            } else {
-                                console.log("No details found in product");
-                                $("#jewelryDetailsInput").val('');
-                            }
 
                             $("#meta_data").html(attributesHtml);
 
                             // Show appropriate community button based on is_community_uploaded
-                            // Note: Community API doesn't return this field, so check if it exists
-                            const isCommunityUploaded = response.product
-                                .is_community_uploaded ?? false;
+                            const isCommunityUploaded = product.is_community_uploaded ?? false;
                             if (isCommunityUploaded) {
                                 $("#community-button").hide();
                                 $("#remove-community-button").show();
@@ -649,7 +657,7 @@
                 });
             });
 
-            // Home Page Buy Now - Add to cart with product's original specs
+            // Home Page Buy Now - Add to cart with product's existing specs (no customization)
             $('#homePageBuyNowBtn').on('click', function() {
                 const productId = $("#modalProductId").val();
 
@@ -663,13 +671,16 @@
                     return;
                 }
 
+                console.log("=== BUY NOW CLICKED ===");
+                console.log("Product ID:", productId);
+
                 // Show loading state
                 const $btn = $(this);
                 const originalText = $btn.html();
                 $btn.html('<span class="spinner-border spinner-border-sm me-2"></span>Adding to cart...')
                     .prop('disabled', true);
 
-                // Add to cart with original product specs
+                // Add to cart with product's existing specs (no customization needed)
                 $.ajax({
                     url: "/cart/add",
                     method: "POST",
@@ -678,8 +689,10 @@
                         _token: "{{ csrf_token() }}"
                     },
                     success: function(response) {
+                        console.log("Cart add response:", response);
                         if (response.success) {
                             // Redirect to checkout
+                            console.log("Redirecting to checkout...");
                             window.location.href = "/checkout";
                         } else {
                             $btn.html(originalText).prop('disabled', false);
@@ -694,6 +707,7 @@
                     error: function(xhr) {
                         $btn.html(originalText).prop('disabled', false);
                         const response = xhr.responseJSON || {};
+                        console.error("Cart add error:", response);
                         Swal.fire({
                             title: 'Error',
                             text: response.message ||

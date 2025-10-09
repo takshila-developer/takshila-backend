@@ -83,7 +83,6 @@ class ImageGenerationController extends Controller
             "and generate the image with a soft and subtle background, using beige tones. Emphasize the ring in the center of the image, " .
             "with a top-left perspective showcasing the center stone and some details of the band.";
 
-        Log::info($prompt);
         // Define keys to exclude from the prompt
         $excludeKeys = ['ringSize', 'goldKarat', 'centerStoneCarat', 'totalCaratWeight', 'goldType', 'diamondShape', 'quality'];
 

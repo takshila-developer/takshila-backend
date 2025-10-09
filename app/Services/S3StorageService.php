@@ -91,11 +91,6 @@ class S3StorageService
             // Get URL
             $url = $this->getS3Url($path);
 
-            Log::info('File stored to S3 successfully', [
-                'path' => $path,
-                'url' => $url
-            ]);
-
             return [
                 'success' => true,
                 'path' => $path,
@@ -125,11 +120,6 @@ class S3StorageService
 
             // Get URL
             $url = asset('storage/' . $path);
-
-            Log::info('File stored to local storage successfully', [
-                'path' => $path,
-                'url' => $url
-            ]);
 
             return [
                 'success' => true,
