@@ -10,10 +10,10 @@
 
         .order-header {
             text-align: center;
-            margin-bottom: 40px;
-            padding: 40px;
+            margin-bottom: 20px;
+            padding: 40px 20px 10px;
             border-radius: 10px;
-            border: 1px solid #8B4513;
+            border: 0px solid #8B4513;
         }
 
         .order-header h1 {
@@ -98,6 +98,7 @@
         .order-pricing {
             text-align: right;
             margin-left: auto;
+            flex: 0 0 20%;
         }
 
         .order-amount {
@@ -215,6 +216,40 @@
             background: #5a6268;
             color: white;
         }
+        .modal-content {
+            background-color: #92918ed9;
+            padding: 20px;
+            border-radius: 29px;
+            text-align: center;
+            width: 100%;
+            color: #fff;
+            backdrop-filter: blur(6px);
+            box-shadow: -1px 1px 1px 4px #585653;
+            border: 0px;
+        }
+        .modal-header {  border: 0px; padding: 0px 15px; }
+        .order-cont strong {
+            display: inline-block;
+            width: 112px;
+            font-weight: 500;
+        }
+        .order-cont strong, .order-cont span {
+            color: #f5e6d7;
+            font-size: 14px;
+            padding-bottom: 4px;
+        }
+        #modalSpecifications div{
+            color: #f5e6d7;
+            font-size: 14px;
+            padding-bottom: 4px;
+        }
+        .btn-close {
+            right: 17px;
+            top: 17px;
+            font-size: 13px;
+            outline: none;
+            box-shadow: 0px 0px;
+        }
     </style>
 
     <div class="container">
@@ -265,13 +300,13 @@
                                 </div>
 
                                 <div class="order-actions">
-                                    <button class="btn-secondary view-order-details" data-order-id="{{ $order['id'] }}"
+                                    <button class="btn-secondary view-order-details border-0" data-order-id="{{ $order['id'] }}"
                                         data-order='@json($order)'>
                                         View Details
                                     </button>
 
                                     @if (strtolower($order['status']) !== 'paid')
-                                        <button class="btn-secondary complete-payment" data-order-id="{{ $order['id'] }}">
+                                        <button class="btn-secondary complete-payment border-0" data-order-id="{{ $order['id'] }}">
                                             Complete Payment
                                         </button>
                                     @endif
@@ -293,42 +328,40 @@
         <div class="modal fade" id="orderDetailsModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel"
             aria-hidden="true">
             <div class="modal-dialog modal-xl modal-dialog-centered">
-                <div class="modal-content" style="background-color: #252525; color: #fff;">
+                <div class="modal-content">
                     <div class="modal-header border-secondary">
-                        <h5 class="modal-title text-white">Order Details</h5>
+                        <h5 class="modal-title text-white pro-title">Order Details</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body p-4">
                         <div class="row">
                             <!-- Left Column -->
-                            <div class="col-md-6 border-end border-secondary">
-                                <h4 class="mb-3 text-white">Order Information</h4>
-                                <table class="table table-dark table-bordered mb-3">
+                            <div class="col-md-4 details-generate">
+                                <h4 class="mb-3 text-white text-start">Order Information</h4>
+                                <table class="table mb-3">
                                     <tbody>
                                         <tr>
-                                            <th>Order Number</th>
+                                            <td>Order Number</td>
                                             <td id="modalOrderNumber"></td>
                                         </tr>
                                         <tr>
-                                            <th>Status</th>
+                                            <td>Status</td>
                                             <td id="modalOrderStatus"></td>
                                         </tr>
                                         <tr>
-                                            <th>Date</th>
+                                            <td>Date</td>
                                             <td id="modalOrderDate"></td>
                                         </tr>
                                         <tr>
-                                            <th>Total Amount</th>
+                                            <td>Total Amount</td>
                                             <td id="modalOrderTotal"></td>
                                         </tr>
                                     </tbody>
                                 </table>
 
-                                <!-- Product Details -->
-                                <h5 class="mb-3 text-white">Product Details</h5>
-                                <div class="mb-3">
-                                    <img id="modalProductImage" src="" alt="Product" class="img-fluid rounded mb-2"
-                                        style="max-width: 200px;">
+                                <h4 class="mb-2 mt-4 fw-bold text-white text-start">Product Details</h4>
+                                <div class="mb-3 text-start order-cont">
+ 
                                     <div class="text-white"><strong>Product:</strong> <span id="modalProductName"></span>
                                     </div>
                                     <div class="text-white"><strong>Designer:</strong> <span
@@ -338,11 +371,24 @@
                                 </div>
 
                                 <!-- Custom Specifications -->
-                                <h5 class="mb-3 text-white">Custom Specifications</h5>
-                                <div id="modalSpecifications" class="text-white">
+                                <h4 class="mb-2 text-white text-start fw-bold mt-4">Custom Specifications</h4>
+                                <div id="modalSpecifications" class="text-white text-start order-cont">
                                     <!-- Will be populated by JavaScript -->
                                 </div>
 
+
+                            </div>
+
+
+                              <div class="col-md-4">
+                                <!-- Product Details -->
+                                 
+                                <div class="pt-5">
+                                    <img id="modalProductImage" src="" alt="Product" class="img-fluid img-generate"
+                                        style="max-width: 100%">
+                                </div>
+
+                                  
                                 <!-- Payment Action -->
                                 <div class="mt-3" id="paymentActionSection" style="display: none;">
                                     <button id="completePaymentBtn" class="btn btn-success btn-lg w-100">Complete
@@ -351,37 +397,37 @@
                             </div>
 
                             <!-- Right Column -->
-                            <div class="col-md-6">
+                            <div class="col-md-4 details-generate">
                                 <!-- Customer Information -->
-                                <h5 class="mb-3 text-white">Customer Information</h5>
-                                <table class="table table-dark table-bordered mb-4">
+                                <h5 class="mb-3 text-white text-start">Customer Information</h5>
+                                <table class="table mb-4 details-generate">
                                     <tbody>
                                         <tr>
-                                            <th>Name</th>
+                                            <td>Name</td>
                                             <td id="modalCustomerName"></td>
                                         </tr>
                                         <tr>
-                                            <th>Email</th>
+                                            <td>Email</td>
                                             <td id="modalCustomerEmail"></td>
                                         </tr>
                                         <tr>
-                                            <th>Additional Details</th>
+                                            <td>Additional Details</td>
                                             <td id="modalCustomerAdditional"></td>
                                         </tr>
                                     </tbody>
                                 </table>
 
                                 <!-- Shipping Address -->
-                                <h5 class="mb-3 text-white">Shipping Address</h5>
-                                <table class="table table-dark table-bordered mb-4">
+                                <h5 class="mb-3 text-white text-start">Shipping Address</h5>
+                                <table class="table mb-4">
                                     <tbody id="modalShippingInfo">
                                         <!-- Will be populated by JavaScript -->
                                     </tbody>
                                 </table>
 
                                 <!-- Billing Address -->
-                                <h5 class="mb-3 text-white">Billing Address</h5>
-                                <table class="table table-dark table-bordered">
+                                <h5 class="mb-3 text-white text-start">Billing Address</h5>
+                                <table class="table">
                                     <tbody id="modalBillingInfo">
                                         <!-- Will be populated by JavaScript -->
                                     </tbody>
@@ -535,7 +581,7 @@
                         Object.keys(addressFields).forEach(key => {
                             if (data.shippingAddress[key]) {
                                 shippingTbody.innerHTML +=
-                                    `<tr><th>${addressFields[key]}</th><td>${data.shippingAddress[key]}</td></tr>`;
+                                    `<tr><td>${addressFields[key]}</td><td>${data.shippingAddress[key]}</td></tr>`;
                             }
                         });
                     } else {
@@ -557,7 +603,7 @@
                         Object.keys(addressFields).forEach(key => {
                             if (data.billingAddress[key]) {
                                 billingTbody.innerHTML +=
-                                    `<tr><th>${addressFields[key]}</th><td>${data.billingAddress[key]}</td></tr>`;
+                                    `<tr><td>${addressFields[key]}</td><td>${data.billingAddress[key]}</td></tr>`;
                             }
                         });
                     } else {
