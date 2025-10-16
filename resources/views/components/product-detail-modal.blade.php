@@ -1,4 +1,45 @@
     <!-- The Modal -->
+    <style>
+        /* Style for jewelry name input */
+        #jewelryNameInput {
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+
+        #jewelryNameInput.editable {
+            pointer-events: auto;
+            border: 2px solid #537d7f !important;
+            background-color: rgba(83, 125, 127, 0.1) !important;
+            padding: 8px 12px !important;
+            border-radius: 5px;
+            outline: none;
+        }
+
+        #jewelryNameInput.editable:focus {
+            border-color: #6b9fa1 !important;
+            background-color: rgba(83, 125, 127, 0.2) !important;
+            box-shadow: 0 0 10px rgba(83, 125, 127, 0.3);
+        }
+
+        .edit-btn {
+            color: #f5e6d7;
+            font-size: 18px;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            margin-left: 8px;
+        }
+
+        .edit-btn:hover {
+            color: #f5e6d7;
+            transform: scale(1.1);
+        }
+
+        .edit-btn.active {
+            color: #f5e6d7;
+            margin-left: 20px;
+        }
+    </style>
+
     <div class="modal fade" id="productDetailsModal">
         <input type="hidden" id="modalProductId">
 
@@ -10,16 +51,17 @@
                 <div class="modal-body d-flex flex-wrap p-4 text-center">
                     <div class="col-sm-7 col-xs-12 border-right pe-sm-3 pe-0">
                         <div class="row mb-3">
-                            <div class="col-4 position-relative text-start">
-                                <input type="text" class="pro-title border-0 fw-bold bg-transparent p-0 outline-none"
-                                    id="jewelryNameInput" placeholder="Enter name" style="font-size: 31px !important" />
-                                    <a href="#" class="edit-btn"><i class="fa fa-edit"></i></a>
+                            <div class="col-4 position-relative text-start d-flex align-items-center">
+                                <input type="text"
+                                    class="pro-title border-0 fw-bold bg-transparent p-0 outline-none flex-grow-1"
+                                    id="jewelryNameInput" placeholder="Enter name" style="font-size: 31px !important"
+                                    readonly />
+                                <a href="#" class="edit-btn" id="editNameBtn"><i class="fa fa-edit"></i></a>
                             </div>
                             <div class="col-sm-8">
                                 <div class="mb-3">
                                     <div class="mb-1 text-brown text-end">
-                                        <img src="{{env('ASSET_URL')}}/assets/images/price-icon.png"
-                                            width="38">
+                                        <img src="{{ env('ASSET_URL') }}/assets/images/price-icon.png" width="38">
                                         <i class="fa fa-dollar-sign me-0"></i>
                                         <span id="modalPriceDisplay" class="fs19px">$13212.80</span>
                                         <a class="text-white rounded-circle ques-icon" data-bs-toggle="tooltip"
@@ -29,7 +71,7 @@
                                     </div>
                                     <hr class="text-white my-0 ms-auto" style="opacity: 0.8; height:2px; width:140px;">
                                     <div class="text-brown text-end">
-                                        <img src="{{env('ASSET_URL')}}/assets/images/discount-icon.png"
+                                        <img src="{{ env('ASSET_URL') }}/assets/images/discount-icon.png"
                                             width="38">
                                         <i class="fa fa-percentage me-0"></i>
                                         <span id="modalCommissionDisplay" class="fs17px">$462.45</span>
@@ -78,8 +120,8 @@
                         item-id="" style="display: none;">
                         Post on Community
                     </button>
-                    <button class="btn btn-secondary w-auto bg-lightgreen text-green px-4" id="remove-community-button" item-id=""
-                        style="display: none;">
+                    <button class="btn btn-secondary w-auto bg-lightgreen text-green px-4" id="remove-community-button"
+                        item-id="" style="display: none;">
                         Remove from Community
                     </button>
 

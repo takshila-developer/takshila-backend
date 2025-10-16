@@ -189,6 +189,10 @@
 
                 $("#modalProductId").val(productId);
 
+                // Reset name input to non-editable state
+                $('#jewelryNameInput').removeClass('editable').prop('readonly', true);
+                $('#editNameBtn').removeClass('active');
+
                 // Reset Buy Now button state
                 const $buyNowBtn = $('#homePageBuyNowBtn');
                 $buyNowBtn.html(
@@ -359,6 +363,24 @@
                         });
                     }
                 });
+            });
+
+            // Edit name button handler
+            $('#editNameBtn').on('click', function(e) {
+                e.preventDefault();
+                const $input = $('#jewelryNameInput');
+                const $btn = $(this);
+
+                // Toggle editable state
+                if ($input.hasClass('editable')) {
+                    $input.removeClass('editable').prop('readonly', true);
+                    $btn.removeClass('active');
+                } else {
+                    $input.addClass('editable').prop('readonly', false).focus();
+                    $btn.addClass('active');
+                    // Select all text for easy editing
+                    $input.select();
+                }
             });
         });
     </script>
