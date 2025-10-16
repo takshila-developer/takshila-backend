@@ -181,16 +181,17 @@ class CheckoutController extends Controller
             $customerEmail = $customerInfo['email'] ?? null;
 
             if ($customerEmail) {
-                $recipients = [
-                    $customerEmail,
-                    // 'support.no-reply@takshila.co',
-                    'hasnatkhan@takshila.co',
-                    // 'sanchitbhargava@takshila.co',
-                    // 'aikanshtyagi@takshila.co',
-                ];
+                Mail::to($customerEmail)
+                    ->bcc([
+                        'hasnatkhan@takshila.co',
+                        'support.no-reply@takshila.co',
 
-                Mail::to($recipients)->send(new OrderMail($order, 'confirmation', $customerInfo));
+                        // 'sanchitbhargava@takshila.co',
+                        // 'aikanshtyagi@takshila.co',
+                    ])
+                    ->send(new OrderMail($order, 'confirmation', $customerInfo));
             }
+
         } catch (\Exception $e) {
             Log::error('Failed to send order confirmation email', [
                 'order_id' => $order->id,
