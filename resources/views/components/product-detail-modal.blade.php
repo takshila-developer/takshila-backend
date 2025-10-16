@@ -10,14 +10,16 @@
                 <div class="modal-body d-flex flex-wrap p-4 text-center">
                     <div class="col-sm-7 col-xs-12 border-right pe-sm-3 pe-0">
                         <div class="row mb-3">
-                            <div class="col-6 text-start">
+                            <div class="col-4 position-relative text-start">
                                 <input type="text" class="pro-title border-0 fw-bold bg-transparent p-0 outline-none"
                                     id="jewelryNameInput" placeholder="Enter name" style="font-size: 31px !important" />
+                                    <a href="#" class="edit-btn"><i class="fa fa-edit"></i></a>
                             </div>
-                            <div class="col-sm-6">
+                            <div class="col-sm-8">
                                 <div class="mb-3">
                                     <div class="mb-1 text-brown text-end">
-                                        <img src="{{ env('ASSET_URL') }}/assets/images/price-icon.png" width="38">
+                                        <img src="{{env('ASSET_URL')}}/assets/images/price-icon.png"
+                                            width="38">
                                         <i class="fa fa-dollar-sign me-0"></i>
                                         <span id="modalPriceDisplay" class="fs19px">$13212.80</span>
                                         <a class="text-white rounded-circle ques-icon" data-bs-toggle="tooltip"
@@ -27,13 +29,13 @@
                                     </div>
                                     <hr class="text-white my-0 ms-auto" style="opacity: 0.8; height:2px; width:140px;">
                                     <div class="text-brown text-end">
-                                        <img src="{{ env('ASSET_URL') }}/assets/images/discount-icon.png"
+                                        <img src="{{env('ASSET_URL')}}/assets/images/discount-icon.png"
                                             width="38">
                                         <i class="fa fa-percentage me-0"></i>
                                         <span id="modalCommissionDisplay" class="fs17px">$462.45</span>
                                         <a class="text-white rounded-circle ques-icon" data-bs-toggle="tooltip"
-                                            aria-label="The Payout you'll earn if someone buys your design, to start earning simple Post your Design on Community."
-                                            data-bs-original-title="The Payout you'll earn if someone buys your design, to start earning simple Post your Design on Community."><i
+                                            aria-label="The Payout you’ll earn if someone buys your design, to start earning simple Post your Design on Community."
+                                            data-bs-original-title="The Payout you’ll earn if someone buys your design, to start earning simple Post your Design on Community."><i
                                                 class="fa fa-question"></i></a>
                                     </div>
                                 </div>
@@ -60,7 +62,7 @@
                         <h2 class="text-white"><strong>Attributes </strong></h2>
                         <div class="mb-2 text-start w-100">
                             <h5 class="text-lightgreen fw-bold w-100"> Details: </h5>
-                            <textarea class="text-lightgreen fs14px border-0 bg-transparent w-100 outline-none" id="jewelryDetailsInput"
+                            <textarea class="text-lightgreen bg-transparent w-100 outline-none review-textarea" id="jewelryDetailsInput"
                                 rows="3" placeholder="Enter details (optional)" style="resize: vertical;"></textarea>
                         </div>
                     </div>
@@ -76,7 +78,7 @@
                         item-id="" style="display: none;">
                         Post on Community
                     </button>
-                    <button class="btn btn-secondary w-auto" id="remove-community-button" item-id=""
+                    <button class="btn btn-secondary w-auto bg-lightgreen text-green px-4" id="remove-community-button" item-id=""
                         style="display: none;">
                         Remove from Community
                     </button>

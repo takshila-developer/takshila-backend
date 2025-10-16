@@ -1,9 +1,22 @@
+<style>
+    button.btn-close {
+    right: 10px !important;
+    top: 8px !important;
+    }
+    .form-control {
+    border-radius: 4px !important;
+    border-color: #f5e6d7 !important;
+    color: #f5e6d7;
+}
+    .form-control::-webkit-input-placeholder{  color: #f5e6d7 !important; }
+</style>
+
 <!-- Post Design Modal -->
 <div class="modal fade" id="postDesignModal" tabindex="-1" aria-labelledby="postDesignLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered post-modal jewelry-modal">
-        <div class="modal-content" style="background-color: #252525;">
-            <div class="modal-header px-0 pb-2">
-                <h5 class="modal-title text-white fw-bold" id="postDesignLabel">Post Your Design</h5>
+        <div class="modal-content">
+            <div class="px-0 pb-2">
+                <h5 class="modal-title text-white pro-title border-0 fw-bold text-start" id="postDesignLabel">Post Your Design</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-3">
@@ -14,17 +27,14 @@
 
                     <input type="hidden" name="action_type" id="action_type" value="post">
                     <div class="row">
-                        <div class="col-12">
-
-                        </div>
-                        <div class="col-6">
+                        <div class="col-6 pe-sm-4">
                             <!-- Gold Options -->
                             <div class="form-section mt-2">
-                                <h2 class="fw-bold text-white h5 mb-2 text-center">Gold Options</h2>
+                                <h2 class="fw-bold text-white h5 mb-2 text-start">Gold Options</h2>
                                 <div class="row">
-                                    <div class="col-sm-12">
-                                        <div class="mb-2 field-design">
-                                            <label for="goldType" class="form-label text-white d-block">Type</label>
+                                    <div class="col-sm-6">
+                                        <div class="mb-2 field-design text-start">
+                                            <label for="goldType" class="form-label text-start text-white d-block">Type</label>
                                             <label class="radio-container">Rose
                                                 <input type="radio" name="goldType" value="rose" checked>
                                                 <span class="checkmark"></span>
@@ -39,9 +49,9 @@
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="col-sm-12">
-                                        <div class="mb-2 field-design">
-                                            <label for="goldKarat" class="form-label text-white d-block">Karat</label>
+                                    <div class="col-sm-6 text-start">
+                                        <div class="mb-2 field-design text-start">
+                                            <label for="goldKarat" class="form-label text-start text-white d-block">Karat</label>
 
                                             <label class="radio-container">10K
                                                 <input type="radio" name="goldKarat" value="10K" checked>
@@ -59,7 +69,7 @@
                                     </div>
                                     <div class="col-sm-12">
                                         <div class="mb-2">
-                                            <label for="ringSize" class="form-label text-white">Ring Size
+                                            <label for="ringSize" class="form-label text-white text-start">Ring Size
                                                 (US)</label>
                                             <select id="ringSize" name="ringSize" class="form-select">
                                                    <script>
@@ -76,11 +86,11 @@
 
                             <!-- Diamond Options -->
                             <div class="form-section mt-2">
-                                <h2 class="fw-bold text-white h5 mb-2">Diamond Options</h2>
+                                <h2 class="fw-bold text-white text-start h5 mb-2">Diamond Options</h2>
                                 <div class="row">
                                     <div class="col-sm-12 pe-2">
-                                        <div class="mb-2">
-                                            <label for="diamondShapeModal" class="form-label text-white">Shape</label>
+                                        <div class="mb-2 mt-2">
+                                            <label for="diamondShapeModal" class="form-label text-white text-start">Shape</label>
                                             <select class="form-select" id="diamondShapeModal" name="diamondShape">
                                                 <option value="Round"
                                                     data-src="{{ env('ASSET_URL') }}/assets/images/round1.png">Round
@@ -121,7 +131,7 @@
                                             </select>
                                         </div>
                                     </div>
-                                    <div class="col-sm-12">
+                                    <div class="col-sm-12 mt-2">
                                         <div class="mb-2 field-design">
                                             <label for="qualityRangeModal" class="form-label text-white d-block">
                                                 Quality
@@ -145,17 +155,16 @@
                                         </div>
                                     </div>
 
-                                    <div class="col-sm-12 pe-2">
-                                        <div class="mb-2">
-                                            <label for="centerStoneCaratModal" class="form-label text-white">Center
-                                                Stone
-                                                Carat</label>
+                                    <div class="col-sm-6 col-xs-12 pe-2">
+                                        <div class="mb-2 text-start">
+                                            <label for="centerStoneCaratModal" class="form-label text-start text-white">Center
+                                                Stone Carat</label>
                                             <input type="number" id="centerStoneCaratModal" name="centerStoneCarat"
                                                 value="1" step="0.01" placeholder="e.g., 1.50"
                                                 class="form-control number-field" />
                                         </div>
                                     </div>
-                                    <div class="col-sm-12 ps-2">
+                                    <div class="col-sm-6 col-xs-12 ps-2">
                                         <div class="mb-2">
                                             <label for="totalCaratWeightModal"
                                                 class="form-label text-white d-flex align-items-center">
@@ -178,48 +187,52 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-6">
+                        <div class="col-6 ps-sm-3">
+                            <div class="row">
                             <!-- Name Field -->
-                            <div class="mb-3">
+                            <div class="mb-3 col-sm-6 col-xs-12">
                                 <!--<label for="designName" class="form-label text-white">Design Name</label>-->
                                 <input type="text" class="form-control" id="designName" name="name"
                                     placeholder="Design Name" required>
                             </div>
-
-                            <!-- Description (Stored in meta_data) -->
-                            <div class="mb-3">
-                                <!--<label for="designDescription" class="form-label text-white">Description</label>-->
-                                <textarea class="form-control" id="designDescription" name="description" rows="3" placeholder="Description"
-                                    required></textarea>
-                            </div>
-
+                        
                             <!-- Price -->
-                            <div class="mb-3">
+                            <div class="mb-3 col-sm-6 col-xs-12">
                                 <!--<label for="designPrice" class="form-label text-white">Price ($)</label>-->
                                 <input type="number" class="form-control" id="designPrice" placeholder="Royalties"
                                     name="price" required>
                             </div>
 
-                            <!-- Multiple Image Upload -->
+                                <!-- Multiple Image Upload -->
                             <div class="mb-3 text-start">
                                 <label class="form-label">Upload Images</label>
                                 <input type="file" class="form-control" id="designImages" name="images[]"
                                     multiple accept="image/*" required>
                             </div>
 
-                            <div class="text-center">
-                                <button type="submit" class="btn btn-primary"
+
+                             <!-- Description (Stored in meta_data) -->
+                            <div class="mb-3">
+                                <!--<label for="designDescription" class="form-label text-white">Description</label>-->
+                                <textarea class="form-control review-textarea" id="designDescription" name="description" rows="3" placeholder="Description"
+                                    required></textarea>
+                            </div>
+                        </div>
+
+                        
+                            <div class="w-100">
+                                <button type="submit" class="btn btn-primary me-2"
                                     onclick="document.getElementById('action_type').value='buy_now'">
                                     Buy Now</button>
-                                <button type="submit" class="btn btn-primary"
+                                <button type="submit" class="btn btn-primary bg-lightgreen text-green ml-3"
                                     onclick="document.getElementById('action_type').value='post'">Post On
                                     Community</button>
                             </div>
 
                             <!-- Attributes Display -->
-                            <div class="table-wrapper">
-                                <h4 class="text-white"><strong>Design Attributes:</strong></h4>
-                                <table class="table table-dark table-bordered mt-2">
+                            <div class="table-wrapper mt-4 details-generate">
+                                <h4 class="text-white text-start"><strong>Design Attributes:</strong></h4>
+                                <table class="table table-dark mt-2">
                                     <tbody id="modalAttributes">
                                         <tr>
                                             <td><strong>Gold Type</strong></td>
