@@ -606,10 +606,9 @@
                                 'mainTotalPriceValue', 'mainCommissionValue', 'price',
 
                                 // Internal fields
-                                'customPrompt', 'prompt', 'description'
+                                'customPrompt', 'prompt', 'description','ringDesign'
                             ];
 
-                            console.log("Parsed attributes:", attributesData);
 
                             // Generate HTML for attributes table - excluding pricing fields
                             let attributesHtml = "";

@@ -189,49 +189,91 @@
 
                 $("#modalProductId").val(productId);
 
-                // Set checkout link with product ID
-                $("#checkoutLink").attr("href", `/checkout/${productId}`);
+                // Reset Buy Now button state
+                const $buyNowBtn = $('#homePageBuyNowBtn');
+                $buyNowBtn.html(
+                        '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-cart me-1" viewBox="0 0 16 16"><path d="M0 1.5A.5.5 0 0 1 .5 1H2a.5.5 0 0 1 .485.379L2.89 3H14.5a.5.5 0 0 1 .491.592l-1.5 8A.5.5 0 0 1 13 12H4a.5.5 0 0 1-.491-.408L2.01 3.607 1.61 2H.5a.5.5 0 0 1-.5-.5M3.102 4l1.313 7h8.17l1.313-7zM5 12a2 2 0 1 0 0 4 2 2 0 0 0 0-4m7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4m-7 1a1 1 0 1 1 0 2 1 1 0 0 1 0-2m7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2" /></svg><span class="align-middle"> Buy Now </span>'
+                    )
+                    .prop('disabled', false);
 
                 $.ajax({
                     url: `/my-activity-product/${productId}`,
                     method: "GET",
                     success: function(response) {
-                        console.log("Attributes element exists:", $("#attributes")
-                            .length); // should be 1
+                        console.log("=== MY ACTIVITY PAGE PRODUCT DATA ===");
+                        console.log("Full response:", response);
 
-                        $("#modalImage").attr("src", response.product.image);
+                        const product = response.product;
+
+                        // Populate product details
+                        $("#modalImage").attr("src", product.image);
+                        $("#jewelryNameInput").val(product.name ?? '');
+                        $("#modalUserName").text(product.user?.name ?? 'Unknown User');
+
+                        // Populate price and commission display (calculated price from product)
+                        console.log("Product price:", product.price);
+                        console.log("Product commission:", product.attributes?.commission);
+
+                        $("#modalPriceDisplay").text(`$${product.price}`);
+                        if (product.attributes && product.attributes.commission) {
+                            $("#modalCommissionDisplay").text(
+                                `$${product.attributes.commission}`);
+                        } else {
+                            $("#modalCommissionDisplay").text("$0.00");
+                        }
+
+                        // Populate details field
+                        if (product.details) {
+                            console.log("Details found in product:", product.details);
+                            $("#jewelryDetailsInput").val(product.details);
+                        } else {
+                            console.log("No details found in product");
+                            $("#jewelryDetailsInput").val('');
+                        }
+
                         let attributesData;
 
                         try {
-                            attributesData = typeof response.product.attributes == "string" ?
-                                JSON.parse(response.product.attributes) :
-                                response.product.attributes;
+                            attributesData = typeof product.attributes == "string" ?
+                                JSON.parse(product.attributes) :
+                                product.attributes;
+
+                            // Filter out calculated price and other pricing fields from display
+                            const fieldsToHide = [
+                                // Old pricing fields
+                                'calculatedPrice', 'commission', 'qualityCost',
+                                'metalCost', 'workingChargesCost', 'diamondSettingCost',
+                                'certificationCost', 'shipmentCost', 'total', 'royalties',
+
+                                // New pricing fields (from meta_data)
+                                'mainTotalPriceValue', 'mainCommissionValue', 'price',
+
+                                // Internal fields
+                                'customPrompt', 'prompt', 'description', 'ringDesign'
+                            ];
 
 
-                            // Generate HTML for attributes table
+                            // Generate HTML for attributes table - excluding pricing fields
                             let attributesHtml = "";
                             Object.entries(attributesData).forEach(([key, value]) => {
-                                attributesHtml +=
-                                    `<tr><td><strong>${key}</strong></td><td>${value}</td></tr>`;
+                                // Skip pricing and internal fields
+                                if (!fieldsToHide.includes(key)) {
+                                    // Format key to be more readable
+                                    let displayKey = key
+                                        .replace(/([A-Z])/g, ' $1')
+                                        .replace(/^./, str => str.toUpperCase())
+                                        .replace(/\b\w/g, l => l.toUpperCase());
+
+                                    attributesHtml +=
+                                        `<tr><td><strong>${displayKey}</strong></td><td>${value}</td></tr>`;
+                                }
                             });
-
-                            $("#jewelryNameInput").val(response.product.name ?? '');
-
-                            // Populate details field
-                            console.log("Product details field:", response.product.details);
-                            if (response.product.details) {
-                                console.log("Details found in product:", response.product
-                                    .details);
-                                $("#jewelryDetailsInput").val(response.product.details);
-                            } else {
-                                console.log("No details found in product");
-                                $("#jewelryDetailsInput").val('');
-                            }
 
                             $("#meta_data").html(attributesHtml);
 
-                            // Show appropriate community button based on status
-                            if (response.product.is_community_uploaded) {
+                            // Show appropriate community button based on is_community_uploaded
+                            const isCommunityUploaded = product.is_community_uploaded ?? false;
+                            if (isCommunityUploaded) {
                                 $("#community-button").hide();
                                 $("#remove-community-button").show();
                             } else {
@@ -239,10 +281,9 @@
                                 $("#remove-community-button").hide();
                             }
 
-
                         } catch (e) {
                             console.error("Error parsing attributes:", e);
-                            $("#attributes").html(
+                            $("#meta_data").html(
                                 '<tr><td colspan="2">Failed to load attributes</td></tr>');
                         }
                     },
@@ -251,6 +292,68 @@
                         Swal.fire({
                             title: 'Error!',
                             text: 'Failed to load product data. Please try again.',
+                            icon: 'error',
+                            confirmButtonText: 'OK'
+                        });
+                    }
+                });
+            });
+
+            // My Activity Page Buy Now - Add to cart with product's existing specs (no customization)
+            $('#homePageBuyNowBtn').on('click', function() {
+                const productId = $("#modalProductId").val();
+
+                if (!productId) {
+                    Swal.fire({
+                        title: 'Error',
+                        text: 'Product ID is missing.',
+                        icon: 'error',
+                        confirmButtonText: 'OK'
+                    });
+                    return;
+                }
+
+                console.log("=== BUY NOW CLICKED ===");
+                console.log("Product ID:", productId);
+
+                // Show loading state
+                const $btn = $(this);
+                const originalText = $btn.html();
+                $btn.html('<span class="spinner-border spinner-border-sm me-2"></span>Adding to cart...')
+                    .prop('disabled', true);
+
+                // Add to cart with product's existing specs (no customization needed)
+                $.ajax({
+                    url: "/cart/add",
+                    method: "POST",
+                    data: {
+                        product_id: productId,
+                        _token: "{{ csrf_token() }}"
+                    },
+                    success: function(response) {
+                        console.log("Cart add response:", response);
+                        if (response.success) {
+                            // Redirect to checkout
+                            console.log("Redirecting to checkout...");
+                            window.location.href = "/checkout";
+                        } else {
+                            $btn.html(originalText).prop('disabled', false);
+                            Swal.fire({
+                                title: 'Error',
+                                text: response.message || 'Failed to add to cart',
+                                icon: 'error',
+                                confirmButtonText: 'OK'
+                            });
+                        }
+                    },
+                    error: function(xhr) {
+                        $btn.html(originalText).prop('disabled', false);
+                        const response = xhr.responseJSON || {};
+                        console.error("Cart add error:", response);
+                        Swal.fire({
+                            title: 'Error',
+                            text: response.message ||
+                                'Failed to add to cart. Please try again.',
                             icon: 'error',
                             confirmButtonText: 'OK'
                         });
