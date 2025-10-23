@@ -81,9 +81,9 @@
                 <div class="col-sm-12 d-flex flex-wrap">
                     @if (count($data) > 0)
                         @foreach ($data as $item)
-                            <div class="col-sm-4 px-2 width-box">
+                            <div class="col-sm-3 px-2 width-box">
                                 <div class="gallery-box-wp">
-                                    <div class="w-100" style="height: 390px; overflow: hidden;">
+                                    <div class="w-100" style="height: 347px overflow: hidden;">
                                         <a href="#" data-bs-toggle="modal" data-bs-target="#productDetailsModal"
                                             data-id="{{ $item['id'] }}">
                                             <img src="{{ $item['image'] ?? 'default.jpg' }}" class="img-fluid"
