@@ -377,6 +377,11 @@
                                         <input type="number" id="modalTotalCaratWeight" name="modalTotalCaratWeight"
                                             value="1" step="0.01" placeholder="e.g., 2.00"
                                             class="form-control number-field w-100" min="0.01" />
+                                        <div id="totalCaratWeightErrorModal" class="text-danger mt-1"
+                                            style="display: none;">
+                                            Total carat weight can't be smaller than the Center stone weight, because it
+                                            already counts the Center stone.
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1058,6 +1063,22 @@
             function addToCart() {
                 // Check if user is authenticated
                 @auth
+                // Validate carat weights before proceeding
+                const validation = window.jewelryCalculator.validateCaratWeightsForSubmission(
+                    "modalCenterStoneCarat",
+                    "modalTotalCaratWeight"
+                );
+
+                if (!validation.valid) {
+                    Swal.fire({
+                        title: "Validation Error",
+                        text: validation.message,
+                        icon: "error",
+                        confirmButtonText: "OK",
+                    });
+                    return;
+                }
+
                 const productId = $("#modalProductId").val();
                 const ringSize = $("#modalRingSize").val();
                 const goldKarat = $('input[name="modalGoldKarat"]:checked').val();
@@ -1276,6 +1297,15 @@
         // Bind Buy Now button click event
         $(document).on('click', '#addToCartBtn', function() {
             addToCart();
+        });
+
+        // Add carat weight validation for modal inputs
+        $(document).on('input', '#modalCenterStoneCarat, #modalTotalCaratWeight', function() {
+            window.jewelryCalculator.validateCaratWeights(
+                "modalCenterStoneCarat",
+                "modalTotalCaratWeight",
+                "totalCaratWeightErrorModal"
+            );
         });
         });
     </script>
