@@ -219,7 +219,7 @@
                         <div class="collapse navbar-collapse justify-content-center" id="collapsibleNavbar">
                             <ul class="navbar-nav text-white">
                                 <li class="nav-item">
-                                    <a class="nav-link" href="https://takshila.co/" target="_blank"> Home </a>
+                                    <a class="nav-link" href="https://takshila.co/"> Home </a>
                                 </li>
                                 <li class="nav-item">
                                     <a class="nav-link" href="{{ url('/community') }}"> Community </a>

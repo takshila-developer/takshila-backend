@@ -255,7 +255,7 @@
                     <!--                    </li>-->
                     <!--                    <li class="nav-item">-->
                     <!--                        <a class="nav-link" href="https://takshila.co/collections/all"-->
-                    <!--                            target="_blank"> Catelog </a>-->
+                    <!--                            > Catelog </a>-->
                     <!--                    </li>-->
                     <!--                    <li class="nav-item">-->
                     <!--                        <a class="nav-link" href="{{ url('/community') }}"> Community </a>-->
