@@ -9,6 +9,8 @@
 /storage/logs/*.log
 /storage/debugbar
 /vendor
+/public/storage
+/storage/framework/views
 .env
 .env.backup
 .env.production
