@@ -330,6 +330,7 @@
                         </div>
                     @endif
                 </div>
+                
                 <div class="col-md-8 order-md-1 billing-box">
                     <h4 class="mb-3 text-dark">Customer Information</h4>
                     <input type="hidden" name="product_id" value="{{ $product->id }}">
