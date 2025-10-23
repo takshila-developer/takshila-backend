@@ -4,28 +4,17 @@ document
     .addEventListener("click", async function (e) {
         e.preventDefault();
 
-        // Validate carat weights before proceeding
-        const centerStoneCarat =
-            parseFloat(document.getElementById("centerStoneCarat")?.value) || 0;
-        const totalCaratWeight =
-            parseFloat(document.getElementById("totalCaratWeight")?.value) || 0;
+        // Use the new validation function from jewelry calculator
+        const validation =
+            window.jewelryCalculator.validateCaratWeightsForSubmission(
+                "centerStoneCarat",
+                "totalCaratWeight"
+            );
 
-        // Check if carat weights are properly set
-        if (centerStoneCarat <= 0 || totalCaratWeight <= 0) {
+        if (!validation.valid) {
             Swal.fire({
                 title: "Validation Error",
-                text: "Please set both Center Stone Carat and Total Carat Weight values before generating an image.",
-                icon: "error",
-                confirmButtonText: "OK",
-            });
-            return;
-        }
-
-        // Check if total carat weight is smaller than center stone carat
-        if (totalCaratWeight < centerStoneCarat) {
-            Swal.fire({
-                title: "Validation Error",
-                text: "Total carat weight cannot be smaller than the center stone weight, because it already counts the center stone. Please adjust the values before generating an image.",
+                text: validation.message,
                 icon: "error",
                 confirmButtonText: "OK",
             });

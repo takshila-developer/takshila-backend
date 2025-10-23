@@ -338,20 +338,29 @@
 
     <!-- Meta Pixel Code -->
     <script>
-        !function(f,b,e,v,n,t,s)
-        {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-        n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-        if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-        n.queue=[];t=b.createElement(e);t.async=!0;
-        t.src=v;s=b.getElementsByTagName(e)[0];
-        s.parentNode.insertBefore(t,s)}(window, document,'script',
-        'https://connect.facebook.net/en_US/fbevents.js');
+        ! function(f, b, e, v, n, t, s) {
+            if (f.fbq) return;
+            n = f.fbq = function() {
+                n.callMethod ?
+                    n.callMethod.apply(n, arguments) : n.queue.push(arguments)
+            };
+            if (!f._fbq) f._fbq = n;
+            n.push = n;
+            n.loaded = !0;
+            n.version = '2.0';
+            n.queue = [];
+            t = b.createElement(e);
+            t.async = !0;
+            t.src = v;
+            s = b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t, s)
+        }(window, document, 'script',
+            'https://connect.facebook.net/en_US/fbevents.js');
         fbq('init', '845018354852061');
         fbq('track', 'PageView');
-        </script>
-        <noscript><img height="1" width="1" style="display:none"
-        src="https://www.facebook.com/tr?id=845018354852061&ev=PageView&noscript=1"
-    /></noscript>
+    </script>
+    <noscript><img height="1" width="1" style="display:none"
+            src="https://www.facebook.com/tr?id=845018354852061&ev=PageView&noscript=1" /></noscript>
     <!-- End Meta Pixel Code -->
 
 
@@ -431,27 +440,21 @@
                 e.preventDefault();
 
                 // Validate carat weights before form submission
-                const centerStoneCarat = parseFloat(document.getElementById("centerStoneCaratModal")
-                    ?.value || document.getElementById("centerStoneCarat")?.value) || 0;
-                const totalCaratWeight = parseFloat(document.getElementById("totalCaratWeightModal")
-                    ?.value || document.getElementById("totalCaratWeight")?.value) || 0;
+                // Check if we're in modal or regular form
+                const centerStoneId = document.getElementById("centerStoneCaratModal") ?
+                    "centerStoneCaratModal" : "centerStoneCarat";
+                const totalCaratId = document.getElementById("totalCaratWeightModal") ?
+                    "totalCaratWeightModal" : "totalCaratWeight";
 
-                // Check if carat weights are properly set
-                if (centerStoneCarat <= 0 || totalCaratWeight <= 0) {
+                const validation = window.jewelryCalculator.validateCaratWeightsForSubmission(
+                    centerStoneId,
+                    totalCaratId
+                );
+
+                if (!validation.valid) {
                     Swal.fire({
                         title: 'Validation Error',
-                        text: 'Please set both Center Stone Carat and Total Carat Weight values before submitting the design.',
-                        icon: 'error',
-                        confirmButtonText: 'OK'
-                    });
-                    return;
-                }
-
-                // Check if total carat weight is smaller than center stone carat
-                if (totalCaratWeight < centerStoneCarat) {
-                    Swal.fire({
-                        title: 'Validation Error',
-                        text: 'Total carat weight cannot be smaller than the center stone weight, because it already counts the center stone. Please adjust the values before submitting the design.',
+                        text: validation.message,
                         icon: 'error',
                         confirmButtonText: 'OK'
                     });

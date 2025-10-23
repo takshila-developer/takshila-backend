@@ -146,7 +146,7 @@ class JewelryCalculator {
     }
 
     /**
-     * Validate carat weights
+     * Validate carat weights - Non-intrusive validation that allows typing
      */
     validateCaratWeights(
         centerStoneId = "centerStoneCarat",
@@ -162,34 +162,80 @@ class JewelryCalculator {
         const centerStoneCarat = parseFloat(centerStoneInput.value) || 0;
         const totalCaratWeight = parseFloat(totalCaratInput.value) || 0;
 
-        if (
-            centerStoneCarat > 0 &&
-            totalCaratWeight > 0 &&
-            totalCaratWeight < centerStoneCarat
-        ) {
-            // Show error
-            if (errorDiv) {
-                errorDiv.style.display = "block";
+        // Only validate if both values are positive (user has entered something)
+        if (centerStoneCarat > 0 && totalCaratWeight > 0) {
+            if (totalCaratWeight < centerStoneCarat) {
+                // Show error message but DON'T auto-correct the value
+                if (errorDiv) {
+                    errorDiv.style.display = "block";
+                }
+
+                // Add visual error styling
+                totalCaratInput.classList.add("is-invalid");
+                totalCaratInput.classList.remove("is-valid");
+
+                return false;
+            } else {
+                // Hide error and show success styling
+                if (errorDiv) {
+                    errorDiv.style.display = "none";
+                }
+
+                // Add success styling
+                totalCaratInput.classList.add("is-valid");
+                totalCaratInput.classList.remove("is-invalid");
+
+                return true;
             }
-
-            // Add error class
-            totalCaratInput.classList.add("error");
-
-            // Auto-correct the value
-            totalCaratInput.value = centerStoneCarat;
-
-            return false;
         } else {
-            // Hide error
+            // Hide error when values are empty or zero
             if (errorDiv) {
                 errorDiv.style.display = "none";
             }
 
-            // Remove error class
-            totalCaratInput.classList.remove("error");
+            // Remove all styling when empty
+            totalCaratInput.classList.remove("is-invalid", "is-valid");
 
-            return true;
+            return true; // Allow empty values during typing
         }
+    }
+
+    /**
+     * Strict validation for form submission - prevents submission if invalid
+     */
+    validateCaratWeightsForSubmission(
+        centerStoneId = "centerStoneCarat",
+        totalCaratId = "totalCaratWeight"
+    ) {
+        const centerStoneInput = document.getElementById(centerStoneId);
+        const totalCaratInput = document.getElementById(totalCaratId);
+
+        if (!centerStoneInput || !totalCaratInput) {
+            return { valid: false, message: "Carat weight inputs not found" };
+        }
+
+        const centerStoneCarat = parseFloat(centerStoneInput.value) || 0;
+        const totalCaratWeight = parseFloat(totalCaratInput.value) || 0;
+
+        // Check if values are set
+        if (centerStoneCarat <= 0 || totalCaratWeight <= 0) {
+            return {
+                valid: false,
+                message:
+                    "Please set both Center Stone Carat and Total Carat Weight values before proceeding.",
+            };
+        }
+
+        // Check if total carat weight is smaller than center stone carat
+        if (totalCaratWeight < centerStoneCarat) {
+            return {
+                valid: false,
+                message:
+                    "Total carat weight cannot be smaller than the center stone weight, because it already counts the center stone. Please adjust the values before proceeding.",
+            };
+        }
+
+        return { valid: true };
     }
 
     /**
