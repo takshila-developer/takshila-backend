@@ -123,7 +123,7 @@
     <div class="container pt-4 pb-5">
         <div class="row pb-4">
             <div class="w-100">
-                <a href="https://takshila.co" target="_blank" style="text-decoration: none;">
+                <a href="https://takshila.co" style="text-decoration: none;">
                     <img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="70"
                         class="img-fluid ms-sm-4 ms-0">
                 </a>
