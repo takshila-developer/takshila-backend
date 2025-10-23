@@ -276,6 +276,7 @@
                     <!--</ul>-->
                     <div class="d-flex justify-content-end">
                         <div class="me-3">
+                            <button class="instruc-btn" id="communitybutton" data-bs-toggle="modal" data-bs-target="#stepcommunity"> ! </button>
                             <button class="instruc-btn" id="tourbutton"> ! </button>
                         </div>
                         <div class="dropdown">
@@ -680,6 +681,32 @@
         <!-- Include Jewelry Calculator for authenticated users -->
         <script src="{{ env('ASSET_URL') }}/assets/js/jewelry-calculator.js"></script>
     @endauth
+
+
+     <script>
+        document.addEventListener("DOMContentLoaded", function() {
+          // Get current URL path
+          const path = window.location.pathname;
+
+          // Select both menus
+          const menuHome = document.getElementById("tourbutton");
+          const menuCommunity = document.getElementById("communitybutton");
+
+          // Hide both first (for safety)
+          if (menuHome) menuHome.style.display = "none";
+          if (menuCommunity) menuCommunity.style.display = "none";
+
+          // Check which page we're on
+          if (path === "/" || path === "/") {
+            // Show Home menu
+            if (menuHome) menuHome.style.display = "block";
+          } else if (path.includes("/community")) {
+            // Show Community menu
+            if (menuCommunity) menuCommunity.style.display = "block";
+          }
+        });
+        </script>
+        
 
 </body>
 

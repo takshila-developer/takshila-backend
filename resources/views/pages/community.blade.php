@@ -83,7 +83,7 @@
                         @foreach ($data as $item)
                             <div class="col-sm-3 px-2 width-box">
                                 <div class="gallery-box-wp">
-                                    <div class="w-100" style="height: 347px; overflow: hidden;">
+                                    <div class="w-100" style="height: 310px; overflow: hidden;">
                                         <a href="#" data-bs-toggle="modal" data-bs-target="#productDetailsModal"
                                             data-id="{{ $item['id'] }}">
                                             <img src="{{ $item['image'] ?? 'default.jpg' }}" class="img-fluid"
@@ -297,38 +297,40 @@
                                         </div>
                                     </div>
 
-                                    <!-- Ring Size Select -->
-                                    <div class="mb-3 text-center">
-                                        <label for="modalRingSize" class="form-label text-white">Ring Size (US)</label>
-                                        <select id="modalRingSize" name="modalRingSize" class="form-select w-100">
-                                            <option value="">Select Ring Size</option>
-                                            <script>
-                                                for (let i = 3; i <= 13.5; i += 0.5) {
-                                                    let decimalValue = i.toFixed(1);
-                                                    document.write(`<option value="${decimalValue}">${decimalValue}</option>`);
-                                                }
-                                            </script>
-                                        </select>
-                                    </div>
+                                    <div class="row">
+                                        <!-- Ring Size Select -->
+                                        <div class="mb-3 text-center col-sm-6 col-12">
+                                            <label for="modalRingSize" class="form-label text-white">Ring Size (US)</label>
+                                            <select id="modalRingSize" name="modalRingSize" class="form-select w-100">
+                                                <option value="">Select Ring Size</option>
+                                                <script>
+                                                    for (let i = 3; i <= 13.5; i += 0.5) {
+                                                        let decimalValue = i.toFixed(1);
+                                                        document.write(`<option value="${decimalValue}">${decimalValue}</option>`);
+                                                    }
+                                                </script>
+                                            </select>
+                                        </div>
 
-                                    <!-- Diamond Shape Select -->
-                                    <div class="mb-3 text-center">
-                                        <label for="modalDiamondShape" class="form-label text-white">Diamond Shape</label>
-                                        <select class="form-select w-100" id="modalDiamondShape"
-                                            name="modalDiamondShape">
-                                            <option value="">Select Diamond Shape</option>
-                                            <option value="Round">Round</option>
-                                            <option value="Princess">Princess</option>
-                                            <option value="Emerald">Emerald</option>
-                                            <option value="Oval">Oval</option>
-                                            <option value="Marquise">Marquise</option>
-                                            <option value="Cushion">Cushion</option>
-                                            <option value="Radiant">Radiant</option>
-                                            <option value="Pear">Pear</option>
-                                            <option value="Asscher">Asscher</option>
-                                            <option value="Heart">Heart</option>
-                                        </select>
-                                    </div>
+                                        <!-- Diamond Shape Select -->
+                                        <div class="mb-3 text-center col-sm-6 col-12">
+                                            <label for="modalDiamondShape" class="form-label text-white">Diamond Shape</label>
+                                            <select class="form-select w-100" id="modalDiamondShape"
+                                                name="modalDiamondShape">
+                                                <option value="">Select Diamond Shape</option>
+                                                <option value="Round">Round</option>
+                                                <option value="Princess">Princess</option>
+                                                <option value="Emerald">Emerald</option>
+                                                <option value="Oval">Oval</option>
+                                                <option value="Marquise">Marquise</option>
+                                                <option value="Cushion">Cushion</option>
+                                                <option value="Radiant">Radiant</option>
+                                                <option value="Pear">Pear</option>
+                                                <option value="Asscher">Asscher</option>
+                                                <option value="Heart">Heart</option>
+                                            </select>
+                                        </div>
+                                   </div>
 
                                     <!-- Quality Range Slider -->
                                     <div class="mb-3 field-design text-center">
@@ -355,8 +357,9 @@
                                             style="font-weight: 500;">Good</span>
                                     </div>
 
+                                    <div class="row">
                                     <!-- Center Stone Carat Input -->
-                                    <div class="mb-3 text-center">
+                                    <div class="mb-3 text-center col-sm-6 col-12">
                                         <label for="modalCenterStoneCarat" class="form-label text-white">Center Stone
                                             Carat</label>
                                         <input type="number" id="modalCenterStoneCarat" name="modalCenterStoneCarat"
@@ -365,7 +368,7 @@
                                     </div>
 
                                     <!-- Total Carat Weight Input -->
-                                    <div class="mb-3 text-center">
+                                    <div class="mb-3 text-center col-sm-6 col-12">
                                         <label for="modalTotalCaratWeight"
                                             class="form-label text-white d-flex align-items-center justify-content-center">
                                             Total Carat Weight
@@ -383,6 +386,7 @@
                                             already counts the Center stone.
                                         </div>
                                     </div>
+                                </div>
                                 </div>
                             </div>
 
@@ -491,14 +495,15 @@
 
     <!-- Modal On step Community  -->
     <div class="modal fade" id="stepcommunity" tabindex="-1" aria-labelledby="onloadModalLabel" aria-hidden="true">
-        <div class="modal-dialog" style="max-width: 600px;">
-            <div class="modal-content p-2">
-                <div class="modal-header pt-1 pb-3 px-2">
-                    <h5 class="modal-title" id="onloadModalLabel">Step Community </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body d-flex flex-wrap px-1">
-                    <div class="col-sm-7 col-8 px-2">
+        <div class="modal-dialog" style="max-width: 550px; transform: none;">
+            <div class="modal-content p-0" style="overflow: hidden;">
+                <!-- <div class="modal-header pt-2 pb-3 px-3"> -->
+                    <!-- <h5 class="modal-title" id="onloadModalLabel">Step Community </h5> -->
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" style="margin-top: 10px;"></button>
+                <!-- </div> -->
+                <div class="modal-body d-flex flex-wrap p-0">
+                    <img src="{{ env('ASSET_URL') }}/assets/images/community-banner.jpg" class="img-fluid">
+                    <!-- <div class="col-sm-7 col-8 px-2">
                         <div class="gallery-box-wp">
                             <div class="w-100" style="height: 290px; overflow: hidden;">
                                 <a href="#" data-bs-toggle="modal" data-bs-target="#productDetailsModal"
@@ -552,7 +557,7 @@
                             <p> Love a design? Hit Buy Now to order it on the spot. Takshila handles all manufacturing with
                                 our artisan network, and the designer automatically earns royalties on every sale. </p>
                         </div>
-                    </div>
+                    </div> -->
                 </div>
             </div>
         </div>
