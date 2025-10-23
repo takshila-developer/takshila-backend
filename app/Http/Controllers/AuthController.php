@@ -14,25 +14,34 @@ use Illuminate\Auth\Events\PasswordReset;
 class AuthController extends Controller
 {
     // Show login form
-    public function showLoginForm()
+    public function showLoginForm(Request $request)
     {
         // If the user is already logged in, redirect to the dashboard or home page
         if (Auth::check()) {
+            // Check if there's a redirect URL
+            $redirectUrl = $request->get('redirect');
+            if ($redirectUrl && filter_var($redirectUrl, FILTER_VALIDATE_URL)) {
+                return redirect($redirectUrl);
+            }
             return redirect()->route('home'); // or 'dashboard', depending on your app
         }
 
-        return view('auth.login');
+        return view('auth.login', ['redirect' => $request->get('redirect')]);
     }
 
     // Handle login request
     public function login(Request $request)
     {
         $credentials = $request->only('email', 'password');
+        $redirectUrl = $request->get('redirect');
 
         if (Auth::attempt($credentials)) {
             // Check if user has verified email
             if (Auth::user()->hasVerifiedEmail()) {
-                // Authentication passed, redirect to home or dashboard
+                // Authentication passed, redirect to intended URL or home
+                if ($redirectUrl && filter_var($redirectUrl, FILTER_VALIDATE_URL)) {
+                    return redirect($redirectUrl);
+                }
                 return redirect()->route('home');
             } else {
                 // User not verified, send verification email and redirect
@@ -42,7 +51,7 @@ class AuthController extends Controller
             }
         }
 
-        return back()->withErrors(['email' => 'Invalid credentials']);
+        return back()->withErrors(['email' => 'Invalid credentials'])->withInput(['redirect' => $redirectUrl]);
     }
 
     // Show registration form

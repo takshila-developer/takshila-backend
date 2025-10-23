@@ -642,10 +642,12 @@ Route::post('/checkout/stripe-session', [CheckoutController::class, 'createStrip
 Route::get('/checkout/success/{order}', [CheckoutController::class, 'success'])->name('checkout.success');
 Route::get('/checkout/cancel/{order}', [CheckoutController::class, 'cancel'])->name('checkout.cancel');
 
-// Cart routes
-Route::post('/cart/add', [App\Http\Controllers\CartController::class, 'add'])->name('cart.add');
-Route::get('/cart/{user_id}', [App\Http\Controllers\CartController::class, 'get'])->name('cart.get');
-Route::delete('/cart/remove', [App\Http\Controllers\CartController::class, 'remove'])->name('cart.remove');
+// Cart routes - Protected by authentication
+Route::middleware('auth')->group(function () {
+    Route::post('/cart/add', [App\Http\Controllers\CartController::class, 'add'])->name('cart.add');
+    Route::get('/cart/{user_id}', [App\Http\Controllers\CartController::class, 'get'])->name('cart.get');
+    Route::delete('/cart/remove', [App\Http\Controllers\CartController::class, 'remove'])->name('cart.remove');
+});
 
 
 Route::get('/order/confirmation', function () {

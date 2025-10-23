@@ -136,6 +136,9 @@
                     <h3 class="text-dark fw-bold mb-0 h2 text-center"> Please Login To Continue </h3>
                     <form action="{{ route('login') }}" method="POST" class="mt-5">
                         @csrf
+                        @if (isset($redirect))
+                            <input type="hidden" name="redirect" value="{{ $redirect }}">
+                        @endif
                         <div class="w-100 mb-3 d-block">
                             <label class="text-dark mb-1"> Email </label>
                             <input type="text" name="email" value="" placeholder=""
@@ -158,7 +161,8 @@
                         </div>
 
                         <div class="social-section flex-wrap">
-                            <a class="social-btn" href="{{ route('google.login') }}">
+                            <a class="social-btn"
+                                href="{{ route('google.login') }}{{ isset($redirect) ? '?redirect=' . urlencode($redirect) : '' }}">
                                 <span class="social-logo-wrapper">
                                     <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100"
                                         height="100" viewBox="0 0 48 48">
@@ -178,7 +182,8 @@
                                 </span>
                                 <span class="social-text">Continue with Google</span>
                             </a>
-                            <a class="social-btn" href="{{ route('facebook.login') }}">
+                            <a class="social-btn"
+                                href="{{ route('facebook.login') }}{{ isset($redirect) ? '?redirect=' . urlencode($redirect) : '' }}">
                                 <span class="social-logo-wrapper">
                                     <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100"
                                         height="100" viewBox="0 0 48 48">

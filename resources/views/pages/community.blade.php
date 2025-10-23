@@ -1056,6 +1056,8 @@
 
             // Function to add to cart with current modal values
             function addToCart() {
+                // Check if user is authenticated
+                @auth
                 const productId = $("#modalProductId").val();
                 const ringSize = $("#modalRingSize").val();
                 const goldKarat = $('input[name="modalGoldKarat"]:checked').val();
@@ -1094,187 +1096,194 @@
                         alert("Error adding to cart: " + (response.message || "Unknown error"));
                     }
                 });
-            }
+            @else
+                // User is not authenticated, redirect to login with return URL
+                const currentUrl = window.location.href;
+                const loginUrl = "{{ route('login') }}?redirect=" + encodeURIComponent(currentUrl);
+                window.location.href = loginUrl;
+            @endauth
+        }
 
 
-            // Dynamic Pricing Calculation for Modal
-            function calculateModalPricing() {
-                const ringSize = $("#modalRingSize").val();
-                const goldKarat = $('input[name="modalGoldKarat"]:checked').val();
-                const goldType = $('input[name="modalGoldType"]:checked').val();
-                const quality = $("#modalQualityHidden").val();
-                const diamondShape = $("#modalDiamondShape").val();
-                const centerStoneCarat = parseFloat($("#modalCenterStoneCarat").val()) || 1.0;
-                const totalCaratWeight = parseFloat($("#modalTotalCaratWeight").val()) || 1.0;
+        // Dynamic Pricing Calculation for Modal
+        function calculateModalPricing() {
+            const ringSize = $("#modalRingSize").val();
+            const goldKarat = $('input[name="modalGoldKarat"]:checked').val();
+            const goldType = $('input[name="modalGoldType"]:checked').val();
+            const quality = $("#modalQualityHidden").val();
+            const diamondShape = $("#modalDiamondShape").val();
+            const centerStoneCarat = parseFloat($("#modalCenterStoneCarat").val()) || 1.0;
+            const totalCaratWeight = parseFloat($("#modalTotalCaratWeight").val()) || 1.0;
 
-                console.log("Calculation inputs:", {
+            console.log("Calculation inputs:", {
+                ringSize,
+                goldKarat,
+                goldType,
+                quality,
+                diamondShape,
+                centerStoneCarat,
+                totalCaratWeight
+            });
+
+            // Check if all required fields are filled
+            if (!ringSize || !goldKarat || !goldType || !quality) {
+                console.log("Missing required fields, hiding pricing details");
+                console.log("Field values:", {
                     ringSize,
                     goldKarat,
                     goldType,
-                    quality,
-                    diamondShape,
-                    centerStoneCarat,
-                    totalCaratWeight
+                    quality
                 });
-
-                // Check if all required fields are filled
-                if (!ringSize || !goldKarat || !goldType || !quality) {
-                    console.log("Missing required fields, hiding pricing details");
-                    console.log("Field values:", {
-                        ringSize,
-                        goldKarat,
-                        goldType,
-                        quality
-                    });
-                    $("#pricingDetails").hide();
-                    return;
-                }
-
-                console.log("Using carat weight:", totalCaratWeight);
-
-                // Prepare calculation data
-                const calculationData = {
-                    ringSize: ringSize,
-                    goldKarat: goldKarat,
-                    goldType: goldType,
-                    totalCaratWeight: totalCaratWeight,
-                    quality: quality
-                };
-
-                console.log("Sending calculation data:", calculationData);
-
-                // Add product_id to get royalties
-                const productId = window.currentProduct ? window.currentProduct.id : null;
-
-                console.log("=== CALCULATION REQUEST ===");
-                console.log("Product ID:", productId);
-                console.log("Product Attributes:", window.currentProduct?.attributes);
-                console.log("Stored calculatedPrice:", window.currentProduct?.attributes?.calculatedPrice);
-                console.log("Stored royalties:", window.currentProduct?.attributes?.royalties);
-                console.log("Stored total:", window.currentProduct?.attributes?.total);
-
-                // Make AJAX call to calculate pricing
-                $.ajax({
-                    url: "/calculate-price",
-                    method: "POST",
-                    data: {
-                        _token: "{{ csrf_token() }}",
-                        product_id: productId,
-                        ...calculationData
-                    },
-                    success: function(response) {
-                        console.log("=== PRICING CALCULATION RESPONSE ===");
-                        console.log("Full response:", response);
-                        console.log("Base totalPrice:", response.totalPrice);
-                        console.log("Royalties:", response.royalties);
-                        console.log("totalPriceWithRoyalties:", response.totalPriceWithRoyalties);
-                        console.log("Commission:", response.commission);
-                        console.log("Initial Price (from API):", window.initialPrice);
-                        console.log("Initial Commission (from API):", window.initialCommission);
-
-                        if (response.success) {
-                            // Update selected configuration summary
-                            $("#summaryGoldType").text(goldType ? goldType.charAt(0).toUpperCase() +
-                                goldType.slice(1) + ' Gold' : '-');
-                            $("#summaryGoldKarat").text(goldKarat || '-');
-                            $("#summaryRingSize").text(ringSize || '-');
-                            $("#summaryDiamondShape").text(diamondShape || '-');
-                            $("#summaryQuality").text(quality ? quality.charAt(0).toUpperCase() +
-                                quality.slice(1) : '-');
-                            $("#summaryCaratWeight").text(
-                                `${centerStoneCarat} / ${totalCaratWeight} carat`);
-
-                            // Update pricing breakdown
-                            $("#qualityCost").text("$" + response.qualityCost.toFixed(2));
-                            $("#metalCost").text("$" + response.metalCost.toFixed(2));
-                            $("#workingCharges").text("$" + response.workingChargesCost.toFixed(2));
-                            $("#settingCost").text("$" + response.diamondSettingCost.toFixed(2));
-                            $("#certificationCost").text("$" + response.certificationCost.toFixed(2));
-                            $("#shippingCost").text("$" + response.shipmentCost.toFixed(2));
-
-                            // Update quality cost label with actual carat weight
-                            $("#qualityCostLabel").text(`Quality Cost (${totalCaratWeight} carat):`);
-
-                            // Show royalties if present
-                            if (response.royalties && response.royalties > 0) {
-                                $("#royaltiesCost").text("$" + response.royalties.toFixed(2));
-                                $("#royaltiesRow").show();
-                            } else {
-                                $("#royaltiesRow").hide();
-                            }
-
-                            // Use totalPriceWithRoyalties for the final total
-                            const finalTotal = response.totalPriceWithRoyalties || response.totalPrice;
-                            $("#totalPrice").text("$" + finalTotal.toFixed(2));
-
-                            console.log("=== PRICE COMPARISON ===");
-                            console.log("Calculated Final Total:", finalTotal);
-                            console.log("Difference from initial:", (finalTotal - window.initialPrice)
-                                .toFixed(2));
-                            console.log("Commission difference:", (response.commission - window
-                                .initialCommission).toFixed(2));
-
-                            // Update price and commission display above image
-                            $("#modalPriceDisplay").text("$" + finalTotal.toFixed(2));
-                            $("#modalCommissionDisplay").text("$" + response.commission.toFixed(2));
-
-                            // Show pricing details
-                            console.log("Showing pricing details");
-                            $("#pricingDetails").show();
-                        } else {
-                            console.error("Pricing calculation failed:", response.error);
-                            $("#pricingDetails").hide();
-                        }
-                    },
-                    error: function(xhr, status, error) {
-                        console.error("AJAX error:", error);
-                        $("#pricingDetails").hide();
-                    }
-                });
+                $("#pricingDetails").hide();
+                return;
             }
 
-            // Bind change events to all modal form fields
-            $(document).on('change input',
-                "#modalRingSize, #modalDiamondShape, #modalCenterStoneCarat, #modalTotalCaratWeight",
-                function() {
-                    calculateModalPricing(); // Update pricing breakdown
-                });
+            console.log("Using carat weight:", totalCaratWeight);
 
-            // Bind change events to radio buttons
-            $(document).on('change', 'input[name="modalGoldKarat"], input[name="modalGoldType"]', function() {
-                calculateModalPricing(); // Update pricing breakdown
-            });
+            // Prepare calculation data
+            const calculationData = {
+                ringSize: ringSize,
+                goldKarat: goldKarat,
+                goldType: goldType,
+                totalCaratWeight: totalCaratWeight,
+                quality: quality
+            };
 
-            // Quality slider functionality
-            $(document).on('input', "#modalQualityRange", function() {
-                const value = parseInt($(this).val());
-                let qualityText = 'Good';
-                let qualityValue = 'good';
+            console.log("Sending calculation data:", calculationData);
 
-                if (value == 1) {
-                    qualityText = 'Premium';
-                    qualityValue = 'premium';
-                } else if (value == 2) {
-                    qualityText = 'Excellent';
-                    qualityValue = 'excellent';
+            // Add product_id to get royalties
+            const productId = window.currentProduct ? window.currentProduct.id : null;
+
+            console.log("=== CALCULATION REQUEST ===");
+            console.log("Product ID:", productId);
+            console.log("Product Attributes:", window.currentProduct?.attributes);
+            console.log("Stored calculatedPrice:", window.currentProduct?.attributes?.calculatedPrice);
+            console.log("Stored royalties:", window.currentProduct?.attributes?.royalties);
+            console.log("Stored total:", window.currentProduct?.attributes?.total);
+
+            // Make AJAX call to calculate pricing
+            $.ajax({
+                url: "/calculate-price",
+                method: "POST",
+                data: {
+                    _token: "{{ csrf_token() }}",
+                    product_id: productId,
+                    ...calculationData
+                },
+                success: function(response) {
+                    console.log("=== PRICING CALCULATION RESPONSE ===");
+                    console.log("Full response:", response);
+                    console.log("Base totalPrice:", response.totalPrice);
+                    console.log("Royalties:", response.royalties);
+                    console.log("totalPriceWithRoyalties:", response.totalPriceWithRoyalties);
+                    console.log("Commission:", response.commission);
+                    console.log("Initial Price (from API):", window.initialPrice);
+                    console.log("Initial Commission (from API):", window.initialCommission);
+
+                    if (response.success) {
+                        // Update selected configuration summary
+                        $("#summaryGoldType").text(goldType ? goldType.charAt(0).toUpperCase() +
+                            goldType.slice(1) + ' Gold' : '-');
+                        $("#summaryGoldKarat").text(goldKarat || '-');
+                        $("#summaryRingSize").text(ringSize || '-');
+                        $("#summaryDiamondShape").text(diamondShape || '-');
+                        $("#summaryQuality").text(quality ? quality.charAt(0).toUpperCase() +
+                            quality.slice(1) : '-');
+                        $("#summaryCaratWeight").text(
+                            `${centerStoneCarat} / ${totalCaratWeight} carat`);
+
+                        // Update pricing breakdown
+                        $("#qualityCost").text("$" + response.qualityCost.toFixed(2));
+                        $("#metalCost").text("$" + response.metalCost.toFixed(2));
+                        $("#workingCharges").text("$" + response.workingChargesCost.toFixed(2));
+                        $("#settingCost").text("$" + response.diamondSettingCost.toFixed(2));
+                        $("#certificationCost").text("$" + response.certificationCost.toFixed(2));
+                        $("#shippingCost").text("$" + response.shipmentCost.toFixed(2));
+
+                        // Update quality cost label with actual carat weight
+                        $("#qualityCostLabel").text(`Quality Cost (${totalCaratWeight} carat):`);
+
+                        // Show royalties if present
+                        if (response.royalties && response.royalties > 0) {
+                            $("#royaltiesCost").text("$" + response.royalties.toFixed(2));
+                            $("#royaltiesRow").show();
+                        } else {
+                            $("#royaltiesRow").hide();
+                        }
+
+                        // Use totalPriceWithRoyalties for the final total
+                        const finalTotal = response.totalPriceWithRoyalties || response.totalPrice;
+                        $("#totalPrice").text("$" + finalTotal.toFixed(2));
+
+                        console.log("=== PRICE COMPARISON ===");
+                        console.log("Calculated Final Total:", finalTotal);
+                        console.log("Difference from initial:", (finalTotal - window.initialPrice)
+                            .toFixed(2));
+                        console.log("Commission difference:", (response.commission - window
+                            .initialCommission).toFixed(2));
+
+                        // Update price and commission display above image
+                        $("#modalPriceDisplay").text("$" + finalTotal.toFixed(2));
+                        $("#modalCommissionDisplay").text("$" + response.commission.toFixed(2));
+
+                        // Show pricing details
+                        console.log("Showing pricing details");
+                        $("#pricingDetails").show();
+                    } else {
+                        console.error("Pricing calculation failed:", response.error);
+                        $("#pricingDetails").hide();
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error("AJAX error:", error);
+                    $("#pricingDetails").hide();
                 }
+            });
+        }
 
-                $("#modalQualityHidden").val(qualityValue);
-                $("#modalQualityValue").text(qualityText);
-
+        // Bind change events to all modal form fields
+        $(document).on('change input',
+            "#modalRingSize, #modalDiamondShape, #modalCenterStoneCarat, #modalTotalCaratWeight",
+            function() {
                 calculateModalPricing(); // Update pricing breakdown
             });
 
-            // Bind Buy Now button click event
-            $(document).on('click', '#addToCartBtn', function() {
-                addToCart();
-            });
+        // Bind change events to radio buttons
+        $(document).on('change', 'input[name="modalGoldKarat"], input[name="modalGoldType"]', function() {
+            calculateModalPricing(); // Update pricing breakdown
+        });
+
+        // Quality slider functionality
+        $(document).on('input', "#modalQualityRange", function() {
+            const value = parseInt($(this).val());
+            let qualityText = 'Good';
+            let qualityValue = 'good';
+
+            if (value == 1) {
+                qualityText = 'Premium';
+                qualityValue = 'premium';
+            } else if (value == 2) {
+                qualityText = 'Excellent';
+                qualityValue = 'excellent';
+            }
+
+            $("#modalQualityHidden").val(qualityValue);
+            $("#modalQualityValue").text(qualityText);
+
+            calculateModalPricing(); // Update pricing breakdown
+        });
+
+        // Bind Buy Now button click event
+        $(document).on('click', '#addToCartBtn', function() {
+            addToCart();
+        });
         });
     </script>
 
     <!-- Script for list page Buy Now buttons -->
     <script>
         function addToCartFromList(productId) {
+            @auth
             const cartData = {
                 product_id: productId,
                 _token: "{{ csrf_token() }}"
@@ -1296,6 +1305,12 @@
                     alert("Error adding to cart: " + (response.message || "Unknown error"));
                 }
             });
+        @else
+            // User is not authenticated, redirect to login with return URL
+            const currentUrl = window.location.href;
+            const loginUrl = "{{ route('login') }}?redirect=" + encodeURIComponent(currentUrl);
+            window.location.href = loginUrl;
+        @endauth
         }
     </script>
 
