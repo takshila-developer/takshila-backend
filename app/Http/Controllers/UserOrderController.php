@@ -13,7 +13,7 @@ class UserOrderController extends Controller
     {
         $user = Auth::user();
         $imageUrlService = new ImageUrlService();
-        
+
         $orders = Order::with('product.user')->where('user_id', $user->id)
             ->orderByDesc('created_at')
             ->get()
@@ -90,6 +90,217 @@ class UserOrderController extends Controller
             'customerName' => $customerName,
             'productImage' => $productImage,
             'totalAmount' => $order->amount,
+        ]);
+    }
+
+    public function track(Order $order)
+    {
+        // Ensure the order belongs to the authenticated user
+        if ($order->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized access');
+        }
+
+        // Handle JSON decoding for existing encoded data
+        $orderInfo = $order->order_info ?? [];
+        $customerInfo = $order->customer_info ?? [];
+        $shippingAddress = $order->shipping_address ?? [];
+        $billingAddress = $order->billing_address ?? [];
+
+        // If data is still JSON string (from pre-fix data), decode it
+        if (is_string($orderInfo)) {
+            $orderInfo = json_decode($orderInfo, true) ?? [];
+        }
+
+        if (is_string($customerInfo)) {
+            $customerInfo = json_decode($customerInfo, true) ?? [];
+        }
+
+        if (is_string($shippingAddress)) {
+            $shippingAddress = json_decode($shippingAddress, true) ?? [];
+        }
+
+        if (is_string($billingAddress)) {
+            $billingAddress = json_decode($billingAddress, true) ?? [];
+        }
+
+        // Generate product image URL
+        $imageUrlService = new ImageUrlService();
+        $productImage = $imageUrlService->getProductImageUrl($order->product);
+
+        $customerName = ($customerInfo['firstName'] ?? '') . (isset($customerInfo['lastName']) ? ' ' . $customerInfo['lastName'] : '');
+
+        // Static tracking data - you can modify this to be dynamic later
+        $trackingData = [
+            'order_number' => $order->order_number ?? $order->id,
+            'status' => ucfirst($order->payment_status),
+            'estimated_delivery' => now()->addDays(7)->format('M d, Y'),
+            'tracking_number' => 'TK' . str_pad($order->order_number ?? $order->id, 8, '0', STR_PAD_LEFT),
+            'carrier' => 'Takshila Express',
+            'steps' => [
+                [
+                    'title' => 'Order Placed',
+                    'description' => 'Your order has been received and is being processed.',
+                    'completed' => true,
+                    'date' => $order->created_at->format('M d, Y'),
+                    'time' => $order->created_at->format('h:i A')
+                ],
+                [
+                    'title' => 'Payment Confirmed',
+                    'description' => 'Payment has been processed successfully.',
+                    'completed' => strtolower($order->payment_status) === 'paid',
+                    'date' => strtolower($order->payment_status) === 'paid' ? $order->updated_at->format('M d, Y') : null,
+                    'time' => strtolower($order->payment_status) === 'paid' ? $order->updated_at->format('h:i A') : null
+                ],
+                [
+                    'title' => 'In Production',
+                    'description' => 'Your jewelry is being crafted by our skilled artisans.',
+                    'completed' => strtolower($order->payment_status) === 'paid',
+                    'date' => strtolower($order->payment_status) === 'paid' ? now()->addDays(1)->format('M d, Y') : null,
+                    'time' => strtolower($order->payment_status) === 'paid' ? '9:00 AM' : null
+                ],
+                [
+                    'title' => 'Quality Check',
+                    'description' => 'Your jewelry is undergoing quality inspection.',
+                    'completed' => false,
+                    'date' => null,
+                    'time' => null
+                ],
+                [
+                    'title' => 'Shipped',
+                    'description' => 'Your order has been shipped and is on its way.',
+                    'completed' => false,
+                    'date' => null,
+                    'time' => null
+                ],
+                [
+                    'title' => 'Delivered',
+                    'description' => 'Your order has been delivered successfully.',
+                    'completed' => false,
+                    'date' => null,
+                    'time' => null
+                ]
+            ]
+        ];
+
+        return view('pages.track-order', [
+            'order' => $order,
+            'orderInfo' => $orderInfo,
+            'customerInfo' => $customerInfo,
+            'shippingAddress' => $shippingAddress,
+            'billingAddress' => $billingAddress,
+            'customerName' => $customerName,
+            'productImage' => $productImage,
+            'totalAmount' => $order->amount,
+            'trackingData' => $trackingData
+        ]);
+    }
+
+    public function trackByOrderNumber($orderNumber)
+    {
+        // Find order by order_number instead of ID
+        $order = Order::with('product.user')->where('order_number', $orderNumber)->first();
+
+        if (!$order) {
+            abort(404, 'Order not found');
+        }
+
+        // Ensure the order belongs to the authenticated user
+        if ($order->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized access');
+        }
+
+        // Handle JSON decoding for existing encoded data
+        $orderInfo = $order->order_info ?? [];
+        $customerInfo = $order->customer_info ?? [];
+        $shippingAddress = $order->shipping_address ?? [];
+        $billingAddress = $order->billing_address ?? [];
+
+        // If data is still JSON string (from pre-fix data), decode it
+        if (is_string($orderInfo)) {
+            $orderInfo = json_decode($orderInfo, true) ?? [];
+        }
+
+        if (is_string($customerInfo)) {
+            $customerInfo = json_decode($customerInfo, true) ?? [];
+        }
+
+        if (is_string($shippingAddress)) {
+            $shippingAddress = json_decode($shippingAddress, true) ?? [];
+        }
+
+        if (is_string($billingAddress)) {
+            $billingAddress = json_decode($billingAddress, true) ?? [];
+        }
+
+        // Generate product image URL
+        $imageUrlService = new ImageUrlService();
+        $productImage = $imageUrlService->getProductImageUrl($order->product);
+
+        $customerName = ($customerInfo['firstName'] ?? '') . (isset($customerInfo['lastName']) ? ' ' . $customerInfo['lastName'] : '');
+
+        // Static tracking data - you can modify this to be dynamic later
+        $trackingData = [
+            'order_number' => $order->order_number ?? $order->id,
+            'status' => ucfirst($order->payment_status),
+            'estimated_delivery' => now()->addDays(7)->format('M d, Y'),
+            'tracking_number' => 'TK' . str_pad($order->order_number ?? $order->id, 8, '0', STR_PAD_LEFT),
+            'carrier' => 'Takshila Express',
+            'steps' => [
+                [
+                    'title' => 'Order Placed',
+                    'description' => 'Your order has been received and is being processed.',
+                    'completed' => true,
+                    'date' => $order->created_at->format('M d, Y'),
+                    'time' => $order->created_at->format('h:i A')
+                ],
+                [
+                    'title' => 'Payment Confirmed',
+                    'description' => 'Payment has been processed successfully.',
+                    'completed' => strtolower($order->payment_status) === 'paid',
+                    'date' => strtolower($order->payment_status) === 'paid' ? $order->updated_at->format('M d, Y') : null,
+                    'time' => strtolower($order->payment_status) === 'paid' ? $order->updated_at->format('h:i A') : null
+                ],
+                [
+                    'title' => 'In Production',
+                    'description' => 'Your jewelry is being crafted by our skilled artisans.',
+                    'completed' => strtolower($order->payment_status) === 'paid',
+                    'date' => strtolower($order->payment_status) === 'paid' ? now()->addDays(1)->format('M d, Y') : null,
+                    'time' => strtolower($order->payment_status) === 'paid' ? '9:00 AM' : null
+                ],
+                [
+                    'title' => 'Quality Check',
+                    'description' => 'Your jewelry is undergoing quality inspection.',
+                    'completed' => false,
+                    'date' => null,
+                    'time' => null
+                ],
+                [
+                    'title' => 'Shipped',
+                    'description' => 'Your order has been shipped and is on its way.',
+                    'completed' => false,
+                    'date' => null,
+                    'time' => null
+                ],
+                [
+                    'title' => 'Delivered',
+                    'description' => 'Your order has been delivered successfully.',
+                    'completed' => false,
+                    'date' => null,
+                    'time' => null
+                ]
+            ]
+        ];
+
+        return view('pages.track-order', [
+            'order' => $order,
+            'orderInfo' => $orderInfo,
+            'customerInfo' => $customerInfo,
+            'shippingAddress' => $shippingAddress,
+            'billingAddress' => $billingAddress,
+            'customerName' => $customerName,
+            'productImage' => $productImage,
+            'totalAmount' => $order->amount,
+            'trackingData' => $trackingData
         ]);
     }
 }

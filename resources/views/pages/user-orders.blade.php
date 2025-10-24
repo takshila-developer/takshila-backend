@@ -139,6 +139,9 @@
 
         .order-actions {
             margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
         }
 
         .btn {
@@ -167,9 +170,27 @@
             border: 1px solid #537d7f;
         }
 
+        .btn-secondary {
+            background: linear-gradient(90deg, rgb(24 51 55) 16%, rgb(83 125 127) 80%);
+            color: #fff;
+            border-radius: 30px 30px;
+            padding: 13px 31px;
+            margin-top: 4px;
+            font-weight: 600;
+            border: 1px solid #406a6c;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-block;
+            margin-right: 0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
         .btn-secondary:hover {
-            background: #5a6268;
-            trm: translateY(-1px);
+            background: linear-gradient(90deg, rgb(20 45 49) 16%, rgb(75 115 117) 80%);
+            color: #fff;
+            transform: translateY(-1px);
         }
 
         .btn-success {
@@ -216,6 +237,7 @@
             background: #5a6268;
             color: white;
         }
+
         .modal-content {
             background-color: #92918ed9;
             padding: 20px;
@@ -227,22 +249,31 @@
             box-shadow: -1px 1px 1px 4px #585653;
             border: 0px;
         }
-        .modal-header {  border: 0px; padding: 0px 15px; }
+
+        .modal-header {
+            border: 0px;
+            padding: 0px 15px;
+        }
+
         .order-cont strong {
             display: inline-block;
             width: 112px;
             font-weight: 500;
         }
-        .order-cont strong, .order-cont span {
+
+        .order-cont strong,
+        .order-cont span {
             color: #f5e6d7;
             font-size: 14px;
             padding-bottom: 4px;
         }
-        #modalSpecifications div{
+
+        #modalSpecifications div {
             color: #f5e6d7;
             font-size: 14px;
             padding-bottom: 4px;
         }
+
         .btn-close {
             right: 17px;
             top: 17px;
@@ -300,13 +331,19 @@
                                 </div>
 
                                 <div class="order-actions">
-                                    <button class="btn-secondary view-order-details border-0" data-order-id="{{ $order['id'] }}"
-                                        data-order='@json($order)'>
+                                    <button class="btn-secondary view-order-details border-0"
+                                        data-order-id="{{ $order['id'] }}" data-order='@json($order)'>
                                         View Details
                                     </button>
 
+                                    <a href="/track-order/{{ $order['order_number'] }}" class="btn-secondary border-0"
+                                        style="text-decoration: none;">
+                                        Track Order
+                                    </a>
+
                                     @if (strtolower($order['status']) !== 'paid')
-                                        <button class="btn-secondary complete-payment border-0" data-order-id="{{ $order['id'] }}">
+                                        <button class="btn-secondary complete-payment border-0"
+                                            data-order-id="{{ $order['id'] }}">
                                             Complete Payment
                                         </button>
                                     @endif
@@ -361,7 +398,7 @@
 
                                 <h4 class="mb-2 mt-4 fw-bold text-white text-start">Product Details</h4>
                                 <div class="mb-3 text-start order-cont">
- 
+
                                     <div class="text-white"><strong>Product:</strong> <span id="modalProductName"></span>
                                     </div>
                                     <div class="text-white"><strong>Designer:</strong> <span
@@ -380,15 +417,15 @@
                             </div>
 
 
-                              <div class="col-md-4">
+                            <div class="col-md-4">
                                 <!-- Product Details -->
-                                 
+
                                 <div class="pt-5">
                                     <img id="modalProductImage" src="" alt="Product" class="img-fluid img-generate"
                                         style="max-width: 100%">
                                 </div>
 
-                                  
+
                                 <!-- Payment Action -->
                                 <div class="mt-3" id="paymentActionSection" style="display: none;">
                                     <button id="completePaymentBtn" class="btn btn-success btn-lg w-100">Complete
