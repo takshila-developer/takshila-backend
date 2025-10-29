@@ -51,7 +51,15 @@ document
                 body: JSON.stringify(formData),
             });
 
-            const data = await response.json();
+            let data;
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                console.error("JSON parse error:", parseError);
+                throw new Error(
+                    "Invalid response from server. Please try again."
+                );
+            }
 
             if (data.success) {
                 loader.classList.add("d-none");
@@ -77,15 +85,36 @@ document
 
                 outputDiv.innerHTML = newContent + outputDiv.innerHTML;
             } else {
-                outputDiv.innerHTML =
-                    `<p style="color: red;">Error: ${data.message}</p>` +
-                    outputDiv.innerHTML;
+                // Show error popup
+                Swal.fire({
+                    title: "Error!",
+                    text:
+                        data.message ||
+                        "Failed to generate image. Please try again.",
+                    icon: "error",
+                    confirmButtonText: "OK",
+                });
             }
         } catch (error) {
             console.error("Fetch error:", error);
-            outputDiv.innerHTML =
-                `<p style="color: red;">Error: An unexpected error occurred.</p>` +
-                outputDiv.innerHTML;
+
+            // Show error popup for different error types
+            let errorMessage =
+                "An unexpected error occurred. Please try again.";
+
+            if (error instanceof TypeError && error.message.includes("fetch")) {
+                errorMessage =
+                    "Network error. Please check your internet connection and try again.";
+            } else if (error.message) {
+                errorMessage = error.message;
+            }
+
+            Swal.fire({
+                title: "Error!",
+                text: errorMessage,
+                icon: "error",
+                confirmButtonText: "OK",
+            });
         } finally {
             // Hide loader and reset button
             loader.classList.add("d-none");

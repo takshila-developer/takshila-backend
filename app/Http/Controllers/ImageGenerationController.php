@@ -22,8 +22,41 @@ class ImageGenerationController extends Controller
             // Decode the JSON request content into an array
             $data = json_decode($request->getContent(), true);
 
+            // Validate required fields
+            if (empty($data)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid request data. Please try again.',
+                ], 400);
+            }
+
+            // Check for required fields
+            $requiredFields = ['goldType', 'goldKarat', 'diamondShape', 'quality', 'centerStoneCarat', 'totalCaratWeight'];
+            $missingFields = [];
+
+            foreach ($requiredFields as $field) {
+                if (!isset($data[$field]) || $data[$field] === '' || $data[$field] === null) {
+                    $missingFields[] = $field;
+                }
+            }
+
+            if (!empty($missingFields)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Missing required fields: ' . implode(', ', $missingFields),
+                ], 400);
+            }
+
             // Design the prompt
-            $prompt = $this->designPrompt($data);
+            try {
+                $prompt = $this->designPrompt($data);
+            } catch (\Exception $e) {
+                Log::error('Failed to design prompt', ['error' => $e->getMessage(), 'data' => $data]);
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to create prompt: ' . $e->getMessage(),
+                ], 400);
+            }
 
             if (empty($prompt)) {
                 return response()->json([
@@ -46,11 +79,41 @@ class ImageGenerationController extends Controller
                 'prompt' => $prompt,
             ]);
         } catch (\Exception $e) {
-            Log::error('Image generation failed: ' . $e->getMessage(), ['trace' => $e->getTrace()]);
+            Log::error('Image generation failed', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+
+            // Provide user-friendly error message (hide technical details)
+            $errorMessage = $e->getMessage();
+
+            // Hide technical error messages and replace with user-friendly ones
+            if (
+                empty($errorMessage) ||
+                strpos($errorMessage, 'SQLSTATE') !== false ||
+                strpos($errorMessage, 'cURL error') !== false ||
+                strpos($errorMessage, 'Operation timed out') !== false ||
+                strpos($errorMessage, 'Connection') !== false ||
+                strpos($errorMessage, 'OpenAI API') !== false
+            ) {
+
+                // Check if it's already a user-friendly message
+                if (
+                    strpos($errorMessage, 'Please try') !== false ||
+                    strpos($errorMessage, 'Unable to') !== false ||
+                    strpos($errorMessage, 'Image generation') !== false
+                ) {
+                    // Keep the user-friendly message
+                } else {
+                    $errorMessage = 'An error occurred while generating the image. Please try again.';
+                }
+            }
 
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage(),
+                'message' => $errorMessage,
             ], 500);
         }
     }
@@ -62,47 +125,47 @@ class ImageGenerationController extends Controller
      */
     private function designPrompt(array $data): string
     {
-        // $prompt = 'Create a beautifully designed ring';
-        // Map quality values to display names
-        $qualityMap = [
-            'moissanites' => 'Moissanites',
-            'lab_diamond_premium' => 'Lab Diamond (Premium)',
-            'lab_diamond_excellent' => 'Lab Diamond (Excellent)'
-        ];
+        try {
+            // Map quality values to display names
+            $qualityMap = [
+                'moissanites' => 'Moissanites',
+                'lab_diamond_premium' => 'Lab Diamond (Premium)',
+                'lab_diamond_excellent' => 'Lab Diamond (Excellent)'
+            ];
 
-        $qualityDisplay = $qualityMap[$data['quality']] ?? 'Moissanites';
+            // Validate required fields before building prompt
+            if (empty($data['quality'])) {
+                throw new \Exception('Quality field is required');
+            }
 
-        $prompt = "Create an image of a ring with physical attributes and design elements provided below:\n\n" .
-            "Gold Type: " . ucfirst($data['goldType']) . " " . $data['goldKarat'] . "\n" .
-            "Diamond Shape: " . $data['diamondShape'] . "\n" .
-            "Quality: " . $qualityDisplay . "\n" .
-            "Center Stone Carat: " . $data['centerStoneCarat'] . " carats\n\n" .
-            "Design Details:\n\n" .
-            (!empty($data['ringDesign']) ? $data['ringDesign'] . "\n\n" : '') .
-            "Generate an image of a ring with these design and physical attributes. Keep the copyright free, " .
-            "and generate the image with a soft and subtle background, using beige tones. Emphasize the ring in the center of the image, " .
-            "with a top-left perspective showcasing the center stone and some details of the band.";
+            $qualityDisplay = $qualityMap[$data['quality']] ?? 'Moissanites';
 
-        // Define keys to exclude from the prompt
-        $excludeKeys = ['ringSize', 'goldKarat', 'centerStoneCarat', 'totalCaratWeight', 'goldType', 'diamondShape', 'quality'];
+            // Build prompt with safe access to array keys
+            $goldType = ucfirst($data['goldType'] ?? 'rose');
+            $goldKarat = $data['goldKarat'] ?? '14K';
+            $diamondShape = $data['diamondShape'] ?? 'Round';
+            $centerStoneCarat = $data['centerStoneCarat'] ?? '1';
+            $ringDesign = !empty($data['ringDesign']) ? $data['ringDesign'] : '';
 
-        // foreach ($data as $key => $value) {
-        //     if (!empty($value) && !in_array($key, $excludeKeys)) {
-        //         if ($key === 'customPrompt') {
-        //             $prompt .= "\n" . $value; // Add custom prompt directly
-        //         } else {
-        //             $prompt .= "\n- " . ucfirst(str_replace('_', ' ', $key)) . ": $value."; // Format other keys
-        //         }
-        //     }
-        // }
+            $prompt = "Create an image of a ring with physical attributes and design elements provided below:\n\n" .
+                "Gold Type: " . $goldType . " " . $goldKarat . "\n" .
+                "Diamond Shape: " . $diamondShape . "\n" .
+                "Quality: " . $qualityDisplay . "\n" .
+                "Center Stone Carat: " . $centerStoneCarat . " carats\n\n" .
+                "Design Details:\n\n" .
+                (!empty($ringDesign) ? $ringDesign . "\n\n" : '') .
+                "Generate an image of a ring with these design and physical attributes. Keep the copyright free, " .
+                "and generate the image with a soft and subtle background, using beige tones. Emphasize the ring in the center of the image, " .
+                "with a top-left perspective showcasing the center stone and some details of the band.";
 
-        // Adjust phrasing to meet guidelines
-        // $prompt .= "\nThe ring should have an elegant and intricate design.";
-
-        // Add explicit instruction to avoid text and measurement lines
-        // $prompt .= "\nEnsure the image does not contain text, annotations, or measurement lines.";
-
-        return $prompt;
+            return $prompt;
+        } catch (\Exception $e) {
+            Log::error('Failed to design prompt', [
+                'error' => $e->getMessage(),
+                'data_keys' => array_keys($data)
+            ]);
+            throw new \Exception('Failed to create design prompt: ' . $e->getMessage());
+        }
     }
 
 
@@ -113,75 +176,243 @@ class ImageGenerationController extends Controller
      */
     private function generateImageAndSave(array $data, $meta_data): array
     {
-        $apiKey = env('OPENAI_API_KEY');
-        $apiUrl = "https://api.openai.com/v1/images/generations";
+        try {
+            $apiKey = env('OPENAI_API_KEY');
 
-        // Send POST request to OpenAI API
-        $response = Http::withHeaders([
-            'Content-Type' => 'application/json',
-            'Authorization' => "Bearer {$apiKey}",
-        ])->post($apiUrl, [
-                    'model' => 'dall-e-3',
-                    'prompt' => $data['prompt'],
-                    'size' => '1024x1024',
-                    'quality' => 'hd',
-                    'n' => 1,
+            if (empty($apiKey)) {
+                throw new \Exception('OpenAI API key is not configured. Please contact support.');
+            }
+
+            $apiUrl = "https://api.openai.com/v1/images/generations";
+
+            // Retry logic for OpenAI API call (up to 3 attempts)
+            $maxRetries = 3;
+            $imageUrl = null;
+            $lastException = null;
+
+            for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+                try {
+                    Log::info("Attempting to generate image", ['attempt' => $attempt, 'max_retries' => $maxRetries]);
+
+                    $response = Http::timeout(90)->withHeaders([
+                        'Content-Type' => 'application/json',
+                        'Authorization' => "Bearer {$apiKey}",
+                    ])->post($apiUrl, [
+                                'model' => 'dall-e-3',
+                                'prompt' => $data['prompt'],
+                                'size' => '1024x1024',
+                                'quality' => 'hd',
+                                'n' => 1,
+                            ]);
+
+                    // Handle unsuccessful responses
+                    if ($response->failed()) {
+                        $errorData = $response->json();
+                        $technicalError = $errorData['error']['message'] ?? $errorData['error']['code'] ?? 'Unknown error from OpenAI API';
+
+                        Log::warning('OpenAI API request failed', [
+                            'attempt' => $attempt,
+                            'status' => $response->status(),
+                            'error' => $errorData
+                        ]);
+
+                        // If this is the last attempt, throw user-friendly error
+                        if ($attempt === $maxRetries) {
+                            throw new \Exception("Image generation service is currently unavailable. Please try again in a few moments.");
+                        }
+
+                        // Wait before retrying (exponential backoff: 2s, 4s)
+                        sleep(min(2 * $attempt, 5));
+                        continue;
+                    }
+
+                    $responseData = $response->json();
+
+                    // Parse the response data
+                    if (!isset($responseData['data'][0]['url'])) {
+                        Log::warning('Invalid response from OpenAI API', [
+                            'attempt' => $attempt,
+                            'response' => $responseData
+                        ]);
+
+                        // If this is the last attempt, throw user-friendly error
+                        if ($attempt === $maxRetries) {
+                            throw new \Exception("Failed to generate image. Please try again.");
+                        }
+
+                        // Wait before retrying
+                        sleep(min(2 * $attempt, 5));
+                        continue;
+                    }
+
+                    $imageUrl = $responseData['data'][0]['url'];
+                    Log::info("Image generated successfully", ['attempt' => $attempt]);
+                    break; // Success, exit retry loop
+
+                } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                    $lastException = $e;
+                    Log::warning('OpenAI API connection error', [
+                        'attempt' => $attempt,
+                        'error' => $e->getMessage()
+                    ]);
+
+                    // If this is the last attempt, throw user-friendly error
+                    if ($attempt === $maxRetries) {
+                        throw new \Exception("Unable to connect to image generation service. Please check your internet connection and try again.");
+                    }
+
+                    // Wait before retrying (exponential backoff)
+                    sleep(min(2 * $attempt, 5));
+                    continue;
+
+                } catch (\Exception $e) {
+                    $lastException = $e;
+
+                    // If error message contains user-friendly message (from our custom exceptions), handle it
+                    if (
+                        strpos($e->getMessage(), 'Image generation service') !== false ||
+                        strpos($e->getMessage(), 'Unable to connect') !== false ||
+                        strpos($e->getMessage(), 'Failed to generate') !== false
+                    ) {
+
+                        // If this is the last attempt, throw the user-friendly error
+                        if ($attempt === $maxRetries) {
+                            throw $e;
+                        }
+
+                        // Wait before retrying
+                        sleep(min(2 * $attempt, 5));
+                        continue;
+                    }
+
+                    // For other exceptions (timeout, cURL errors, etc.)
+                    Log::warning('OpenAI API request exception', [
+                        'attempt' => $attempt,
+                        'error' => $e->getMessage()
+                    ]);
+
+                    // If this is the last attempt, throw user-friendly error
+                    if ($attempt === $maxRetries) {
+                        // Check if it's a timeout error
+                        if (strpos($e->getMessage(), 'timeout') !== false || strpos($e->getMessage(), 'timed out') !== false || strpos($e->getMessage(), 'cURL error 28') !== false) {
+                            throw new \Exception("Image generation is taking longer than expected. Please try again.");
+                        }
+                        throw new \Exception("Unable to generate image at this time. Please try again later.");
+                    }
+
+                    // Wait before retrying (exponential backoff)
+                    sleep(min(2 * $attempt, 5));
+                    continue;
+                }
+            }
+
+            // If we exhausted all retries and still don't have an image URL
+            if (empty($imageUrl)) {
+                Log::error('Failed to generate image after all retries', [
+                    'attempts' => $maxRetries,
+                    'last_error' => $lastException ? $lastException->getMessage() : 'Unknown error'
+                ]);
+                throw new \Exception("Unable to generate image after multiple attempts. Please try again in a few moments.");
+            }
+
+            // Fetch the image content with retry logic
+            $imageContent = null;
+            $maxDownloadRetries = 3;
+
+            for ($attempt = 1; $attempt <= $maxDownloadRetries; $attempt++) {
+                try {
+                    $imageContent = Http::timeout(60)->get($imageUrl)->body();
+
+                    if (empty($imageContent)) {
+                        throw new \Exception('Empty image content received');
+                    }
+
+                    Log::info("Image downloaded successfully", ['attempt' => $attempt]);
+                    break; // Success, exit retry loop
+
+                } catch (\Exception $e) {
+                    Log::warning('Failed to download image from OpenAI', [
+                        'attempt' => $attempt,
+                        'error' => $e->getMessage(),
+                        'url' => $imageUrl
+                    ]);
+
+                    // If this is the last attempt, throw user-friendly error
+                    if ($attempt === $maxDownloadRetries) {
+                        // Check if it's a timeout error
+                        if (strpos($e->getMessage(), 'timeout') !== false || strpos($e->getMessage(), 'timed out') !== false || strpos($e->getMessage(), 'cURL error 28') !== false) {
+                            throw new \Exception("Image download is taking longer than expected. Please try generating again.");
+                        }
+                        throw new \Exception("Failed to retrieve the generated image. Please try again.");
+                    }
+
+                    // Wait before retrying
+                    sleep(min(2 * $attempt, 5));
+                }
+            }
+
+            if (empty($imageContent)) {
+                Log::error('Failed to download image after all retries', [
+                    'attempts' => $maxDownloadRetries
+                ]);
+                throw new \Exception("Unable to download the generated image. Please try generating again.");
+            }
+
+            // Use S3 storage service with fallback
+            try {
+                $s3Service = new S3StorageService();
+                $fileName = 'designs/generated/generated_' . uniqid() . '.png';
+
+                $storageResult = $s3Service->storeFile($fileName, $imageContent, 'public');
+
+                if (!$storageResult['success']) {
+                    Log::error('Failed to store generated image', [
+                        'error' => $storageResult['error'] ?? 'Unknown error',
+                        'storage_type' => $storageResult['storage_type'] ?? 'unknown'
+                    ]);
+                    throw new \Exception('Failed to save generated image: ' . ($storageResult['error'] ?? 'Storage service error'));
+                }
+            } catch (\Exception $e) {
+                // Re-throw if it's already our custom exception
+                if (strpos($e->getMessage(), 'Failed to save') !== false) {
+                    throw $e;
+                }
+                Log::error('Storage exception', ['error' => $e->getMessage()]);
+                throw new \Exception('Failed to save generated image. Please try again.');
+            }
+
+            $images = [
+                'image_1' => $storageResult['path'], // Store the path returned by storage service
+            ];
+
+            try {
+                $item = Product::create([
+                    'name' => 'N/A',
+                    'user_id' => Auth::id(),
+                    'meta_data' => json_encode($meta_data), // Only store description
+                    'images' => json_encode($images),
+                    'price' => $meta_data['price'] ?? 0,
+                    'is_community_uploaded' => false,
                 ]);
 
-        $data = json_decode($response, true);
+                return [
+                    'image_path' => $storageResult['url'],
+                    'item_id' => $item->id,
+                    'storage_type' => $storageResult['storage_type']
+                ];
+            } catch (\Exception $e) {
+                Log::error('Failed to save product to database', ['error' => $e->getMessage()]);
+                throw new \Exception('Failed to save product information. Please try again.');
+            }
 
-
-        if (isset($data['data'][0]['url'])) {
-            $imageUrl = $data['data'][0]['url'];
-        }
-
-
-        // Handle unsuccessful responses
-        if ($response->failed()) {
-            $errorMessage = $response->json('error.message', 'Unknown error');
-            throw new \Exception("OpenAI API error: {$errorMessage}");
-        }
-
-        // Parse the response data
-        if (!$imageUrl) {
-            throw new \Exception('Failed to retrieve image URL from the API response.');
-        }
-
-        // Fetch the image content
-        $imageContent = Http::get($imageUrl)->body();
-
-        // Use S3 storage service with fallback
-        $s3Service = new S3StorageService();
-        $fileName = 'designs/generated/generated_' . uniqid() . '.png';
-
-        $storageResult = $s3Service->storeFile($fileName, $imageContent, 'public');
-
-        if (!$storageResult['success']) {
-            Log::error('Failed to store generated image', [
-                'error' => $storageResult['error'],
-                'storage_type' => $storageResult['storage_type'] ?? 'unknown'
+        } catch (\Exception $e) {
+            // Log and re-throw to be caught by the main try-catch
+            Log::error('Image generation failed in generateImageAndSave', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
             ]);
-            throw new \Exception('Failed to store generated image: ' . $storageResult['error']);
+            throw $e;
         }
-
-        $images = [
-            'image_1' => $storageResult['path'], // Store the path returned by storage service
-        ];
-
-        $item = Product::create([
-            'name' => 'N/A',
-            'user_id' => Auth::id(),
-            'meta_data' => json_encode($meta_data), // Only store description
-            'images' => json_encode($images),
-            'price' => $meta_data['price'],
-            'is_community_uploaded' => false,
-        ]);
-
-        return [
-            'image_path' => $storageResult['url'],
-            'item_id' => $item->id,
-            'storage_type' => $storageResult['storage_type']
-        ];
     }
 
 
