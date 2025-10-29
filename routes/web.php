@@ -36,6 +36,13 @@ Route::get('/privacy', function () {
     return view('pages.privacy');
 })->name('privacy');
 
+
+// New Order Page
+Route::get('/neworder', function () {
+    return view('pages.neworder');
+})->name('neworder');
+
+
 Route::get('/run-migration/commissions', function () {
     $exitCode = Artisan::call('migrate', [
         '--path' => 'database/migrations/2025_08_03_000001_add_commission_royalties_to_orders_table.php',
