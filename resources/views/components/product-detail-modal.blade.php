@@ -96,6 +96,12 @@
                                 <!-- Full Image -->
                                 <img src="" class="img-fluid img-generate" id="modalImage" width="100%"
                                     style="max-width: 100%; height: auto;">
+                                <!-- Disclaimer -->
+                                <p class="text-white mt-3 mb-0"
+                                    style="font-size: 14px; line-height: 1.5; font-style: italic;">
+                                    Wanna fine-tune your design? Checkout and Edit with our CAD team, see it in 3D, and
+                                    approve every detail before we start casting.
+                                </p>
                             </div>
                         </div>
                     </div>

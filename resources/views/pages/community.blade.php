@@ -190,6 +190,12 @@
 
                                 <div class="col-sm-6 px-sm-1">
                                     <img src="" class="img-fluid img-generate" id="modalImage">
+                                    <!-- Disclaimer -->
+                                    <p class="text-white mt-3 mb-0"
+                                        style="font-size: 14px; line-height: 1.5; font-style: italic;">
+                                        Wanna fine-tune your design? Checkout and Edit with our CAD team, see it in 3D, and
+                                        approve every detail before we start casting.
+                                    </p>
                                 </div>
 
                             </div>
@@ -300,7 +306,8 @@
                                     <div class="row">
                                         <!-- Ring Size Select -->
                                         <div class="mb-3 text-center col-sm-6 col-12">
-                                            <label for="modalRingSize" class="form-label text-white">Ring Size (US)</label>
+                                            <label for="modalRingSize" class="form-label text-white">Ring Size
+                                                (US)</label>
                                             <select id="modalRingSize" name="modalRingSize" class="form-select w-100">
                                                 <option value="">Select Ring Size</option>
                                                 <script>
@@ -314,7 +321,8 @@
 
                                         <!-- Diamond Shape Select -->
                                         <div class="mb-3 text-center col-sm-6 col-12">
-                                            <label for="modalDiamondShape" class="form-label text-white">Diamond Shape</label>
+                                            <label for="modalDiamondShape" class="form-label text-white">Diamond
+                                                Shape</label>
                                             <select class="form-select w-100" id="modalDiamondShape"
                                                 name="modalDiamondShape">
                                                 <option value="">Select Diamond Shape</option>
@@ -330,7 +338,7 @@
                                                 <option value="Heart">Heart</option>
                                             </select>
                                         </div>
-                                   </div>
+                                    </div>
 
                                     <!-- Quality Range Slider -->
                                     <div class="mb-3 field-design text-center">
@@ -358,35 +366,35 @@
                                     </div>
 
                                     <div class="row">
-                                    <!-- Center Stone Carat Input -->
-                                    <div class="mb-3 text-center col-sm-6 col-12">
-                                        <label for="modalCenterStoneCarat" class="form-label text-white">Center Stone
-                                            Carat</label>
-                                        <input type="number" id="modalCenterStoneCarat" name="modalCenterStoneCarat"
-                                            value="1" step="0.01" placeholder="e.g., 1.50"
-                                            class="form-control number-field w-100" min="0.01" />
-                                    </div>
+                                        <!-- Center Stone Carat Input -->
+                                        <div class="mb-3 text-center col-sm-6 col-12">
+                                            <label for="modalCenterStoneCarat" class="form-label text-white">Center Stone
+                                                Carat</label>
+                                            <input type="number" id="modalCenterStoneCarat" name="modalCenterStoneCarat"
+                                                value="1" step="0.01" placeholder="e.g., 1.50"
+                                                class="form-control number-field w-100" min="0.01" />
+                                        </div>
 
-                                    <!-- Total Carat Weight Input -->
-                                    <div class="mb-3 text-center col-sm-6 col-12">
-                                        <label for="modalTotalCaratWeight"
-                                            class="form-label text-white d-flex align-items-center justify-content-center">
-                                            Total Carat Weight
-                                            <i class="fa fa-info-circle ms-2" data-bs-toggle="tooltip"
-                                                data-bs-placement="top"
-                                                title="Total carat weight includes the center stone plus any additional stones. It cannot be smaller than the center stone weight."
-                                                style="cursor: help; font-size: 14px; color: #537d7f;"></i>
-                                        </label>
-                                        <input type="number" id="modalTotalCaratWeight" name="modalTotalCaratWeight"
-                                            value="1" step="0.01" placeholder="e.g., 2.00"
-                                            class="form-control number-field w-100" min="0.01" />
-                                        <div id="totalCaratWeightErrorModal" class="text-danger mt-1"
-                                            style="display: none;">
-                                            Total carat weight can't be smaller than the Center stone weight, because it
-                                            already counts the Center stone.
+                                        <!-- Total Carat Weight Input -->
+                                        <div class="mb-3 text-center col-sm-6 col-12">
+                                            <label for="modalTotalCaratWeight"
+                                                class="form-label text-white d-flex align-items-center justify-content-center">
+                                                Total Carat Weight
+                                                <i class="fa fa-info-circle ms-2" data-bs-toggle="tooltip"
+                                                    data-bs-placement="top"
+                                                    title="Total carat weight includes the center stone plus any additional stones. It cannot be smaller than the center stone weight."
+                                                    style="cursor: help; font-size: 14px; color: #537d7f;"></i>
+                                            </label>
+                                            <input type="number" id="modalTotalCaratWeight" name="modalTotalCaratWeight"
+                                                value="1" step="0.01" placeholder="e.g., 2.00"
+                                                class="form-control number-field w-100" min="0.01" />
+                                            <div id="totalCaratWeightErrorModal" class="text-danger mt-1"
+                                                style="display: none;">
+                                                Total carat weight can't be smaller than the Center stone weight, because it
+                                                already counts the Center stone.
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
                                 </div>
                             </div>
 
@@ -498,66 +506,66 @@
         <div class="modal-dialog" style="max-width: 550px; transform: none;">
             <div class="modal-content p-0" style="overflow: hidden;">
                 <!-- <div class="modal-header pt-2 pb-3 px-3"> -->
-                    <!-- <h5 class="modal-title" id="onloadModalLabel">Step Community </h5> -->
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" style="margin-top: 10px;"></button>
+                <!-- <h5 class="modal-title" id="onloadModalLabel">Step Community </h5> -->
+                <button type="button" class="btn-close" data-bs-dismiss="modal" style="margin-top: 10px;"></button>
                 <!-- </div> -->
                 <div class="modal-body d-flex flex-wrap p-0">
                     <img src="{{ env('ASSET_URL') }}/assets/images/community-banner.jpg" class="img-fluid">
                     <!-- <div class="col-sm-7 col-8 px-2">
-                        <div class="gallery-box-wp">
-                            <div class="w-100" style="height: 290px; overflow: hidden;">
-                                <a href="#" data-bs-toggle="modal" data-bs-target="#productDetailsModal"
-                                    data-id="demo">
-                                    <img src="{{ env('ASSET_URL') }}/assets/images/ring05.jpeg" class="img-fluid"
-                                        style="width: 100%; height: 100%; object-fit: cover;">
-                                </a>
-                            </div>
-                            <div class="inner-overlay d-flex flex-wrap">
-                                <div class="col-sm-8">
-                                    <h5 class="text-dark"> John Doe </h5>
-                                    <h5 class="text-dark" style="font-weight: 400;"><i class="fa fa-user-circle"></i>
-                                        Demo User </h5>
-                                    <p class="text-dark mt-2"><strong></strong> Not Provided </p>
+                            <div class="gallery-box-wp">
+                                <div class="w-100" style="height: 290px; overflow: hidden;">
+                                    <a href="#" data-bs-toggle="modal" data-bs-target="#productDetailsModal"
+                                        data-id="demo">
+                                        <img src="{{ env('ASSET_URL') }}/assets/images/ring05.jpeg" class="img-fluid"
+                                            style="width: 100%; height: 100%; object-fit: cover;">
+                                    </a>
                                 </div>
-                                <div class="col-sm-4 text-end">
-                                    <p class="fw-bold text-dark" style="font-size: 16px;"> $100 </p>
-                                    <a href="#" class="btn-secondary buy-btn">Buy Now</a>
+                                <div class="inner-overlay d-flex flex-wrap">
+                                    <div class="col-sm-8">
+                                        <h5 class="text-dark"> John Doe </h5>
+                                        <h5 class="text-dark" style="font-weight: 400;"><i class="fa fa-user-circle"></i>
+                                            Demo User </h5>
+                                        <p class="text-dark mt-2"><strong></strong> Not Provided </p>
+                                    </div>
+                                    <div class="col-sm-4 text-end">
+                                        <p class="fw-bold text-dark" style="font-size: 16px;"> $100 </p>
+                                        <a href="#" class="btn-secondary buy-btn">Buy Now</a>
+                                    </div>
                                 </div>
+
                             </div>
 
+                            <div class="text-tooltip mt-3 text-start px-2 step-two-tip position-relative">
+                                <img src="{{ env('ASSET_URL') }}/assets/images/engage-icon.png" width="50"
+                                    class="mb-1">
+                                <h3> Engage & Inspect </h3>
+                                <p> Click any piece to open its detail card, where you’ll see the prompt, materials, carat
+                                    weight, and live price. Like or comment to give feedback and chat with the designer. </p>
+                            </div>
+
+
                         </div>
 
-                        <div class="text-tooltip mt-3 text-start px-2 step-two-tip position-relative">
-                            <img src="{{ env('ASSET_URL') }}/assets/images/engage-icon.png" width="50"
-                                class="mb-1">
-                            <h3> Engage & Inspect </h3>
-                            <p> Click any piece to open its detail card, where you’ll see the prompt, materials, carat
-                                weight, and live price. Like or comment to give feedback and chat with the designer. </p>
-                        </div>
 
+                        <div class="col-sm-5 col-4">
+                            <div class="text-tooltip mt-3 text-start px-2 step-one-tip position-relative">
+                                <img src="{{ env('ASSET_URL') }}/assets/images/explore-icon.png" width="50"
+                                    class="mb-1">
+                                <h3> Explore & Share </h3>
+                                <p> Browse the gallery to see designs posted by users. Generate new art with Takshila’s AI or
+                                    upload your own via + Your Design—anything you publish appears instantly for the whole
+                                    community to view. </p>
+                            </div>
 
-                    </div>
-
-
-                    <div class="col-sm-5 col-4">
-                        <div class="text-tooltip mt-3 text-start px-2 step-one-tip position-relative">
-                            <img src="{{ env('ASSET_URL') }}/assets/images/explore-icon.png" width="50"
-                                class="mb-1">
-                            <h3> Explore & Share </h3>
-                            <p> Browse the gallery to see designs posted by users. Generate new art with Takshila’s AI or
-                                upload your own via + Your Design—anything you publish appears instantly for the whole
-                                community to view. </p>
-                        </div>
-
-                        <div class="pt-3 pb-sm-3 pb-0 mt-sm-5 mt-0" style="height: 50px;"></div>
-                        <div class="text-tooltip mt-sm-5 mt-0 text-start px-2 step-third-tip position-relative">
-                            <img src="{{ env('ASSET_URL') }}/assets/images/reward-icon.png" width="50"
-                                class="mb-1">
-                            <h3> Buy & Reward </h3>
-                            <p> Love a design? Hit Buy Now to order it on the spot. Takshila handles all manufacturing with
-                                our artisan network, and the designer automatically earns royalties on every sale. </p>
-                        </div>
-                    </div> -->
+                            <div class="pt-3 pb-sm-3 pb-0 mt-sm-5 mt-0" style="height: 50px;"></div>
+                            <div class="text-tooltip mt-sm-5 mt-0 text-start px-2 step-third-tip position-relative">
+                                <img src="{{ env('ASSET_URL') }}/assets/images/reward-icon.png" width="50"
+                                    class="mb-1">
+                                <h3> Buy & Reward </h3>
+                                <p> Love a design? Hit Buy Now to order it on the spot. Takshila handles all manufacturing with
+                                    our artisan network, and the designer automatically earns royalties on every sale. </p>
+                            </div>
+                        </div> -->
                 </div>
             </div>
         </div>
