@@ -30,9 +30,7 @@
 
         .order-list {
             background: transparent;
-            border-radius: 10px;
             overflow: hidden;
-            border: 1px solid #000;
         }
 
         .order-item {
@@ -56,11 +54,11 @@
         }
 
         .product-image {
-            width: 80px;
-            height: 80px;
+            width: 110px;
+            height: 110px;
             object-fit: cover;
-            border-radius: 8px;
-            border: 2px solid #8B4513;
+            border-radius: 12px;
+            border: 1px solid #bbbbbb;
             flex-shrink: 0;
         }
 
@@ -92,25 +90,25 @@
         .designer-name {
             color: #000;
             font-size: 0.85rem;
-            font-style: italic;
+            font-style: normal;
         }
 
         .order-pricing {
-            text-align: right;
+            text-align: center;
             margin-left: auto;
             flex: 0 0 20%;
         }
 
         .order-amount {
-            color: #8B4513;
-            font-weight: 700;
-            font-size: 1.4rem;
+           color: #322;
+            font-weight: 600;
+            font-size: 18px;
             margin-bottom: 10px;
         }
 
         .status-badge {
-            padding: 6px 12px;
-            border-radius: 20px;
+            padding: 3px 12px;
+            border-radius: 0px;
             font-weight: 600;
             font-size: 0.8rem;
             text-transform: uppercase;
@@ -120,21 +118,21 @@
         }
 
         .status-paid {
-            background: #d4edda;
+            /*background: #d4edda;*/
             color: #155724;
-            border: 1px solid #c3e6cb;
+            /*border: 1px solid #c3e6cb;*/
         }
 
         .status-pending {
-            background: #fff3cd;
+            /*background: #fff3cd;*/
             color: #856404;
-            border: 1px solid #ffeaa7;
+            /*border: 1px solid #ffeaa7;*/
         }
 
         .status-cancelled {
-            background: #f8d7da;
+            /*background: #f8d7da;*/
             color: #721c24;
-            border: 1px solid #f5c6cb;
+            /*border: 1px solid #f5c6cb;*/
         }
 
         .order-actions {
@@ -287,7 +285,7 @@
         <!-- Header -->
         <div class="order-header">
             <h1>Your Orders</h1>
-            <p class="order-subtitle">Track and manage all your orders in one place</p>
+            <!-- <p class="order-subtitle">Track and manage all your orders in one place</p> -->
         </div>
 
         @if (count($orders) > 0)
@@ -305,10 +303,10 @@
 
                             <!-- Order Details -->
                             <div class="order-details">
-                                <div class="order-number">{{ $order['order_number'] }}</div>
+                                 <div class="order-number">{{ $order['order_number'] }}</div>  
 
                                 @if ($order['product'])
-                                    <div class="product-name">{{ $order['product']['name'] }}</div>
+                                    <!-- <div class="product-name">{{ $order['product']['name'] }}</div> -->
                                 @endif
 
                                 <div class="order-date">
@@ -331,8 +329,8 @@
                                 </div>
 
                                 <div class="order-actions">
-                                    <button class="btn-secondary view-order-details border-0"
-                                        data-order-id="{{ $order['id'] }}" data-order='@json($order)'>
+                                    <button class="btn-secondary view-order-details border-0 mt-0" data-order-id="{{ $order['id'] }}"
+                                        data-order='@json($order)'>
                                         View Details
                                     </button>
 
