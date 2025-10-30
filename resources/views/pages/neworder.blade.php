@@ -331,7 +331,43 @@
             margin: auto;
         }
         .track-table tbody tr:last-child td:last-child .fill-check:before {  background: transparent; }
-
+        .modal-body .details-generate h5 {
+            font-weight: 600;
+            letter-spacing: 1px;
+            font-size: 18px;
+        }
+        .modal-body .details-generate h6 {
+            margin-bottom: 10px !important;
+            font-size: 17px;
+        }
+        .modal-body .details-generate p {
+            font-weight: 300;
+            font-size: 15px;
+            max-width: 269px;
+            line-height: 1.4;
+        }
+        .modal-body .carousel .carousel-inner {
+            width: 75%;
+            margin: auto;
+            border-radius: 15px 15px;
+        }
+        .modal-body .carousel .carousel-control-prev svg, .modal-body .carousel .carousel-control-next svg {
+                background-color: #fff;
+                border-radius: 16px;
+                padding: 8px;
+                width: 46px;
+                height: 46px;
+            }
+        .modal-body .carousel .carousel-indicators {
+                    position: absolute;
+                    bottom: -47px;
+        }
+        .modal-body .carousel .carousel-indicators button {
+            width: 9px;
+            height: 9px;
+            border-radius: 50% 50%;
+            margin: 0px 4px;
+        }
     </style>
 
     <div class="container">
@@ -383,32 +419,31 @@
                                 <tr>
                                     <td><strong> Order Status </strong> </td>
                                     <td> Completed on :  12/10/2025 </td>
-                                    <td>  <button class="" data-order-id="12"
-                                        data-order=''> View Details</button> </td>
+                                    <td>  <button class="" data-bs-toggle="modal" data-bs-target="#orderDetailsModal"> View Details</button> </td>
                                     <td> <span class="fill-check"><svg xmlns="http://www.w3.org/2000/svg" height="21px" viewBox="0 -960 960 960" width="21px" fill="#fff"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg></span> </td>
                                 </tr>
                                 <tr>
                                     <td><strong> CAD Approved</strong> </td>
                                     <td> Completed on :  14/10/2025 </td>
-                                    <td><button class="" data-order-id="13" data-order=''> View CAD </button> </td>
+                                    <td><button class="" data-bs-toggle="modal" data-bs-target="#cadDetailsModal"> View CAD </button> </td>
                                     <td> <span class="fill-check"><svg xmlns="http://www.w3.org/2000/svg" height="21px" viewBox="0 -960 960 960" width="21px" fill="#fff"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg></span> </td>
                                 </tr>
                                 <tr>
                                     <td> Diamond Sourced </td>
                                     <td> Pending... </td>
-                                    <td><button class="" data-order-id="14" data-order=''>  View Diamond </button> </td>
+                                    <td><button class="" data-bs-toggle="modal" data-bs-target="#diamondDetailsModal">  View Diamond </button> </td>
                                     <td> <span class="fill-check"><svg xmlns="http://www.w3.org/2000/svg" height="21px" viewBox="0 -960 960 960" width="21px" fill="#fff"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg></span> </td>
                                 </tr>
                                 <tr>
                                     <td> <strong> Ring Status </strong> </td>
                                     <td> Completed on :  16/10/2025 </td>
-                                    <td><button class="" data-order-id="16" data-order=''>  View Info</button> </td>
+                                    <td><button class="" data-bs-toggle="modal" data-bs-target="#ringstatusModal">  View Info</button> </td>
                                     <td> <span class="fill-check"><svg xmlns="http://www.w3.org/2000/svg" height="21px" viewBox="0 -960 960 960" width="21px" fill="#fff"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg></span> </td>
                                 </tr>
                                 <tr>
                                     <td> Certification </td>
                                     <td> Pending</td>
-                                    <td><button class="" data-order-id="17" data-order=''>  View Cart </button> </td>
+                                    <td><button class="" data-bs-toggle="modal" data-bs-target="#certificationModal">  View Cart </button> </td>
                                     <td> <span class="no-fill"> </span> </td>
                                 </tr>
                                 <tr>
@@ -469,33 +504,32 @@
                             <table class="table track-table bg-transparent">
                                 <tr>
                                     <td><strong> Order Status </strong> </td>
-                                    <td> Completed on :  12/10/2025 </td>
-                                    <td>  <button class="" data-order-id="12"
-                                        data-order=''> View Details</button> </td>
+                                    <td> Completed on :  13/10/2025 </td>
+                                    <td>  <button class="" data-bs-toggle="modal" data-bs-target="#orderDetailsModal"> View Details</button> </td>
                                     <td> <span class="fill-check"><svg xmlns="http://www.w3.org/2000/svg" height="21px" viewBox="0 -960 960 960" width="21px" fill="#fff"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg></span> </td>
                                 </tr>
                                 <tr>
                                     <td><strong> CAD Approved</strong> </td>
-                                    <td> Completed on :  14/10/2025 </td>
-                                    <td><button class="" data-order-id="13" data-order=''> View CAD </button> </td>
+                                    <td> Completed on :  16/10/2025 </td>
+                                    <td><button class="" data-bs-toggle="modal" data-bs-target="#cadDetailsModal"> View CAD </button> </td>
                                     <td> <span class="fill-check"><svg xmlns="http://www.w3.org/2000/svg" height="21px" viewBox="0 -960 960 960" width="21px" fill="#fff"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg></span> </td>
                                 </tr>
                                 <tr>
                                     <td> Diamond Sourced </td>
                                     <td> Pending... </td>
-                                    <td><button class="" data-order-id="14" data-order=''>  View Diamond </button> </td>
+                                    <td><button class="" data-bs-toggle="modal" data-bs-target="#diamondDetailsModal">  View Diamond </button> </td>
                                     <td> <span class="fill-check"><svg xmlns="http://www.w3.org/2000/svg" height="21px" viewBox="0 -960 960 960" width="21px" fill="#fff"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg></span> </td>
                                 </tr>
                                 <tr>
                                     <td> <strong> Ring Status </strong> </td>
-                                    <td> Completed on :  16/10/2025 </td>
-                                    <td><button class="" data-order-id="16" data-order=''>  View Info</button> </td>
+                                    <td> Completed on :  19/10/2025 </td>
+                                    <td><button class="" data-bs-toggle="modal" data-bs-target="#ringstatusModal">  View Info</button> </td>
                                     <td> <span class="fill-check"><svg xmlns="http://www.w3.org/2000/svg" height="21px" viewBox="0 -960 960 960" width="21px" fill="#fff"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg></span> </td>
                                 </tr>
                                 <tr>
                                     <td> Certification </td>
                                     <td> Pending</td>
-                                    <td><button class="" data-order-id="17" data-order=''>  View Cart </button> </td>
+                                    <td><button class="" data-bs-toggle="modal" data-bs-target="#certificationModal">  View Cart </button> </td>
                                     <td> <span class="no-fill"> </span> </td>
                                 </tr>
                                 <tr>
@@ -521,116 +555,213 @@
         <div class="modal fade" id="orderDetailsModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel"
             aria-hidden="true">
             <div class="modal-dialog modal-xl modal-dialog-centered">
-                <div class="modal-content">
+                <div class="modal-content py-5">
                     <div class="modal-header border-secondary">
-                        <h5 class="modal-title text-white pro-title">Order Details</h5>
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Order Details</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body p-4">
-                        <div class="row">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
                             <!-- Left Column -->
-                            <div class="col-md-4 details-generate">
-                                <h4 class="mb-3 text-white text-start">Order Information</h4>
-                                <table class="table mb-3">
-                                    <tbody>
-                                        <tr>
-                                            <td>Order Number</td>
-                                            <td id="modalOrderNumber"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Status</td>
-                                            <td id="modalOrderStatus"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Date</td>
-                                            <td id="modalOrderDate"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Total Amount</td>
-                                            <td id="modalOrderTotal"></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-
-                                <h4 class="mb-2 mt-4 fw-bold text-white text-start">Product Details</h4>
-                                <div class="mb-3 text-start order-cont">
-
-                                    <div class="text-white"><strong>Product:</strong> <span id="modalProductName"></span>
+                            <div class="col-md-12 details-generate text-start">
+                                <div class="row">
+                                     <div class="col-sm-6">
+                                        <h5 class="mb-3 text-white text-uppercase"> Payment Received </h5>
                                     </div>
-                                    <div class="text-white"><strong>Designer:</strong> <span
-                                            id="modalProductDesigner"></span></div>
-                                    <div class="text-white"><strong>Price:</strong> <span id="modalProductPrice"></span>
+                                        <div class="col-sm-6 text-end"><h5 class="text-white mb-0">Order Amount:  $xxxx.00  </h5></div>
+                                </div>
+                                <h6 class="mb-3 text-white text-start"> Order Secured </h6>
+                                 <p class="text-white"> Payment verified and your build slot is reserved. </p>
+
+                                 
+                                  <div class="row mt-5">
+                                     <div class="col-sm-6">
+                                        <h5 class="mb-3 text-white text-uppercase"> ORDER CONFIRMED </h5>
                                     </div>
+                                        <div class="col-sm-6 text-end"><h5 class="text-white mb-0">Order id:  XX9283929XX  </h5></div>
                                 </div>
-
-                                <!-- Custom Specifications -->
-                                <h4 class="mb-2 text-white text-start fw-bold mt-4">Custom Specifications</h4>
-                                <div id="modalSpecifications" class="text-white text-start order-cont">
-                                    <!-- Will be populated by JavaScript -->
-                                </div>
+                                     <h6 class="mb-3 text-white text-start"> Artisan Assigned </h6>
+                                     <p class="text-white"> Your order is now with our master atelier. </p>
 
 
                             </div>
 
-
-                            <div class="col-md-4">
-                                <!-- Product Details -->
-
-                                <div class="pt-5">
-                                    <img id="modalProductImage" src="" alt="Product" class="img-fluid img-generate"
-                                        style="max-width: 100%">
-                                </div>
-
-
-                                <!-- Payment Action -->
-                                <div class="mt-3" id="paymentActionSection" style="display: none;">
-                                    <button id="completePaymentBtn" class="btn btn-success btn-lg w-100">Complete
-                                        Payment</button>
-                                </div>
-                            </div>
-
-                            <!-- Right Column -->
-                            <div class="col-md-4 details-generate">
-                                <!-- Customer Information -->
-                                <h5 class="mb-3 text-white text-start">Customer Information</h5>
-                                <table class="table mb-4 details-generate">
-                                    <tbody>
-                                        <tr>
-                                            <td>Name</td>
-                                            <td id="modalCustomerName"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Email</td>
-                                            <td id="modalCustomerEmail"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Additional Details</td>
-                                            <td id="modalCustomerAdditional"></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-
-                                <!-- Shipping Address -->
-                                <h5 class="mb-3 text-white text-start">Shipping Address</h5>
-                                <table class="table mb-4">
-                                    <tbody id="modalShippingInfo">
-                                        <!-- Will be populated by JavaScript -->
-                                    </tbody>
-                                </table>
-
-                                <!-- Billing Address -->
-                                <h5 class="mb-3 text-white text-start">Billing Address</h5>
-                                <table class="table">
-                                    <tbody id="modalBillingInfo">
-                                        <!-- Will be populated by JavaScript -->
-                                    </tbody>
-                                </table>
-                            </div>
+   
+ 
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+
+
+
+         <!-- CAD Details Modal -->
+        <div class="modal fade" id="cadDetailsModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Cad Details</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
+                            
+                            <div id="cadslide" class="carousel slide" data-bs-ride="carousel">
+
+                              <!-- Indicators/dots -->
+                              <div class="carousel-indicators">
+                                <button type="button" data-bs-target="#cadslide" data-bs-slide-to="0" class="active"></button>
+                                <button type="button" data-bs-target="#cadslide" data-bs-slide-to="1"></button>
+                                <button type="button" data-bs-target="#cadslide" data-bs-slide-to="2"></button>
+                              </div>
+
+                              <!-- The slideshow/carousel -->
+                              <div class="carousel-inner">
+                                <div class="carousel-item active">
+                                  <img src="https://ai-takshila-co-images.s3.eu-north-1.amazonaws.com/designs/generated/generated_6900da89bc3cc.png" alt="Los Angeles" class="d-block w-100">
+                                </div>
+                                <div class="carousel-item">
+                                  <img src="https://ai-takshila-co-images.s3.eu-north-1.amazonaws.com/designs/generated/generated_6900da5b0b569.png" alt="Chicago" class="d-block w-100">
+                                </div>
+                                <div class="carousel-item">
+                                  <img src="https://ai-takshila-co-images.s3.eu-north-1.amazonaws.com/designs/generated/generated_6900da1d3cafb.png" alt="New York" class="d-block w-100">
+                                </div>
+                              </div>
+
+                              <!-- Left and right controls/icons -->
+                              <button class="carousel-control-prev" type="button" data-bs-target="#cadslide" data-bs-slide="prev">
+                                    <svg xmlns="http://www.w3.org/2000/svg" height="32px" viewBox="0 -960 960 960" width="32px" fill="#000"><path d="M400-240 160-480l240-240 56 58-142 142h486v80H314l142 142-56 58Z"/></svg>
+                              </button>
+                              <button class="carousel-control-next" type="button" data-bs-target="#cadslide" data-bs-slide="next">
+                                 <svg xmlns="http://www.w3.org/2000/svg" height="32px" viewBox="0 -960 960 960" width="32px" fill="#000"><path d="m560-240-56-58 142-142H160v-80h486L504-662l56-58 240 240-240 240Z"/></svg>
+                              </button>
+                            </div>
+ 
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
+
+        <!-- Diamond Details Modal -->
+        <div class="modal fade" id="diamondDetailsModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Diamond Details</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
+                            <!-- Left Column -->
+                            <div class="col-md-12 details-generate text-start">
+                                
+                                <h6 class="mb-3 text-white text-start"> Diamond Size </h6>
+                                 <p class="text-white"> Lorem ipsum dolor sit amet, consectetur adipiscing elit. Mauris non rhoncus dolor. Aliquam arcu ante, dictum ac est sit amet, tempor dictum lorem.  </p>
+
+                                  
+                                     <h6 class="mb-3 text-white text-start"> Diamond Process </h6>
+                                     <p class="text-white"> Your order is now with our master atelier. </p>
+
+
+                            </div>
+
+   
+ 
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- Ring status Modal -->
+        <div class="modal fade" id="ringstatusModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Ring Status </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
+                            <!-- Left Column -->
+                            <div class="col-md-6 details-generate text-start">
+                                <div class="row">
+                                        <h5 class="mb-3 text-white"> Molding & Casting </h5>
+                                         <p class="text-white"> Your piece has been formed in precious metal. </p>
+                                </div>
+                            
+
+                                  <div class="row mt-4">
+                                        <h5 class="mb-3 text-white"> Stone Setting </h5>
+                                         <p class="text-white"> Each diamond is secured under microscope by our setters. </p>
+                                     </div>
+
+
+                                     <div class="row mt-4">
+                                        <h5 class="mb-3 text-white"> Finishing & Polish </h5>
+                                         <p class="text-white"> Surfaces refined, edges softened, brilliance elevated. </p>
+                                     </div>
+                                 </div>
+
+
+                                 <div class="col-sm-6">
+                                    <img src="https://ai-takshila-co-images.s3.eu-north-1.amazonaws.com/designs/generated/generated_6900da1d3cafb.png" alt="Ring" class="w-100">
+                                </div>
+
+   
+ 
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
+
+        <!-- Certification Modal -->
+        <div class="modal fade" id="certificationModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Certification </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
+                            <!-- Left Column -->
+                            <div class="col-md-12 details-generate">
+                                <div class="row mb-5 text-start">
+                                        <h5 class="mb-3 text-white"> CERTIFICATE STATUS: <span class="ml-2"> Ongoing/Certified/failed </span> </h5>
+
+                                    <h5 class="mb-3 text-white"> CERTIFICATE DETAILS: <span class="ml-2">Your certificate is being generated by...... </span> </h5>
+                                    
+                                </div>
+
+                                <a href="#" class="btn-secondary text-white w-auto mx-auto mt-5"> View Certiication </a>
+                                
+                            </div>
+ 
+ 
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
 
         <script>
             document.addEventListener('DOMContentLoaded', function() {

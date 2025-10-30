@@ -1269,7 +1269,8 @@ form#ringForm .form-select, form#ringForm .number-field {
 .border-right {  border-right: 2px solid #d8d7d6; }
 .pro-title{ 
     font-weight: 700 !important;
-    font-size: 33px;
+    font-size: 30px;
+    letter-spacing: 1px;
 }
 textarea.review-textarea {
     background-color: transparent !important;
