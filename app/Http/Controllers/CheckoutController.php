@@ -171,6 +171,20 @@ class CheckoutController extends Controller
             'payment_status' => 'paid',
         ]);
 
+        // Automatically create order_placed status history when payment is confirmed
+        try {
+            $order->updateOrderStatus('order_placed');
+            Log::info('Order status history created', [
+                'order_id' => $order->id,
+                'status' => 'order_placed'
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Failed to create order status history', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage()
+            ]);
+        }
+
         // Send order confirmation email
         try {
             // Ensure customer info is properly decoded

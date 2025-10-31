@@ -14,16 +14,49 @@ class UserOrderController extends Controller
         $user = Auth::user();
         $imageUrlService = new ImageUrlService();
 
-        $orders = Order::with('product.user')->where('user_id', $user->id)
+        $orders = Order::with('product.user', 'statusHistory')->where('user_id', $user->id)
             ->orderByDesc('created_at')
             ->get()
             ->map(function ($order) use ($imageUrlService) {
-                $customer = is_string($order->customer_info) ? json_decode($order->customer_info, true) : ($order->customer_info ?? []);
-                $shipping = is_string($order->shipping_address) ? json_decode($order->shipping_address, true) : ($order->shipping_address ?? []);
-                $billing = is_string($order->billing_address) ? json_decode($order->billing_address, true) : ($order->billing_address ?? []);
+                // Handle customer_info - can be array or JSON string
+                if (is_array($order->customer_info)) {
+                    $customer = $order->customer_info;
+                } elseif (is_string($order->customer_info)) {
+                    $customer = json_decode($order->customer_info, true) ?? [];
+                } else {
+                    $customer = [];
+                }
+
+                // Handle shipping_address - can be array or JSON string
+                if (is_array($order->shipping_address)) {
+                    $shipping = $order->shipping_address;
+                } elseif (is_string($order->shipping_address)) {
+                    $shipping = json_decode($order->shipping_address, true) ?? [];
+                } else {
+                    $shipping = [];
+                }
+
+                // Handle billing_address - can be array or JSON string
+                if (is_array($order->billing_address)) {
+                    $billing = $order->billing_address;
+                } elseif (is_string($order->billing_address)) {
+                    $billing = json_decode($order->billing_address, true) ?? [];
+                } else {
+                    $billing = [];
+                }
 
                 // Generate product image URL
                 $productImage = $order->product ? $imageUrlService->getProductImageUrl($order->product) : '/assets/images/no-image.jpeg';
+
+                // Get status history and map it
+                $statusHistory = $order->statusHistory->map(function ($history) {
+                    return [
+                        'status' => $history->status,
+                        'started_at' => $history->started_at,
+                        'ended_at' => $history->ended_at,
+                        'is_current' => $history->is_current,
+                    ];
+                });
 
                 return [
                     'id' => $order->id, // Actual order ID for fetching details
@@ -40,6 +73,7 @@ class UserOrderController extends Controller
                         'image' => $productImage,
                         'designer' => $order->product->user ? $order->product->user->name : 'Unknown',
                     ] : null,
+                    'status_history' => $statusHistory,
                 ];
             });
         return view('pages.user-orders', ['orders' => $orders]);

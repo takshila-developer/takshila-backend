@@ -77,9 +77,245 @@
             </div>
         </div>
     </div>
+
+    <!-- Order Tracking Modal -->
+    <div class="modal fade" id="orderTrackingModal" tabindex="-1" aria-labelledby="orderTrackingModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content bg-dark text-white">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title text-white">Order Tracking & Status Management</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-4">
+                        <h6 class="text-white mb-3">
+                            <strong>Order Number:</strong> <span id="trackingOrderNumber" class="text-white"></span>
+                        </h6>
+                    </div>
+
+                    <h5 class="text-white mb-3">Update Order Status</h5>
+                    <hr class="border-secondary">
+                    <div class="mb-4">
+                        <label class="form-label text-white mb-2">Select Status to Update:</label>
+                        <div class="d-flex gap-2">
+                            <div class="flex-grow-1">
+                                <select id="statusSelect" class="form-select bg-dark text-white border-secondary" required>
+                                    <option value="">-- Select Next Status --</option>
+                                    <option value="order_placed">Order Placed</option>
+                                    <option value="cad_approved">CAD Approved</option>
+                                    <option value="diamond_sourced">Diamond Sourced</option>
+                                    <option value="ring_in_production">Ring In Production</option>
+                                    <option value="certification">Certification</option>
+                                    <option value="shipping">Shipping</option>
+                                    <option value="delivered">Delivered</option>
+                                </select>
+                            </div>
+                            <div style="flex-shrink: 0; align-self: flex-end;">
+                                <button type="button" id="updateStatusBtn" class="btn btn-primary"
+                                    style="min-width: 150px; height: 38px;">
+                                    <i class="bx bx-check me-1"></i> Update Status
+                                </button>
+                            </div>
+                        </div>
+                        <small class="text-muted mt-1 d-block">Select the next status to mark this order stage as
+                            complete.</small>
+                    </div>
+
+                    <hr class="border-secondary">
+
+                    <h5 class="text-white mb-3 mt-4">Status Timeline</h5>
+                    <div class="table-responsive">
+                        <table class="table track-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="text-white border-secondary" style="width: 60px;">Status</th>
+                                    <th class="text-white border-secondary">Stage</th>
+                                    <th class="text-white border-secondary">Date</th>
+                                    <th class="text-white border-secondary text-end">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="trackingTableBody">
+                                <!-- Will be populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        /* Fix SweetAlert z-index to appear above modal */
+        .swal2-container {
+            z-index: 99999 !important;
+        }
+
+        /* Tracking table styling - dark theme */
+        .track-table {
+            width: 100%;
+            background-color: transparent;
+        }
+
+        .track-table thead th {
+            border-bottom: 2px solid #6c757d;
+            font-weight: 600;
+            color: #fff;
+            padding: 15px 10px;
+            background-color: transparent;
+        }
+
+        .track-table tbody tr {
+            border-bottom: 1px solid #6c757d;
+        }
+
+        .track-table tbody tr:last-child {
+            border-bottom: none;
+        }
+
+        .track-table tbody tr td {
+            font-size: 14px;
+            padding: 20px 10px;
+            vertical-align: middle;
+            color: #fff;
+            border-color: #6c757d;
+        }
+
+        /* Checkbox wrapper with connecting line */
+        .status-checkbox-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            min-height: 60px;
+            padding-bottom: 0;
+        }
+
+        .status-checkbox-wrapper::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 100%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 40px;
+            background-color: #6c757d;
+            z-index: 0;
+        }
+
+        .track-table tbody tr:last-child td .status-checkbox-wrapper::after {
+            display: none;
+        }
+
+        /* Checkbox styling - dark theme */
+        .status-checkbox {
+            width: 24px;
+            height: 24px;
+            cursor: not-allowed;
+            position: relative;
+            z-index: 1;
+            border-radius: 4px;
+            border: 2px solid #6c757d;
+            margin: 0;
+            flex-shrink: 0;
+            background-color: #495057;
+        }
+
+        .status-checkbox:checked {
+            background-color: #71dd37;
+            border-color: #71dd37;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='white' viewBox='0 0 16 16'%3E%3Cpath d='M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z'/%3E%3C/svg%3E");
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+
+        .status-checkbox:disabled {
+            opacity: 1;
+        }
+
+        .status-checkbox:disabled:not(:checked) {
+            background-color: #495057;
+            border-color: #6c757d;
+        }
+
+        /* Status badge styling - dark theme compatible */
+        .status-badge-completed {
+            background-color: #198754;
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge-pending {
+            background-color: #6c757d;
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge-progress {
+            background-color: #0dcaf0;
+            color: #000;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        /* Dark theme form controls */
+        #orderTrackingModal .form-select {
+            background-color: #212529;
+            color: #fff;
+        }
+
+        #orderTrackingModal .form-select:focus {
+            background-color: #212529;
+            color: #fff;
+            border-color: #86b7fe;
+        }
+
+        #orderTrackingModal .form-select option {
+            background-color: #212529;
+            color: #fff;
+        }
+
+        /* Improve table alignment */
+        .track-table tbody tr td:first-child {
+            text-align: center;
+            width: 60px;
+        }
+    </style>
 @endsection
 
 @section('script')
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        // Configure SweetAlert to appear above modals
+        if (typeof Swal !== 'undefined') {
+            const originalFire = Swal.fire;
+            Swal.fire = function(...args) {
+                const result = originalFire.apply(this, args);
+                setTimeout(() => {
+                    const swalContainer = document.querySelector('.swal2-container');
+                    if (swalContainer) {
+                        swalContainer.style.zIndex = '99999';
+                    }
+                }, 10);
+                return result;
+            };
+        }
+    </script>
     <script>
         $(function() {
             let table = $('#ordersTable').DataTable({
@@ -142,8 +378,11 @@
                 ]
             });
 
+            let currentOrderId = null;
+
             $(document).on('click', '.view-details', function() {
                 const id = $(this).data('id');
+                currentOrderId = id;
 
                 $.get("/admin/orders/" + id, function(res) {
                     let o = res.order;
@@ -220,7 +459,241 @@
                         $('#productOwnerName').text('N/A');
                         $('#productOwnerEmail').text('N/A');
                     }
+
                     $('#orderModal').modal('show');
+                });
+            });
+
+            // Track Order button handler
+            $(document).on('click', '.track-order', function() {
+                const id = $(this).data('id');
+                currentOrderId = id;
+
+                // Load order data and populate tracking modal
+                loadOrderTracking(id);
+            });
+
+            function loadOrderTracking(orderId) {
+                $.get("/admin/orders/" + orderId, function(res) {
+                    // Set order number
+                    $('#trackingOrderNumber').text(res.order.order_number || res.order.id);
+
+                    // Define status order
+                    const statusOrder = [{
+                            key: 'order_placed',
+                            label: 'Order Status'
+                        },
+                        {
+                            key: 'cad_approved',
+                            label: 'CAD Approved'
+                        },
+                        {
+                            key: 'diamond_sourced',
+                            label: 'Diamond Sourced'
+                        },
+                        {
+                            key: 'ring_in_production',
+                            label: 'Ring Status'
+                        },
+                        {
+                            key: 'certification',
+                            label: 'Certification'
+                        },
+                        {
+                            key: 'shipping',
+                            label: 'Shipping'
+                        },
+                        {
+                            key: 'delivered',
+                            label: 'Delivered'
+                        }
+                    ];
+
+                    // Get status history
+                    const statusHistory = res.status_history || [];
+                    const completedStatuses = statusHistory.map(s => s.status);
+
+                    // Find current status
+                    const currentStatus = statusHistory.find(s => s.is_current);
+                    const currentStatusName = currentStatus ? currentStatus.status : null;
+
+                    // Build tracking table with checkboxes
+                    let tableHtml = '';
+                    statusOrder.forEach(function(statusInfo, index) {
+                        const isCompleted = completedStatuses.includes(statusInfo.key);
+                        const isCurrent = currentStatusName === statusInfo.key;
+
+                        // Get status history entry
+                        const statusEntry = statusHistory.find(s => s.status === statusInfo.key);
+
+                        let completedDate = null;
+                        if (statusEntry && statusEntry.ended_at) {
+                            const date = new Date(statusEntry.ended_at);
+                            const day = String(date.getDate()).padStart(2, '0');
+                            const month = String(date.getMonth() + 1).padStart(2, '0');
+                            const year = date.getFullYear().toString().slice(-2);
+                            completedDate = `${day}/${month}/${year}`;
+                        } else if (isCompleted && statusEntry && statusEntry.started_at) {
+                            const date = new Date(statusEntry.started_at);
+                            const day = String(date.getDate()).padStart(2, '0');
+                            const month = String(date.getMonth() + 1).padStart(2, '0');
+                            const year = date.getFullYear().toString().slice(-2);
+                            completedDate = `${day}/${month}/${year}`;
+                        }
+
+                        const statusText = (isCompleted && completedDate) ?
+                            `Completed on: ${completedDate}` :
+                            (isCurrent ? 'In Progress...' : 'Pending...');
+
+                        const isChecked = (isCompleted || isCurrent);
+
+                        let badgeClass = 'status-badge-pending';
+                        let badgeText = 'Pending';
+
+                        if (isCompleted) {
+                            badgeClass = 'status-badge-completed';
+                            badgeText = 'Completed';
+                        } else if (isCurrent) {
+                            badgeClass = 'status-badge-progress';
+                            badgeText = 'In Progress';
+                        }
+
+                        tableHtml += `
+                            <tr>
+                                <td style="width: 60px; text-align: center;">
+                                    <div class="status-checkbox-wrapper">
+                                        <input type="checkbox" class="form-check-input status-checkbox" 
+                                            ${isChecked ? 'checked' : ''} 
+                                            disabled 
+                                            title="${isChecked ? (isCurrent ? 'In Progress' : 'Completed') : 'Pending'}"
+                                            style="width: 24px; height: 24px;">
+                                    </div>
+                                </td>
+                                <td class="text-white">
+                                    ${(isCompleted || isCurrent) ? '<strong class="text-white">' + statusInfo.label + '</strong>' : '<span class="text-white-50">' + statusInfo.label + '</span>'}
+                                </td>
+                                <td class="text-white">
+                                    <span class="${(isCompleted || isCurrent) ? 'text-white' : 'text-white-50'}">${statusText}</span>
+                                </td>
+                                <td class="text-end">
+                                    <span class="${badgeClass}">${badgeText}</span>
+                                </td>
+                            </tr>
+                        `;
+                    });
+
+                    $('#trackingTableBody').html(tableHtml);
+
+                    // Reset status select
+                    $('#statusSelect').val('');
+
+                    // Show modal
+                    $('#orderTrackingModal').modal('show');
+                }).fail(function() {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Failed to load order tracking information. Please try again.'
+                    });
+                });
+            }
+
+            // Update status button handler (in tracking modal)
+            $('#updateStatusBtn').on('click', function() {
+                const status = $('#statusSelect').val();
+                if (!status) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'No Status Selected',
+                        text: 'Please select a status to update.'
+                    });
+                    return;
+                }
+
+                if (!currentOrderId) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'No order selected.'
+                    });
+                    return;
+                }
+
+                // Get status label for confirmation
+                const statusLabels = {
+                    'order_placed': 'Order Placed',
+                    'cad_approved': 'CAD Approved',
+                    'diamond_sourced': 'Diamond Sourced',
+                    'ring_in_production': 'Ring In Production',
+                    'certification': 'Certification',
+                    'shipping': 'Shipping',
+                    'delivered': 'Delivered'
+                };
+                const statusLabel = statusLabels[status] || status.replace('_', ' ');
+
+                Swal.fire({
+                    title: 'Update Order Status?',
+                    text: `Are you sure you want to update the order status to: ${statusLabel}?`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, Update',
+                    cancelButtonText: 'Cancel'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        // Disable button and show loading
+                        const $btn = $('#updateStatusBtn');
+                        const originalHtml = $btn.html();
+                        $btn.html(
+                            '<span class="spinner-border spinner-border-sm me-1"></span>Updating...'
+                        ).prop('disabled', true);
+
+                        $.ajax({
+                            url: `/admin/orders/${currentOrderId}/status`,
+                            method: 'POST',
+                            data: {
+                                status: status,
+                                _token: '{{ csrf_token() }}'
+                            },
+                            success: function(response) {
+                                if (response.success) {
+                                    // Reset button immediately after successful response
+                                    $btn.html(originalHtml).prop('disabled', false);
+
+                                    // Show success message and reload data after it closes
+                                    Swal.fire({
+                                        icon: 'success',
+                                        title: 'Success!',
+                                        text: 'Order status updated successfully!',
+                                        timer: 2000,
+                                        showConfirmButton: false
+                                    });
+
+                                    // Reload tracking data after a short delay to allow Swal to show
+                                    setTimeout(() => {
+                                        loadOrderTracking(currentOrderId);
+                                    }, 2500);
+                                } else {
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Failed',
+                                        text: response.message ||
+                                            'Failed to update status'
+                                    });
+                                    $btn.html(originalHtml).prop('disabled', false);
+                                }
+                            },
+                            error: function(xhr) {
+                                const response = xhr.responseJSON || {};
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: response.message ||
+                                        'Failed to update status. Please try again.'
+                                });
+                                $btn.html(originalHtml).prop('disabled', false);
+                            }
+                        });
+                    }
                 });
             });
         });

@@ -10,23 +10,22 @@ use Illuminate\Support\Facades\Log;
 class OrderStatusController extends Controller
 {
     /**
-     * Update order status
+     * Update order status using the new status history system
      */
     public function updateStatus(Request $request, $orderId)
     {
         $request->validate([
-            'status' => 'required|in:pending,processing,shipped,completed,cancelled',
-            'tracking_number' => 'nullable|string|max:255'
+            'status' => 'required|in:order_placed,cad_approved,diamond_sourced,ring_in_production,certification,shipping,delivered',
         ]);
 
         try {
             $order = Order::findOrFail($orderId);
-            $order->updateStatus($request->status, $request->tracking_number);
+            $order->updateOrderStatus($request->status);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Order status updated successfully',
-                'order' => $order
+                'order' => $order->fresh('statusHistory')
             ]);
         } catch (\Exception $e) {
             Log::error('Failed to update order status', [
@@ -42,18 +41,18 @@ class OrderStatusController extends Controller
     }
 
     /**
-     * Mark order as processing
+     * Mark order as CAD Approved
      */
     public function markAsProcessing($orderId)
     {
         try {
             $order = Order::findOrFail($orderId);
-            $order->markAsProcessing();
+            $order->updateOrderStatus('cad_approved');
 
             return response()->json([
                 'success' => true,
-                'message' => 'Order marked as processing',
-                'order' => $order
+                'message' => 'Order marked as CAD Approved',
+                'order' => $order->fresh('statusHistory')
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -74,12 +73,19 @@ class OrderStatusController extends Controller
 
         try {
             $order = Order::findOrFail($orderId);
-            $order->markAsShipped($request->tracking_number);
+
+            // Update shipping status
+            $order->updateOrderStatus('shipping');
+
+            // Update tracking number if provided
+            if ($request->tracking_number) {
+                $order->update(['tracking_number' => $request->tracking_number]);
+            }
 
             return response()->json([
                 'success' => true,
-                'message' => 'Order marked as shipped',
-                'order' => $order
+                'message' => 'Order marked as shipping',
+                'order' => $order->fresh('statusHistory')
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -90,18 +96,18 @@ class OrderStatusController extends Controller
     }
 
     /**
-     * Mark order as completed
+     * Mark order as completed (delivered)
      */
     public function markAsCompleted($orderId)
     {
         try {
             $order = Order::findOrFail($orderId);
-            $order->markAsCompleted();
+            $order->updateOrderStatus('delivered');
 
             return response()->json([
                 'success' => true,
-                'message' => 'Order marked as completed',
-                'order' => $order
+                'message' => 'Order marked as delivered',
+                'order' => $order->fresh('statusHistory')
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -112,16 +118,16 @@ class OrderStatusController extends Controller
     }
 
     /**
-     * Mark order as cancelled
+     * Mark order as cancelled (deprecated - using old payment_status system)
      */
     public function markAsCancelled($orderId)
     {
         try {
             $order = Order::findOrFail($orderId);
-            $order->markAsCancelled();
+            $order->update(['payment_status' => 'cancelled']);
 
             return response()->json([
-                'success' => true,z
+                'success' => true,
                 'message' => 'Order marked as cancelled',
                 'order' => $order
             ]);

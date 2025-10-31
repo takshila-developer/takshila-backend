@@ -57,7 +57,8 @@ class OrderController extends Controller
                     return '<span class="badge bg-' . $badgeClass . '">' . ucfirst($order->payment_status) . '</span>';
                 })
                 ->addColumn('action', function ($order) {
-                    return '<button class="btn btn-sm btn-info view-details" data-id="' . $order->id . '">View</button>';
+                    return '<button class="btn btn-sm btn-info view-details" data-id="' . $order->id . '">View</button> ' .
+                        '<button class="btn btn-sm btn-success track-order" data-id="' . $order->id . '">Track Order</button>';
                 })
                 ->rawColumns(['payment_status', 'action'])
                 ->make(true);
@@ -68,7 +69,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load('user', 'product.user');
+        $order->load('user', 'product.user', 'statusHistory');
         $imageUrlService = new ImageUrlService();
 
         $customer = is_array($order->customer_info) ? $order->customer_info : (is_string($order->customer_info) ? json_decode($order->customer_info, true) : []);
@@ -117,6 +118,7 @@ class OrderController extends Controller
                 'images' => $images,
             ],
             'product_owner' => $productOwner,
+            'status_history' => $order->statusHistory,
         ]);
     }
 

@@ -129,4 +129,30 @@ class Order extends Model
     {
         $this->updateStatus('cancelled');
     }
+
+    public function statusHistory()
+    {
+        return $this->hasMany(OrderStatusHistory::class);
+    }
+
+    public function updateOrderStatus($newStatus)
+    {
+        $now = now();
+
+        // End the current stage
+        $this->statusHistory()
+            ->where('is_current', true)
+            ->update([
+                'ended_at' => $now,
+                'is_current' => false,
+            ]);
+
+        // Create a new stage
+        $this->statusHistory()->create([
+            'status' => $newStatus,
+            'started_at' => $now,
+            'is_current' => true,
+        ]);
+    }
+
 }

@@ -54,8 +54,8 @@
         }
 
         .product-image {
-            width: 110px;
-            height: 110px;
+            width: 120px;
+            height: 120px;
             object-fit: cover;
             border-radius: 12px;
             border: 1px solid #bbbbbb;
@@ -65,12 +65,13 @@
         .order-details {
             flex: 1;
             min-width: 0;
+            cursor: pointer;
         }
 
         .order-number {
             color: #000;
             font-weight: 600;
-            font-size: 1.1rem;
+            font-size: 1.2rem;
             margin-bottom: 5px;
         }
 
@@ -84,23 +85,24 @@
         .order-date {
             color: #000;
             font-size: 0.9rem;
-            margin-bottom: 8px;
+            margin-bottom: 3px;
         }
 
         .designer-name {
             color: #000;
-            font-size: 0.85rem;
+            font-size: 0.9rem;
             font-style: normal;
         }
 
         .order-pricing {
             text-align: center;
             margin-left: auto;
-            flex: 0 0 20%;
+            flex: 0 0 23%;
+            padding-right: 4%;
         }
 
         .order-amount {
-           color: #322;
+            color: #322;
             font-weight: 600;
             font-size: 18px;
             margin-bottom: 10px;
@@ -109,30 +111,28 @@
         .status-badge {
             padding: 3px 12px;
             border-radius: 0px;
-            font-weight: 600;
-            font-size: 0.8rem;
-            text-transform: uppercase;
+            font-weight: 500;
+            font-size: 1rem;
+            text-transform: capitalize;
             letter-spacing: 0.5px;
             margin-bottom: 10px;
             display: inline-block;
         }
 
         .status-paid {
-            /*background: #d4edda;*/
             color: #155724;
-            /*border: 1px solid #c3e6cb;*/
         }
 
         .status-pending {
-            /*background: #fff3cd;*/
             color: #856404;
-            /*border: 1px solid #ffeaa7;*/
         }
 
         .status-cancelled {
-            /*background: #f8d7da;*/
             color: #721c24;
-            /*border: 1px solid #f5c6cb;*/
+        }
+
+        .status-failed {
+            color: #721c24;
         }
 
         .order-actions {
@@ -279,43 +279,147 @@
             outline: none;
             box-shadow: 0px 0px;
         }
+
+        .track-table {
+            width: 100%;
+            max-width: 915px;
+            margin: 0px auto;
+        }
+
+        .track-table tbody tr td {
+            background-color: transparent;
+            font-size: 15px;
+            font-weight: 400;
+            border: 0px;
+            padding: 12px 10px;
+            letter-spacing: 0.3px;
+            color: #413e3e;
+        }
+
+        .track-table tbody tr td button {
+            background: transparent;
+            border: 0px;
+            text-decoration: 2px underline;
+            color: #413e3e;
+            cursor: pointer;
+        }
+
+        .fill-check {
+            background-color: #323131;
+            color: #fff;
+            border-radius: 5px 5px;
+            display: inline-block;
+            padding: 3px 4px;
+            font-size: 20px;
+            line-height: 1;
+            position: relative;
+        }
+
+        .no-fill {
+            background-color: #BBBBBB;
+            border-radius: 5px 5px;
+            display: inline-block;
+            padding: 3px 4px;
+            font-size: 20px;
+            line-height: 1;
+            width: 30px;
+            height: 29px;
+        }
+
+        .fill-check:before {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            width: 1px;
+            height: 100%;
+            background-color: #222;
+            bottom: -26px;
+            margin: auto;
+        }
+
+        .track-table tbody tr:last-child td:last-child .fill-check:before {
+            background: transparent;
+        }
+
+        .modal-body .details-generate h5 {
+            font-weight: 600;
+            letter-spacing: 1px;
+            font-size: 18px;
+        }
+
+        .modal-body .details-generate h6 {
+            margin-bottom: 10px !important;
+            font-size: 17px;
+        }
+
+        .modal-body .details-generate p {
+            font-weight: 300;
+            font-size: 15px;
+            max-width: 269px;
+            line-height: 1.4;
+        }
+
+        .modal-body .carousel .carousel-inner {
+            width: 75%;
+            margin: auto;
+            border-radius: 15px 15px;
+        }
+
+        .modal-body .carousel .carousel-control-prev svg,
+        .modal-body .carousel .carousel-control-next svg {
+            background-color: #fff;
+            border-radius: 16px;
+            padding: 8px;
+            width: 46px;
+            height: 46px;
+        }
+
+        .modal-body .carousel .carousel-indicators {
+            position: absolute;
+            bottom: -47px;
+        }
+
+        .modal-body .carousel .carousel-indicators button {
+            width: 9px;
+            height: 9px;
+            border-radius: 50% 50%;
+            margin: 0px 4px;
+        }
     </style>
 
     <div class="container">
         <!-- Header -->
         <div class="order-header">
             <h1>Your Orders</h1>
-            <!-- <p class="order-subtitle">Track and manage all your orders in one place</p> -->
         </div>
 
         @if (count($orders) > 0)
             <div class="order-list">
-                @foreach ($orders as $order)
+                @foreach ($orders as $index => $order)
                     <div class="order-item">
                         <div class="order-content">
                             <!-- Product Image -->
                             @if ($order['product'])
-                                <img src="{{ $order['product']['image'] }}" alt="{{ $order['product']['name'] }}"
+                                <img src="{{ $order['product']['image'] }}" alt="{{ $order['product']['name'] ?? 'Product' }}"
                                     class="product-image">
                             @else
                                 <img src="/assets/images/no-image.jpeg" alt="No Image" class="product-image">
                             @endif
 
                             <!-- Order Details -->
-                            <div class="order-details">
-                                 <div class="order-number">{{ $order['order_number'] }}</div>  
-
-                                @if ($order['product'])
-                                    <!-- <div class="product-name">{{ $order['product']['name'] }}</div> -->
-                                @endif
-
-                                <div class="order-date">
-                                    Order placed on {{ \Carbon\Carbon::parse($order['date'])->format('F d, Y') }}
+                            <div class="order-details" data-bs-toggle="collapse"
+                                data-bs-target="#product-show{{ $order['id'] }}">
+                                <div class="order-number">
+                                    {{ $order['product']['name'] ?? 'Product ' . ($index + 1) }}
                                 </div>
 
-                                @if ($order['product'] && $order['product']['designer'])
-                                    <div class="designer-name">Designed by: {{ $order['product']['designer'] }}</div>
-                                @endif
+                                <div class="order-date">
+                                    Ordered on: {{ \Carbon\Carbon::parse($order['date'])->format('d/m/y') }}
+                                </div>
+                                <div class="designer-name">
+                                    Order id: {{ $order['order_number'] }}
+                                </div>
                             </div>
 
                             <!-- Pricing and Actions -->
@@ -323,31 +427,146 @@
                                 <div class="order-amount">${{ number_format($order['total'], 2) }}</div>
 
                                 <div class="mb-2">
-                                    <span class="status-badge status-{{ strtolower($order['status']) }}">
-                                        {{ $order['status'] }}
+                                    @php
+                                        $statusLower = strtolower($order['status']);
+                                        $statusClass = 'status-' . $statusLower;
+                                        if ($statusLower == 'paid') {
+                                            $statusText = 'Process';
+                                            $statusClass .= ' text-success';
+                                        } elseif ($statusLower == 'pending') {
+                                            $statusText = 'Payment Pending';
+                                            $statusClass .= ' text-warning';
+                                        } elseif ($statusLower == 'failed') {
+                                            $statusText = 'Payment Failed!';
+                                            $statusClass .= ' text-danger';
+                                        } else {
+                                            $statusText = ucfirst($statusLower);
+                                        }
+                                    @endphp
+                                    <span class="status-badge {{ $statusClass }}">
+                                        {{ $statusText }}
                                     </span>
                                 </div>
 
-                                <div class="order-actions">
-                                    <button class="btn-secondary view-order-details border-0 mt-0" data-order-id="{{ $order['id'] }}"
-                                        data-order='@json($order)'>
-                                        View Details
-                                    </button>
-
-                                    <a href="/track-order/{{ $order['order_number'] }}" class="btn-secondary border-0"
-                                        style="text-decoration: none;">
-                                        Track Order
-                                    </a>
-
-                                    @if (strtolower($order['status']) !== 'paid')
+                                @if (strtolower($order['status']) !== 'paid')
+                                    <div class="order-actions">
                                         <button class="btn-secondary complete-payment border-0"
                                             data-order-id="{{ $order['id'] }}">
                                             Complete Payment
                                         </button>
-                                    @endif
-                                </div>
+                                    </div>
+                                @endif
                             </div>
                         </div>
+                    </div>
+
+                    <!-- Collapsible Status Tracking -->
+                    <div id="product-show{{ $order['id'] }}" class="collapse pb-3 border-bottom mb-4 border-dark">
+                        <table class="table track-table bg-transparent">
+                            @php
+                                // Define all possible statuses in order
+                                $statusOrder = [
+                                    'order_placed' => ['label' => 'Order Status', 'modal' => 'orderDetailsModal'],
+                                    'cad_approved' => ['label' => 'CAD Approved', 'modal' => 'cadDetailsModal'],
+                                    'diamond_sourced' => [
+                                        'label' => 'Diamond Sourced',
+                                        'modal' => 'diamondDetailsModal',
+                                    ],
+                                    'ring_in_production' => ['label' => 'Ring Status', 'modal' => 'ringstatusModal'],
+                                    'certification' => ['label' => 'Certification', 'modal' => 'certificationModal'],
+                                    'shipping' => ['label' => 'Shipping', 'modal' => null],
+                                    'delivered' => ['label' => 'Delivered', 'modal' => null],
+                                ];
+
+                                // Get status history for this order
+                                $statusHistory = collect($order['status_history'] ?? []);
+                                $completedStatuses = $statusHistory->pluck('status')->toArray();
+
+                                // Find the current status (is_current = true)
+                                $currentStatus = $statusHistory->firstWhere('is_current', true);
+                                $currentStatusName = $currentStatus ? $currentStatus['status'] : null;
+
+                                // Determine which status we're at
+                                $foundCurrent = false;
+                            @endphp
+
+                            @foreach ($statusOrder as $statusKey => $statusInfo)
+                                @php
+                                    $isCompleted = in_array($statusKey, $completedStatuses);
+                                    $isCurrent = $currentStatusName == $statusKey;
+
+                                    // Get status history entry for this status
+                                    $statusEntry = $statusHistory->firstWhere('status', $statusKey);
+
+                                    $completedDate = null;
+                                    if ($statusEntry && $statusEntry['ended_at']) {
+                                        $completedDate = \Carbon\Carbon::parse($statusEntry['ended_at'])->format(
+                                            'd/m/Y',
+                                        );
+                                    } elseif ($isCompleted && $statusEntry && $statusEntry['started_at']) {
+                                        $completedDate = \Carbon\Carbon::parse($statusEntry['started_at'])->format(
+                                            'd/m/Y',
+                                        );
+                                    }
+
+                                    $statusText =
+                                        $isCompleted && $completedDate
+                                            ? "Completed on: {$completedDate}"
+                                            : ($isCurrent
+                                                ? 'In Progress...'
+                                                : 'Pending...');
+                                @endphp
+
+                                <tr>
+                                    <td>
+                                        @if ($isCompleted || $isCurrent)
+                                            <strong>{{ $statusInfo['label'] }}</strong>
+                                        @else
+                                            {{ $statusInfo['label'] }}
+                                        @endif
+                                    </td>
+                                    <td>{{ $statusText }}</td>
+                                    <td>
+                                        @if ($statusInfo['modal'] && ($isCompleted || $isCurrent))
+                                            <button class="" data-bs-toggle="modal"
+                                                data-bs-target="#{{ $statusInfo['modal'] }}"
+                                                data-order-id="{{ $order['id'] }}">
+                                                @if ($statusKey == 'order_placed')
+                                                    View Details
+                                                @elseif ($statusKey == 'cad_approved')
+                                                    View CAD
+                                                @elseif ($statusKey == 'diamond_sourced')
+                                                    View Diamond
+                                                @elseif ($statusKey == 'ring_in_production')
+                                                    View Info
+                                                @elseif ($statusKey == 'certification')
+                                                    View Cert
+                                                @else
+                                                    View
+                                                @endif
+                                            </button>
+                                        @elseif ($statusKey == 'shipping' || $statusKey == 'delivered')
+                                            <button class="" data-order-id="{{ $order['id'] }}"
+                                                onclick="viewShipping('{{ $order['id'] }}')">
+                                                View Address
+                                            </button>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if ($isCompleted || $isCurrent)
+                                            <span class="fill-check">
+                                                <svg xmlns="http://www.w3.org/2000/svg" height="21px"
+                                                    viewBox="0 -960 960 960" width="21px" fill="#fff">
+                                                    <path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z" />
+                                                </svg>
+                                            </span>
+                                        @else
+                                            <span class="no-fill"></span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </table>
                     </div>
                 @endforeach
             </div>
@@ -363,110 +582,176 @@
         <div class="modal fade" id="orderDetailsModal" tabindex="-1" aria-labelledby="orderDetailsModalLabel"
             aria-hidden="true">
             <div class="modal-dialog modal-xl modal-dialog-centered">
-                <div class="modal-content">
+                <div class="modal-content py-5">
                     <div class="modal-header border-secondary">
-                        <h5 class="modal-title text-white pro-title">Order Details</h5>
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Order Details</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body p-4">
-                        <div class="row">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
                             <!-- Left Column -->
-                            <div class="col-md-4 details-generate">
-                                <h4 class="mb-3 text-white text-start">Order Information</h4>
-                                <table class="table mb-3">
-                                    <tbody>
-                                        <tr>
-                                            <td>Order Number</td>
-                                            <td id="modalOrderNumber"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Status</td>
-                                            <td id="modalOrderStatus"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Date</td>
-                                            <td id="modalOrderDate"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Total Amount</td>
-                                            <td id="modalOrderTotal"></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-
-                                <h4 class="mb-2 mt-4 fw-bold text-white text-start">Product Details</h4>
-                                <div class="mb-3 text-start order-cont">
-
-                                    <div class="text-white"><strong>Product:</strong> <span id="modalProductName"></span>
+                            <div class="col-md-12 details-generate text-start">
+                                <div class="row">
+                                    <div class="col-sm-6">
+                                        <h5 class="mb-3 text-white text-uppercase"> Payment Received </h5>
                                     </div>
-                                    <div class="text-white"><strong>Designer:</strong> <span
-                                            id="modalProductDesigner"></span></div>
-                                    <div class="text-white"><strong>Price:</strong> <span id="modalProductPrice"></span>
+                                    <div class="col-sm-6 text-end">
+                                        <h5 class="text-white mb-0">Order Amount: $<span id="modalOrderAmount">0.00</span>
+                                        </h5>
                                     </div>
                                 </div>
+                                <h6 class="mb-3 text-white text-start"> Order Secured </h6>
+                                <p class="text-white"> Payment verified and your build slot is reserved. </p>
 
-                                <!-- Custom Specifications -->
-                                <h4 class="mb-2 text-white text-start fw-bold mt-4">Custom Specifications</h4>
-                                <div id="modalSpecifications" class="text-white text-start order-cont">
-                                    <!-- Will be populated by JavaScript -->
+
+                                <div class="row mt-5">
+                                    <div class="col-sm-6">
+                                        <h5 class="mb-3 text-white text-uppercase"> ORDER CONFIRMED </h5>
+                                    </div>
+                                    <div class="col-sm-6 text-end">
+                                        <h5 class="text-white mb-0">Order id: <span id="modalOrderId">-</span></h5>
+                                    </div>
+                                </div>
+                                <h6 class="mb-3 text-white text-start"> Artisan Assigned </h6>
+                                <p class="text-white"> Your order is now with our master atelier. </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CAD Details Modal -->
+        <div class="modal fade" id="cadDetailsModal" tabindex="-1" aria-labelledby="cadDetailsModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Cad Details</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
+                            <div id="cadslide" class="carousel slide" data-bs-ride="carousel">
+                                <!-- Indicators/dots -->
+                                <div class="carousel-indicators">
+                                    <button type="button" data-bs-target="#cadslide" data-bs-slide-to="0"
+                                        class="active"></button>
+                                    <button type="button" data-bs-target="#cadslide" data-bs-slide-to="1"></button>
+                                    <button type="button" data-bs-target="#cadslide" data-bs-slide-to="2"></button>
                                 </div>
 
+                                <!-- The slideshow/carousel -->
+                                <div class="carousel-inner" id="cadImages">
+                                    <!-- Will be populated dynamically -->
+                                </div>
 
+                                <!-- Left and right controls/icons -->
+                                <button class="carousel-control-prev" type="button" data-bs-target="#cadslide"
+                                    data-bs-slide="prev">
+                                    <svg xmlns="http://www.w3.org/2000/svg" height="32px" viewBox="0 -960 960 960"
+                                        width="32px" fill="#000">
+                                        <path d="M400-240 160-480l240-240 56 58-142 142h486v80H314l142 142-56 58Z" />
+                                    </svg>
+                                </button>
+                                <button class="carousel-control-next" type="button" data-bs-target="#cadslide"
+                                    data-bs-slide="next">
+                                    <svg xmlns="http://www.w3.org/2000/svg" height="32px" viewBox="0 -960 960 960"
+                                        width="32px" fill="#000">
+                                        <path d="m560-240-56-58 142-142H160v-80h486L504-662l56-58 240 240-240 240Z" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Diamond Details Modal -->
+        <div class="modal fade" id="diamondDetailsModal" tabindex="-1" aria-labelledby="diamondDetailsModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Diamond Details</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
+                            <!-- Left Column -->
+                            <div class="col-md-12 details-generate text-start">
+                                <h6 class="mb-3 text-white text-start"> Diamond Size </h6>
+                                <p class="text-white" id="diamondSize"> Loading... </p>
+
+                                <h6 class="mb-3 text-white text-start mt-4"> Diamond Process </h6>
+                                <p class="text-white" id="diamondProcess"> Loading... </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ring status Modal -->
+        <div class="modal fade" id="ringstatusModal" tabindex="-1" aria-labelledby="ringstatusModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Ring Status </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
+                            <!-- Left Column -->
+                            <div class="col-md-6 details-generate text-start">
+                                <div class="row">
+                                    <h5 class="mb-3 text-white"> Molding & Casting </h5>
+                                    <p class="text-white"> Your piece has been formed in precious metal. </p>
+                                </div>
+
+                                <div class="row mt-4">
+                                    <h5 class="mb-3 text-white"> Stone Setting </h5>
+                                    <p class="text-white"> Each diamond is secured under microscope by our setters. </p>
+                                </div>
+
+                                <div class="row mt-4">
+                                    <h5 class="mb-3 text-white"> Finishing & Polish </h5>
+                                    <p class="text-white"> Surfaces refined, edges softened, brilliance elevated. </p>
+                                </div>
                             </div>
 
-
-                            <div class="col-md-4">
-                                <!-- Product Details -->
-
-                                <div class="pt-5">
-                                    <img id="modalProductImage" src="" alt="Product" class="img-fluid img-generate"
-                                        style="max-width: 100%">
-                                </div>
-
-
-                                <!-- Payment Action -->
-                                <div class="mt-3" id="paymentActionSection" style="display: none;">
-                                    <button id="completePaymentBtn" class="btn btn-success btn-lg w-100">Complete
-                                        Payment</button>
-                                </div>
+                            <div class="col-sm-6">
+                                <img id="ringStatusImage" src="" alt="Ring" class="w-100">
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-                            <!-- Right Column -->
-                            <div class="col-md-4 details-generate">
-                                <!-- Customer Information -->
-                                <h5 class="mb-3 text-white text-start">Customer Information</h5>
-                                <table class="table mb-4 details-generate">
-                                    <tbody>
-                                        <tr>
-                                            <td>Name</td>
-                                            <td id="modalCustomerName"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Email</td>
-                                            <td id="modalCustomerEmail"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Additional Details</td>
-                                            <td id="modalCustomerAdditional"></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-
-                                <!-- Shipping Address -->
-                                <h5 class="mb-3 text-white text-start">Shipping Address</h5>
-                                <table class="table mb-4">
-                                    <tbody id="modalShippingInfo">
-                                        <!-- Will be populated by JavaScript -->
-                                    </tbody>
-                                </table>
-
-                                <!-- Billing Address -->
-                                <h5 class="mb-3 text-white text-start">Billing Address</h5>
-                                <table class="table">
-                                    <tbody id="modalBillingInfo">
-                                        <!-- Will be populated by JavaScript -->
-                                    </tbody>
-                                </table>
+        <!-- Certification Modal -->
+        <div class="modal fade" id="certificationModal" tabindex="-1" aria-labelledby="certificationModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Certification </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
+                            <!-- Left Column -->
+                            <div class="col-md-12 details-generate">
+                                <div class="row mb-5 text-start">
+                                    <h5 class="mb-3 text-white"> CERTIFICATE STATUS: <span class="ml-2"
+                                            id="certStatus"> Ongoing/Certified/failed </span> </h5>
+                                    <h5 class="mb-3 text-white"> CERTIFICATE DETAILS: <span class="ml-2"
+                                            id="certDetails">Your certificate is being generated by...... </span> </h5>
+                                </div>
+                                <a href="#" class="btn-secondary text-white w-auto mx-auto mt-5" id="viewCertLink">
+                                    View Certification </a>
                             </div>
                         </div>
                     </div>
@@ -476,23 +761,113 @@
 
         <script>
             document.addEventListener('DOMContentLoaded', function() {
-                // View Order Details
-                document.querySelectorAll('.view-order-details').forEach(function(btn) {
+                // Handle Order Details Modal
+                document.querySelectorAll('[data-bs-target="#orderDetailsModal"]').forEach(function(btn) {
                     btn.addEventListener('click', function() {
                         const orderId = this.getAttribute('data-order-id');
-
-                        // Fetch detailed order data
                         fetch(`/orders/${orderId}`)
                             .then(response => response.json())
                             .then(data => {
-                                populateOrderModal(data);
-                                var modal = new bootstrap.Modal(document.getElementById(
-                                    'orderDetailsModal'));
-                                modal.show();
+                                document.getElementById('modalOrderAmount').textContent =
+                                    parseFloat(data.totalAmount).toFixed(2);
+                                document.getElementById('modalOrderId').textContent = data.order
+                                    .order_number || data.order.id;
                             })
                             .catch(error => {
                                 console.error('Error fetching order details:', error);
-                                alert('Error loading order details');
+                            });
+                    });
+                });
+
+                // Handle CAD Details Modal
+                document.querySelectorAll('[data-bs-target="#cadDetailsModal"]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        const orderId = this.getAttribute('data-order-id');
+                        fetch(`/orders/${orderId}`)
+                            .then(response => response.json())
+                            .then(data => {
+                                const cadImagesDiv = document.getElementById('cadImages');
+                                cadImagesDiv.innerHTML = '';
+
+                                // Use product images if available
+                                if (data.order.product && data.productImage) {
+                                    cadImagesDiv.innerHTML = `
+                                        <div class="carousel-item active">
+                                            <img src="${data.productImage}" alt="CAD" class="d-block w-100">
+                                        </div>
+                                    `;
+                                } else {
+                                    cadImagesDiv.innerHTML =
+                                        '<div class="carousel-item active"><p class="text-white">No CAD images available</p></div>';
+                                }
+                            })
+                            .catch(error => {
+                                console.error('Error fetching CAD details:', error);
+                            });
+                    });
+                });
+
+                // Handle Diamond Details Modal
+                document.querySelectorAll('[data-bs-target="#diamondDetailsModal"]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        const orderId = this.getAttribute('data-order-id');
+                        fetch(`/orders/${orderId}`)
+                            .then(response => response.json())
+                            .then(data => {
+                                const orderInfo = data.orderInfo || {};
+                                const centerCarat = orderInfo.centerStoneCarat || 'N/A';
+                                const totalCarat = orderInfo.totalCaratWeight || 'N/A';
+                                document.getElementById('diamondSize').textContent =
+                                    `Center Stone: ${centerCarat} carat, Total: ${totalCarat} carat`;
+                                document.getElementById('diamondProcess').textContent = orderInfo
+                                    .quality ? `Quality: ${orderInfo.quality}` :
+                                    'Details will be updated soon.';
+                            })
+                            .catch(error => {
+                                console.error('Error fetching diamond details:', error);
+                            });
+                    });
+                });
+
+                // Handle Ring Status Modal
+                document.querySelectorAll('[data-bs-target="#ringstatusModal"]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        const orderId = this.getAttribute('data-order-id');
+                        fetch(`/orders/${orderId}`)
+                            .then(response => response.json())
+                            .then(data => {
+                                if (data.productImage) {
+                                    document.getElementById('ringStatusImage').src = data
+                                        .productImage;
+                                }
+                            })
+                            .catch(error => {
+                                console.error('Error fetching ring status:', error);
+                            });
+                    });
+                });
+
+                // Handle Certification Modal
+                document.querySelectorAll('[data-bs-target="#certificationModal"]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        const orderId = this.getAttribute('data-order-id');
+                        fetch(`/orders/${orderId}`)
+                            .then(response => response.json())
+                            .then(data => {
+                                document.getElementById('certStatus').textContent = 'Ongoing';
+                                document.getElementById('certDetails').textContent =
+                                    'Your certificate is being generated.';
+                                // Update certification link if available
+                                const certLink = document.getElementById('viewCertLink');
+                                if (data.order.attachments && data.order.attachments.certificate) {
+                                    certLink.href = data.order.attachments.certificate;
+                                    certLink.style.display = 'inline-block';
+                                } else {
+                                    certLink.style.display = 'none';
+                                }
+                            })
+                            .catch(error => {
+                                console.error('Error fetching certification details:', error);
                             });
                     });
                 });
@@ -509,142 +884,39 @@
                     });
                 });
 
-                function populateOrderModal(data) {
-                    // Order Information
-                    document.getElementById('modalOrderNumber').textContent = data.order.order_number || data.order.id;
-                    const status = data.order.payment_status.toLowerCase();
-                    document.getElementById('modalOrderStatus').textContent = status.charAt(0).toUpperCase() + status
-                        .slice(1);
-                    document.getElementById('modalOrderDate').textContent = new Date(data.order.created_at)
-                        .toLocaleDateString();
-                    document.getElementById('modalOrderTotal').textContent =
-                        `$${parseFloat(data.totalAmount).toFixed(2)}`;
+                function viewShipping(orderId) {
+                    fetch(`/orders/${orderId}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            const address = data.shippingAddress || {};
+                            const addressText = [
+                                address.address,
+                                address.address2,
+                                address.city,
+                                address.state,
+                                address.zip,
+                                address.country
+                            ].filter(Boolean).join(', ');
 
-                    // Show payment action if not paid
-                    const paymentSection = document.getElementById('paymentActionSection');
-                    if (status !== 'paid') {
-                        paymentSection.style.display = 'block';
-                        document.getElementById('completePaymentBtn').setAttribute('data-order-id', data.order.id);
-
-                        // Add click handler for modal Complete Payment button
-                        document.getElementById('completePaymentBtn').onclick = function() {
-                            if (confirm('This will redirect you to Stripe to complete your payment. Continue?')) {
-                                window.location.href = `/checkout/renew/${data.order.id}`;
-                            }
-                        };
-                    } else {
-                        paymentSection.style.display = 'none';
-                    }
-
-                    // Product Information
-                    if (data.order.product) {
-                        document.getElementById('modalProductName').textContent = data.order.product.name || 'N/A';
-                        document.getElementById('modalProductImage').src = data.productImage ||
-                            '/assets/images/no-image.jpeg';
-
-                        if (data.order.product.user) {
-                            document.getElementById('modalProductDesigner').textContent = data.order.product.user.name;
-                        }
-                    }
-                    document.getElementById('modalProductPrice').textContent =
-                        `$${parseFloat(data.totalAmount).toFixed(2)}`;
-
-                    // Customer Information
-                    document.getElementById('modalCustomerName').textContent = data.customerName || 'Not provided';
-                    document.getElementById('modalCustomerEmail').textContent = data.customerInfo.email ||
-                        'Not provided';
-                    document.getElementById('modalCustomerAdditional').textContent = data.customerInfo
-                        .additional_details || 'N/A';
-
-                    // Custom Specifications
-                    const specsDiv = document.getElementById('modalSpecifications');
-                    specsDiv.innerHTML = '';
-                    if (data.orderInfo && Object.keys(data.orderInfo).length > 0) {
-                        const specFields = {
-                            'goldType': {
-                                label: 'Gold Type',
-                                format: val => val.charAt(0).toUpperCase() + val.slice(1)
-                            },
-                            'goldKarat': {
-                                label: 'Gold Karat',
-                                format: val => val
-                            },
-                            'ringSize': {
-                                label: 'Ring Size',
-                                format: val => `${val} (US)`
-                            },
-                            'quality': {
-                                label: 'Quality',
-                                format: val => val.charAt(0).toUpperCase() + val.slice(1)
-                            },
-                            'diamondShape': {
-                                label: 'Diamond Shape',
-                                format: val => val
-                            },
-                            'centerStoneCarat': {
-                                label: 'Center Stone Carat',
-                                format: val => `${val} carat`
-                            },
-                            'totalCaratWeight': {
-                                label: 'Total Carat Weight',
-                                format: val => `${val} carat`
-                            },
-                        };
-                        Object.keys(specFields).forEach(key => {
-                            if (data.orderInfo[key]) {
-                                const field = specFields[key];
-                                specsDiv.innerHTML +=
-                                    `<div><strong>${field.label}:</strong> ${field.format(data.orderInfo[key])}</div>`;
-                            }
+                            Swal.fire({
+                                title: 'Shipping Address',
+                                text: addressText || 'No shipping address provided',
+                                icon: 'info',
+                                confirmButtonText: 'OK'
+                            });
+                        })
+                        .catch(error => {
+                            console.error('Error fetching shipping address:', error);
+                            Swal.fire({
+                                title: 'Error',
+                                text: 'Failed to load shipping address',
+                                icon: 'error',
+                                confirmButtonText: 'OK'
+                            });
                         });
-                    } else {
-                        specsDiv.innerHTML = '<div>No custom specifications provided.</div>';
-                    }
-
-                    // Shipping Information
-                    const shippingTbody = document.getElementById('modalShippingInfo');
-                    shippingTbody.innerHTML = '';
-                    if (data.shippingAddress && Object.keys(data.shippingAddress).length > 0) {
-                        const addressFields = {
-                            'address': 'Address',
-                            'address2': 'Address 2',
-                            'city': 'City',
-                            'state': 'State',
-                            'zip': 'ZIP',
-                            'country': 'Country'
-                        };
-                        Object.keys(addressFields).forEach(key => {
-                            if (data.shippingAddress[key]) {
-                                shippingTbody.innerHTML +=
-                                    `<tr><td>${addressFields[key]}</td><td>${data.shippingAddress[key]}</td></tr>`;
-                            }
-                        });
-                    } else {
-                        shippingTbody.innerHTML = '<tr><td colspan="2">No shipping address provided</td></tr>';
-                    }
-
-                    // Billing Information
-                    const billingTbody = document.getElementById('modalBillingInfo');
-                    billingTbody.innerHTML = '';
-                    if (data.billingAddress && Object.keys(data.billingAddress).length > 0) {
-                        const addressFields = {
-                            'address': 'Address',
-                            'address2': 'Address 2',
-                            'city': 'City',
-                            'state': 'State',
-                            'zip': 'ZIP',
-                            'country': 'Country'
-                        };
-                        Object.keys(addressFields).forEach(key => {
-                            if (data.billingAddress[key]) {
-                                billingTbody.innerHTML +=
-                                    `<tr><td>${addressFields[key]}</td><td>${data.billingAddress[key]}</td></tr>`;
-                            }
-                        });
-                    } else {
-                        billingTbody.innerHTML = '<tr><td colspan="2">No billing address provided</td></tr>';
-                    }
                 }
+
+                window.viewShipping = viewShipping;
             });
         </script>
     </div>
