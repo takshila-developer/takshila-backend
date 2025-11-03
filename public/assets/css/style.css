@@ -1385,6 +1385,16 @@ button.navbar-toggler {
 .show-sidebar, .close-sidebar {   display:block; }
 .light button.navbar-toggler {  filter: invert(1); }
 .chat-box { justify-content: center; }
+.border-right{ border-right: 0px; }
+.fs19px, .fs17px {  font-size: 16px; }
+.btn.btn-primary {
+        max-width: 151px;
+        font-size: 14px;
+        margin: 0px;
+        padding: 16px 29px !important;
+}
+.inner-overlay h5 { font-size: 14px; }
+.pro-title {   font-size: 24px; }
 	}
 	
 	

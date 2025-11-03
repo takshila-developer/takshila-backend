@@ -91,14 +91,14 @@
                                         </a>
                                     </div>
                                     <div class="inner-overlay d-flex flex-wrap">
-                                        <div class="col-sm-8">
+                                        <div class="col-sm-8 col-12">
                                             <h5 class="text-dark">{{ $item['name'] }} </h5>
                                             <h5 class="text-dark" style="font-weight: 400;"><i
                                                     class="fa fa-user-circle"></i>
                                                 {{ $item['user_name'] }}</h5>
                                             <p class="text-dark mt-2"><strong></strong> {{ $item['description'] }}</p>
                                         </div>
-                                        <div class="col-sm-4 text-end">
+                                        <div class="col-sm-4 col-12 text-sm-end text-center">
                                             <p class="fw-bold text-dark" style="font-size: 16px;"> ${{ $item['price'] }}
                                             </p>
                                             <button type="button" class="btn-secondary buy-btn"
@@ -154,15 +154,15 @@
 
                 <div class="modal-body p-3">
                     <div class="w-100 d-flex flex-wrap form-generate">
-                        <div class="col-sm-7  border-right pe-sm-4">
+                        <div class="col-sm-7 col-12  border-right pe-sm-4">
                             <div class="row mb-3">
-                                <div class="col-6 text-start">
+                                <div class="col-6 col-6 text-start">
                                     <h3 id="modalTitle" class="pro-title text-capitalize"></h3>
                                     <h5 class="text-white mb-0"><i class="fa fa-user-o me-2"></i><strong><span
                                                 id="modalUserName" class="text-brown"></span>
                                         </strong></h5>
                                 </div>
-                                <div class="col-sm-6">
+                                <div class="col-sm-6 col-6">
                                     <div class="mb-3">
                                         <div class="mb-1 text-brown text-end">
                                             <img src="{{ env('ASSET_URL') }}/assets/images/price-icon.png" width="38">
@@ -182,13 +182,13 @@
 
 
                             <div class="row">
-                                <div class="col-sm-6 details-generate">
+                                <div class="col-sm-6 col-12 details-generate">
                                     <table class="table table-dark">
                                         <tbody id="meta_data1"></tbody>
                                     </table>
                                 </div>
 
-                                <div class="col-sm-6 px-sm-1">
+                                <div class="col-sm-6 col-12 px-sm-1">
                                     <img src="" class="img-fluid img-generate" id="modalImage">
                                     <!-- Disclaimer -->
                                     <p class="text-white mt-3 mb-0"
@@ -203,7 +203,7 @@
                                 @auth
 
                                     <!--<label class="fw-bold d-block text-white">Rate this product:</label>-->
-                                    <div id="rating-stars" class="d-flex align-items-center mb-3 col-sm-6">
+                                    <div id="rating-stars" class="d-flex align-items-center mb-3 col-sm-6 col-8">
                                         <i class="fa fa-star rating-star text-secondary " data-value="1"></i>
                                         <i class="fa fa-star rating-star text-secondary " data-value="2"></i>
                                         <i class="fa fa-star rating-star text-secondary " data-value="3"></i>
@@ -212,7 +212,7 @@
                                         <span id="selected-rating" class="ms-2 text-white">0/5</span>
                                     </div>
 
-                                    <div class="col-sm-2 my-auto">
+                                    <div class="col-sm-2 col-4 my-auto">
                                         <h6 class="text-white mt-2 order-view">
                                             <button id="like-btn" class="btn btn-outline-danger ms-2">
                                                 <i class="fa fa-heart"></i> <strong id="like-count">0</strong>
@@ -220,7 +220,7 @@
                                         </h6>
                                     </div>
 
-                                    <div class="col-sm-3 text-sm-end">
+                                    <div class="col-sm-3 col-12 text-sm-end">
                                         <h6 class="text-white mt-2 order-view btn-primary w-auto d-inline-block px-2 py-1">
                                             <a id="facebookShareBtn" href="#" target="_blank"
                                                 class="btn btn-primary me-2">
@@ -248,7 +248,7 @@
                             <ul class="review-list mt-3"></ul>
                         </div>
 
-                        <div class="col-sm-5 details-generate ps-sm-5 ps-4 pt-3">
+                        <div class="col-sm-5 details-generate ps-sm-5 ps-0 pt-3">
                             <h2 class="text-white"><strong>Attributes </strong></h2>
 
                             <div class="mt-2 pb-2 w-100 text-start">

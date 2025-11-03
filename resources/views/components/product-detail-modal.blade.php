@@ -46,10 +46,10 @@
                 <button type="button" class="btn-close position-absolute top-0 end-0 m-2" data-bs-dismiss="modal"
                     style="color: #fff; z-index:1;"></button>
 
-                <div class="modal-body d-flex flex-wrap p-4 text-center">
+                <div class="modal-body d-flex flex-wrap px-sm-4 px-2 text-center">
                     <div class="col-sm-7 col-xs-12 border-right pe-sm-3 pe-0">
                         <div class="row mb-3">
-                            <div class="col-6 position-relative text-start">
+                            <div class="col-6 col-6 position-relative text-start">
                                 <a href="#" class="edit-btn" id="editNameBtn"
                                     style="position: absolute; top: -5px; right: 0; z-index: 10;"><i
                                         class="fa fa-edit"></i></a>
@@ -58,7 +58,7 @@
                                     id="jewelryNameInput" placeholder="Enter name" style="font-size: 31px !important"
                                     readonly />
                             </div>
-                            <div class="col-sm-6">
+                            <div class="col-sm-6 col-6">
                                 <div class="mb-3">
                                     <div class="mb-1 text-brown text-end">
                                         <img src="{{ env('ASSET_URL') }}/assets/images/price-icon.png" width="38">
@@ -87,12 +87,12 @@
 
                         <div class="row">
                             <!-- Attributes Section -->
-                            <div class="col-sm-6 details-generate">
+                            <div class="col-sm-6 col-12 details-generate">
                                 <table class="table table-dark">
                                     <tbody id="meta_data"></tbody>
                                 </table>
                             </div>
-                            <div class="col-sm-6 px-3">
+                            <div class="col-sm-6 col-12 px-3">
                                 <!-- Full Image -->
                                 <img src="" class="img-fluid img-generate" id="modalImage" width="100%"
                                     style="max-width: 100%; height: auto;">
@@ -106,7 +106,7 @@
                         </div>
                     </div>
 
-                    <div class="col-sm-5 col-xs-12 details-generate ps-sm-5 ps-4 pt-3">
+                    <div class="col-sm-5 col-12 details-generate ps-sm-5 ps-4 pt-3">
                         <h2 class="text-white"><strong>Attributes </strong></h2>
                         <div class="mb-2 text-start w-100">
                             <h5 class="text-lightgreen fw-bold w-100"> Details: </h5>
