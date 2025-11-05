@@ -46,10 +46,7 @@ class ImageUrlService
                     try {
                         return $this->s3Service->getFileUrl($imagePath, 's3');
                     } catch (\Exception $e) {
-                        Log::warning('Failed to get S3 URL, falling back to local', [
-                            'path' => $imagePath,
-                            'error' => $e->getMessage()
-                        ]);
+                        // Fallback to local storage
                     }
                 }
 

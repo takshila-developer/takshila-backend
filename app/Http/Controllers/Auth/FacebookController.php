@@ -54,7 +54,7 @@ class FacebookController extends Controller
 
     public function userDeletion()
     {
-        dd('asd');
+        // User deletion handler
     }
 
     public function termsCondition()

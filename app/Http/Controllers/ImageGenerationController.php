@@ -192,8 +192,6 @@ class ImageGenerationController extends Controller
 
             for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
                 try {
-                    Log::info("Attempting to generate image", ['attempt' => $attempt, 'max_retries' => $maxRetries]);
-
                     $response = Http::timeout(90)->withHeaders([
                         'Content-Type' => 'application/json',
                         'Authorization' => "Bearer {$apiKey}",
@@ -210,12 +208,6 @@ class ImageGenerationController extends Controller
                         $errorData = $response->json();
                         $technicalError = $errorData['error']['message'] ?? $errorData['error']['code'] ?? 'Unknown error from OpenAI API';
 
-                        Log::warning('OpenAI API request failed', [
-                            'attempt' => $attempt,
-                            'status' => $response->status(),
-                            'error' => $errorData
-                        ]);
-
                         // If this is the last attempt, throw user-friendly error
                         if ($attempt === $maxRetries) {
                             throw new \Exception("Image generation service is currently unavailable. Please try again in a few moments.");
@@ -230,11 +222,6 @@ class ImageGenerationController extends Controller
 
                     // Parse the response data
                     if (!isset($responseData['data'][0]['url'])) {
-                        Log::warning('Invalid response from OpenAI API', [
-                            'attempt' => $attempt,
-                            'response' => $responseData
-                        ]);
-
                         // If this is the last attempt, throw user-friendly error
                         if ($attempt === $maxRetries) {
                             throw new \Exception("Failed to generate image. Please try again.");
@@ -246,15 +233,10 @@ class ImageGenerationController extends Controller
                     }
 
                     $imageUrl = $responseData['data'][0]['url'];
-                    Log::info("Image generated successfully", ['attempt' => $attempt]);
                     break; // Success, exit retry loop
 
                 } catch (\Illuminate\Http\Client\ConnectionException $e) {
                     $lastException = $e;
-                    Log::warning('OpenAI API connection error', [
-                        'attempt' => $attempt,
-                        'error' => $e->getMessage()
-                    ]);
 
                     // If this is the last attempt, throw user-friendly error
                     if ($attempt === $maxRetries) {
@@ -286,11 +268,6 @@ class ImageGenerationController extends Controller
                     }
 
                     // For other exceptions (timeout, cURL errors, etc.)
-                    Log::warning('OpenAI API request exception', [
-                        'attempt' => $attempt,
-                        'error' => $e->getMessage()
-                    ]);
-
                     // If this is the last attempt, throw user-friendly error
                     if ($attempt === $maxRetries) {
                         // Check if it's a timeout error
@@ -327,16 +304,9 @@ class ImageGenerationController extends Controller
                         throw new \Exception('Empty image content received');
                     }
 
-                    Log::info("Image downloaded successfully", ['attempt' => $attempt]);
                     break; // Success, exit retry loop
 
                 } catch (\Exception $e) {
-                    Log::warning('Failed to download image from OpenAI', [
-                        'attempt' => $attempt,
-                        'error' => $e->getMessage(),
-                        'url' => $imageUrl
-                    ]);
-
                     // If this is the last attempt, throw user-friendly error
                     if ($attempt === $maxDownloadRetries) {
                         // Check if it's a timeout error

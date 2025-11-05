@@ -99,7 +99,6 @@ class JewelryCalculationService
      */
     public function calculatePrice(array $data): array
     {
-        Log::info('Calculating jewelry price with data: ', $data);
         try {
             // Extract input data
             $ringSize = $data['ringSize'] ?? 0;

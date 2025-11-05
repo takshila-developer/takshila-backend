@@ -63,13 +63,6 @@ class Order extends Model
         if ($oldStatus !== $status) {
             $this->sendStatusUpdateEmail();
         }
-
-        Log::info('Order status updated', [
-            'order_id' => $this->id,
-            'old_status' => $oldStatus,
-            'new_status' => $status,
-            'tracking_number' => $trackingNumber
-        ]);
     }
 
     /**
@@ -83,11 +76,6 @@ class Order extends Model
 
             if ($customerEmail) {
                 Mail::to($customerEmail)->send(new OrderMail($this, 'status_update', $customerInfo));
-                Log::info('Order status update email sent', [
-                    'order_id' => $this->id,
-                    'status' => $this->payment_status,
-                    'customer_email' => $customerEmail
-                ]);
             }
         } catch (\Exception $e) {
             Log::error('Failed to send order status update email', [
