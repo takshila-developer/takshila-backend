@@ -142,10 +142,8 @@ class JewelryCalculationService
 
             // Add certification and shipment costs separately
             $totalPrice = $baseTotalPrice + $certificationCost + $shipmentCost;
-            Log::info($totalPrice);
             // Calculate commission (3.5%)
             $commission = $totalPrice * 0.035;
-            Log::info($commission);
             return [
                 'success' => true,
                 'goldWeight' => round($goldWeight, 2),
