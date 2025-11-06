@@ -69,7 +69,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load('user', 'product.user', 'statusHistory');
+        $order->load('user', 'product.user', 'orderStages');
         $imageUrlService = new ImageUrlService();
 
         $customer = is_array($order->customer_info) ? $order->customer_info : (is_string($order->customer_info) ? json_decode($order->customer_info, true) : []);
@@ -107,6 +107,16 @@ class OrderController extends Controller
             ];
         }
 
+        // Map order stages to match expected format
+        $statusHistory = $order->orderStages->map(function ($stage) {
+            return [
+                'status' => $stage->stage,
+                'started_at' => $stage->started_at,
+                'ended_at' => $stage->completed_at,
+                'is_current' => $stage->is_active,
+            ];
+        });
+
         return response()->json([
             'order' => $order,
             'customer' => $customer,
@@ -118,7 +128,7 @@ class OrderController extends Controller
                 'images' => $images,
             ],
             'product_owner' => $productOwner,
-            'status_history' => $order->statusHistory,
+            'status_history' => $statusHistory,
         ]);
     }
 

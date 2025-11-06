@@ -139,37 +139,12 @@ Route::middleware('auth')->group(function () {
         // Cart options override original, but keep original fields not in cart
         $product->meta_data = array_merge($originalMetaData, $productOptions);
 
-        // Debug logging to check data flow
-        \Log::info('Checkout route data - RAW CART DATA', [
-            'user_id' => $user->id,
-            'total_cart_items' => $cartItems->count(),
-            'cart_item_id' => $cartItem->id,
-            'cart_item_product_id' => $cartItem->product_id,
-            'cart_item_amount_raw' => $cartItem->amount,
-            'cart_item_product_options_raw' => $cartItem->product_options,
-            'cart_item_quantity' => $cartItem->quantity
-        ]);
-
-        \Log::info('Checkout route data - PROCESSED DATA', [
-            'product_options' => $productOptions,
-            'product_meta_data' => $product->meta_data,
-            'cart_amount' => $cartItem->amount,
-            'product_price' => $product->price
-        ]);
-
         // Decode JSON fields
         $product->images = json_decode($product->images, true) ?? [];
 
         // Generate proper image URL using ImageUrlService
         $imageUrlService = new \App\Services\ImageUrlService();
         $product->image = $imageUrlService->getProductImageUrl($product);
-
-        // Log final checkout data
-        \Log::info('Checkout final data:', [
-            'product_details' => $product->details,
-            'product_meta_data' => $product->meta_data,
-            'cart_amount' => $cartItem->amount
-        ]);
 
         return view('pages.checkout', compact('product', 'cartItem', 'productOptions'));
     })->name('checkout');
@@ -385,7 +360,6 @@ Route::get('/test-s3-config', function () {
 
 Route::get('/calculate-price', function (\Illuminate\Http\Request $request) {
     $data = $request->all();
-    Log::info($data);
 
     $calculationService = new \App\Services\JewelryCalculationService();
     $result = $calculationService->calculatePrice($data);
@@ -423,8 +397,6 @@ Route::post('/calculate-price', function (\Illuminate\Http\Request $request) {
             if ($product) {
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $royalties = $metaData['royalties'] ?? 0;
-            } else {
-                Log::warning('Product not found:', ['product_id' => $request->input('product_id')]);
             }
         }
 
@@ -579,11 +551,6 @@ Route::post('/store-custom-design', function (Request $request) {
                 if ($storageResult['success']) {
                     $key = 'image_' . ($index + 1);
                     $imagePaths[$key] = $storageResult['path'];
-
-                    Log::info('Custom design image stored successfully', [
-                        'storage_type' => $storageResult['storage_type'],
-                        'path' => $storageResult['path']
-                    ]);
                 } else {
                     Log::error('Failed to store custom design image', [
                         'error' => $storageResult['error'],
@@ -701,7 +668,6 @@ Route::post('/test-upload', function (Request $request) {
         $filePath,
         now()->addMinutes(5)
     );
-    dd($url);
 
     return response()->json([
         'message' => 'Image uploaded successfully!',

@@ -118,9 +118,9 @@ class Order extends Model
         $this->updateStatus('cancelled');
     }
 
-    public function statusHistory()
+    public function orderStages()
     {
-        return $this->hasMany(OrderStatusHistory::class);
+        return $this->hasMany(OrderStage::class);
     }
 
     public function updateOrderStatus($newStatus)
@@ -128,18 +128,19 @@ class Order extends Model
         $now = now();
 
         // End the current stage
-        $this->statusHistory()
-            ->where('is_current', true)
+        $this->orderStages()
+            ->where('is_active', true)
             ->update([
-                'ended_at' => $now,
-                'is_current' => false,
+                'completed_at' => $now,
+                'is_active' => false,
             ]);
 
         // Create a new stage
-        $this->statusHistory()->create([
-            'status' => $newStatus,
+        $this->orderStages()->create([
+            'stage' => $newStatus,
+            'status' => 'in_progress',
             'started_at' => $now,
-            'is_current' => true,
+            'is_active' => true,
         ]);
     }
 

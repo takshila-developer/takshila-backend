@@ -509,12 +509,12 @@
                         }
                     ];
 
-                    // Get status history
-                    const statusHistory = res.status_history || [];
-                    const completedStatuses = statusHistory.map(s => s.status);
+                    // Get order stages
+                    const orderStages = res.status_history || [];
+                    const completedStatuses = orderStages.map(s => s.status);
 
                     // Find current status
-                    const currentStatus = statusHistory.find(s => s.is_current);
+                    const currentStatus = orderStages.find(s => s.is_current);
                     const currentStatusName = currentStatus ? currentStatus.status : null;
 
                     // Build tracking table with checkboxes
@@ -523,8 +523,8 @@
                         const isCompleted = completedStatuses.includes(statusInfo.key);
                         const isCurrent = currentStatusName === statusInfo.key;
 
-                        // Get status history entry
-                        const statusEntry = statusHistory.find(s => s.status === statusInfo.key);
+                        // Get order stage entry
+                        const statusEntry = orderStages.find(s => s.status === statusInfo.key);
 
                         let completedDate = null;
                         if (statusEntry && statusEntry.ended_at) {

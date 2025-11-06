@@ -478,12 +478,12 @@
                                     'delivered' => ['label' => 'Delivered', 'modal' => null],
                                 ];
 
-                                // Get status history for this order
-                                $statusHistory = collect($order['status_history'] ?? []);
-                                $completedStatuses = $statusHistory->pluck('status')->toArray();
+                                // Get order stages for this order
+                                $orderStages = collect($order['status_history'] ?? []);
+                                $completedStatuses = $orderStages->pluck('status')->toArray();
 
                                 // Find the current status (is_current = true)
-                                $currentStatus = $statusHistory->firstWhere('is_current', true);
+                                $currentStatus = $orderStages->firstWhere('is_current', true);
                                 $currentStatusName = $currentStatus ? $currentStatus['status'] : null;
 
                                 // Determine which status we're at
@@ -495,8 +495,8 @@
                                     $isCompleted = in_array($statusKey, $completedStatuses);
                                     $isCurrent = $currentStatusName == $statusKey;
 
-                                    // Get status history entry for this status
-                                    $statusEntry = $statusHistory->firstWhere('status', $statusKey);
+                                    // Get order stage entry for this status
+                                    $statusEntry = $orderStages->firstWhere('status', $statusKey);
 
                                     $completedDate = null;
                                     if ($statusEntry && $statusEntry['ended_at']) {

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 class OrderStatusController extends Controller
 {
     /**
-     * Update order status using the new status history system
+     * Update order status using the order stages system
      */
     public function updateStatus(Request $request, $orderId)
     {
@@ -25,7 +25,7 @@ class OrderStatusController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Order status updated successfully',
-                'order' => $order->fresh('statusHistory')
+                'order' => $order->fresh('orderStages')
             ]);
         } catch (\Exception $e) {
             Log::error('Failed to update order status', [
@@ -52,7 +52,7 @@ class OrderStatusController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Order marked as CAD Approved',
-                'order' => $order->fresh('statusHistory')
+                'order' => $order->fresh('orderStages')
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -85,7 +85,7 @@ class OrderStatusController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Order marked as shipping',
-                'order' => $order->fresh('statusHistory')
+                'order' => $order->fresh('orderStages')
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -107,7 +107,7 @@ class OrderStatusController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Order marked as delivered',
-                'order' => $order->fresh('statusHistory')
+                'order' => $order->fresh('orderStages')
             ]);
         } catch (\Exception $e) {
             return response()->json([

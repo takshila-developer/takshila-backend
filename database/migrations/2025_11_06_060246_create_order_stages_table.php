@@ -11,22 +11,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-       Schema::create('order_status_histories', function (Blueprint $table) {
+        Schema::create('order_stages', function (Blueprint $table) {
             $table->id();
             $table->foreignId('order_id')->constrained()->onDelete('cascade');
-
-            // Current stage name (e.g. 'cad_approved', 'diamond_sourced', 'ring_in_production', 'certification', 'shipping', 'delivered')
+            $table->string('stage');
             $table->string('status');
-
-
-            // Time tracking for this stage
             $table->timestamp('started_at')->nullable();
-            $table->timestamp('ended_at')->nullable();
-
-            // Optional flag to quickly find the current stage
-            $table->boolean('is_current')->default(false);
-
+            $table->timestamp('completed_at')->nullable();
+            $table->boolean('is_active')->default(false);
             $table->timestamps();
+
+            $table->index(['order_id', 'is_active']);
         });
     }
 
@@ -35,6 +30,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('order_status_histories');
+        Schema::dropIfExists('order_stages');
     }
 };
