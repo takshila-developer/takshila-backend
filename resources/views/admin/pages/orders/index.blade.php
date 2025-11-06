@@ -68,10 +68,10 @@
                     <p><strong>Name:</strong> <span id="productOwnerName"></span></p>
                     <p><strong>Email:</strong> <span id="productOwnerEmail"></span></p>
 
-                    <h6 class="text-white">Meta Data</h6>
+                    <h6 class="text-white">Customization Details</h6>
                     <ul id="productMetaData" class="text-white"></ul>
 
-                    <h6 class="text-white">Images</h6>
+                    <h6 class="text-white">Product Images</h6>
                     <div id="productImages" class="d-flex gap-2 flex-wrap"></div>
                 </div>
             </div>
@@ -436,18 +436,81 @@
                     $('#productName').text(o.product?.name ?? 'N/A');
                     $('#productPrice').text('$' + o.amount);
 
+                    // Display customized order info if available, otherwise fall back to product meta_data
+                    const orderInfo = res.order_info || {};
                     let metaHTML = '';
-                    for (let key in p.meta_data) {
-                        metaHTML +=
-                            `<li><strong>${key}:</strong> ${p.meta_data[key] ?? 'N/A'}</li>`;
+
+                    if (orderInfo && Object.keys(orderInfo).length > 0) {
+                        // Display customized order information
+                        const fieldLabels = {
+                            'goldType': 'Gold Type',
+                            'centerStoneCarat': 'Center Stone Carat',
+                            'totalCaratWeight': 'Total Carat Weight',
+                            'quality': 'Quality',
+                            'ringSize': 'Ring Size',
+                            'metal': 'Metal',
+                            'stone': 'Stone',
+                            'setting': 'Setting',
+                            'bandWidth': 'Band Width',
+                            'bandThickness': 'Band Thickness',
+                            'engraving': 'Engraving',
+                            'commission': 'Commission',
+                            'royalties': 'Royalties'
+                        };
+
+                        // Format values based on field type
+                        const formatValue = (key, value) => {
+                            if (value === null || value === undefined || value === '')
+                            return 'N/A';
+                            if (key === 'goldType' && typeof value === 'string') {
+                                return value.charAt(0).toUpperCase() + value.slice(1);
+                            }
+                            if ((key === 'centerStoneCarat' || key === 'totalCaratWeight') &&
+                                typeof value === 'number') {
+                                return value + ' carat';
+                            }
+                            if (key === 'commission' || key === 'royalties') {
+                                return '$' + parseFloat(value).toFixed(2);
+                            }
+                            return value;
+                        };
+
+                        for (let key in orderInfo) {
+                            // Skip internal fields that shouldn't be displayed
+                            if (key === 'commission' || key === 'royalties') {
+                                continue; // These are already shown elsewhere
+                            }
+                            const label = fieldLabels[key] || key.charAt(0).toUpperCase() + key
+                                .slice(1).replace(/([A-Z])/g, ' $1').trim();
+                            const value = formatValue(key, orderInfo[key]);
+                            if (value !== 'N/A') {
+                                metaHTML += `<li><strong>${label}:</strong> ${value}</li>`;
+                            }
+                        }
+
+                        if (!metaHTML) {
+                            metaHTML = '<li>No customization details available</li>';
+                        }
+                    } else {
+                        // Fall back to original product meta_data if no order_info
+                        for (let key in p.meta_data) {
+                            metaHTML +=
+                                `<li><strong>${key}:</strong> ${p.meta_data[key] ?? 'N/A'}</li>`;
+                        }
+                        if (!metaHTML) {
+                            metaHTML = '<li>No product details available</li>';
+                        }
                     }
                     $('#productMetaData').html(metaHTML);
 
-                    // Product Images (backend already provides full URLs)
+                    // Product Images - show original product images as reference
+                    // (Customized images are shown in Attachments section above)
                     let imageHTML = '';
-                    for (let key in p.images) {
-                        imageHTML +=
-                            `<img src="${p.images[key]}" width="120" class="rounded" alt="Product Image">`;
+                    if (p.images && Object.keys(p.images).length > 0) {
+                        for (let key in p.images) {
+                            imageHTML +=
+                                `<img src="${p.images[key]}" width="120" class="rounded me-2 mb-2" alt="Product Image">`;
+                        }
                     }
                     $('#productImages').html(imageHTML || 'No images available');
 
