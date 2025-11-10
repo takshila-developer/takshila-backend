@@ -98,7 +98,7 @@
 
             <div class="col-sm-7 my-auto">
                 <div class="w-100 p-sm-0 rounded-4 mx-auto" style=" max-width: 590px;">
-                    <h3 class="text-darkgreen fw-bold mb-0 h1 text-center"> Registration </h3>
+                    <h3 class="text-darkgreen fw-bolder mb-0 h1 text-center"> SignUp </h3>
                     <form action="{{ route('register') }}" method="POST" class="mt-3 d-flex flex-wrap ">
                         @csrf
                         <div class="col-sm-6 mb-3 d-block pe-sm-2">
@@ -142,13 +142,23 @@
                             <div class="text-danger mb-3">{{ $message }}</div>
                         @enderror
 
-                        <button type="submit" class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
-                            Submit</button>
+                             <div class="d-flex flex-wrap w-100">
+                                <div class="col-sm-7 pe-2">
+                                       <button type="submit" class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
+                                Submit</button>
+                             </div>
+                                <div class="col-sm-5">
+                                        <a href="{{ route('login') }}"
+                                    class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">Login</a>
+                                </div>
+                            </div>
                     </form>
-                    <div class="w-100 mt-3 d-block text-center">
+
+                    <!-- <div class="w-100 mt-3 d-block text-center">
                         <p class="text-dark">Already have an account? <a href="{{ route('login') }}"
                                 class="fw-bold text-dark">Login</a></p>
-                    </div>
+                    </div> -->
+
                     <div class="social-section">
                         <a class="social-btn" href="{{ route('google.login') }}">
                             <span class="social-logo-wrapper">

@@ -139,8 +139,8 @@
             <!--    <h3 class="text-white fw-bold mb-0 h1"> Welcome To My Store </h3>-->
             <!--</div>-->
             <div class="col-sm-7 my-auto">
-                <div class="w-100 p-sm-5 rounded-4 mx-auto bg-login" style="max-width: 545px; ">
-                    <h3 class="text-darkgreen fw-bold mb-0 h2 text-center"> Please Login To Continue </h3>
+                <div class="w-100 p-sm-5 rounded-4 mx-auto bg-login" style="max-width: 585px; ">
+                    <h3 class="text-darkgreen fw-bolder mb-0 h2 text-center"> Please Login To Continue </h3>
                     <form action="{{ route('login') }}" method="POST" class="mt-3">
                         @csrf
                         @if (isset($redirect))
@@ -158,12 +158,24 @@
                             <a href="{{ route('password.request') }}"
                                 class="text-dark fw-bold text-decoration-none">Forgot Password?</a>
                         </div>
-                        <button type="submit" class="btn btn-submit rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
+
+
+                        <div class="d-flex flex-wrap">
+                            <div class="col-sm-7 pe-2">
+                                <button type="submit" class="btn btn-submit rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block">
                             Submit</button>
-                        <div class="w-100 mt-3 d-block text-center">
-                            <p class="text-link"> Don't have an account? <a href="{{ url('/register') }}"
-                                    class="fw-bold text-dark"> Sign Up </a></p>
+                             </div>
+
+                             <div class="col-sm-5">
+                                     <a href="{{ url('/register') }}"
+                                    class="btn btn-submit rounded-5 col-sm-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block"> Sign Up </a>
+                                </div>
                         </div>
+
+                        <!-- <div class="w-100 mt-3 d-block text-center">
+                            <p class="text-link"> Don't have an account? <a href="{{ url('/register') }}"
+                                    class="fw-bold text-dark"> Sign Up </a></p>  
+                        </div> -->
 
                         <div class="social-section flex-wrap">
                             <a class="social-btn"

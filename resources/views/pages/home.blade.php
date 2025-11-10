@@ -58,9 +58,9 @@
         <div class="container-fluid">
 
             <div class="row">
-                <div class="col-sm-3 px-sm-2 tools-box-side">
+                <div class="col-sm-3 px-sm-2 tools-box-side pt-3">
                     <button class="close-sidebar position-absolute">X</button>
-                    <a href="https://takshila.co" target="_blank" class="d-block text-center mx-auto mb-2 mt-2"><img
+                    <a href="https://takshila.co" target="_blank" class="d-sm-block d-none text-center mx-auto mb-2 mt-2"><img
                             src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="70"></a>
                     <form id="ringForm1" class="p-2"
                         data-tour="step: 1; title: Choose Your Materials; content: Use the left column to pick your metal, diamond shape, carat weight, ring size, and quality grade. The live price bar in the upper-right updates instantly - including the commission you’ll earn if you share the design with the TAKSHILA community.">
@@ -197,7 +197,7 @@
                                     </div>
 
 
-                                    <div class="col-sm-12 pe-2">
+                                    <div class="col-sm-12 col-6 pe-2">
                                         <div class="mb-2">
                                             <label for="centerStoneCarat" class="form-label text-white">Center Stone
                                                 Carat</label>
@@ -206,7 +206,7 @@
                                                 class="form-control number-field" min="0.01" />
                                         </div>
                                     </div>
-                                    <div class="col-sm-12 ps-2">
+                                    <div class="col-sm-12 col-6 ps-2">
                                         <div class="mb-sm-2 mb-5">
                                             <label for="totalCaratWeight"
                                                 class="form-label text-white d-flex align-items-center">

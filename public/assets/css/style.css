@@ -209,9 +209,7 @@ p {
     -webkit-filter: invert(1);
 }
 
-.btn-submit {
-    font-size: 17px;
-}
+.btn-submit {  font-size: 20px; }
 
 .log-field {
     background-color: rgb(255 255 255 / 66%);
@@ -344,10 +342,21 @@ p {
     background-color: #aca7a1;
     position: fixed;
     left: 0;
-    top: 0;
+    top: 0px;
     max-width: 16.5%;
     z-index: 1;
     transition: all 0.4s ease;
+}
+.bg-blur:before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 100%;
+    background: rgb(94 90 86 / 57%);
+    top: 0;
+    z-index: 1;
 }
  .top-text ul.dropdown-menu li a {
     color: #fff;
@@ -1371,7 +1380,7 @@ textarea.review-textarea::-webkit-textarea-placeholder{  color: #f5e6d7; }
 
 @media only screen and (max-width : 710px) {
 .tools-box-side { 
-    max-width: 100%;
+    max-width: 96%;
     left: -100%;
 }
 .gallery-box-wp div:first-child {
@@ -1394,10 +1403,14 @@ button.navbar-toggler {
         max-width: 151px;
         font-size: 14px;
         margin: 0px;
-        padding: 16px 29px !important;
+        padding: 16px 12px !important;
 }
 .inner-overlay h5 { font-size: 14px; }
 .pro-title {   font-size: 24px; }
+.tools-box-side {
+    height: 97vh;
+    top: 15px;
+}
 	}
 	
 	
