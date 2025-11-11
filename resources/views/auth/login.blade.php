@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 
     <style>
+        body{  background-color: #e9e9e9; }
         .social-section {
             display: flex;
             justify-content: center;
@@ -22,7 +23,7 @@
             background-color: #fff;
             border: 1px solid #ddd;
             border-radius: 5px;
-            padding: 0.5rem 1rem;
+            padding: 0.5rem 0.8rem;
             cursor: pointer;
             transition: all 0.3s ease;
             box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.1);
@@ -48,8 +49,8 @@
         }
 
         .social-text {
-            font-size: 0.85rem;
-            font-weight: 500;
+            font-size: 0.75rem;
+            font-weight: 600;
             color: #333;
         }
 
@@ -70,6 +71,11 @@
             letter-spacing: 0.3rem;
             font-weight: bold;
             line-height: 1.5;
+        }   
+        .btn-submit {
+            background: linear-gradient(90deg, rgb(24 51 55) 16%, rgb(83 125 127) 80%);
+            color: #fff;
+            width: 100%;
         }
 
         /* SPINNER ANIMATION */
@@ -120,45 +126,56 @@
     <!--</div>-->
 
     <!--login form-->
-    <div class="container pt-4 pb-5">
-        <div class="row pb-4">
-            <div class="w-100">
-                <a href="https://takshila.co" style="text-decoration: none;">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-sm-5 p-0">
+                <img src="{{ env('ASSET_URL') }}/assets/images/login-poster.jpg" width="100%">
+                <!-- <a href="https://takshila.co" style="text-decoration: none;">
                     <img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="70"
                         class="img-fluid ms-sm-4 ms-0">
-                </a>
+                </a> -->
             </div>
             <!--<div class="col-sm-7 mt-auto mb-auto">-->
             <!--    <h3 class="text-white fw-bold mb-0 h1"> Welcome To My Store </h3>-->
             <!--</div>-->
-            <div class="col-sm-12">
-                <div class="w-100 p-sm-5 rounded-4 mx-auto bg-login" style="max-width: 545px; ">
-                    <h3 class="text-dark fw-bold mb-0 h2 text-center"> Please Login To Continue </h3>
-                    <form action="{{ route('login') }}" method="POST" class="mt-5">
+            <div class="col-sm-7 my-auto">
+                <div class="w-100 p-sm-5 rounded-4 mx-auto bg-login" style="max-width: 585px; ">
+                    <h3 class="text-darkgreen fw-bolder mb-0 h2 text-center"> Please Login To Continue </h3>
+                    <form action="{{ route('login') }}" method="POST" class="mt-3">
                         @csrf
                         @if (isset($redirect))
                             <input type="hidden" name="redirect" value="{{ $redirect }}">
                         @endif
                         <div class="w-100 mb-3 d-block">
-                            <label class="text-dark mb-1"> Email </label>
-                            <input type="text" name="email" value="" placeholder=""
-                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-dark">
+                            <input type="text" name="email" value="" placeholder="Enter Your Email"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-dark" />
                         </div>
                         <div class="w-100 mb-4 d-block">
-                            <label class="text-dark mb-1"> Password </label>
-                            <input type="password" name="password" value="" placeholder=""
-                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-dark">
+                            <input type="password" name="password" value="" placeholder="Enter Your Password"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-dark" />
                         </div>
                         <div class="w-100 mb-3 d-block text-end">
                             <a href="{{ route('password.request') }}"
                                 class="text-dark fw-bold text-decoration-none">Forgot Password?</a>
                         </div>
-                        <button type="submit" class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
+
+
+                        <div class="d-flex flex-wrap">
+                            <div class="col-sm-7 pe-2">
+                                <button type="submit" class="btn btn-submit rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block">
                             Submit</button>
-                        <div class="w-100 mt-3 d-block text-center">
-                            <p class="text-link"> Don't have an account? <a href="{{ url('/register') }}"
-                                    class="fw-bold text-dark"> Sign Up </a></p>
+                             </div>
+
+                             <div class="col-sm-5">
+                                     <a href="{{ url('/register') }}"
+                                    class="btn btn-submit rounded-5 col-sm-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block"> Sign Up </a>
+                                </div>
                         </div>
+
+                        <!-- <div class="w-100 mt-3 d-block text-center">
+                            <p class="text-link"> Don't have an account? <a href="{{ url('/register') }}"
+                                    class="fw-bold text-dark"> Sign Up </a></p>  
+                        </div> -->
 
                         <div class="social-section flex-wrap">
                             <a class="social-btn"

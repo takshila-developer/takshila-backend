@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 
     <style>
+        body{  background-color: #e9e9e9; }
         .social-section {
             display: flex;
             justify-content: center;
@@ -48,8 +49,8 @@
         }
 
         .social-text {
-            font-size: 1rem;
-            font-weight: 500;
+             font-size: 0.8rem;
+             font-weight: 600;
             color: #333;
         }
 
@@ -70,14 +71,17 @@
             margin-bottom: 0;
         }
 
-        .terms-checkbox a {
-            color: #007bff;
-            text-decoration: underline;
-        }
+        .terms-checkbox a { text-decoration: underline; }
 
         .terms-checkbox a:hover {
             color: #0056b3;
         }
+         .btn-submit {
+            background: linear-gradient(90deg, rgb(24 51 55) 16%, rgb(83 125 127) 80%);
+            color: #fff;
+            width: 100%;
+        }
+
     </style>
 
 </head>
@@ -85,64 +89,76 @@
 <body>
 
     <!--login form-->
-    <div class="container pt-5 pb-5">
-        <div class="row pt-5 pb-5">
-            <div class="col-sm-12">
-                <div class="w-100 p-sm-5 border rounded-4 mx-auto"
-                    style=" border-color: #494949 !important; max-width: 590px;">
-                    <h3 class="text-white fw-bold mb-0 h1 text-center"> Registration </h3>
-                    <form action="{{ route('register') }}" method="POST" class="mt-5">
+     <div class="container-fluid">
+        <div class="row">
+            <div class="col-sm-5 p-0">
+                <img src="{{ env('ASSET_URL') }}/assets/images/login-poster.jpg" width="100%">
+            </div>
+
+
+            <div class="col-sm-7 my-auto">
+                <div class="w-100 p-sm-0 rounded-4 mx-auto" style=" max-width: 590px;">
+                    <h3 class="text-darkgreen fw-bolder mb-0 h1 text-center"> SignUp </h3>
+                    <form action="{{ route('register') }}" method="POST" class="mt-3 d-flex flex-wrap ">
                         @csrf
-                        <div class="w-100 mb-3 d-block">
-                            <label class="text-white mb-1">Name </label>
-                            <input type="text" name="name" value="{{ old('name') }}" placeholder=""
-                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-white @error('name') is-invalid @enderror">
+                        <div class="col-sm-6 mb-3 d-block pe-sm-2">
+                            <!-- <label class="text-white mb-1">Name </label> -->
+                            <input type="text" name="name" value="{{ old('name') }}" placeholder="Name"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('name') is-invalid @enderror">
                             @error('name')
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror
                         </div>
-                        <div class="w-100 mb-3 d-block">
-                            <label class="text-white mb-1"> Email </label>
-                            <input type="text" name="email" value="{{ old('email') }}" placeholder=""
-                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-white @error('email') is-invalid @enderror">
+                        <div class="col-sm-6 mb-3 d-block pl-sm-2">
+                            <!-- <label class="text-white mb-1"> Email </label> -->
+                            <input type="text" name="email" value="{{ old('email') }}" placeholder="Email"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('email') is-invalid @enderror">
                             @error('email')
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror
                         </div>
-                        <div class="w-100 mb-3 d-block">
-                            <label class="text-white mb-1"> Password </label>
-                            <input type="password" name="password" value="" placeholder=""
-                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-white @error('password') is-invalid @enderror">
+                        <div class="col-sm-6 mb-3 d-block pe-sm-2">
+                            <!-- <label class="text-white mb-1"> Password </label> -->
+                            <input type="password" name="password" value="" placeholder="Password"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('password') is-invalid @enderror">
                             @error('password')
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror
                         </div>
-                        <div class="w-100 mb-4 d-block">
-                            <label class="text-white mb-1">Confirm Password</label>
-                            <input type="password" name="password_confirmation" value="" placeholder=""
-                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-white">
+                        <div class="col-sm-6 mb-4 d-block pl-sm-2">
+                            <!-- <label class="text-white mb-1">Confirm Password</label> -->
+                            <input type="password" name="password_confirmation" value="" placeholder="Confirm Password"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0">
                         </div>
 
                         <div class="terms-checkbox">
                             <input type="checkbox" name="terms_accepted" id="terms_accepted" value="1"
                                 {{ old('terms_accepted') ? 'checked' : '' }} required>
-                            <label for="terms_accepted" class="text-white">
-                                I agree to the <a href="{{ route('terms.and.conditions') }}" target="_blank">Terms and
-                                    Conditions</a> and <a href="{{ route('privacy.policy') }}" target="_blank">Privacy
-                                    Policy</a>
+                            <label for="terms_accepted" class="text-dark">
+                                I agree to the <a href="{{ route('terms.and.conditions') }}" class="text-darkgreen" target="_blank"> Terms and Conditions </a> and <a href="{{ route('privacy.policy') }}" class="text-darkgreen" target="_blank"> Privacy Policy </a>
                             </label>
                         </div>
                         @error('terms_accepted')
                             <div class="text-danger mb-3">{{ $message }}</div>
                         @enderror
 
-                        <button type="submit" class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
-                            Submit</button>
+                             <div class="d-flex flex-wrap w-100">
+                                <div class="col-sm-7 pe-2">
+                                       <button type="submit" class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
+                                Submit</button>
+                             </div>
+                                <div class="col-sm-5">
+                                        <a href="{{ route('login') }}"
+                                    class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">Login</a>
+                                </div>
+                            </div>
                     </form>
-                    <div class="w-100 mt-3 d-block text-center">
-                        <p class="text-white">Already have an account? <a href="{{ route('login') }}"
-                                class="fw-bold text-white">Login</a></p>
-                    </div>
+
+                    <!-- <div class="w-100 mt-3 d-block text-center">
+                        <p class="text-dark">Already have an account? <a href="{{ route('login') }}"
+                                class="fw-bold text-dark">Login</a></p>
+                    </div> -->
+
                     <div class="social-section">
                         <a class="social-btn" href="{{ route('google.login') }}">
                             <span class="social-logo-wrapper">

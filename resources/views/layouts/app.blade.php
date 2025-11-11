@@ -207,7 +207,7 @@
     <header class="pt-0 pb-0">
         <div class="container-fluid">
             <div class="row">
-                <div class="col-sm-10 col-7 ps-sm-0">
+                <div class="col-sm-10 col-6 ps-sm-0">
                     <nav class="navbar navbar-expand-sm p-sm-0">
                         <a class="navbar-brand text-white fw-bold font-larger col-sm-2 text-center"
                             href="https://takshila.co"><img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png"
@@ -258,7 +258,7 @@
                 </div>
 
 
-                <div class="col-sm-2 col-5 mt-auto mb-auto top-text pe-sm-3">
+                <div class="col-sm-2 col-6 mt-auto mb-auto top-text pe-sm-3">
                     <!--<ul class="d-flex text-white text-decoration-none list-unstyled p-0 m-0 gap-3">-->
                     <!--    <li><a href="#" class="h5 text-dark"> <i class="fa fa-search"></i></a></li>-->
                     <!--    <li><a href="#" class="h5 text-dark"> <i class="fa fa-user-o"></i></a></li>-->
@@ -275,7 +275,7 @@
                     <!--    </li>-->
                     <!--</ul>-->
                     <div class="d-flex justify-content-end">
-                        <div class="me-3">
+                        <div class="me-3 my-auto">
                             <button class="instruc-btn" id="communitybutton" data-bs-toggle="modal" data-bs-target="#stepcommunity"> ! </button>
                             <button class="instruc-btn" id="tourbutton"> ! </button>
                         </div>
@@ -301,8 +301,8 @@
                                 </li>
                             </ul>
                         </div>
-                        <span class="text-white svg-upg">
-                            <div class="box-switch ms-3">
+                        <span class="text-white svg-upg my-auto">
+                            <div class="box-switch ms-sm-3 ms-2">
                                 <div class="switch"></div>
                             </div>
                     </div>
@@ -664,9 +664,11 @@
             $(document).ready(function() {
                 $('.show-sidebar').click(function() {
                     $('.tools-box-side').css('left', '0');
+                    $('.tools-top').addClass('bg-blur');
                 });
                 $('.close-sidebar').click(function() {
                     $('.tools-box-side').css('left', '-100%');
+                    $('.tools-top').removeClass('bg-blur');
                 });
 
             });

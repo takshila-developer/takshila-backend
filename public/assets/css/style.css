@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Montserrat+Alternates:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap');
 
 
 body {
@@ -31,10 +32,11 @@ body {
 .text-green { color: #416a6b !important; }
 .bg-lightgreen { background: #d1ffff !important; }
 .text-lightgreen { color: #d1ffff !important; }
+.text-darkgreen { color: #2f4e4f; }
 .container { max-width: 1360px; }
 .font-montserrat-alt {   font-family: "Montserrat Alternates", sans-serif; }
 .bg-login{
-    background-image: url('../images/new-mirror-img.png');
+    /*background-image: url('../images/new-mirror-img.png');*/
     background-size: 100%;
     background-repeat: no-repeat;
 }
@@ -48,9 +50,10 @@ h3,
 h4,
 h5,
 h6 {
-    font-family: "Plus Jakarta Sans", serif;
+    /*font-family: "Plus Jakarta Sans", serif;*/
+   font-family: "Montserrat", sans-serif;
 }
-
+a, .btn{ font-family: "Montserrat", sans-serif;  }
 p {
     font-family: "Plus Jakarta Sans", serif;
 }
@@ -206,14 +209,12 @@ p {
     -webkit-filter: invert(1);
 }
 
-.btn-submit {
-    font-size: 17px;
-}
+.btn-submit {  font-size: 20px; }
 
 .log-field {
-    background-color: rgb(255 255 255 / 23%);
+    background-color: rgb(255 255 255 / 66%);
     outline: none;
-    height: 47px;
+    height: 51px;
 }
 .bg-gradiant {
     background: linear-gradient(135deg, rgb(255 255 255 / 25%) 0%, rgb(24 51 55 / 81%) 38%, #6f8d8c 98%);
@@ -341,10 +342,21 @@ p {
     background-color: #aca7a1;
     position: fixed;
     left: 0;
-    top: 0;
+    top: 0px;
     max-width: 16.5%;
     z-index: 1;
     transition: all 0.4s ease;
+}
+.bg-blur:before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: 100%;
+    background: rgb(94 90 86 / 57%);
+    top: 0;
+    z-index: 1;
 }
  .top-text ul.dropdown-menu li a {
     color: #fff;
@@ -1368,7 +1380,7 @@ textarea.review-textarea::-webkit-textarea-placeholder{  color: #f5e6d7; }
 
 @media only screen and (max-width : 710px) {
 .tools-box-side { 
-    max-width: 100%;
+    max-width: 96%;
     left: -100%;
 }
 .gallery-box-wp div:first-child {
@@ -1391,10 +1403,14 @@ button.navbar-toggler {
         max-width: 151px;
         font-size: 14px;
         margin: 0px;
-        padding: 16px 29px !important;
+        padding: 16px 12px !important;
 }
 .inner-overlay h5 { font-size: 14px; }
 .pro-title {   font-size: 24px; }
+.tools-box-side {
+    height: 97vh;
+    top: 15px;
+}
 	}
 	
 	
