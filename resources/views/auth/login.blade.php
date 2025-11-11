@@ -138,8 +138,13 @@
             <!--<div class="col-sm-7 mt-auto mb-auto">-->
             <!--    <h3 class="text-white fw-bold mb-0 h1"> Welcome To My Store </h3>-->
             <!--</div>-->
-            <div class="col-sm-7 my-auto">
-                <div class="w-100 p-sm-5 rounded-4 mx-auto bg-login" style="max-width: 585px; ">
+            <div class="col-sm-7 pt-4">
+                <ul class="login-nav text-center list-unstyled pb-4">
+                    <li><a href="https://takshila.co/"> Home </a></li>
+                    <li><a href="{{ url('/community') }}"> Community </a></li>
+                    <li><a href="https://takshila.co/collections/all"> Catalogue </a></li>
+                </ul>
+                <div class="w-100 p-sm-5 rounded-4 mx-auto bg-login" style="max-width: 585px; margin-top: 6rem;">
                     <h3 class="text-darkgreen fw-bolder mb-0 h2 text-center"> Please Login To Continue </h3>
                     <form action="{{ route('login') }}" method="POST" class="mt-3">
                         @csrf
@@ -161,12 +166,12 @@
 
 
                         <div class="d-flex flex-wrap">
-                            <div class="col-sm-7 pe-2">
+                            <div class="col-sm-7 col-6 pe-2">
                                 <button type="submit" class="btn btn-submit rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block">
                             Submit</button>
                              </div>
 
-                             <div class="col-sm-5">
+                             <div class="col-sm-5 col-6">
                                      <a href="{{ url('/register') }}"
                                     class="btn btn-submit rounded-5 col-sm-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block"> Sign Up </a>
                                 </div>

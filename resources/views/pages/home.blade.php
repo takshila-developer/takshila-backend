@@ -54,7 +54,7 @@
 
 
 
-    <section class="border-top tools-top">
+    <section class="border-top tools-top border-dark">
         <div class="container-fluid">
 
             <div class="row">
