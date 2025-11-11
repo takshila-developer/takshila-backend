@@ -631,6 +631,34 @@ $statusText =
             </div>
         </div>
 
+        <!-- Reject Feedback Modal -->
+        <div class="modal fade" id="rejectFeedbackModal" tabindex="-1" aria-labelledby="rejectFeedbackModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content" style="background-color: #92918ed9; border: 1px solid #585653;">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Reject CAD Submission
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <form id="rejectFeedbackForm">
+                            <div class="mb-3">
+                                <label for="rejectFeedbackText" class="form-label text-white">Please provide feedback for
+                                    rejection:</label>
+                                <textarea class="form-control" id="rejectFeedbackText" rows="5" placeholder="Enter your feedback..." required
+                                    style="background-color: rgba(124, 124, 124, 0.3); border-color: #252525; color: #fff;"></textarea>
+                            </div>
+                            <div class="d-flex gap-2 justify-content-end">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-danger">Reject</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- CAD Details Modal -->
         <div class="modal fade" id="cadDetailsModal" tabindex="-1" aria-labelledby="cadDetailsModalLabel"
             aria-hidden="true">
@@ -903,19 +931,19 @@ $statusText =
                                             ${submission.feedback ? `<p class="text-danger mb-2"><strong>Feedback:</strong> ${submission.feedback}</p>` : ''}
                                             
                                             ${carouselItems ? `
-                                                                                <div id="cadCarousel${submission.id}" class="carousel slide mb-3" data-bs-ride="carousel">
-                                                                                    <div class="carousel-indicators">${carouselIndicators}</div>
-                                                                                    <div class="carousel-inner">${carouselItems}</div>
-                                                                                    <button class="carousel-control-prev" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="prev">
-                                                                                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                                                                                        <span class="visually-hidden">Previous</span>
-                                                                                    </button>
-                                                                                    <button class="carousel-control-next" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="next">
-                                                                                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                                                                                        <span class="visually-hidden">Next</span>
-                                                                                    </button>
-                                                                                </div>
-                                                                            ` : ''}
+                                                                                                        <div id="cadCarousel${submission.id}" class="carousel slide mb-3" data-bs-ride="carousel">
+                                                                                                            <div class="carousel-indicators">${carouselIndicators}</div>
+                                                                                                            <div class="carousel-inner">${carouselItems}</div>
+                                                                                                            <button class="carousel-control-prev" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="prev">
+                                                                                                                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                                                                                                                <span class="visually-hidden">Previous</span>
+                                                                                                            </button>
+                                                                                                            <button class="carousel-control-next" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="next">
+                                                                                                                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                                                                                                                <span class="visually-hidden">Next</span>
+                                                                                                            </button>
+                                                                                                        </div>
+                                                                                                    ` : ''}
                                             
                                             ${modelViewers}
                                             
@@ -1119,65 +1147,111 @@ $statusText =
                         const orderId = btn.getAttribute('data-order-id');
                         const submissionId = btn.getAttribute('data-submission-id');
 
-                        Swal.fire({
-                            title: 'Reject CAD Submission',
-                            input: 'textarea',
-                            inputLabel: 'Please provide feedback for rejection:',
-                            inputPlaceholder: 'Enter your feedback...',
-                            inputAttributes: {
-                                'aria-label': 'Type your feedback here'
-                            },
-                            showCancelButton: true,
-                            confirmButtonText: 'Reject',
-                            cancelButtonText: 'Cancel',
-                            inputValidator: (value) => {
-                                if (!value) {
-                                    return 'Please provide feedback for rejection';
-                                }
-                            }
-                        }).then((result) => {
-                            if (result.isConfirmed) {
-                                fetch(`/orders/${orderId}/submissions/${submissionId}/reject`, {
-                                        method: 'POST',
-                                        headers: {
-                                            'Content-Type': 'application/json',
-                                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                                        },
-                                        body: JSON.stringify({
-                                            feedback: result.value
-                                        })
-                                    })
-                                    .then(response => response.json())
-                                    .then(data => {
-                                        if (data.success) {
-                                            Swal.fire({
-                                                icon: 'success',
-                                                title: 'Rejected',
-                                                text: 'CAD submission rejected. Admin will be notified to upload a new version.',
-                                                timer: 3000,
-                                                showConfirmButton: false
-                                            });
-                                            loadCadSubmissions(orderId);
-                                        } else {
-                                            Swal.fire({
-                                                icon: 'error',
-                                                title: 'Error',
-                                                text: data.message ||
-                                                    'Failed to reject submission'
-                                            });
-                                        }
-                                    })
-                                    .catch(error => {
-                                        console.error('Error:', error);
-                                        Swal.fire({
-                                            icon: 'error',
-                                            title: 'Error',
-                                            text: 'Failed to reject submission. Please try again.'
-                                        });
-                                    });
-                            }
-                        });
+                        // Store order and submission IDs for form submission
+                        document.getElementById('rejectFeedbackForm').setAttribute('data-order-id', orderId);
+                        document.getElementById('rejectFeedbackForm').setAttribute('data-submission-id',
+                            submissionId);
+
+                        // Clear previous feedback
+                        document.getElementById('rejectFeedbackText').value = '';
+
+                        // Close the CAD Details modal first
+                        const cadModal = bootstrap.Modal.getInstance(document.getElementById(
+                        'cadDetailsModal'));
+                        if (cadModal) {
+                            cadModal.hide();
+
+                            // Wait for modal to close, then show feedback modal
+                            document.getElementById('cadDetailsModal').addEventListener('hidden.bs.modal',
+                                function showFeedbackModal() {
+                                    // Show feedback modal
+                                    const rejectModal = new bootstrap.Modal(document.getElementById(
+                                        'rejectFeedbackModal'));
+                                    rejectModal.show();
+
+                                    // Remove event listener to prevent multiple triggers
+                                    document.getElementById('cadDetailsModal').removeEventListener(
+                                        'hidden.bs.modal', showFeedbackModal);
+                                }, {
+                                    once: true
+                                });
+                        } else {
+                            // If CAD modal is not open, show feedback modal directly
+                            const rejectModal = new bootstrap.Modal(document.getElementById(
+                                'rejectFeedbackModal'));
+                            rejectModal.show();
+                        }
                     }
+                });
+
+                // Handle Reject Feedback Form Submission
+                document.getElementById('rejectFeedbackForm').addEventListener('submit', function(e) {
+                    e.preventDefault();
+
+                    const form = e.target;
+                    const orderId = form.getAttribute('data-order-id');
+                    const submissionId = form.getAttribute('data-submission-id');
+                    const feedback = document.getElementById('rejectFeedbackText').value.trim();
+
+                    if (!feedback) {
+                        alert('Please provide feedback for rejection');
+                        return;
+                    }
+
+                    // Disable submit button
+                    const submitBtn = form.querySelector('button[type="submit"]');
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Submitting...';
+
+                    fetch(`/orders/${orderId}/submissions/${submissionId}/reject`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                            },
+                            body: JSON.stringify({
+                                feedback: feedback
+                            })
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.success) {
+                                // Close modal
+                                const rejectModal = bootstrap.Modal.getInstance(document.getElementById(
+                                    'rejectFeedbackModal'));
+                                rejectModal.hide();
+
+                                // Show success message
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Rejected',
+                                    text: 'CAD submission rejected. Admin will be notified to upload a new version.',
+                                    timer: 3000,
+                                    showConfirmButton: false
+                                });
+
+                                // Reload CAD submissions
+                                loadCadSubmissions(orderId);
+                            } else {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: data.message || 'Failed to reject submission'
+                                });
+                                submitBtn.disabled = false;
+                                submitBtn.textContent = 'Reject';
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error:', error);
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: 'Failed to reject submission. Please try again.'
+                            });
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = 'Reject';
+                        });
                 });
 
                 // Handle Diamond Details Modal
