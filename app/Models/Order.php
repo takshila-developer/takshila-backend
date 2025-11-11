@@ -123,6 +123,11 @@ class Order extends Model
         return $this->hasMany(OrderStage::class);
     }
 
+    public function submissions()
+    {
+        return $this->hasMany(OrderSubmission::class);
+    }
+
     public function updateOrderStatus($newStatus)
     {
         $now = now();

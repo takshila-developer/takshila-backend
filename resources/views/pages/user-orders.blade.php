@@ -495,26 +495,36 @@
                                     $isCompleted = in_array($statusKey, $completedStatuses);
                                     $isCurrent = $currentStatusName == $statusKey;
 
-                                    // Get order stage entry for this status
-                                    $statusEntry = $orderStages->firstWhere('status', $statusKey);
+                                    // Special handling for CAD Approved - show if there's a pending submission
+if ($statusKey == 'cad_approved' && !$isCompleted && !$isCurrent) {
+    $hasPendingCad = $order['has_pending_cad'] ?? false;
+    if ($hasPendingCad) {
+        $isCurrent = true; // Show as current/pending for review
+    }
+}
 
-                                    $completedDate = null;
-                                    if ($statusEntry && $statusEntry['ended_at']) {
-                                        $completedDate = \Carbon\Carbon::parse($statusEntry['ended_at'])->format(
-                                            'd/m/Y',
-                                        );
-                                    } elseif ($isCompleted && $statusEntry && $statusEntry['started_at']) {
-                                        $completedDate = \Carbon\Carbon::parse($statusEntry['started_at'])->format(
-                                            'd/m/Y',
-                                        );
-                                    }
+// Get order stage entry for this status
+$statusEntry = $orderStages->firstWhere('status', $statusKey);
 
-                                    $statusText =
-                                        $isCompleted && $completedDate
-                                            ? "Completed on: {$completedDate}"
-                                            : ($isCurrent
-                                                ? 'In Progress...'
-                                                : 'Pending...');
+$completedDate = null;
+if ($statusEntry && $statusEntry['ended_at']) {
+    $completedDate = \Carbon\Carbon::parse($statusEntry['ended_at'])->format(
+        'd/m/Y',
+    );
+} elseif ($isCompleted && $statusEntry && $statusEntry['started_at']) {
+    $completedDate = \Carbon\Carbon::parse($statusEntry['started_at'])->format(
+        'd/m/Y',
+    );
+}
+
+$statusText =
+    $isCompleted && $completedDate
+        ? "Completed on: {$completedDate}"
+        : ($isCurrent
+            ? ($statusKey == 'cad_approved' && !$isCompleted
+                ? 'Pending Your Approval...'
+                : 'In Progress...')
+            : 'Pending...');
                                 @endphp
 
                                 <tr>
@@ -627,40 +637,14 @@
             <div class="modal-dialog modal-xl modal-dialog-centered">
                 <div class="modal-content py-5">
                     <div class="modal-header border-secondary">
-                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Cad Details</h5>
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">CAD Details</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body p-4">
-                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
-                            <div id="cadslide" class="carousel slide" data-bs-ride="carousel">
-                                <!-- Indicators/dots -->
-                                <div class="carousel-indicators">
-                                    <button type="button" data-bs-target="#cadslide" data-bs-slide-to="0"
-                                        class="active"></button>
-                                    <button type="button" data-bs-target="#cadslide" data-bs-slide-to="1"></button>
-                                    <button type="button" data-bs-target="#cadslide" data-bs-slide-to="2"></button>
-                                </div>
-
-                                <!-- The slideshow/carousel -->
-                                <div class="carousel-inner" id="cadImages">
-                                    <!-- Will be populated dynamically -->
-                                </div>
-
-                                <!-- Left and right controls/icons -->
-                                <button class="carousel-control-prev" type="button" data-bs-target="#cadslide"
-                                    data-bs-slide="prev">
-                                    <svg xmlns="http://www.w3.org/2000/svg" height="32px" viewBox="0 -960 960 960"
-                                        width="32px" fill="#000">
-                                        <path d="M400-240 160-480l240-240 56 58-142 142h486v80H314l142 142-56 58Z" />
-                                    </svg>
-                                </button>
-                                <button class="carousel-control-next" type="button" data-bs-target="#cadslide"
-                                    data-bs-slide="next">
-                                    <svg xmlns="http://www.w3.org/2000/svg" height="32px" viewBox="0 -960 960 960"
-                                        width="32px" fill="#000">
-                                        <path d="m560-240-56-58 142-142H160v-80h486L504-662l56-58 240 240-240 240Z" />
-                                    </svg>
-                                </button>
+                        <div class="row mt-4 mx-auto" style="max-width: 900px;">
+                            <!-- CAD Submissions List -->
+                            <div id="cadSubmissionsContainer" class="col-12">
+                                <!-- Will be populated dynamically -->
                             </div>
                         </div>
                     </div>
@@ -783,28 +767,417 @@
                 document.querySelectorAll('[data-bs-target="#cadDetailsModal"]').forEach(function(btn) {
                     btn.addEventListener('click', function() {
                         const orderId = this.getAttribute('data-order-id');
-                        fetch(`/orders/${orderId}`)
-                            .then(response => response.json())
-                            .then(data => {
-                                const cadImagesDiv = document.getElementById('cadImages');
-                                cadImagesDiv.innerHTML = '';
+                        loadCadSubmissions(orderId);
+                    });
+                });
 
-                                // Use product images if available
-                                if (data.order.product && data.productImage) {
-                                    cadImagesDiv.innerHTML = `
-                                        <div class="carousel-item active">
-                                            <img src="${data.productImage}" alt="CAD" class="d-block w-100">
+                function loadCadSubmissions(orderId) {
+                    fetch(`/orders/${orderId}/submissions/cad`)
+                        .then(response => response.json())
+                        .then(data => {
+                            const container = document.getElementById('cadSubmissionsContainer');
+
+                            if (!data.success || !data.submissions || data.submissions.length === 0) {
+                                container.innerHTML =
+                                    '<p class="text-white text-center">No CAD submissions available yet.</p>';
+                                return;
+                            }
+
+                            // Clear previous STL files list
+                            window.stlFilesToLoad = [];
+
+                            let html = '';
+                            data.submissions.forEach(function(submission) {
+                                const statusBadge = submission.status === 'approved' ?
+                                    '<span class="badge bg-success">Approved</span>' :
+                                    submission.status === 'rejected' ?
+                                    '<span class="badge bg-danger">Rejected</span>' :
+                                    submission.status === 'under_review' ?
+                                    '<span class="badge bg-info">Under Review</span>' :
+                                    '<span class="badge bg-warning">Pending Review</span>';
+
+                                const files = submission.files || [];
+                                let filesHtml = '';
+                                let carouselItems = '';
+                                let carouselIndicators = '';
+                                let modelViewers = '';
+
+                                files.forEach(function(file, index) {
+                                    const fileName = file.name || (file.path ? file.path.split('/')
+                                        .pop() : '') || '';
+                                    const fileExtension = file.extension || (fileName ? fileName
+                                        .split('.').pop() : '') || (file.path ? file.path.split(
+                                        '.').pop() : '') || '';
+
+                                    const isImage = /\.(jpg|jpeg|png|gif)$/i.test(fileName) || [
+                                        'jpg', 'jpeg', 'png', 'gif'
+                                    ].includes(fileExtension.toLowerCase());
+                                    const is3D = /\.(glb|stl)$/i.test(fileName) || ['glb', 'stl']
+                                        .includes(fileExtension.toLowerCase());
+                                    const fileUrl = file.url || file.path;
+
+                                    if (isImage) {
+                                        carouselIndicators +=
+                                            `<button type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide-to="${index}" ${index === 0 ? 'class="active"' : ''}></button>`;
+                                        carouselItems += `
+                                            <div class="carousel-item ${index === 0 ? 'active' : ''}">
+                                                <img src="${fileUrl}" alt="CAD File" class="d-block w-100" style="max-height: 500px; object-fit: contain;">
                                         </div>
                                     `;
-                                } else {
-                                    cadImagesDiv.innerHTML =
-                                        '<div class="carousel-item active"><p class="text-white">No CAD images available</p></div>';
-                                }
-                            })
-                            .catch(error => {
-                                console.error('Error fetching CAD details:', error);
+                                    } else if (is3D) {
+                                        // Add 3D model viewer for GLB/STL files
+                                        const modelId = `model-${submission.id}-${index}`;
+                                        const isGLB = /\.glb$/i.test(fileName) || fileExtension
+                                            .toLowerCase() === 'glb';
+                                        const isSTL = /\.stl$/i.test(fileName) || fileExtension
+                                            .toLowerCase() === 'stl';
+
+                                        if (isGLB) {
+                                            // Use model-viewer for GLB files
+                                            modelViewers += `
+                                                <div class="mb-4">
+                                                    <h6 class="text-white mb-2">${fileName || '3D Model (GLB)'}</h6>
+                                                    <model-viewer 
+                                                        id="${modelId}"
+                                                        src="${fileUrl}" 
+                                                        alt="${fileName || '3D Model'}"
+                                                        style="width: 100%; height: 500px; background-color: #f0f0f0;"
+                                                        camera-controls 
+                                                        auto-rotate
+                                                        interaction-policy="allow-when-focused">
+                                                    </model-viewer>
+                                                    <div class="mt-2">
+                                                        <a href="${fileUrl}" download class="btn btn-secondary btn-sm">Download GLB</a>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        } else if (isSTL) {
+                                            // Use Three.js for STL files
+                                            modelViewers += `
+                                                <div class="mb-4">
+                                                    <h6 class="text-white mb-2">${fileName || '3D Model (STL)'}</h6>
+                                                    <div id="${modelId}" style="width: 100%; height: 500px; background-color: #f0f0f0; border: 1px solid #ddd;"></div>
+                                                    <div class="mt-2">
+                                                        <a href="${fileUrl}" download class="btn btn-secondary btn-sm">Download STL</a>
+                                                    </div>
+                                                </div>
+                                            `;
+
+                                            // Store STL file info for later initialization
+                                            if (!window.stlFilesToLoad) {
+                                                window.stlFilesToLoad = [];
+                                            }
+                                            window.stlFilesToLoad.push({
+                                                containerId: modelId,
+                                                fileUrl: fileUrl
+                                            });
+                                        }
+                                    } else {
+                                        filesHtml +=
+                                            `<a href="${fileUrl}" target="_blank" class="btn btn-secondary me-2 mb-2">${fileName || 'Download File'}</a>`;
+                                    }
+                                });
+
+                                const canApproveReject = submission.status === 'pending' || submission
+                                    .status === 'under_review';
+                                const approveRejectButtons = canApproveReject ? `
+                                    <div class="mt-3 d-flex gap-2">
+                                        <button class="btn btn-success approve-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">
+                                            <i class="bi bi-check-circle me-1"></i> Approve
+                                        </button>
+                                        <button class="btn btn-danger reject-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">
+                                            <i class="bi bi-x-circle me-1"></i> Reject
+                                        </button>
+                                    </div>
+                                ` : '';
+
+                                html += `
+                                    <div class="card mb-4" style="background-color: #92918ed9; border: 1px solid #585653;">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                                <h6 class="text-white mb-0">Version ${submission.version}</h6>
+                                                ${statusBadge}
+                                            </div>
+                                            <p class="text-muted small mb-2">Submitted: ${new Date(submission.submitted_at).toLocaleString()}</p>
+                                            ${submission.notes ? `<p class="text-white mb-2"><strong>Notes:</strong> ${submission.notes}</p>` : ''}
+                                            ${submission.feedback ? `<p class="text-danger mb-2"><strong>Feedback:</strong> ${submission.feedback}</p>` : ''}
+                                            
+                                            ${carouselItems ? `
+                                                                                <div id="cadCarousel${submission.id}" class="carousel slide mb-3" data-bs-ride="carousel">
+                                                                                    <div class="carousel-indicators">${carouselIndicators}</div>
+                                                                                    <div class="carousel-inner">${carouselItems}</div>
+                                                                                    <button class="carousel-control-prev" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="prev">
+                                                                                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                                                                                        <span class="visually-hidden">Previous</span>
+                                                                                    </button>
+                                                                                    <button class="carousel-control-next" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="next">
+                                                                                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                                                                                        <span class="visually-hidden">Next</span>
+                                                                                    </button>
+                                                                                </div>
+                                                                            ` : ''}
+                                            
+                                            ${modelViewers}
+                                            
+                                            ${filesHtml}
+                                            ${approveRejectButtons}
+                                        </div>
+                                    </div>
+                                `;
                             });
-                    });
+
+                            container.innerHTML = html;
+
+                            // Initialize GLB viewers after HTML is inserted (model-viewer should auto-initialize, but ensure it's ready)
+                            setTimeout(function() {
+                                const glbViewers = container.querySelectorAll('model-viewer');
+                                glbViewers.forEach(function(viewer) {
+                                    // Ensure model-viewer is properly initialized
+                                    if (viewer && !viewer.loaded) {
+                                        // Force reload if not loaded
+                                        const src = viewer.src;
+                                        if (src) {
+                                            viewer.removeAttribute('src');
+                                            setTimeout(function() {
+                                                viewer.src = src;
+                                            }, 100);
+                                        }
+                                    }
+                                });
+                            }, 200);
+
+                            // Initialize STL viewers after HTML is inserted
+                            if (window.stlFilesToLoad && window.stlFilesToLoad.length > 0) {
+                                setTimeout(function() {
+                                    window.stlFilesToLoad.forEach(function(stlFile) {
+                                        initializeSTLViewer(stlFile.containerId, stlFile.fileUrl);
+                                    });
+                                    window.stlFilesToLoad = [];
+                                }, 100);
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error fetching CAD submissions:', error);
+                            document.getElementById('cadSubmissionsContainer').innerHTML =
+                                '<p class="text-white text-center">Error loading CAD submissions. Please try again.</p>';
+                        });
+                }
+
+                // Function to initialize STL viewer
+                function initializeSTLViewer(containerId, fileUrl) {
+                    const container = document.getElementById(containerId);
+                    if (!container || typeof THREE === 'undefined') {
+                        console.error('THREE.js not loaded or container not found');
+                        return;
+                    }
+
+                    // Wait for STLLoader to be available
+                    if (typeof THREE.STLLoader === 'undefined') {
+                        setTimeout(function() {
+                            initializeSTLViewer(containerId, fileUrl);
+                        }, 100);
+                        return;
+                    }
+
+                    try {
+                        const scene = new THREE.Scene();
+                        scene.background = new THREE.Color(0xf0f0f0);
+
+                        const camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight,
+                            0.1, 1000);
+                        const renderer = new THREE.WebGLRenderer({
+                            antialias: true
+                        });
+                        renderer.setSize(container.clientWidth, container.clientHeight);
+                        renderer.setPixelRatio(window.devicePixelRatio);
+                        container.appendChild(renderer.domElement);
+
+                        // Add lights
+                        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                        scene.add(ambientLight);
+                        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                        directionalLight.position.set(10, 10, 5);
+                        scene.add(directionalLight);
+
+                        // Load STL file
+                        const loader = new THREE.STLLoader();
+                        loader.load(fileUrl, function(geometry) {
+                            const material = new THREE.MeshPhongMaterial({
+                                color: 0xcccccc,
+                                specular: 0x111111,
+                                shininess: 200
+                            });
+                            const mesh = new THREE.Mesh(geometry, material);
+                            scene.add(mesh);
+
+                            // Center and scale model
+                            geometry.computeBoundingBox();
+                            const center = new THREE.Vector3();
+                            geometry.boundingBox.getCenter(center);
+                            mesh.position.sub(center);
+
+                            const size = geometry.boundingBox.getSize(new THREE.Vector3());
+                            const maxDim = Math.max(size.x, size.y, size.z);
+                            const scale = 2 / maxDim;
+                            mesh.scale.multiplyScalar(scale);
+
+                            // Position camera
+                            camera.position.set(0, 0, 3);
+                            camera.lookAt(0, 0, 0);
+
+                            // Add orbit controls if available
+                            let controls = null;
+                            if (typeof THREE.OrbitControls !== 'undefined') {
+                                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                                controls.enableDamping = true;
+                                controls.dampingFactor = 0.05;
+                            }
+
+                            function animate() {
+                                requestAnimationFrame(animate);
+                                if (controls) {
+                                    controls.update();
+                                } else {
+                                    mesh.rotation.y += 0.005;
+                                }
+                                renderer.render(scene, camera);
+                            }
+                            animate();
+
+                            // Handle resize
+                            const resizeHandler = function() {
+                                camera.aspect = container.clientWidth / container.clientHeight;
+                                camera.updateProjectionMatrix();
+                                renderer.setSize(container.clientWidth, container.clientHeight);
+                            };
+                            window.addEventListener('resize', resizeHandler);
+
+                            // Store resize handler for cleanup if needed
+                            container.dataset.resizeHandler = 'true';
+                        }, undefined, function(error) {
+                            console.error('Error loading STL:', error);
+                            container.innerHTML =
+                                '<p class="text-center p-4 text-white">Error loading 3D model. <a href="' +
+                                fileUrl + '" download class="text-white">Download file</a> instead.</p>';
+                        });
+                    } catch (error) {
+                        console.error('Error initializing STL viewer:', error);
+                        container.innerHTML =
+                            '<p class="text-center p-4 text-white">Error initializing 3D viewer. <a href="' + fileUrl +
+                            '" download class="text-white">Download file</a> instead.</p>';
+                    }
+                }
+
+                // Approve CAD submission
+                document.addEventListener('click', function(e) {
+                    if (e.target.closest('.approve-cad')) {
+                        const btn = e.target.closest('.approve-cad');
+                        const orderId = btn.getAttribute('data-order-id');
+                        const submissionId = btn.getAttribute('data-submission-id');
+
+                        if (confirm('Are you sure you want to approve this CAD submission?')) {
+                            fetch(`/orders/${orderId}/submissions/${submissionId}/approve`, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                    }
+                                })
+                                .then(response => response.json())
+                                .then(data => {
+                                    if (data.success) {
+                                        Swal.fire({
+                                            icon: 'success',
+                                            title: 'Approved!',
+                                            text: 'CAD submission approved successfully.',
+                                            timer: 2000,
+                                            showConfirmButton: false
+                                        });
+                                        loadCadSubmissions(orderId);
+                                    } else {
+                                        Swal.fire({
+                                            icon: 'error',
+                                            title: 'Error',
+                                            text: data.message || 'Failed to approve submission'
+                                        });
+                                    }
+                                })
+                                .catch(error => {
+                                    console.error('Error:', error);
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Error',
+                                        text: 'Failed to approve submission. Please try again.'
+                                    });
+                                });
+                        }
+                    }
+
+                    // Reject CAD submission
+                    if (e.target.closest('.reject-cad')) {
+                        const btn = e.target.closest('.reject-cad');
+                        const orderId = btn.getAttribute('data-order-id');
+                        const submissionId = btn.getAttribute('data-submission-id');
+
+                        Swal.fire({
+                            title: 'Reject CAD Submission',
+                            input: 'textarea',
+                            inputLabel: 'Please provide feedback for rejection:',
+                            inputPlaceholder: 'Enter your feedback...',
+                            inputAttributes: {
+                                'aria-label': 'Type your feedback here'
+                            },
+                            showCancelButton: true,
+                            confirmButtonText: 'Reject',
+                            cancelButtonText: 'Cancel',
+                            inputValidator: (value) => {
+                                if (!value) {
+                                    return 'Please provide feedback for rejection';
+                                }
+                            }
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                fetch(`/orders/${orderId}/submissions/${submissionId}/reject`, {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                        },
+                                        body: JSON.stringify({
+                                            feedback: result.value
+                                        })
+                                    })
+                                    .then(response => response.json())
+                                    .then(data => {
+                                        if (data.success) {
+                                            Swal.fire({
+                                                icon: 'success',
+                                                title: 'Rejected',
+                                                text: 'CAD submission rejected. Admin will be notified to upload a new version.',
+                                                timer: 3000,
+                                                showConfirmButton: false
+                                            });
+                                            loadCadSubmissions(orderId);
+                                        } else {
+                                            Swal.fire({
+                                                icon: 'error',
+                                                title: 'Error',
+                                                text: data.message ||
+                                                    'Failed to reject submission'
+                                            });
+                                        }
+                                    })
+                                    .catch(error => {
+                                        console.error('Error:', error);
+                                        Swal.fire({
+                                            icon: 'error',
+                                            title: 'Error',
+                                            text: 'Failed to reject submission. Please try again.'
+                                        });
+                                    });
+                            }
+                        });
+                    }
                 });
 
                 // Handle Diamond Details Modal
@@ -918,6 +1291,35 @@
 
                 window.viewShipping = viewShipping;
             });
+        </script>
+
+        <!-- Model Viewer for 3D files (GLB) -->
+        <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.3.0/model-viewer.min.js"></script>
+
+        <!-- Three.js for STL file preview -->
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+        <script>
+            // Load STLLoader and OrbitControls from unpkg (UMD builds)
+            (function() {
+                const scripts = [
+                    'https://unpkg.com/three@0.128.0/examples/js/loaders/STLLoader.js',
+                    'https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js'
+                ];
+
+                let loaded = 0;
+                scripts.forEach(function(src) {
+                    const script = document.createElement('script');
+                    script.src = src;
+                    script.async = false;
+                    script.onload = function() {
+                        loaded++;
+                        if (loaded === scripts.length) {
+                            console.log('Three.js loaders loaded successfully');
+                        }
+                    };
+                    document.head.appendChild(script);
+                });
+            })();
         </script>
     </div>
 @endsection

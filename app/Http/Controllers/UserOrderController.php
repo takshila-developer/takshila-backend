@@ -58,6 +58,28 @@ class UserOrderController extends Controller
                     ];
                 });
 
+                // Check if CAD has pending/under_review submissions (for display purposes)
+                $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
+                $hasPendingCadSubmission = false;
+                if ($cadStage) {
+                    $hasPendingCadSubmission = $order->submissions()
+                        ->where('order_stage_id', $cadStage->id)
+                        ->where('type', 'cad')
+                        ->whereIn('status', ['pending', 'under_review'])
+                        ->exists();
+
+                    // If CAD stage exists but not active, and has pending/under_review submission, show it as available
+                    if (!$cadStage->is_active && $hasPendingCadSubmission) {
+                        // Add CAD stage to order stages if not already there
+                        $orderStages->push([
+                            'status' => 'cad_approved',
+                            'started_at' => $cadStage->started_at,
+                            'ended_at' => null,
+                            'is_current' => false, // Not current, but has pending submission
+                        ]);
+                    }
+                }
+
                 return [
                     'id' => $order->id, // Actual order ID for fetching details
                     'order_number' => $order->order_number ?? $order->id,
@@ -74,6 +96,7 @@ class UserOrderController extends Controller
                         'designer' => $order->product->user ? $order->product->user->name : 'Unknown',
                     ] : null,
                     'status_history' => $orderStages,
+                    'has_pending_cad' => $hasPendingCadSubmission,
                 ];
             });
         return view('pages.user-orders', ['orders' => $orders]);

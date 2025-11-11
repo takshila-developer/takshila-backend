@@ -15,7 +15,7 @@ class OrderStatusController extends Controller
     public function updateStatus(Request $request, $orderId)
     {
         $request->validate([
-            'status' => 'required|in:order_placed,cad_approved,diamond_sourced,ring_in_production,certification,shipping,delivered',
+            'status' => 'required|in:order_placed,diamond_sourced,ring_in_production,certification,shipping,delivered',
         ]);
 
         try {
@@ -41,25 +41,14 @@ class OrderStatusController extends Controller
     }
 
     /**
-     * Mark order as CAD Approved
+     * Mark order as CAD Approved (deprecated - use submitCad instead)
      */
     public function markAsProcessing($orderId)
     {
-        try {
-            $order = Order::findOrFail($orderId);
-            $order->updateOrderStatus('cad_approved');
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Order marked as CAD Approved',
-                'order' => $order->fresh('orderStages')
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to update order status: ' . $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'success' => false,
+            'message' => 'Please submit CAD files first. CAD approval is pending until customer approves.'
+        ], 400);
     }
 
     /**

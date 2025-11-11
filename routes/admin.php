@@ -59,5 +59,9 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/orders/{orderId}/cancelled', [OrderStatusController::class, 'markAsCancelled'])->name('orders.mark.cancelled');
     Route::post('/orders/{orderId}/send-status-email', [OrderStatusController::class, 'sendStatusEmail'])->name('orders.send.status.email');
 
+    // Order Submission Routes
+    Route::post('/orders/{orderId}/submissions/cad', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCad'])->name('orders.submissions.cad');
+    Route::get('/orders/{orderId}/submissions/{stageType?}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'getSubmissions'])->name('orders.submissions.get');
+
 });
 
