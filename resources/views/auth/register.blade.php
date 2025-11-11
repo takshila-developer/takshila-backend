@@ -96,12 +96,17 @@
             </div>
 
 
-            <div class="col-sm-7 my-auto">
-                <div class="w-100 p-sm-0 rounded-4 mx-auto" style=" max-width: 590px;">
+            <div class="col-sm-7 pt-4">
+                <ul class="login-nav text-center list-unstyled pb-4">
+                    <li><a href="https://takshila.co/"> Home </a></li>
+                    <li><a href="{{ url('/community') }}"> Community </a></li>
+                    <li><a href="https://takshila.co/collections/all"> Catalogue </a></li>
+                </ul>
+                <div class="w-100 p-sm-0 rounded-4 mx-auto" style=" max-width: 590px;  margin-top: 7rem;">
                     <h3 class="text-darkgreen fw-bolder mb-0 h1 text-center"> SignUp </h3>
                     <form action="{{ route('register') }}" method="POST" class="mt-3 d-flex flex-wrap ">
                         @csrf
-                        <div class="col-sm-6 mb-3 d-block pe-sm-2">
+                        <div class="col-sm-6 col-12 mb-3 d-block pe-sm-2">
                             <!-- <label class="text-white mb-1">Name </label> -->
                             <input type="text" name="name" value="{{ old('name') }}" placeholder="Name"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('name') is-invalid @enderror">
@@ -109,7 +114,7 @@
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror
                         </div>
-                        <div class="col-sm-6 mb-3 d-block pl-sm-2">
+                        <div class="col-sm-6 col-12 mb-3 d-block pl-sm-2">
                             <!-- <label class="text-white mb-1"> Email </label> -->
                             <input type="text" name="email" value="{{ old('email') }}" placeholder="Email"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('email') is-invalid @enderror">
@@ -117,7 +122,7 @@
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror
                         </div>
-                        <div class="col-sm-6 mb-3 d-block pe-sm-2">
+                        <div class="col-sm-6 col-12 mb-3 d-block pe-sm-2">
                             <!-- <label class="text-white mb-1"> Password </label> -->
                             <input type="password" name="password" value="" placeholder="Password"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('password') is-invalid @enderror">
@@ -125,7 +130,7 @@
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror
                         </div>
-                        <div class="col-sm-6 mb-4 d-block pl-sm-2">
+                        <div class="col-sm-6 col-12 mb-4 d-block pl-sm-2">
                             <!-- <label class="text-white mb-1">Confirm Password</label> -->
                             <input type="password" name="password_confirmation" value="" placeholder="Confirm Password"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0">
@@ -133,7 +138,7 @@
 
                         <div class="terms-checkbox">
                             <input type="checkbox" name="terms_accepted" id="terms_accepted" value="1"
-                                {{ old('terms_accepted') ? 'checked' : '' }} required>
+                                {{ old('terms_accepted') ? 'checked' : '' }} required style="width: 14px;height: 14px;">
                             <label for="terms_accepted" class="text-dark">
                                 I agree to the <a href="{{ route('terms.and.conditions') }}" class="text-darkgreen" target="_blank"> Terms and Conditions </a> and <a href="{{ route('privacy.policy') }}" class="text-darkgreen" target="_blank"> Privacy Policy </a>
                             </label>
@@ -143,11 +148,11 @@
                         @enderror
 
                              <div class="d-flex flex-wrap w-100">
-                                <div class="col-sm-7 pe-2">
+                                <div class="col-sm-7 col-6 pe-2">
                                        <button type="submit" class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
                                 Submit</button>
                              </div>
-                                <div class="col-sm-5">
+                                <div class="col-sm-5 col-6">
                                         <a href="{{ route('login') }}"
                                     class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">Login</a>
                                 </div>
