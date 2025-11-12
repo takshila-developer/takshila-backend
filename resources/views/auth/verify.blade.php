@@ -7,20 +7,30 @@
     <link rel="stylesheet" type="text/css" href="{{ env('ASSET_URL') }}/assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <title>Verify Email - Takshila</title>
+
+    <style>
+        .btn-submit {
+            background: linear-gradient(90deg, rgb(24 51 55) 16%, rgb(83 125 127) 80%);
+            color: #fff;
+            width: 100%;
+        }
+    </style>
 </head>
 
 <body style="height: 100vh;">
 
     <!--verify email form-->
-    <div class="container pt-4 pb-5">
-        <div class="row pb-4">
-            <div class="w-100">
-                <a href="https://takshila.co" style="text-decoration: none;">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-sm-5 p-0">
+                <img src="{{ env('ASSET_URL') }}/assets/images/login-poster.jpg" width="100%">
+                <!-- <a href="https://takshila.co" style="text-decoration: none;">
                     <img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="70"
                         class="img-fluid ms-sm-4 ms-0">
-                </a>
+                </a> -->
             </div>
-            <div class="col-sm-12">
+
+             <div class="col-sm-7 pt-sm-0 pt-4 my-auto">
                 <div class="w-100 p-sm-5 rounded-4 mx-auto bg-login" style="max-width: 545px; ">
                     <h3 class="text-dark fw-bold mb-0 h2 text-center">Verify Your Email Address</h3>
                     <p class="text-dark text-center mt-3">Thanks for signing up! Before you can start using your
@@ -42,13 +52,13 @@
                         </div>
                     @endif
 
-                    <div class="mt-4 mb-4 text-center">
+                  <!--   <div class="mt-4 mb-4 text-center">
                         <i class="fa fa-envelope-o text-dark" style="font-size: 3rem;"></i>
                     </div>
-
-                    <div class="bg-light p-3 rounded-3 mb-4">
+ -->
+                    <div class="p-3 rounded-3 mb-4">
                         <h5 class="text-dark fw-bold mb-2">What happens next?</h5>
-                        <ul class="text-dark mb-0">
+                        <ul class="text-dark mb-0 px-3">
                             <li>We've sent a verification email to your registered email address</li>
                             <li>Click the verification link in the email to activate your account</li>
                             <li>If you don't see the email, check your spam folder</li>

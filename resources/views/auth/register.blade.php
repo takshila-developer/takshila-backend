@@ -138,7 +138,7 @@
 
                         <div class="terms-checkbox">
                             <input type="checkbox" name="terms_accepted" id="terms_accepted" value="1"
-                                {{ old('terms_accepted') ? 'checked' : '' }} required style="width: 14px;height: 14px;">
+                                {{ old('terms_accepted') ? 'checked' : '' }} required style="width: 15px;height: 15px;">
                             <label for="terms_accepted" class="text-dark">
                                 I agree to the <a href="{{ route('terms.and.conditions') }}" class="text-darkgreen" target="_blank"> Terms and Conditions </a> and <a href="{{ route('privacy.policy') }}" class="text-darkgreen" target="_blank"> Privacy Policy </a>
                             </label>
@@ -150,7 +150,7 @@
                              <div class="d-flex flex-wrap w-100">
                                 <div class="col-sm-7 col-6 pe-2">
                                        <button type="submit" class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
-                                Submit</button>
+                                Sign Up </button>
                              </div>
                                 <div class="col-sm-5 col-6">
                                         <a href="{{ route('login') }}"
