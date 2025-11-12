@@ -168,7 +168,7 @@
                         <div class="d-flex flex-wrap">
                             <div class="col-sm-7 col-6 pe-2">
                                 <button type="submit" class="btn btn-submit rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block">
-                            Submit</button>
+                            Login </button>
                              </div>
 
                              <div class="col-sm-5 col-6">
