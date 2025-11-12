@@ -110,6 +110,9 @@ class OrderController extends Controller
         // Get order_info (customized product data)
         $orderInfo = is_array($order->order_info) ? $order->order_info : (is_string($order->order_info) ? json_decode($order->order_info, true) : []);
 
+        // Get additional_details (plain text column)
+        $additionalDetails = $order->additional_details;
+
         // Map order stages to match expected format
         $statusHistory = $order->orderStages->map(function ($stage) {
             return [
@@ -127,6 +130,7 @@ class OrderController extends Controller
             'billing' => $billing,
             'attachments' => $attachmentUrls,
             'order_info' => $orderInfo,
+            'additional_details' => $additionalDetails,
             'product' => [
                 'meta_data' => $meta_data,
                 'images' => $images,
