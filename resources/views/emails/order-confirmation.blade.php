@@ -437,6 +437,28 @@
                         </table>
                     </div>
 
+                    <!-- Additional Details Section -->
+                    @if ($order->additional_details)
+                        <table width="100%" border="0" cellspacing="0" cellpadding="0"
+                            style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e9ecef;">
+                            <tr>
+                                <td>
+                                    <h3 style="color: #2c3e50; margin-bottom: 15px; font-size: 18px;">Additional Details
+                                    </h3>
+                                    <table width="100%" border="0" cellspacing="0" cellpadding="0">
+                                        <tr>
+                                            <td style="padding: 10px; background-color: #f8f9fa; border-radius: 4px;">
+                                                <p
+                                                    style="color: #666666; line-height: 1.6; margin: 0; white-space: pre-wrap; font-size: 14px;">
+                                                    {{ $order->additional_details }}</p>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    @endif
+
                     <!-- Address Section -->
                     @if ($customerInfo)
                         @php
