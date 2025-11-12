@@ -31,7 +31,7 @@ class FacebookController extends Controller
                 'name' => $facebookUser->getName(),
                 'facebook_id' => $facebookUser->getId(),
                 'avatar' => $facebookUser->getAvatar(),
-                'password' => bcrypt('password'), // Or generate a random password
+                'password' => 'password', // Password will be automatically hashed by the model's 'hashed' cast
                 'email_verified_at' => now(), // Facebook users are pre-verified
             ]);
 

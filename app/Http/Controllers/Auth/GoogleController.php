@@ -32,7 +32,7 @@ class GoogleController extends Controller
                 'name' => $googleUser->getName(),
                 'google_id' => $googleUser->getId(),
                 'avatar' => $googleUser->getAvatar(),
-                'password' => bcrypt('password'), // Or generate a random password
+                'password' => 'password', // Password will be automatically hashed by the model's 'hashed' cast
                 'email_verified_at' => now(), // Google users are pre-verified
             ]);
 

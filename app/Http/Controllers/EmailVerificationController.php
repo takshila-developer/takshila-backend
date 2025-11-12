@@ -16,9 +16,11 @@ class EmailVerificationController extends Controller
 
     public function verify(EmailVerificationRequest $request)
     {
+        // Fulfill the verification request
+        // This automatically authenticates the user if not already authenticated
         $request->fulfill();
 
-        // Redirect to verification success page instead of directly to home
+        // Redirect to verification success page
         return redirect()->route('verification.success');
     }
 

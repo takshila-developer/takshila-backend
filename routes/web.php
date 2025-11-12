@@ -266,7 +266,7 @@ Route::get('/email/verify', [App\Http\Controllers\EmailVerificationController::c
     ->middleware('auth');
 Route::get('/email/verify/{id}/{hash}', [App\Http\Controllers\EmailVerificationController::class, 'verify'])
     ->name('verification.verify')
-    ->middleware(['auth', 'signed']);
+    ->middleware('signed');
 Route::post('/email/verification-notification', [App\Http\Controllers\EmailVerificationController::class, 'resend'])
     ->name('verification.resend')
     ->middleware(['auth', 'throttle:6,1']);
