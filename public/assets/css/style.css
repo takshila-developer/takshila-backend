@@ -1344,18 +1344,14 @@ textarea.review-textarea::-webkit-textarea-placeholder{  color: #f5e6d7; }
     margin: 0px 13px;
 }
 .login-nav li a {
-    padding: 10px 19px;
-    font-size: 16px;
+    padding: 10px 1px;
+    font-size: 14px;
     color: #101010;
     text-decoration: none;
     font-weight: 500;
-    background: #cdcdcd;
     border-radius: 9px;
 }
-.login-nav li a:hover, .login-nav li a:active {
-    background-color: #1c2e33;
-    color: #fff;
-}
+.login-nav li a:hover, .login-nav li a:active {  color: #183337; }
 
 
 
