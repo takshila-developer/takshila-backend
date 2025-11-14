@@ -272,6 +272,179 @@
             padding-bottom: 4px;
         }
 
+        .cad-carousel-shell {
+            position: relative;
+            padding: 10px 0 12px;
+        }
+
+        .cad-carousel-shell .carousel-indicators [data-bs-target] {
+            width: 32px;
+            height: 4px;
+            border-radius: 10px;
+            background-color: rgba(255, 255, 255, 0.35);
+        }
+
+        .cad-carousel-shell .carousel-indicators .active {
+            background-color: #d1b48c;
+        }
+
+        .cad-slide-card {
+            background: rgba(255, 255, 255, 0.07);
+            border-radius: 18px;
+            padding: 22px 20px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            text-align: left;
+        }
+
+        .cad-slide-meta {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 18px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+        }
+
+        .cad-info-block {
+            flex: 1;
+            min-width: 260px;
+        }
+
+        .cad-status-block {
+            min-width: 160px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+        }
+
+        .cad-info-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .cad-info-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 0.95rem;
+        }
+
+        .cad-info-label {
+            width: 130px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.75rem;
+            color: #d5c7b7;
+        }
+
+        .cad-info-value {
+            flex: 1;
+            color: #f9f5ef;
+        }
+
+        .cad-file-name {
+            display: inline-block;
+            margin-right: 12px;
+            color: #f9f5ef;
+            font-size: 0.9rem;
+        }
+
+        .cad-status-pill {
+            padding: 6px 18px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+        }
+
+        .cad-status-pill.approved {
+            background: rgba(76, 175, 80, 0.15);
+            color: #9fdeac;
+        }
+
+        .cad-status-pill.rejected {
+            background: rgba(220, 53, 69, 0.15);
+            color: #ffa7a7;
+        }
+
+        .cad-status-pill.pending,
+        .cad-status-pill.under_review {
+            background: rgba(255, 193, 7, 0.16);
+            color: #ffe0a6;
+        }
+
+        .cad-gallery {
+            background: rgba(0, 0, 0, 0.38);
+            border-radius: 18px;
+            padding: 10px;
+            margin-bottom: 18px;
+        }
+
+        .cad-gallery .carousel-inner img {
+            max-height: 330px;
+            object-fit: contain;
+            background: #111;
+            border-radius: 16px;
+        }
+
+        .cad-action-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .cad-empty-state {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px dashed rgba(241, 218, 191, 0.4);
+            border-radius: 18px;
+            padding: 40px 30px;
+            text-align: center;
+            color: #f9ecdf;
+        }
+
+        .shipping-info-grid {
+            margin-top: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .shipping-info-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .shipping-info-label {
+            width: 140px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.75rem;
+            color: #d5c7b7;
+        }
+
+        .shipping-info-value {
+            flex: 1;
+            font-size: 1rem;
+            color: #f9f7f2;
+        }
+
+        .shipping-tracking-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+
         .btn-close {
             right: 17px;
             top: 17px;
@@ -556,9 +729,10 @@ $statusText =
                                                 @endif
                                             </button>
                                         @elseif ($statusKey == 'shipping' || $statusKey == 'delivered')
-                                            <button class="" data-order-id="{{ $order['id'] }}"
-                                                onclick="viewShipping('{{ $order['id'] }}')">
-                                                View Address
+                                            <button class="" data-bs-toggle="modal"
+                                                data-bs-target="#shippingDetailsModal" data-order-id="{{ $order['id'] }}"
+                                                data-view-type="{{ $statusKey }}">
+                                                View {{ $statusInfo['label'] }}
                                             </button>
                                         @endif
                                     </td>
@@ -669,10 +843,16 @@ $statusText =
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body p-4">
-                        <div class="row mt-4 mx-auto" style="max-width: 900px;">
-                            <!-- CAD Submissions List -->
-                            <div id="cadSubmissionsContainer" class="col-12">
-                                <!-- Will be populated dynamically -->
+                        <div class="row justify-content-center">
+                            <div class="col-12 col-xl-10">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                                    <div>
+                                        <h5 class="mb-1 text-uppercase text-white">Review CAD submissions</h5>
+                                    </div>
+                                </div>
+                                <div id="cadSubmissionsContainer" class="cad-carousel-shell">
+                                    <!-- Populated via JS -->
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -771,8 +951,73 @@ $statusText =
             </div>
         </div>
 
+        <!-- Shipping / Delivery Modal -->
+        <div class="modal fade" id="shippingDetailsModal" tabindex="-1" aria-labelledby="shippingDetailsModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content py-5">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100 shipping-modal-title">
+                            Shipping Details
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row justify-content-center">
+                            <div class="col-12 col-xl-9">
+                                <div class="d-flex justify-content-between flex-wrap gap-3 mb-4">
+                                    <div>
+                                        <h5 class="text-uppercase mb-1" id="shippingModalHeading">Shipping Information
+                                        </h5>
+                                        <p class="mb-0 text-white-50" id="shippingModalSubheading">Tracking and address
+                                            details will appear here.</p>
+                                    </div>
+                                    <div>
+                                        <span class="shipping-tracking-pill" id="shippingTrackingBadge">Tracking:
+                                            N/A</span>
+                                    </div>
+                                </div>
+
+                                <div class="shipping-info-grid">
+                                    <div class="shipping-info-row">
+                                        <span class="shipping-info-label">Status</span>
+                                        <span class="shipping-info-value" id="shippingStatusValue">—</span>
+                                    </div>
+                                    <div class="shipping-info-row">
+                                        <span class="shipping-info-label">Estimated arrival</span>
+                                        <span class="shipping-info-value" id="shippingEtaValue">—</span>
+                                    </div>
+                                    <div class="shipping-info-row">
+                                        <span class="shipping-info-label">Shipping address</span>
+                                        <span class="shipping-info-value" id="shippingAddressValue">—</span>
+                                    </div>
+                                    <div class="shipping-info-row">
+                                        <span class="shipping-info-label">Delivery notes</span>
+                                        <span class="shipping-info-value" id="shippingNotesValue">No additional
+                                            notes</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <script>
             document.addEventListener('DOMContentLoaded', function() {
+                function formatAddressParts(address = {}) {
+                    const parts = [
+                        address.address,
+                        address.address2,
+                        address.city,
+                        address.state,
+                        address.zip,
+                        address.country
+                    ].filter(Boolean);
+                    return parts.length ? parts.join(', ') : 'No shipping address provided';
+                }
+
                 // Handle Order Details Modal
                 document.querySelectorAll('[data-bs-target="#orderDetailsModal"]').forEach(function(btn) {
                     btn.addEventListener('click', function() {
@@ -807,27 +1052,43 @@ $statusText =
 
                             if (!data.success || !data.submissions || data.submissions.length === 0) {
                                 container.innerHTML =
-                                    '<p class="text-white text-center">No CAD submissions available yet.</p>';
+                                    '<div class="cad-empty-state"><h5 class="text-uppercase mb-2">CAD coming soon</h5><p class="mb-0">Our studio team is crafting your first CAD preview. We’ll notify you as soon as it is ready for review.</p></div>';
                                 return;
                             }
 
                             // Clear previous STL files list
                             window.stlFilesToLoad = [];
 
-                            let html = '';
-                            data.submissions.forEach(function(submission) {
-                                const statusBadge = submission.status === 'approved' ?
-                                    '<span class="badge bg-success">Approved</span>' :
-                                    submission.status === 'rejected' ?
-                                    '<span class="badge bg-danger">Rejected</span>' :
-                                    submission.status === 'under_review' ?
-                                    '<span class="badge bg-info">Under Review</span>' :
-                                    '<span class="badge bg-warning">Pending Review</span>';
+                            let carouselIndicators = '';
+                            let carouselSlides = '';
+                            const statusLabels = {
+                                approved: {
+                                    text: 'Approved',
+                                    class: 'approved'
+                                },
+                                rejected: {
+                                    text: 'Revisions Requested',
+                                    class: 'rejected'
+                                },
+                                under_review: {
+                                    text: 'Under Review',
+                                    class: 'under_review'
+                                },
+                                pending: {
+                                    text: 'Pending Review',
+                                    class: 'pending'
+                                }
+                            };
+
+                            data.submissions.forEach(function(submission, submissionIndex) {
+                                const statusInfo = statusLabels[submission.status] || statusLabels.pending;
+                                const statusBadge =
+                                    `<span class="cad-status-pill ${statusInfo.class}">${statusInfo.text}</span>`;
 
                                 const files = submission.files || [];
                                 let filesHtml = '';
-                                let carouselItems = '';
-                                let carouselIndicators = '';
+                                let imageCarouselItems = '';
+                                let imageCarouselIndicators = '';
                                 let modelViewers = '';
 
                                 files.forEach(function(file, index) {
@@ -845,11 +1106,11 @@ $statusText =
                                     const fileUrl = file.url || file.path;
 
                                     if (isImage) {
-                                        carouselIndicators +=
+                                        imageCarouselIndicators +=
                                             `<button type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide-to="${index}" ${index === 0 ? 'class="active"' : ''}></button>`;
-                                        carouselItems += `
+                                        imageCarouselItems += `
                                             <div class="carousel-item ${index === 0 ? 'active' : ''}">
-                                                <img src="${fileUrl}" alt="CAD File" class="d-block w-100" style="max-height: 500px; object-fit: contain;">
+                                                <img src="${fileUrl}" alt="CAD File" class="d-block w-100" style="max-height: 330px; object-fit: contain;">
                                         </div>
                                     `;
                                     } else if (is3D) {
@@ -869,14 +1130,11 @@ $statusText =
                                                         id="${modelId}"
                                                         src="${fileUrl}" 
                                                         alt="${fileName || '3D Model'}"
-                                                        style="width: 100%; height: 500px; background-color: #f0f0f0;"
+                                                        style="width: 100%; height: 390px; background-color: #f0f0f0;"
                                                         camera-controls 
                                                         auto-rotate
                                                         interaction-policy="allow-when-focused">
                                                     </model-viewer>
-                                                    <div class="mt-2">
-                                                        <a href="${fileUrl}" download class="btn btn-secondary btn-sm">Download GLB</a>
-                                                    </div>
                                                 </div>
                                             `;
                                         } else if (isSTL) {
@@ -884,10 +1142,7 @@ $statusText =
                                             modelViewers += `
                                                 <div class="mb-4">
                                                     <h6 class="text-white mb-2">${fileName || '3D Model (STL)'}</h6>
-                                                    <div id="${modelId}" style="width: 100%; height: 500px; background-color: #f0f0f0; border: 1px solid #ddd;"></div>
-                                                    <div class="mt-2">
-                                                        <a href="${fileUrl}" download class="btn btn-secondary btn-sm">Download STL</a>
-                                                    </div>
+                                                    <div id="${modelId}" style="width: 100%; height: 390px; background-color: #f0f0f0; border: 1px solid #ddd;"></div>
                                                 </div>
                                             `;
 
@@ -902,59 +1157,119 @@ $statusText =
                                         }
                                     } else {
                                         filesHtml +=
-                                            `<a href="${fileUrl}" target="_blank" class="btn btn-secondary me-2 mb-2">${fileName || 'Download File'}</a>`;
+                                            `<span class="cad-file-name">${fileName || 'Attachment'}</span>`;
                                     }
                                 });
 
                                 const canApproveReject = submission.status === 'pending' || submission
                                     .status === 'under_review';
                                 const approveRejectButtons = canApproveReject ? `
-                                    <div class="mt-3 d-flex gap-2">
-                                        <button class="btn btn-success approve-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">
-                                            <i class="bi bi-check-circle me-1"></i> Approve
+                                    <div class="cad-action-buttons">
+                                        <button class="btn btn-success px-4 approve-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">
+                                            Approve CAD
                                         </button>
-                                        <button class="btn btn-danger reject-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">
-                                            <i class="bi bi-x-circle me-1"></i> Reject
+                                        <button class="btn btn-danger px-4 reject-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">
+                                            Request Revision
                                         </button>
                                     </div>
                                 ` : '';
 
-                                html += `
-                                    <div class="card mb-4" style="background-color: #92918ed9; border: 1px solid #585653;">
-                                        <div class="card-body">
-                                            <div class="d-flex justify-content-between align-items-start mb-3">
-                                                <h6 class="text-white mb-0">Version ${submission.version}</h6>
-                                                ${statusBadge}
+                                const submittedAt = submission.submitted_at ? new Date(submission
+                                    .submitted_at).toLocaleString() : 'Pending timestamp';
+                                const slideIndicatorActive = submissionIndex === 0 ? 'class="active"' : '';
+                                const slideActiveClass = submissionIndex === 0 ? 'active' : '';
+
+                                carouselIndicators +=
+                                    `<button type="button" data-bs-target="#cadSubmissionCarousel" data-bs-slide-to="${submissionIndex}" ${slideIndicatorActive} aria-label="Submission ${submissionIndex + 1}"></button>`;
+
+                                const feedbackBlock = submission.feedback ?
+                                    `<p class="mb-0 text-warning small"><strong>Your feedback:</strong> ${submission.feedback}</p>` :
+                                    '';
+                                const studioNotesRow = submission.notes ?
+                                    `<div class="cad-info-row">
+                                        <span class="cad-info-label">Studio notes</span>
+                                        <span class="cad-info-value">${submission.notes}</span>
+                                    </div>` : '';
+                                const filesRow = filesHtml ?
+                                    `<div class="cad-info-row cad-info-files">
+                                        <span class="cad-info-label">Files</span>
+                                        <span class="cad-info-value">${filesHtml}</span>
+                                    </div>` : '';
+                                const infoRows = `
+                                    <div class="cad-info-grid">
+                                        <div class="cad-info-row">
+                                            <span class="cad-info-label">Version</span>
+                                            <span class="cad-info-value">V${submission.version}</span>
+                                        </div>
+                                        <div class="cad-info-row">
+                                            <span class="cad-info-label">Submitted</span>
+                                            <span class="cad-info-value">${submittedAt}</span>
+                                        </div>
+                                        ${studioNotesRow}
+                                        ${filesRow}
+                                    </div>
+                                `;
+                                const imageCarouselBlock = imageCarouselItems ? `
+                                    <div class="cad-gallery mb-4">
+                                        <div id="cadCarousel${submission.id}" class="carousel slide" data-bs-ride="false">
+                                            <div class="carousel-indicators">${imageCarouselIndicators}</div>
+                                            <div class="carousel-inner">${imageCarouselItems}</div>
+                                            <button class="carousel-control-prev" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="prev">
+                                                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                                                <span class="visually-hidden">Previous</span>
+                                            </button>
+                                            <button class="carousel-control-next" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="next">
+                                                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                                                <span class="visually-hidden">Next</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ` : '';
+
+                                carouselSlides += `
+                                    <div class="carousel-item ${slideActiveClass}">
+                                        <div class="cad-slide-card">
+                                            <div class="cad-slide-meta">
+                                                <div class="cad-info-block">
+                                                    ${infoRows}
+                                                </div>
+                                                <div class="cad-status-block">
+                                                    ${statusBadge}
+                                                    ${feedbackBlock}
+                                                </div>
                                             </div>
-                                            <p class="text-muted small mb-2">Submitted: ${new Date(submission.submitted_at).toLocaleString()}</p>
-                                            ${submission.notes ? `<p class="text-white mb-2"><strong>Notes:</strong> ${submission.notes}</p>` : ''}
-                                            ${submission.feedback ? `<p class="text-danger mb-2"><strong>Feedback:</strong> ${submission.feedback}</p>` : ''}
-                                            
-                                            ${carouselItems ? `
-                                                                                                        <div id="cadCarousel${submission.id}" class="carousel slide mb-3" data-bs-ride="carousel">
-                                                                                                            <div class="carousel-indicators">${carouselIndicators}</div>
-                                                                                                            <div class="carousel-inner">${carouselItems}</div>
-                                                                                                            <button class="carousel-control-prev" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="prev">
-                                                                                                                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                                                                                                                <span class="visually-hidden">Previous</span>
-                                                                                                            </button>
-                                                                                                            <button class="carousel-control-next" type="button" data-bs-target="#cadCarousel${submission.id}" data-bs-slide="next">
-                                                                                                                <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                                                                                                                <span class="visually-hidden">Next</span>
-                                                                                                            </button>
-                                                                                                        </div>
-                                                                                                    ` : ''}
-                                            
+
+                                            ${imageCarouselBlock}
                                             ${modelViewers}
-                                            
-                                            ${filesHtml}
                                             ${approveRejectButtons}
                                         </div>
                                     </div>
                                 `;
                             });
 
-                            container.innerHTML = html;
+                            const controlsHtml = data.submissions.length > 1 ?
+                                `
+                                <button class="carousel-control-prev" type="button" data-bs-target="#cadSubmissionCarousel" data-bs-slide="prev">
+                                    <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                                    <span class="visually-hidden">Previous</span>
+                                </button>
+                                <button class="carousel-control-next" type="button" data-bs-target="#cadSubmissionCarousel" data-bs-slide="next">
+                                    <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                                    <span class="visually-hidden">Next</span>
+                                </button>
+                                ` : '';
+
+                            container.innerHTML = `
+                                <div id="cadSubmissionCarousel" class="carousel slide" data-bs-interval="false">
+                                    <div class="carousel-indicators">
+                                        ${carouselIndicators}
+                                    </div>
+                                    <div class="carousel-inner">
+                                        ${carouselSlides}
+                                    </div>
+                                    ${controlsHtml}
+                                </div>
+                            `;
 
                             // Initialize GLB viewers after HTML is inserted (model-viewer should auto-initialize, but ensure it's ready)
                             setTimeout(function() {
@@ -987,7 +1302,7 @@ $statusText =
                         .catch(error => {
                             console.error('Error fetching CAD submissions:', error);
                             document.getElementById('cadSubmissionsContainer').innerHTML =
-                                '<p class="text-white text-center">Error loading CAD submissions. Please try again.</p>';
+                                '<div class="cad-empty-state"><h5 class="text-uppercase mb-2">Unable to load CAD</h5><p class="mb-0">Please refresh the page or try again in a few minutes.</p></div>';
                         });
                 }
 
@@ -1157,7 +1472,7 @@ $statusText =
 
                         // Close the CAD Details modal first
                         const cadModal = bootstrap.Modal.getInstance(document.getElementById(
-                        'cadDetailsModal'));
+                            'cadDetailsModal'));
                         if (cadModal) {
                             cadModal.hide();
 
@@ -1331,39 +1646,89 @@ $statusText =
                     });
                 });
 
-                function viewShipping(orderId) {
-                    fetch(`/orders/${orderId}`)
-                        .then(response => response.json())
-                        .then(data => {
-                            const address = data.shippingAddress || {};
-                            const addressText = [
-                                address.address,
-                                address.address2,
-                                address.city,
-                                address.state,
-                                address.zip,
-                                address.country
-                            ].filter(Boolean).join(', ');
+                const shippingModalEl = document.getElementById('shippingDetailsModal');
+                if (shippingModalEl) {
+                    shippingModalEl.addEventListener('show.bs.modal', function(event) {
+                        const trigger = event.relatedTarget;
+                        if (!trigger) {
+                            return;
+                        }
+                        const orderId = trigger.getAttribute('data-order-id');
+                        const viewType = trigger.getAttribute('data-view-type') || 'shipping';
 
-                            Swal.fire({
-                                title: 'Shipping Address',
-                                text: addressText || 'No shipping address provided',
-                                icon: 'info',
-                                confirmButtonText: 'OK'
+                        const titleEl = shippingModalEl.querySelector('.shipping-modal-title');
+                        const headingEl = document.getElementById('shippingModalHeading');
+                        const subheadingEl = document.getElementById('shippingModalSubheading');
+                        const trackingEl = document.getElementById('shippingTrackingBadge');
+                        const statusEl = document.getElementById('shippingStatusValue');
+                        const etaEl = document.getElementById('shippingEtaValue');
+                        const addressEl = document.getElementById('shippingAddressValue');
+                        const notesEl = document.getElementById('shippingNotesValue');
+
+                        const isDeliveredView = viewType === 'delivered';
+                        titleEl.textContent = isDeliveredView ? 'Delivery Details' : 'Shipping Details';
+                        headingEl.textContent = isDeliveredView ? 'Delivery Information' :
+                            'Shipping Information';
+                        subheadingEl.textContent = isDeliveredView ?
+                            'Final destination and confirmation information.' :
+                            'Tracking and address details will appear here.';
+                        trackingEl.textContent = 'Tracking: Loading...';
+                        statusEl.textContent = 'Loading...';
+                        etaEl.textContent = 'Loading...';
+                        addressEl.textContent = 'Loading address...';
+                        notesEl.textContent = 'Loading notes...';
+
+                        fetch(`/orders/${orderId}`)
+                            .then(response => response.json())
+                            .then(data => {
+                                const order = data.order || {};
+                                const orderInfo = data.orderInfo || {};
+                                const shippingAddress = data.shippingAddress || {};
+
+                                const trackingNumber = order.tracking_number || order.tracking_no || order
+                                    .tracking ||
+                                    (order.order_number ? `${order.order_number}` : null);
+                                trackingEl.textContent =
+                                    `ORDER ID: ${trackingNumber || 'Pending assignment'}`;
+
+                                const shippingStatus = order.shipping_status || (isDeliveredView ?
+                                    'Delivered to customer' :
+                                    'Preparing for shipment');
+                                statusEl.textContent = shippingStatus;
+
+                                const etaSource = order.estimated_delivery || order.delivery_eta ||
+                                    orderInfo.deliveryDate;
+                                if (etaSource) {
+                                    const eta = new Date(etaSource);
+                                    etaEl.textContent = eta.toLocaleDateString(undefined, {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        year: 'numeric'
+                                    });
+                                } else {
+                                    const eta = new Date(order.updated_at || Date.now());
+                                    eta.setDate(eta.getDate() + (isDeliveredView ? 0 : 5));
+                                    etaEl.textContent = eta.toLocaleDateString(undefined, {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        year: 'numeric'
+                                    });
+                                }
+
+                                addressEl.textContent = formatAddressParts(shippingAddress);
+                                notesEl.textContent = orderInfo.deliveryNotes || order.shipping_notes ||
+                                    'No additional notes';
+                            })
+                            .catch(error => {
+                                console.error('Error fetching shipping details:', error);
+                                trackingEl.textContent = 'Tracking: unavailable';
+                                statusEl.textContent = 'Unable to load status';
+                                etaEl.textContent = 'Unable to load ETA';
+                                addressEl.textContent = 'Unable to load address';
+                                notesEl.textContent = 'Unable to load notes';
                             });
-                        })
-                        .catch(error => {
-                            console.error('Error fetching shipping address:', error);
-                            Swal.fire({
-                                title: 'Error',
-                                text: 'Failed to load shipping address',
-                                icon: 'error',
-                                confirmButtonText: 'OK'
-                            });
-                        });
+                    });
                 }
-
-                window.viewShipping = viewShipping;
             });
         </script>
 
