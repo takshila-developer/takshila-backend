@@ -193,8 +193,8 @@ class CheckoutController extends Controller
             if ($customerEmail) {
                 Mail::to($customerEmail)
                     ->bcc([
-                        'hasnatkhan@takshila.co',
-                        // 'support.no-reply@takshila.co',
+                        'developer@takshila.co',
+                        'support.no-reply@takshila.co',
 
                         // 'sanchitbhargava@takshila.co',
                         // 'aikanshtyagi@takshila.co',
