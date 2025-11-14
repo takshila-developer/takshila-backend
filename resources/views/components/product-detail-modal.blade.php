@@ -94,8 +94,8 @@
                             </div>
                             <div class="col-sm-6 col-12 px-3">
                                 <!-- Full Image -->
-                                <img src="" class="img-fluid img-generate" id="modalImage" width="100%"
-                                    style="max-width: 100%; height: auto;">
+                                 <a href="" data-fancybox="gallery" data-caption=""><img src="" class="img-fluid img-generate" id="modalImage" width="100%"
+                                    style="max-width: 100%; height: auto;"></a>
                                 <!-- Disclaimer -->
                                 <p class="text-white mt-3 mb-0"
                                     style="font-size: 14px; line-height: 1.5; font-style: italic;">
