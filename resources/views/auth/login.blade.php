@@ -6,6 +6,7 @@
     <link href="{{ env('ASSET_URL') }}/assets/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" type="text/css" href="{{ env('ASSET_URL') }}/assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 
     <style>
         body{  background-color: #e9e9e9; }
@@ -77,6 +78,17 @@
             color: #fff;
             width: 100%;
         }
+        .right-top-btn{
+            right: 15px;
+            top: 15px;
+            outline: none;
+            box-shadow: 0px 0px;
+        }
+        .login-nav{
+            right: 54px;
+            top: 18px;
+            visibility: hidden;
+        }
 
         /* SPINNER ANIMATION */
         .spinner {
@@ -138,13 +150,14 @@
             <!--<div class="col-sm-7 mt-auto mb-auto">-->
             <!--    <h3 class="text-white fw-bold mb-0 h1"> Welcome To My Store </h3>-->
             <!--</div>-->
-            <div class="col-sm-7 pt-4">
-                <ul class="login-nav text-center list-unstyled pb-4">
+            <div class="col-sm-7 pt-4 my-auto">
+                <button class="right-top-btn position-absolute bg-transparent border-0"><svg xmlns="http://www.w3.org/2000/svg" height="28px" viewBox="0 -960 960 960" width="28px" fill="#6e8b79"><path d="M440-280v-400L240-480l200 200Zm80 160h80v-720h-80v720Z"/></svg></button>
+                <ul class="login-nav text-center position-absolute list-unstyled pb-4">
                     <li><a href="https://takshila.co/"> Home </a></li>
                     <li><a href="{{ url('/community') }}"> Community </a></li>
                     <li><a href="https://takshila.co/collections/all"> Catalogue </a></li>
                 </ul>
-                <div class="w-100 p-sm-5 rounded-4 mx-auto bg-login" style="max-width: 585px; margin-top: 6rem;">
+                <div class="w-100 p-sm-0 rounded-4 mx-auto bg-login" style="max-width: 560px;">
                     <h3 class="text-darkgreen fw-bolder mb-0 h2 text-center"> Please Login To Continue </h3>
                     <form action="{{ route('login') }}" method="POST" class="mt-3">
                         @csrf
@@ -166,12 +179,12 @@
 
 
                         <div class="d-flex flex-wrap">
-                            <div class="col-sm-7 col-6 pe-2">
+                            <div class="col-sm-6 col-6 pe-2">
                                 <button type="submit" class="btn btn-submit rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block">
                             Login </button>
                              </div>
 
-                             <div class="col-sm-5 col-6">
+                             <div class="col-sm-6 col-6">
                                      <a href="{{ url('/register') }}"
                                     class="btn btn-submit rounded-5 col-sm-5 fw-bold px-4 pt-2 pb-2 lh-lg d-inline-block"> Sign Up </a>
                                 </div>
@@ -230,6 +243,14 @@
     <!--login form-->
 
 
+
+    <script>
+        $(document).ready(function(){
+            $('.right-top-btn').click(function(){
+                $('.login-nav').css('visibility','visible');
+            });
+        });
+    </script>
 
 </body>
 

@@ -102,7 +102,7 @@
                     <li><a href="{{ url('/community') }}"> Community </a></li>
                     <li><a href="https://takshila.co/collections/all"> Catalogue </a></li>
                 </ul>
-                <div class="w-100 p-sm-0 rounded-4 mx-auto" style=" max-width: 590px;  margin-top: 7rem;">
+                <div class="w-100 p-sm-0 rounded-4 mx-auto" style=" max-width: 560px;  margin-top: 7rem;">
                     <h3 class="text-darkgreen fw-bolder mb-0 h1 text-center"> SignUp </h3>
                     <form action="{{ route('register') }}" method="POST" class="mt-3 d-flex flex-wrap ">
                         @csrf
@@ -148,11 +148,11 @@
                         @enderror
 
                              <div class="d-flex flex-wrap w-100">
-                                <div class="col-sm-7 col-6 pe-2">
+                                <div class="col-sm-6 col-6 pe-2">
                                        <button type="submit" class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">
                                 Sign Up </button>
                              </div>
-                                <div class="col-sm-5 col-6">
+                                <div class="col-sm-6 col-6">
                                         <a href="{{ route('login') }}"
                                     class="btn btn-submit bg-white rounded-5 fw-bold px-4 pt-2 pb-2 lh-lg">Login</a>
                                 </div>
