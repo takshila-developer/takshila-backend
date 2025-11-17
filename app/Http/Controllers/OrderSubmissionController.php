@@ -144,6 +144,8 @@ class OrderSubmissionController extends Controller
 
     /**
      * Get submissions for customer view
+     * For diamond_sourced, ring_status, and certification: return only latest
+     * For cad: return all (for history)
      */
     public function getSubmissions($orderId, $stageType = 'cad')
     {
@@ -158,16 +160,33 @@ class OrderSubmissionController extends Controller
                 ], 403);
             }
 
-            $submissions = OrderSubmission::where('order_id', $orderId)
-                ->where('type', $stageType)
-                ->orderBy('version', 'desc')
-                ->with('orderStage')
-                ->get();
+            // For these types, return only the latest submission
+            $singleSubmissionTypes = ['diamond_sourced', 'ring_status', 'certification'];
 
-            return response()->json([
-                'success' => true,
-                'submissions' => $submissions
-            ]);
+            if (in_array($stageType, $singleSubmissionTypes)) {
+                $submission = OrderSubmission::where('order_id', $orderId)
+                    ->where('type', $stageType)
+                    ->orderBy('version', 'desc')
+                    ->with('orderStage')
+                    ->first();
+
+                return response()->json([
+                    'success' => true,
+                    'submissions' => $submission ? [$submission] : []
+                ]);
+            } else {
+                // For CAD and others, return all submissions
+                $submissions = OrderSubmission::where('order_id', $orderId)
+                    ->where('type', $stageType)
+                    ->orderBy('version', 'desc')
+                    ->with('orderStage')
+                    ->get();
+
+                return response()->json([
+                    'success' => true,
+                    'submissions' => $submissions
+                ]);
+            }
 
         } catch (\Exception $e) {
             return response()->json([

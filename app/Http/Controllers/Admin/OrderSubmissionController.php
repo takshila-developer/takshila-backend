@@ -143,6 +143,168 @@ class OrderSubmissionController extends Controller
     }
 
     /**
+     * Submit Diamond Sourced content (text, video, or audio)
+     */
+    public function submitDiamondSourced(Request $request, $orderId)
+    {
+        return $this->submitContent($request, $orderId, 'diamond_sourced');
+    }
+
+    /**
+     * Submit Ring Status content (text, video, or audio)
+     */
+    public function submitRingStatus(Request $request, $orderId)
+    {
+        return $this->submitContent($request, $orderId, 'ring_status');
+    }
+
+    /**
+     * Submit Certification content (text, video, or audio)
+     */
+    public function submitCertification(Request $request, $orderId)
+    {
+        return $this->submitContent($request, $orderId, 'certification');
+    }
+
+    /**
+     * Generic method to submit content (text, video, or audio) for a stage
+     */
+    private function submitContent(Request $request, $orderId, $type)
+    {
+        // Validate: either text (notes) OR single file (video/image)
+        $request->validate([
+            'content' => 'required_without:file',
+            'file' => 'required_without:content|file|max:102400', // 100MB max for video/image
+        ]);
+
+        // If file is provided, validate it's video or image
+        if ($request->hasFile('file')) {
+            $request->validate([
+                'file' => [
+                    function ($attribute, $value, $fail) {
+                        $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
+                        $extension = strtolower($value->getClientOriginalExtension());
+
+                        if (!in_array($extension, $allowedExtensions)) {
+                            $fail('The file must be a video (mp4, mov, avi, mkv, webm) or image (jpg, jpeg, png, gif, webp) file.');
+                        }
+                    },
+                ],
+            ]);
+        }
+
+        try {
+            $order = Order::findOrFail($orderId);
+
+            // Map type to stage name
+            $stageMap = [
+                'diamond_sourced' => 'diamond_sourced',
+                'ring_status' => 'ring_in_production',
+                'certification' => 'certification',
+            ];
+
+            $stageName = $stageMap[$type] ?? $type;
+
+            // Get or create the stage
+            $stage = $order->orderStages()
+                ->where('stage', $stageName)
+                ->first();
+
+            if (!$stage) {
+                // Create stage if it doesn't exist
+                $stage = $order->orderStages()->create([
+                    'stage' => $stageName,
+                    'status' => 'in_progress',
+                    'started_at' => now(),
+                    'is_active' => true,
+                ]);
+            }
+
+            // Get the latest version number for this stage
+            $latestSubmission = OrderSubmission::where('order_id', $orderId)
+                ->where('order_stage_id', $stage->id)
+                ->where('type', $type)
+                ->orderBy('version', 'desc')
+                ->first();
+
+            $nextVersion = $latestSubmission ? $latestSubmission->version + 1 : 1;
+
+            $uploadedFile = null;
+            $contentText = null;
+
+            // Handle file upload (video/audio)
+            if ($request->hasFile('file')) {
+                $s3Service = new S3StorageService();
+                $imageUrlService = new ImageUrlService();
+                $file = $request->file('file');
+
+                try {
+                    $extension = strtolower($file->getClientOriginalExtension());
+                    $fileType = in_array($extension, ['mp4', 'mov', 'avi', 'mkv', 'webm']) ? 'video' : 'image';
+                    $fileName = 'orders/' . $orderId . '/' . $type . '/v' . $nextVersion . '/' . uniqid() . '.' . $extension;
+                    $fileContent = file_get_contents($file->getRealPath());
+
+                    $storageResult = $s3Service->storeFile($fileName, $fileContent, 'public');
+
+                    if ($storageResult['success']) {
+                        $uploadedFile = [
+                            'path' => $storageResult['path'],
+                            'url' => $imageUrlService->getImageUrl($storageResult['path']),
+                            'name' => $file->getClientOriginalName(),
+                            'size' => $file->getSize(),
+                            'extension' => $extension,
+                            'type' => $fileType,
+                        ];
+                    } else {
+                        throw new \Exception('Failed to upload file: ' . $storageResult['error']);
+                    }
+                } catch (\Exception $e) {
+                    Log::error($type . ' file upload failed', [
+                        'order_id' => $orderId,
+                        'error' => $e->getMessage()
+                    ]);
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Failed to upload file: ' . $e->getMessage()
+                    ], 500);
+                }
+            } else {
+                // Handle text content
+                $contentText = $request->input('content');
+            }
+
+            // Create submission
+            $submission = OrderSubmission::create([
+                'order_id' => $orderId,
+                'order_stage_id' => $stage->id,
+                'type' => $type,
+                'version' => $nextVersion,
+                'files' => $uploadedFile ? [$uploadedFile] : null,
+                'notes' => $contentText,
+                'status' => 'approved', // Auto-approved, no customer review needed
+                'submitted_at' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => ucfirst(str_replace('_', ' ', $type)) . ' content submitted successfully.',
+                'submission' => $submission->load('orderStage')
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Failed to submit ' . $type, [
+                'order_id' => $orderId,
+                'error' => $e->getMessage()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to submit content: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
      * Get submissions for an order stage
      */
     public function getSubmissions($orderId, $stageType = 'cad')

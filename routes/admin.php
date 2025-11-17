@@ -61,6 +61,9 @@ Route::middleware(['web', 'admin'])->group(function () {
 
     // Order Submission Routes
     Route::post('/orders/{orderId}/submissions/cad', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCad'])->name('orders.submissions.cad');
+    Route::post('/orders/{orderId}/submissions/diamond-sourced', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDiamondSourced'])->name('orders.submissions.diamond-sourced');
+    Route::post('/orders/{orderId}/submissions/ring-status', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitRingStatus'])->name('orders.submissions.ring-status');
+    Route::post('/orders/{orderId}/submissions/certification', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCertification'])->name('orders.submissions.certification');
     Route::get('/orders/{orderId}/submissions/{stageType?}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'getSubmissions'])->name('orders.submissions.get');
 
 });

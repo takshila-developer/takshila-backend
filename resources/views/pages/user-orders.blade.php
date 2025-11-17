@@ -866,18 +866,15 @@ $statusText =
             <div class="modal-dialog modal-xl modal-dialog-centered">
                 <div class="modal-content py-5">
                     <div class="modal-header border-secondary">
-                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Diamond Details</h5>
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Diamond Sourced</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body p-4">
-                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
-                            <!-- Left Column -->
-                            <div class="col-md-12 details-generate text-start">
-                                <h6 class="mb-3 text-white text-start"> Diamond Size </h6>
-                                <p class="text-white" id="diamondSize"> Loading... </p>
-
-                                <h6 class="mb-3 text-white text-start mt-4"> Diamond Process </h6>
-                                <p class="text-white" id="diamondProcess"> Loading... </p>
+                        <div class="row justify-content-center">
+                            <div class="col-12 col-xl-10">
+                                <div id="diamondSourcedSubmissionsContainer" class="cad-carousel-shell">
+                                    <!-- Populated via JS -->
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -891,31 +888,15 @@ $statusText =
             <div class="modal-dialog modal-xl modal-dialog-centered">
                 <div class="modal-content py-5">
                     <div class="modal-header border-secondary">
-                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Ring Status </h5>
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Ring Status</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body p-4">
-                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
-                            <!-- Left Column -->
-                            <div class="col-md-6 details-generate text-start">
-                                <div class="row">
-                                    <h5 class="mb-3 text-white"> Molding & Casting </h5>
-                                    <p class="text-white"> Your piece has been formed in precious metal. </p>
+                        <div class="row justify-content-center">
+                            <div class="col-12 col-xl-10">
+                                <div id="ringStatusSubmissionsContainer" class="cad-carousel-shell">
+                                    <!-- Populated via JS -->
                                 </div>
-
-                                <div class="row mt-4">
-                                    <h5 class="mb-3 text-white"> Stone Setting </h5>
-                                    <p class="text-white"> Each diamond is secured under microscope by our setters. </p>
-                                </div>
-
-                                <div class="row mt-4">
-                                    <h5 class="mb-3 text-white"> Finishing & Polish </h5>
-                                    <p class="text-white"> Surfaces refined, edges softened, brilliance elevated. </p>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-6">
-                                <img id="ringStatusImage" src="" alt="Ring" class="w-100">
                             </div>
                         </div>
                     </div>
@@ -929,21 +910,15 @@ $statusText =
             <div class="modal-dialog modal-xl modal-dialog-centered">
                 <div class="modal-content py-5">
                     <div class="modal-header border-secondary">
-                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100"> Certification </h5>
+                        <h5 class="modal-title text-white pro-title text-center text-uppercase w-100">Certification</h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body p-4">
-                        <div class="row mt-4 mx-auto" style="max-width: 746px;">
-                            <!-- Left Column -->
-                            <div class="col-md-12 details-generate">
-                                <div class="row mb-5 text-start">
-                                    <h5 class="mb-3 text-white"> CERTIFICATE STATUS: <span class="ml-2"
-                                            id="certStatus"> Ongoing/Certified/failed </span> </h5>
-                                    <h5 class="mb-3 text-white"> CERTIFICATE DETAILS: <span class="ml-2"
-                                            id="certDetails">Your certificate is being generated by...... </span> </h5>
+                        <div class="row justify-content-center">
+                            <div class="col-12 col-xl-10">
+                                <div id="certificationSubmissionsContainer" class="cad-carousel-shell">
+                                    <!-- Populated via JS -->
                                 </div>
-                                <a href="#" class="btn-secondary text-white w-auto mx-auto mt-5" id="viewCertLink">
-                                    View Certification </a>
                             </div>
                         </div>
                     </div>
@@ -1569,25 +1544,12 @@ $statusText =
                         });
                 });
 
-                // Handle Diamond Details Modal
+                // Handle Diamond Sourced Modal
                 document.querySelectorAll('[data-bs-target="#diamondDetailsModal"]').forEach(function(btn) {
                     btn.addEventListener('click', function() {
                         const orderId = this.getAttribute('data-order-id');
-                        fetch(`/orders/${orderId}`)
-                            .then(response => response.json())
-                            .then(data => {
-                                const orderInfo = data.orderInfo || {};
-                                const centerCarat = orderInfo.centerStoneCarat || 'N/A';
-                                const totalCarat = orderInfo.totalCaratWeight || 'N/A';
-                                document.getElementById('diamondSize').textContent =
-                                    `Center Stone: ${centerCarat} carat, Total: ${totalCarat} carat`;
-                                document.getElementById('diamondProcess').textContent = orderInfo
-                                    .quality ? `Quality: ${orderInfo.quality}` :
-                                    'Details will be updated soon.';
-                            })
-                            .catch(error => {
-                                console.error('Error fetching diamond details:', error);
-                            });
+                        loadContentSubmission(orderId, 'diamond_sourced',
+                            'diamondSourcedSubmissionsContainer');
                     });
                 });
 
@@ -1595,17 +1557,7 @@ $statusText =
                 document.querySelectorAll('[data-bs-target="#ringstatusModal"]').forEach(function(btn) {
                     btn.addEventListener('click', function() {
                         const orderId = this.getAttribute('data-order-id');
-                        fetch(`/orders/${orderId}`)
-                            .then(response => response.json())
-                            .then(data => {
-                                if (data.productImage) {
-                                    document.getElementById('ringStatusImage').src = data
-                                        .productImage;
-                                }
-                            })
-                            .catch(error => {
-                                console.error('Error fetching ring status:', error);
-                            });
+                        loadContentSubmission(orderId, 'ring_status', 'ringStatusSubmissionsContainer');
                     });
                 });
 
@@ -1613,26 +1565,114 @@ $statusText =
                 document.querySelectorAll('[data-bs-target="#certificationModal"]').forEach(function(btn) {
                     btn.addEventListener('click', function() {
                         const orderId = this.getAttribute('data-order-id');
-                        fetch(`/orders/${orderId}`)
-                            .then(response => response.json())
-                            .then(data => {
-                                document.getElementById('certStatus').textContent = 'Ongoing';
-                                document.getElementById('certDetails').textContent =
-                                    'Your certificate is being generated.';
-                                // Update certification link if available
-                                const certLink = document.getElementById('viewCertLink');
-                                if (data.order.attachments && data.order.attachments.certificate) {
-                                    certLink.href = data.order.attachments.certificate;
-                                    certLink.style.display = 'inline-block';
-                                } else {
-                                    certLink.style.display = 'none';
-                                }
-                            })
-                            .catch(error => {
-                                console.error('Error fetching certification details:', error);
-                            });
+                        loadContentSubmission(orderId, 'certification',
+                            'certificationSubmissionsContainer');
                     });
                 });
+
+                // Generic function to load content submissions (text, video, or audio)
+                function loadContentSubmission(orderId, type, containerId) {
+                    fetch(`/orders/${orderId}/submissions/${type}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            const container = document.getElementById(containerId);
+
+                            if (!data.success || !data.submissions || data.submissions.length === 0) {
+                                const typeLabel = type === 'diamond_sourced' ? 'Diamond Sourced' :
+                                    type === 'ring_status' ? 'Ring Status' : 'Certification';
+                                container.innerHTML =
+                                    `<div class="cad-empty-state"><h5 class="text-uppercase mb-2">${typeLabel} coming soon</h5><p class="mb-0">Our team is preparing the ${typeLabel.toLowerCase()} information. We'll notify you as soon as it's ready.</p></div>`;
+                                return;
+                            }
+
+                            // Get the latest submission (only one shown to customer)
+                            const submission = data.submissions[0];
+                            let contentHtml = '';
+
+                            // Check if it's text content
+                            if (submission.notes) {
+                                contentHtml = `
+                                    <div class="cad-slide-card">
+                                        <div class="cad-slide-meta">
+                                            <div class="cad-info-block">
+                                                <h5 class="mb-3 text-uppercase text-white">Content</h5>
+                                                <p class="text-white" style="white-space: pre-wrap;">${submission.notes}</p>
+                                            </div>
+                                            <div class="cad-status-block">
+                                                <div class="cad-info-grid">
+                                                    <div class="cad-info-row">
+                                                        <span class="cad-info-label">Version</span>
+                                                        <span class="cad-info-value">V${submission.version}</span>
+                                                    </div>
+                                                    <div class="cad-info-row">
+                                                        <span class="cad-info-label">Submitted</span>
+                                                        <span class="cad-info-value">${new Date(submission.submitted_at).toLocaleString()}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            }
+
+                            // Check if it's file content (video/image)
+                            if (submission.files && Array.isArray(submission.files) && submission.files.length >
+                                0) {
+                                const file = submission.files[0];
+                                const fileUrl = file.url || file.path;
+                                const extension = (file.extension || '').toLowerCase();
+                                const isVideo = ['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(extension);
+                                const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension);
+
+                                let mediaHtml = '';
+                                let contentType = 'File';
+                                if (isVideo) {
+                                    mediaHtml =
+                                        `<video controls style="max-width: 100%; max-height: 400px; background: #000;"><source src="${fileUrl}" type="video/${extension || 'mp4'}"></video>`;
+                                    contentType = 'Video';
+                                } else if (isImage) {
+                                    mediaHtml =
+                                        `<img src="${fileUrl}" alt="${file.name || 'Image'}" style="max-width: 100%; max-height: 400px; object-fit: contain;">`;
+                                    contentType = 'Image';
+                                } else {
+                                    mediaHtml =
+                                        `<a href="${fileUrl}" target="_blank" class="btn btn-outline-light">${file.name || 'Download File'}</a>`;
+                                }
+
+                                contentHtml = `
+                                    <div class="cad-slide-card">
+                                        <div class="cad-slide-meta">
+                                            <div class="cad-info-block">
+                                                <h5 class="mb-3 text-uppercase text-white">${contentType} Content</h5>
+                                                ${mediaHtml}
+                                                ${file.name ? `<p class="text-muted small mt-2"><a href="${fileUrl}" target="_blank" class="text-white">${file.name}</a></p>` : ''}
+                                            </div>
+                                            <div class="cad-status-block">
+                                                <div class="cad-info-grid">
+                                                    <div class="cad-info-row">
+                                                        <span class="cad-info-label">Version</span>
+                                                        <span class="cad-info-value">V${submission.version}</span>
+                                                    </div>
+                                                    <div class="cad-info-row">
+                                                        <span class="cad-info-label">Submitted</span>
+                                                        <span class="cad-info-value">${new Date(submission.submitted_at).toLocaleString()}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            }
+
+                            container.innerHTML = contentHtml ||
+                                '<div class="cad-empty-state"><p class="mb-0">No content available.</p></div>';
+                        })
+                        .catch(error => {
+                            console.error(`Error fetching ${type} submissions:`, error);
+                            document.getElementById(containerId).innerHTML =
+                                '<div class="cad-empty-state"><h5 class="text-uppercase mb-2">Unable to load content</h5><p class="mb-0">Please refresh the page or try again in a few minutes.</p></div>';
+                        });
+                }
 
                 // Complete Payment Button
                 document.querySelectorAll('.complete-payment').forEach(function(btn) {
