@@ -484,7 +484,7 @@
                             @foreach ($data as $item)
                                 <div class="col-sm-3 px-2">
                                     <div class="gallery-box-wp">
-                                        <div class="w-100" style="height: 312px; overflow: hidden;">
+                                        <div class="w-100" style="height: 100%; overflow: hidden;">
                                             <a href="#" data-bs-toggle="modal"
                                                 data-bs-target="#productDetailsModal" data-id="{{ $item['id'] }}">
                                                 <img src="{{ $item['image_1'] ?? env('ASSET_URL') . '/assets/images/no-image.jpeg' }}"
@@ -568,6 +568,7 @@
 
                         // Populate product details
                         $("#modalImage").attr("src", product.image);
+                         $("#modalImage").parent("a").attr("href", product.image);
                         $("#jewelryNameInput").val(product.name ?? '');
                         $("#modalUserName").text(product.user?.name ?? 'Unknown User');
 
