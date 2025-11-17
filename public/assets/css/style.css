@@ -1351,10 +1351,15 @@ textarea.review-textarea::-webkit-textarea-placeholder{  color: #f5e6d7; }
     font-weight: 500;
     border-radius: 9px;
 }
-.login-nav li a:hover, .login-nav li a:active {  color: #183337; }
-
-
-
+.login-nav li a:hover, .login-nav li a:active {
+    color: #4f7779;
+}
+.swal2-container .swal2-popup { background-color: #cac7c1; }
+.swal2-container .swal2-popup button {  padding: 7px 24px; }
+.swal2-container .swal2-popup .swal2-success-circular-line-left, .swal2-container .swal2-popup .swal2-success-circular-line-right, 
+.swal2-container .swal2-popup .swal2-success-fix {
+    background: #ffffff5e !important;
+}
 
 
 
@@ -1381,8 +1386,14 @@ textarea.review-textarea::-webkit-textarea-placeholder{  color: #f5e6d7; }
 
 @media only screen and (max-width : 710px) {
 .tools-box-side { 
-    max-width: 96%;
-    left: -100%;
+      max-width: 92%;
+       left: 0;
+       height: auto;
+       top: 15px;
+       position: relative;
+        border: 1px solid #132c2e;
+        border-radius: 14px 13px;
+        margin: auto;
 }
 .gallery-box-wp div:first-child {
     height: auto !important;
@@ -1408,10 +1419,7 @@ button.navbar-toggler {
 }
 .inner-overlay h5 { font-size: 14px; }
 .pro-title {   font-size: 24px; }
-.tools-box-side {
-    height: 97vh;
-    top: 15px;
-}
+ 
 .login-nav li {  margin: 0px 5px; }
 .login-nav li a {
     padding: 10px 14px;
@@ -1428,6 +1436,9 @@ button.navbar-toggler {
     top: 0;
     z-index: 1;
 }
+.select2.select2-container {  width: 100% !important; }
+.tools-box-side form label {  font-size: 11px; }
+.cut-range li {  font-size: 8px; }
 	}
 	
 	

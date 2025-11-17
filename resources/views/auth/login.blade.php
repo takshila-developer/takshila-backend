@@ -87,7 +87,6 @@
         .login-nav{
             right: 54px;
             top: 18px;
-            visibility: hidden;
         }
 
         /* SPINNER ANIMATION */
@@ -152,7 +151,7 @@
             <!--</div>-->
             <div class="col-sm-7 pt-4 my-auto">
                 <button class="right-top-btn position-absolute bg-transparent border-0"><svg xmlns="http://www.w3.org/2000/svg" height="28px" viewBox="0 -960 960 960" width="28px" fill="#6e8b79"><path d="M440-280v-400L240-480l200 200Zm80 160h80v-720h-80v720Z"/></svg></button>
-                <ul class="login-nav text-center position-absolute list-unstyled pb-4">
+                <ul class="login-nav text-center position-absolute list-unstyled pb-4" style="display: none;">
                     <li><a href="https://takshila.co/"> Home </a></li>
                     <li><a href="{{ url('/community') }}"> Community </a></li>
                     <li><a href="https://takshila.co/collections/all"> Catalogue </a></li>
@@ -247,7 +246,7 @@
     <script>
         $(document).ready(function(){
             $('.right-top-btn').click(function(){
-                $('.login-nav').css('visibility','visible');
+                $('.login-nav').fadeToggle("slow");
             });
         });
     </script>

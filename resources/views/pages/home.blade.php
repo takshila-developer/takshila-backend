@@ -59,7 +59,7 @@
 
             <div class="row">
                 <div class="col-sm-3 px-sm-2 tools-box-side pt-3">
-                    <button class="close-sidebar position-absolute">X</button>
+                    <!-- <button class="close-sidebar position-absolute">X</button> -->
                     <a href="https://takshila.co" target="_blank" class="d-sm-block d-none text-center mx-auto mb-2 mt-2"><img
                             src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="70"></a>
                     <form id="ringForm1" class="p-2"
@@ -74,7 +74,7 @@
                                     Options
                                 </h2>
                                 <div class="row">
-                                    <div class="col-sm-12">
+                                    <div class="col-sm-12 col-6 pe-sm-2 pe-0">
                                         <div class="mb-2 field-design">
                                             <label for="goldKarat" class="form-label text-white d-block"> Type </label>
                                             <label class="radio-container">Rose
@@ -91,7 +91,7 @@
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="col-sm-12">
+                                    <div class="col-sm-12 col-6 ps-sm-3 ps-0">
                                         <div class="mb-2 field-design">
                                             <label for="goldKarat" class="form-label text-white d-block">Karat</label>
 
@@ -235,7 +235,7 @@
 
 
                 <div class="col-sm-10 col-12 pt-2 pb-3 pe-sm-4 ai-right-generate" style="padding-left: 1%;">
-                    <button class="show-sidebar"><i class="fa fa-long-arrow-right"></i></button>
+                    <!-- <button class="show-sidebar"><i class="fa fa-long-arrow-right"></i></button> -->
                     <!--<h1 class="text-center mb-4 text-white fw-bold typewriter">-->
                     <!--    Generate Your Ring Image with Ai <br>-->
                     <!--</h1>-->
@@ -462,7 +462,7 @@
 
 
 
-                    <div class="row mt-3 px-3" id="output"
+                    <div class="row mt-3 ps-3" id="output"
                         data-tour="step: 3; title: Review, Buy, or Upload; content: Click any generated (or previous) image to view its full specs, prompt, and price. Give a Name to your design, to make it truly yours, Press Buy Now to begin checkout or choose + Your Design ">
 
 
@@ -482,7 +482,7 @@
                         </div>
                         @if (count($data) > 0)
                             @foreach ($data as $item)
-                                <div class="col-sm-3 px-2">
+                                <div class="col-sm-3 px-1">
                                     <div class="gallery-box-wp">
                                         <div class="w-100" style="height: 100%; overflow: hidden;">
                                             <a href="#" data-bs-toggle="modal"
