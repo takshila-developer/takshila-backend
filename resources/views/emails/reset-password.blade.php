@@ -54,7 +54,7 @@
 								Takshila account.
 							</p>
 							<div style="text-align: center; margin: 20px 0;">
-								<a href="#"
+								<a href="{{ $url }}"
 									style="background: linear-gradient(90deg, rgb(24, 51, 55) 16%, rgb(83, 125, 127) 80%); font-weight: 600; border: 1px solid #406a6c; border-radius: 30px; padding: 12px 30px; text-decoration: none; color: #ffffff; font-size: 16px; display: inline-block;">
 									Reset Password
 								</a>
