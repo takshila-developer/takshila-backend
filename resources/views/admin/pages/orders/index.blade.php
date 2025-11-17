@@ -59,6 +59,12 @@
 
                     <hr class="border-secondary">
 
+                    <h5 class="text-white">Additional Details</h5>
+                    <div id="orderAdditionalDetails" class="mb-3">
+                        <p class="text-white-50">No additional details provided</p>
+                    </div>
+
+                    <hr class="border-secondary">
 
                     <h5 class="text-white">Product</h5>
                     <p><strong>Name:</strong> <span id="productName"></span></p>
@@ -460,6 +466,20 @@
                         attachmentHTML = 'No attachments';
                     }
                     $('#orderAttachments').html(attachmentHTML);
+
+                    // Additional Details (plain text column)
+                    let additionalDetailsHTML = '';
+                    const additionalDetails = res.additional_details;
+                    if (additionalDetails && additionalDetails.trim() !== '') {
+                        // Preserve line breaks and format as paragraphs
+                        const formattedDetails = additionalDetails.replace(/\n/g, '<br>');
+                        additionalDetailsHTML =
+                            `<p class="text-white" style="white-space: pre-wrap;">${formattedDetails}</p>`;
+                    } else {
+                        additionalDetailsHTML =
+                            '<p class="text-white-50">No additional details provided</p>';
+                    }
+                    $('#orderAdditionalDetails').html(additionalDetailsHTML);
 
                     // Product
                     $('#productName').text(o.product?.name ?? 'N/A');

@@ -205,6 +205,16 @@
                 <img src="{{ $order['generatedImageUrl'] }}" alt="Generated Ring Design" class="generated-image">
             </div>
         @endif
+
+        @if (isset($order['additional_details']) && !empty($order['additional_details']))
+            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e9ecef;">
+                <h3 style="color: #2c3e50; margin-bottom: 15px;">Additional Details</h3>
+                <div class="design-item" style="background-color: #f8f9fa; padding: 15px; border-radius: 6px;">
+                    <p style="color: #6c757d; line-height: 1.6; margin: 0; white-space: pre-wrap; font-size: 14px;">
+                        {{ $order['additional_details'] }}</p>
+                </div>
+            </div>
+        @endif
     </div>
 
     <div class="footer">
