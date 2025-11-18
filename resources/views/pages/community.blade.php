@@ -189,7 +189,7 @@
                                 </div>
 
                                 <div class="col-sm-6 col-12 px-sm-1">
-                                    <img src="" class="img-fluid img-generate" id="modalImage">
+                                    <a href="" data-fancybox="gallery" data-caption=""><img src="" class="img-fluid img-generate" id="modalImage"></a>
                                     <!-- Disclaimer -->
                                     <p class="text-white mt-3 mb-0"
                                         style="font-size: 14px; line-height: 1.5; font-style: italic;">
@@ -649,6 +649,7 @@
                         // Populate product details
                         $("#modalTitle").text(product.name);
                         $("#modalImage").attr("src", product.image);
+                        $("#modalImage").parent("a").attr("href", product.image);
                         $("#modalUserName").text(product.user.name);
 
                         // Populate price and commission display above image
