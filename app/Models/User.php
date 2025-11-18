@@ -71,4 +71,20 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         $this->notify(new CustomResetPasswordNotification($token));
     }
+
+    /**
+     * Get the customer info for the user.
+     */
+    public function customerInfos()
+    {
+        return $this->hasMany(\App\Models\CustomerInfo::class);
+    }
+
+    /**
+     * Get the default customer info for the user.
+     */
+    public function defaultCustomerInfo()
+    {
+        return $this->hasOne(\App\Models\CustomerInfo::class)->where('is_default', true);
+    }
 }

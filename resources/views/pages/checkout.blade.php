@@ -158,7 +158,8 @@
                             <div>
                                 <h6 class="my-0">Product Name</h6>
                             </div>
-                            <span class="text-muted">{{ $product->name }}</span>
+                            <span
+                                class="text-muted">{{ $product->name && $product->name !== 'N/A' && trim($product->name) !== '' ? $product->name : 'Name Your Design' }}</span>
                         </li>
                         <li class="list-group-item d-flex justify-content-between lh-condensed">
                             <div>
@@ -229,7 +230,7 @@
                                     <span class="text-muted">{{ $product->meta_data['totalCaratWeight'] }} carat</span>
                                 </li>
                             @endif
-                            @if ($product->details)
+                            @if ($product->details && trim($product->details) !== '')
                                 <li class="list-group-item d-flex justify-content-between lh-condensed">
                                     <div>
                                         <h6 class="my-0">Ring Details</h6>
@@ -330,7 +331,7 @@
                         </div>
                     @endif
                 </div>
-                
+
                 <div class="col-md-8 order-md-1 billing-box">
                     <h4 class="mb-3 text-dark">Customer Information</h4>
                     <input type="hidden" name="product_id" value="{{ $product->id }}">
@@ -338,28 +339,43 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="customer_firstName">First name</label>
+                            @php
+                                $firstName =
+                                    $savedCustomerInfo->first_name ?? (explode(' ', $user->name ?? '')[0] ?? '');
+                            @endphp
                             <input type="text" class="form-control" id="customer_firstName"
-                                name="customer[firstName]" placeholder="" value="" required>
+                                name="customer[firstName]" placeholder=""
+                                value="{{ old('customer.firstName', $firstName) }}" required>
                             <div class="invalid-feedback">Valid first name is required.</div>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label for="customer_lastName">Last name</label>
+                            @php
+                                $lastName =
+                                    $savedCustomerInfo->last_name ?? (explode(' ', $user->name ?? '', 2)[1] ?? '');
+                            @endphp
                             <input type="text" class="form-control" id="customer_lastName" name="customer[lastName]"
-                                placeholder="" value="" required>
+                                placeholder="" value="{{ old('customer.lastName', $lastName) }}" required>
                             <div class="invalid-feedback">Valid last name is required.</div>
                         </div>
                     </div>
                     <div class="mb-3">
                         <label for="customer_email">Email </label>
+                        @php
+                            $email = $savedCustomerInfo->email ?? ($user->email ?? '');
+                        @endphp
                         <input type="email" class="form-control" id="customer_email" name="customer[email]"
-                            placeholder="you@example.com" required>
+                            placeholder="you@example.com" value="{{ old('customer.email', $email) }}" required>
                         <div class="invalid-feedback">Please enter a valid email address for shipping updates.</div>
                     </div>
                     <hr class="mb-4">
                     <div class="custom-control custom-checkbox">
                         <input type="hidden" name="same_address" value="0">
+                        @php
+                            $sameAddress = $savedCustomerInfo->same_address ?? true;
+                        @endphp
                         <input type="checkbox" class="custom-control-input" id="same-address" name="same_address"
-                            value="1" checked>
+                            value="1" {{ old('same_address', $sameAddress) ? 'checked' : '' }}>
                         @error('same_address')
                             <span class="text-danger small d-block">{{ $message }}</span>
                         @enderror
@@ -372,21 +388,31 @@
                         <div class="mb-3">
                             <label for="shipping_address">Address</label>
                             <input type="text" class="form-control" id="shipping_address" name="shipping[address]"
-                                placeholder="1234 Main St" required>
+                                placeholder="1234 Main St"
+                                value="{{ old('shipping.address', $savedCustomerInfo->shipping_address ?? '') }}"
+                                required>
                             <div class="invalid-feedback">Please enter your shipping address.</div>
                         </div>
                         <div class="mb-3">
                             <label for="shipping_address2">Address 2 <span class="text-dark">(Optional)</span></label>
                             <input type="text" class="form-control" id="shipping_address2" name="shipping[address2]"
-                                placeholder="Apartment or suite">
+                                placeholder="Apartment or suite"
+                                value="{{ old('shipping.address2', $savedCustomerInfo->shipping_address2 ?? '') }}">
                         </div>
                         <div class="row">
                             <div class="col-md-5 mb-3">
                                 <label for="shipping_country">Country</label>
+                                @php
+                                    $shippingCountry = old(
+                                        'shipping.country',
+                                        $savedCustomerInfo->shipping_country ?? 'United States',
+                                    );
+                                @endphp
                                 <select class="custom-select d-block w-100" id="shipping_country"
                                     name="shipping[country]" required>
                                     <option value="">Select Country</option>
-                                    <option value="United States" selected>United States</option>
+                                    <option value="United States"
+                                        {{ $shippingCountry == 'United States' ? 'selected' : '' }}>United States</option>
                                     {{-- <option value="Afghanistan">Afghanistan</option>
                                     <option value="Åland Islands">Åland Islands</option>
                                     <option value="Albania">Albania</option>
@@ -647,11 +673,16 @@
                             <div class="col-md-4 mb-3">
                                 <label for="shipping_state">State/Province</label>
                                 <!-- Hidden field for actual form submission -->
-                                <input type="hidden" id="shipping_state_hidden" name="shipping[state]" value="">
+                                @php
+                                    $shippingState = old('shipping.state', $savedCustomerInfo->shipping_state ?? '');
+                                @endphp
+                                <input type="hidden" id="shipping_state_hidden" name="shipping[state]"
+                                    value="{{ $shippingState }}">
                                 <!-- US States Dropdown (shown by default for US) -->
                                 <select class="custom-select d-block w-100 visible" id="shipping_state_dropdown"
                                     name="shipping_state_dropdown" required>
-                                    <option value="" selected="selected">Select a State</option>
+                                    <option value="" {{ $shippingState == '' ? 'selected' : '' }}>Select a State
+                                    </option>
                                     <option value="AL">Alabama</option>
                                     <option value="AK">Alaska</option>
                                     <option value="AZ">Arizona</option>
@@ -712,7 +743,8 @@
                             <div class="col-md-3 mb-3">
                                 <label for="shipping_zip">Zip</label>
                                 <input type="text" class="form-control" id="shipping_zip" name="shipping[zip]"
-                                    placeholder="" required>
+                                    placeholder=""
+                                    value="{{ old('shipping.zip', $savedCustomerInfo->shipping_zip ?? '') }}" required>
                                 <div class="invalid-feedback">Zip code required.</div>
                             </div>
                         </div>
@@ -722,30 +754,43 @@
                         <div class="mb-3">
                             <label for="billing_address">Address</label>
                             <input type="text" class="form-control" id="billing_address" name="billing[address]"
-                                placeholder="1234 Main St">
+                                placeholder="1234 Main St"
+                                value="{{ old('billing.address', $savedCustomerInfo->billing_address ?? '') }}">
                             <div class="invalid-feedback">Please enter your billing address.</div>
                         </div>
                         <div class="mb-3">
                             <label for="billing_address2">Address 2 <span class="text-dark">(Optional)</span></label>
                             <input type="text" class="form-control" id="billing_address2" name="billing[address2]"
-                                placeholder="Apartment or suite">
+                                placeholder="Apartment or suite"
+                                value="{{ old('billing.address2', $savedCustomerInfo->billing_address2 ?? '') }}">
                         </div>
                         <div class="row">
                             <div class="col-md-5 mb-3">
                                 <label for="billing_country">Country</label>
+                                @php
+                                    $billingCountry = old(
+                                        'billing.country',
+                                        $savedCustomerInfo->billing_country ?? 'United States',
+                                    );
+                                @endphp
                                 <select class="custom-select d-block w-100" id="billing_country" name="billing[country]">
                                     @error('billing.country')
                                         <span class="text-danger small">{{ $message }}</span>
                                     @enderror
                                     <option value="">Choose...</option>
-                                    <option value="United States" selected>United States</option>
+                                    <option value="United States"
+                                        {{ $billingCountry == 'United States' ? 'selected' : '' }}>United States</option>
                                 </select>
                                 <div class="invalid-feedback">Please select a valid country.</div>
                             </div>
                             <div class="col-md-4 mb-3">
                                 <label for="billing_state">State/Province</label>
                                 <!-- Hidden field for actual form submission -->
-                                <input type="hidden" id="billing_state_hidden" name="billing[state]" value="">
+                                @php
+                                    $billingState = old('billing.state', $savedCustomerInfo->billing_state ?? '');
+                                @endphp
+                                <input type="hidden" id="billing_state_hidden" name="billing[state]"
+                                    value="{{ $billingState }}">
                                 <!-- US States Dropdown (shown by default for US) -->
                                 <select class="custom-select d-block w-100 visible" id="billing_state_dropdown"
                                     name="billing_state_dropdown">
@@ -810,7 +855,8 @@
                             <div class="col-md-3 mb-3">
                                 <label for="billing_zip">Zip</label>
                                 <input type="text" class="form-control" id="billing_zip" name="billing[zip]"
-                                    placeholder="">
+                                    placeholder=""
+                                    value="{{ old('billing.zip', $savedCustomerInfo->billing_zip ?? '') }}">
                                 <div class="invalid-feedback">Zip code required.</div>
                             </div>
                         </div>
@@ -824,9 +870,10 @@
                     </div>
 
                     <div class="custom-control custom-checkbox mt-2">
-                        <input type="checkbox" class="custom-control-input" id="save-info" name="save-info">
-                        <label class="custom-control-label ms-1" for="save-info">Save this information for next
-                            time</label>
+                        <input type="checkbox" class="custom-control-input" id="save_customer_info"
+                            name="save_customer_info" value="1">
+                        <label class="custom-control-label ms-1" for="save_customer_info">Save this information for future
+                            checkouts</label>
                     </div>
 
                     <div class="custom-control custom-checkbox mt-3">
@@ -1277,6 +1324,35 @@
             // Initialize price calculation on page load
             document.addEventListener('DOMContentLoaded', function() {
                 updateCheckoutPrice();
+
+                // Pre-select shipping state if saved
+                @if (isset($savedCustomerInfo) && $savedCustomerInfo->shipping_state)
+                    var shippingState = '{{ $savedCustomerInfo->shipping_state }}';
+                    var shippingDropdown = document.getElementById('shipping_state_dropdown');
+                    if (shippingDropdown && shippingState) {
+                        shippingDropdown.value = shippingState;
+                        document.getElementById('shipping_state_hidden').value = shippingState;
+                    }
+                @endif
+
+                // Pre-fill billing fields if saved and not same address
+                @if (isset($savedCustomerInfo) && !$savedCustomerInfo->same_address)
+                    document.getElementById('same-address').checked = false;
+                    var billingFields = document.getElementById('billing-fields');
+                    if (billingFields) {
+                        billingFields.style.display = 'block';
+                    }
+
+                    // Pre-select billing state if saved
+                    @if ($savedCustomerInfo->billing_state)
+                        var billingState = '{{ $savedCustomerInfo->billing_state }}';
+                        var billingDropdown = document.getElementById('billing_state_dropdown');
+                        if (billingDropdown && billingState) {
+                            billingDropdown.value = billingState;
+                            document.getElementById('billing_state_hidden').value = billingState;
+                        }
+                    @endif
+                @endif
             });
         </script>
 

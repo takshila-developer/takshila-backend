@@ -24,6 +24,15 @@ class CartController extends Controller
         ]);
 
         $product = Product::findOrFail($request->product_id);
+
+        // Validate that product name is set and not 'N/A'
+        if (empty($product->name) || trim($product->name) === '' || trim($product->name) === 'N/A') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please assign a name to your product before purchasing.'
+            ], 422);
+        }
+
         $user = Auth::user();
 
 

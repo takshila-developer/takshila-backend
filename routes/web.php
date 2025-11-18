@@ -146,7 +146,12 @@ Route::middleware('auth')->group(function () {
         $imageUrlService = new \App\Services\ImageUrlService();
         $product->image = $imageUrlService->getProductImageUrl($product);
 
-        return view('pages.checkout', compact('product', 'cartItem', 'productOptions'));
+        // Load saved customer info if available
+        $savedCustomerInfo = \App\Models\CustomerInfo::where('user_id', $user->id)
+            ->where('is_default', true)
+            ->first();
+
+        return view('pages.checkout', compact('product', 'cartItem', 'productOptions', 'savedCustomerInfo', 'user'));
     })->name('checkout');
 
     Route::post('/product/update-name', function (Request $request) {
@@ -572,9 +577,20 @@ Route::post('/store-custom-design', function (Request $request) {
     }
 
     $action = $request->input('action_type');
+    $productName = $request->input('name');
+
+    // Validate product name for buy_now and post actions
+    if (in_array($action, ['buy_now', 'post'])) {
+        if (empty($productName) || trim($productName) === '' || trim($productName) === 'N/A') {
+            return redirect()->back()
+                ->with('error', 'Please assign a name to your product before ' . ($action == 'buy_now' ? 'purchasing' : 'posting to community') . '.')
+                ->withInput();
+        }
+    }
+
     // == Store product ==
     $product = Product::create([
-        'name' => $request->input('name'),
+        'name' => $productName,
         'user_id' => auth()->id() ?? 1,
         'meta_data' => $metaDataJson,
         'images' => json_encode($imagePaths),

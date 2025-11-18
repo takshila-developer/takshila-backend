@@ -211,7 +211,10 @@
 
                         // Populate product details
                         $("#modalImage").attr("src", product.image);
-                        $("#jewelryNameInput").val(product.name ?? '');
+                        // Show placeholder if name is empty or 'N/A', otherwise show the name
+                        const productName = (product.name && product.name !== 'N/A' && product
+                            .name.trim() !== '') ? product.name : '';
+                        $("#jewelryNameInput").val(productName);
                         $("#modalUserName").text(product.user?.name ?? 'Unknown User');
 
                         // Populate price and commission display (calculated price from product)
@@ -227,12 +230,12 @@
                         }
 
                         // Populate details field
-                        if (product.details) {
+                        if (product.details && product.details.trim() !== '') {
                             console.log("Details found in product:", product.details);
                             $("#jewelryDetailsInput").val(product.details);
                         } else {
                             console.log("No details found in product");
-                            $("#jewelryDetailsInput").val('');
+                            $("#jewelryDetailsInput").val('Description Not Provided');
                         }
 
                         let attributesData;
@@ -306,11 +309,23 @@
             // My Activity Page Buy Now - Add to cart with product's existing specs (no customization)
             $('#homePageBuyNowBtn').on('click', function() {
                 const productId = $("#modalProductId").val();
+                const jewelryName = $("#jewelryNameInput").val()?.trim() || '';
 
                 if (!productId) {
                     Swal.fire({
                         title: 'Error',
                         text: 'Product ID is missing.',
+                        icon: 'error',
+                        confirmButtonText: 'OK'
+                    });
+                    return;
+                }
+
+                // Validate product name
+                if (!jewelryName || jewelryName === '' || jewelryName === 'N/A') {
+                    Swal.fire({
+                        title: 'Validation Error',
+                        text: 'Please assign a name to your product before purchasing.',
                         icon: 'error',
                         confirmButtonText: 'OK'
                     });
@@ -397,10 +412,13 @@
                     console.log(itemId)
                     console.log(jewelryName)
 
-                    if (!itemId || !jewelryName) {
+                    if (!itemId || !jewelryName || jewelryName === 'N/A') {
                         $("#productDetailsModal").modal("hide"); // Hide modal
 
-                        let message = !itemId ? "Item ID not found!" : "Name field is required!";
+                        let message = !itemId ? "Item ID not found!" :
+                            (jewelryName === 'N/A' ?
+                                "Please assign a name to your product (not 'N/A') before posting to community." :
+                                "Name field is required!");
                         Swal.fire({
                             title: 'Validation Error',
                             text: message,
@@ -558,7 +576,7 @@
             if (!name) {
                 Swal.fire({
                     title: 'Error',
-                    text: 'Please enter a jewelry name.',
+                    text: 'Please enter a design name.',
                     icon: 'error',
                     confirmButtonText: 'OK'
                 });
