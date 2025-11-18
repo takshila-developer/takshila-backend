@@ -387,7 +387,7 @@
                                     name="shipping[country]" required>
                                     <option value="">Select Country</option>
                                     <option value="United States" selected>United States</option>
-                                    <option value="Afghanistan">Afghanistan</option>
+                                    {{-- <option value="Afghanistan">Afghanistan</option>
                                     <option value="Åland Islands">Åland Islands</option>
                                     <option value="Albania">Albania</option>
                                     <option value="Algeria">Algeria</option>
@@ -640,7 +640,7 @@
                                     <option value="Western Sahara">Western Sahara</option>
                                     <option value="Yemen">Yemen</option>
                                     <option value="Zambia">Zambia</option>
-                                    <option value="Zimbabwe">Zimbabwe</option>
+                                    <option value="Zimbabwe">Zimbabwe</option> --}}
                                 </select>
                                 <div class="invalid-feedback">Please select a valid country.</div>
                             </div>
