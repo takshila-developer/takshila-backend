@@ -2,521 +2,252 @@
 <html>
 
 <head>
-    <title>Order Confirmation - Takshila Jewelry</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!--[if mso]>
-    <noscript>
-        <xml>
-            <o:OfficeDocumentSettings>
-                <o:PixelsPerInch>96</o:PixelsPerInch>
-            </o:OfficeDocumentSettings>
-        </xml>
-    </noscript>
-    <![endif]-->
-    <style>
-        /* Reset styles for email clients */
-        body,
-        table,
-        td,
-        p,
-        a,
-        li,
-        blockquote {
-            -webkit-text-size-adjust: 100%;
-            -ms-text-size-adjust: 100%;
-        }
-
-        table,
-        td {
-            mso-table-lspace: 0pt;
-            mso-table-rspace: 0pt;
-        }
-
-        img {
-            -ms-interpolation-mode: bicubic;
-            border: 0;
-            outline: none;
-            text-decoration: none;
-        }
-
-        /* Main styles */
-        body {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            min-width: 100%;
-            font-family: Arial, sans-serif;
-            line-height: 1.4;
-            color: #333333;
-            background-color: #f4f4f4;
-        }
-
-        .email-container {
-            max-width: 600px;
-            margin: 0 auto;
-            background-color: #ffffff;
-        }
-
-        .header {
-            background-color: #000000;
-            padding: 30px 20px;
-            text-align: center;
-        }
-
-        .header img {
-            max-width: 150px;
-            height: auto;
-            display: block;
-            margin: 0 auto 15px auto;
-        }
-
-        .header h1 {
-            color: #ffffff;
-            margin: 0;
-            font-size: 28px;
-            font-weight: bold;
-        }
-
-        .header p {
-            color: #ffffff;
-            margin: 10px 0 0 0;
-            font-size: 16px;
-            opacity: 0.9;
-        }
-
-        .content {
-            padding: 30px 20px;
-        }
-
-        .order-info {
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-            border-bottom: 1px solid #e9ecef;
-        }
-
-        .order-info table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .order-info td {
-            padding: 5px 0;
-            vertical-align: top;
-        }
-
-        .order-info .label {
-            font-weight: bold;
-            color: #2c3e50;
-            width: 120px;
-        }
-
-        .product-section {
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-            border-bottom: 1px solid #e9ecef;
-        }
-
-        .product-image {
-            width: 120px;
-            height: 120px;
-            border-radius: 8px;
-            border: 2px solid #f0f0f0;
-            display: block;
-        }
-
-        .product-info {
-            padding-left: 20px;
-            vertical-align: top;
-        }
-
-        .product-name {
-            font-size: 18px;
-            font-weight: bold;
-            color: #2c3e50;
-            margin-bottom: 10px;
-        }
-
-        .designer-name {
-            color: #666666;
-            font-size: 14px;
-            margin-bottom: 15px;
-            font-style: italic;
-        }
-
-        .attributes-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 15px;
-        }
-
-        .attributes-table td {
-            padding: 8px;
-            background-color: #f8f9fa;
-            border-radius: 4px;
-            font-size: 13px;
-            width: 50%;
-        }
-
-        .attribute-label {
-            font-weight: bold;
-            color: #495057;
-            display: block;
-        }
-
-        .attribute-value {
-            color: #6c757d;
-            display: block;
-        }
-
-        .order-summary {
-            margin-bottom: 30px;
-        }
-
-        .order-summary h3 {
-            color: #2c3e50;
-            margin-bottom: 15px;
-            font-size: 18px;
-        }
-
-        .order-item {
-            padding: 10px 0;
-            border-bottom: 1px dashed #ddd;
-        }
-
-        .order-item:last-child {
-            border-bottom: none;
-        }
-
-        .total {
-            font-weight: bold;
-            font-size: 18px;
-            text-align: right;
-            margin-top: 15px;
-            padding-top: 15px;
-            border-top: 2px solid #2c3e50;
-            color: #2c3e50;
-        }
-
-        .address-section {
-            margin-top: 30px;
-        }
-
-        .address-box {
-            background-color: #f8f9fa;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-            width: 48%;
-            vertical-align: top;
-            display: inline-block;
-        }
-
-        .address-title {
-            color: #2c3e50;
-            font-weight: bold;
-            margin-bottom: 10px;
-            font-size: 16px;
-        }
-
-        .footer {
-            background-color: #f8f9fa;
-            padding: 20px;
-            text-align: center;
-            border-top: 1px solid #e9ecef;
-        }
-
-        .footer p {
-            margin: 5px 0;
-            color: #666666;
-        }
-
-        /* Mobile styles */
-        @media only screen and (max-width: 600px) {
-            .email-container {
-                width: 100% !important;
-            }
-
-            .header {
-                padding: 20px 15px !important;
-            }
-
-            .header h1 {
-                font-size: 24px !important;
-            }
-
-            .content {
-                padding: 20px 15px !important;
-            }
-
-            .address-box {
-                width: 100% !important;
-                display: block !important;
-                margin-bottom: 15px !important;
-            }
-
-            .attributes-table td {
-                width: 100% !important;
-                display: block !important;
-                margin-bottom: 8px !important;
-            }
-        }
-    </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <title>Takshila Email</title>
 </head>
 
-<body>
-    <div class="email-container">
-        <!-- Header -->
-        <table width="100%" border="0" cellspacing="0" cellpadding="0">
-            <tr>
-                <td class="header">
-                    <img src="{{ env('ASSET_URL') }}/assets/images/takshilla-logo1.png" alt="Takshila Jewelry"
-                        class="logo">
-                    <h1>Order Confirmed!</h1>
-                    <p>Thank you for your purchase with Takshila Jewelry</p>
-                </td>
-            </tr>
-        </table>
+<body style="margin: 0px;">
 
-        <!-- Content -->
-        <table width="100%" border="0" cellspacing="0" cellpadding="0">
+    @php
+        // Get product metadata and image URL
+        $productMetaData = [];
+        $productImageUrl = '';
+        $designerName = 'Unknown Designer';
+
+        if ($order->product) {
+            $imageUrlService = new \App\Services\ImageUrlService();
+            $productImageUrl = $imageUrlService->getProductImageUrl($order->product);
+
+            // Use order_info for customer selections, fallback to product meta_data
+            $orderInfo = is_string($order->order_info)
+                ? json_decode($order->order_info, true)
+                : $order->order_info ?? [];
+
+            // If order_info exists, use it; otherwise fall back to product meta_data
+            $productMetaData = !empty($orderInfo)
+                ? $orderInfo
+                : (is_string($order->product->meta_data)
+                    ? json_decode($order->product->meta_data, true)
+                    : $order->product->meta_data ?? []);
+            $designerName = $order->product->user ? $order->product->user->name : 'Unknown Designer';
+        }
+
+        // Get addresses
+        $shippingAddress = is_string($order->shipping_address)
+            ? json_decode($order->shipping_address, true)
+            : $order->shipping_address;
+        $billingAddress = is_string($order->billing_address)
+            ? json_decode($order->billing_address, true)
+            : $order->billing_address;
+    @endphp
+
+    <table style="display: table; width: 100%; max-width: 700px; margin: auto; border-spacing: 0px;">
+        <tr>
+            <td style="background-color: #000; padding: 30px; text-align: center;">
+                <img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="110" />
+            </td>
+        </tr>
+        <tr>
+            <td style="background-color: #000; padding: 17px; border-top: 1px solid #414141;">
+                <h5
+                    style="margin: 0px; font-family: 'Montserrat', sans-serif; color: #fff; font-size: 19px; text-align: center; text-transform: uppercase;">
+                    Order Confirmed!</h5>
+                <p
+                    style="color: #fff; text-align: center; font-size: 15px; font-family: 'Montserrat', sans-serif; margin-top: 5px; margin-bottom: 5px;">
+                    Thank you for your purchase with Takshila Jewelry</p>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding: 20px 10px;">
+                <table style="width: 100%;">
+                    <tr>
+                        <td>
+                            <p style="font-size: 14px; font-family: 'Montserrat', sans-serif; margin: 0px 0px 5px;">
+                                <strong>Order Number:</strong> {{ $order->order_number ?? 'ORD' . $order->id }}
+                            </p>
+                            <p style="font-size: 14px; font-family: 'Montserrat', sans-serif; margin: 4px 0px;">
+                                <strong>Order Date:</strong> {{ $order->created_at->format('M d, Y') }}
+                            </p>
+                        </td>
+                        <td style="text-align: right;">
+                            <h3
+                                style="font-family: 'Montserrat', sans-serif; font-size: 19px; margin-top: 4px; margin-bottom: 5px;">
+                                {{ $order->product ? $order->product->name : 'N/A' }}</h3>
+                            <p style="font-family: 'Montserrat', sans-serif; font-size: 15px; margin-top: 3px;">Designed
+                                by: {{ $designerName }}</p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+
+        @if ($order->product && $productImageUrl)
             <tr>
-                <td class="content">
-                    <!-- Order Info -->
-                    <table class="order-info" width="100%" border="0" cellspacing="0" cellpadding="0">
+                <td style="border: 1px solid #cecece;">
+                    <table>
                         <tr>
-                            <td class="label">Order Number:</td>
-                            <td>{{ $order->order_number ?? 'ORD' . $order->id }}</td>
-                        </tr>
-                        <tr>
-                            <td class="label">Order Date:</td>
-                            <td>{{ $order->created_at->format('M d, Y') }}</td>
+                            <td>
+                                <img src="{{ $productImageUrl }}" width="230" style="border-radius: 10px;">
+                            </td>
+                            <td style="padding-left: 40px; border-left: 1px solid #cecece;">
+                                <table style="font-family: 'Montserrat', sans-serif;">
+                                    @if (isset($productMetaData['goldType']) || isset($productMetaData['goldKarat']))
+                                        <tr style="font-size: 15px;">
+                                            @if (isset($productMetaData['goldType']))
+                                                <td style="padding: 6px;"><strong>Gold Type:</strong>
+                                                    {{ $productMetaData['goldType'] }}</td>
+                                            @endif
+                                            @if (isset($productMetaData['goldKarat']))
+                                                <td style="padding: 6px;"><strong>Gold Karat:</strong>
+                                                    {{ $productMetaData['goldKarat'] }}</td>
+                                            @endif
+                                        </tr>
+                                    @endif
+                                    @if (isset($productMetaData['ringSize']) || isset($productMetaData['diamondShape']))
+                                        <tr style="font-size: 15px;">
+                                            @if (isset($productMetaData['ringSize']))
+                                                <td style="padding: 6px;"><strong>Ring Size:</strong>
+                                                    {{ $productMetaData['ringSize'] }}</td>
+                                            @endif
+                                            @if (isset($productMetaData['diamondShape']))
+                                                <td style="padding: 6px;"><strong>Diamond Shape:</strong>
+                                                    {{ $productMetaData['diamondShape'] }}</td>
+                                            @endif
+                                        </tr>
+                                    @endif
+                                    @if (isset($productMetaData['quality']) || isset($productMetaData['centerStoneCarat']))
+                                        <tr style="font-size: 15px;">
+                                            @if (isset($productMetaData['quality']))
+                                                <td style="padding: 6px;"><strong>Quality:</strong>
+                                                    {{ $productMetaData['quality'] }}</td>
+                                            @endif
+                                            @if (isset($productMetaData['centerStoneCarat']))
+                                                <td style="padding: 6px;"><strong>Center Stone Carat:</strong>
+                                                    {{ $productMetaData['centerStoneCarat'] }}</td>
+                                            @endif
+                                        </tr>
+                                    @endif
+                                    @if (isset($productMetaData['totalCaratWeight']))
+                                        <tr style="font-size: 15px;">
+                                            <td style="padding: 6px;"><strong>Total Carat Weight:</strong>
+                                                {{ $productMetaData['totalCaratWeight'] }}</td>
+                                            <td style="padding: 6px;"></td>
+                                        </tr>
+                                    @endif
+                                </table>
+                            </td>
                         </tr>
                     </table>
-
-                    <!-- Product Section -->
-                    @if ($order->product)
-                        @php
-                            $imageUrlService = new \App\Services\ImageUrlService();
-                            $productImageUrl = $imageUrlService->getProductImageUrl($order->product);
-                            // Use order_info for customer selections, fallback to product meta_data
-                            $orderInfo = is_string($order->order_info)
-                                ? json_decode($order->order_info, true)
-                                : $order->order_info ?? [];
-
-                            // If order_info exists, use it; otherwise fall back to product meta_data
-                            $productMetaData = !empty($orderInfo)
-                                ? $orderInfo
-                                : (is_string($order->product->meta_data)
-                                    ? json_decode($order->product->meta_data, true)
-                                    : $order->product->meta_data ?? []);
-                            $designerName = $order->product->user ? $order->product->user->name : 'Unknown Designer';
-                        @endphp
-
-                        <table class="product-section" width="100%" border="0" cellspacing="0" cellpadding="0">
-                            <tr>
-                                <td>
-                                    <img src="{{ $productImageUrl }}" alt="Product Image" class="product-image">
-                                </td>
-                                <td class="product-info">
-                                    <div class="product-name">{{ $order->product->name }}</div>
-                                    <div class="designer-name">Designed by: {{ $designerName }}</div>
-
-                                    @if ($productMetaData && is_array($productMetaData))
-                                        <table class="attributes-table" border="0" cellspacing="0" cellpadding="0">
-                                            <tr>
-                                                @if (isset($productMetaData['goldType']))
-                                                    <td>
-                                                        <span class="attribute-label">Gold Type:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['goldType'] }}</span>
-                                                    </td>
-                                                @endif
-                                                @if (isset($productMetaData['goldKarat']))
-                                                    <td>
-                                                        <span class="attribute-label">Gold Karat:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['goldKarat'] }}</span>
-                                                    </td>
-                                                @endif
-                                            </tr>
-                                            <tr>
-                                                @if (isset($productMetaData['ringSize']))
-                                                    <td>
-                                                        <span class="attribute-label">Ring Size:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['ringSize'] }}</span>
-                                                    </td>
-                                                @endif
-                                                @if (isset($productMetaData['diamondShape']))
-                                                    <td>
-                                                        <span class="attribute-label">Diamond Shape:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['diamondShape'] }}</span>
-                                                    </td>
-                                                @endif
-                                            </tr>
-                                            <tr>
-                                                @if (isset($productMetaData['quality']))
-                                                    <td>
-                                                        <span class="attribute-label">Quality:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['quality'] }}</span>
-                                                    </td>
-                                                @endif
-                                                @if (isset($productMetaData['centerStoneCarat']))
-                                                    <td>
-                                                        <span class="attribute-label">Center Stone Carat:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['centerStoneCarat'] }}</span>
-                                                    </td>
-                                                @endif
-                                            </tr>
-                                            <tr>
-                                                @if (isset($productMetaData['totalCaratWeight']))
-                                                    <td>
-                                                        <span class="attribute-label">Total Carat Weight:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['totalCaratWeight'] }}</span>
-                                                    </td>
-                                                @endif
-                                                @if (isset($productMetaData['cut']))
-                                                    <td>
-                                                        <span class="attribute-label">Cut:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['cut'] }}</span>
-                                                    </td>
-                                                @endif
-                                            </tr>
-                                            <tr>
-                                                @if (isset($productMetaData['clarity']))
-                                                    <td>
-                                                        <span class="attribute-label">Clarity:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['clarity'] }}</span>
-                                                    </td>
-                                                @endif
-                                                @if (isset($productMetaData['color']))
-                                                    <td>
-                                                        <span class="attribute-label">Color:</span>
-                                                        <span
-                                                            class="attribute-value">{{ $productMetaData['color'] }}</span>
-                                                    </td>
-                                                @endif
-                                            </tr>
-                                        </table>
-                                    @endif
-                                </td>
-                            </tr>
-                        </table>
-                    @endif
-
-                    <!-- Order Summary -->
-                    <div class="order-summary">
-                        <h3>Order Summary</h3>
-                        @if ($order->product)
-                            <div class="order-item">
-                                <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                                    <tr>
-                                        <td>{{ $order->product->name }}</td>
-                                        <td style="text-align: right;">${{ number_format($order->amount, 2) }}</td>
-                                    </tr>
-                                </table>
-                            </div>
-                        @endif
-                        <div class="total">Total: ${{ number_format($order->amount, 2) }}</div>
-
-                        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 20px;">
-                            <tr>
-                                <td class="label">Payment Status:</td>
-                                <td>Paid</td>
-                            </tr>
-                            <tr>
-                                <td class="label">Payment Method:</td>
-                                <td>Credit Card</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <!-- Additional Details Section -->
-                    @if ($order->additional_details)
-                        <table width="100%" border="0" cellspacing="0" cellpadding="0"
-                            style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e9ecef;">
-                            <tr>
-                                <td>
-                                    <h3 style="color: #2c3e50; margin-bottom: 15px; font-size: 18px;">Additional Details
-                                    </h3>
-                                    <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                                        <tr>
-                                            <td style="padding: 10px; background-color: #f8f9fa; border-radius: 4px;">
-                                                <p
-                                                    style="color: #666666; line-height: 1.6; margin: 0; white-space: pre-wrap; font-size: 14px;">
-                                                    {{ $order->additional_details }}</p>
-                                            </td>
-                                        </tr>
-                                    </table>
-                                </td>
-                            </tr>
-                        </table>
-                    @endif
-
-                    <!-- Address Section -->
-                    @if ($customerInfo)
-                        @php
-                            $shippingAddress = is_string($order->shipping_address)
-                                ? json_decode($order->shipping_address, true)
-                                : $order->shipping_address;
-                            $billingAddress = is_string($order->billing_address)
-                                ? json_decode($order->billing_address, true)
-                                : $order->billing_address;
-                        @endphp
-
-                        <table class="address-section" width="100%" border="0" cellspacing="0" cellpadding="0">
-                            <tr>
-                                <td class="address-box">
-                                    <div class="address-title">📦 Shipping Address</div>
-                                    <p style="margin: 0; line-height: 1.5;">
-                                        {{ $customerInfo['firstName'] ?? '' }}
-                                        {{ $customerInfo['lastName'] ?? '' }}<br>
-                                        {{ $shippingAddress['address'] ?? '' }}<br>
-                                        @if (!empty($shippingAddress['address2']))
-                                            {{ $shippingAddress['address2'] }}<br>
-                                        @endif
-                                        {{ $shippingAddress['state'] ?? '' }}, {{ $shippingAddress['zip'] ?? '' }}<br>
-                                        {{ $shippingAddress['country'] ?? '' }}
-                                    </p>
-                                </td>
-                                <td style="width: 4%;"></td>
-                                <td class="address-box">
-                                    <div class="address-title">💳 Billing Address</div>
-                                    <p style="margin: 0; line-height: 1.5;">
-                                        {{ $customerInfo['firstName'] ?? '' }}
-                                        {{ $customerInfo['lastName'] ?? '' }}<br>
-                                        {{ $billingAddress['address'] ?? '' }}<br>
-                                        @if (!empty($billingAddress['address2']))
-                                            {{ $billingAddress['address2'] }}<br>
-                                        @endif
-                                        {{ $billingAddress['state'] ?? '' }}, {{ $billingAddress['zip'] ?? '' }}<br>
-                                        {{ $billingAddress['country'] ?? '' }}
-                                    </p>
-                                </td>
-                            </tr>
-                        </table>
-                    @endif
                 </td>
             </tr>
-        </table>
+        @endif
 
-        <!-- Footer -->
-        <table width="100%" border="0" cellspacing="0" cellpadding="0">
+        <tr>
+            <td style="text-align: center; border: 1px solid #cecece; border-top: 0px;">
+                <h3
+                    style="font-family: 'Montserrat', sans-serif; font-weight: 700; color: #000; font-size: 26px; margin-bottom: 10px; margin-top: 10px;">
+                    Order Summary</h3>
+            </td>
+        </tr>
+        <tr>
+            <td
+                style="font-family: 'Montserrat', sans-serif; font-size: 22px; text-align: right; padding: 18px 15px; border-left: 1px solid #cecece; border-right: 1px solid #cecece;">
+                <strong style="font-family: 'Montserrat', sans-serif; color: #000;">Total:</strong>
+                ${{ number_format($order->amount, 2) }}
+            </td>
+        </tr>
+
+        <tr>
+            <td style="border: 1px solid #cecece; padding: 5px 15px;">
+                <p style="font-family: 'Montserrat', sans-serif; font-size: 16px;">
+                    <strong>Payment Method:</strong>
+                    <span style="float: right;">Credit Card</span>
+                </p>
+            </td>
+        </tr>
+
+        @if ($order->additional_details)
             <tr>
-                <td class="footer">
-                    <p>We'll send you another email when your order ships.</p>
-                    <p>If you have any questions, please contact us.</p>
-                    <p><strong>Takshila Jewelry</strong></p>
+                <td style="text-align: center; border: 1px solid #cecece; border-top: 0px;">
+                    <h3
+                        style="font-family: 'Montserrat', sans-serif; font-weight: 700; color: #000; font-size: 26px; margin-bottom: 10px; margin-top: 10px;">
+                        Additional Details</h3>
                 </td>
             </tr>
-        </table>
-    </div>
+            <tr>
+                <td>
+                    <p style="font-family: 'Montserrat', sans-serif; font-size: 15px;">{{ $order->additional_details }}
+                    </p>
+                </td>
+            </tr>
+        @endif
+
+        @if ($customerInfo && ($shippingAddress || $billingAddress))
+            <tr>
+                <td style="border: 1px solid #cecece;">
+                    <table style="width: 100%">
+                        <tr style="font-family: 'Montserrat', sans-serif; font-size: 15px;">
+                            <td style="border-right: 1px solid #cecece; width: 50%; padding: 20px 15px;">
+                                <h5 style="font-size: 19px; font-weight: 700; margin-bottom: 5px; margin-top: 0px;">
+                                    Shipping Address</h5>
+                                <p style="margin-top: 4px; max-width: 150px; line-height: 1.4; margin-bottom: 4px;">
+                                    {{ $customerInfo['firstName'] ?? '' }} {{ $customerInfo['lastName'] ?? '' }}<br>
+                                    {{ $shippingAddress['address'] ?? '' }}<br>
+                                    @if (!empty($shippingAddress['address2']))
+                                        {{ $shippingAddress['address2'] }}<br>
+                                    @endif
+                                    {{ $shippingAddress['state'] ?? '' }}, {{ $shippingAddress['zip'] ?? '' }}<br>
+                                    {{ $shippingAddress['country'] ?? '' }}
+                                </p>
+                            </td>
+                            <td style="padding: 20px 15px;">
+                                <h5 style="font-size: 19px; font-weight: 700; margin-bottom: 5px; margin-top: 0px;">
+                                    Billing Address</h5>
+                                <p style="margin-top: 4px; max-width: 150px; line-height: 1.4; margin-bottom: 4px;">
+                                    {{ $customerInfo['firstName'] ?? '' }} {{ $customerInfo['lastName'] ?? '' }}<br>
+                                    {{ $billingAddress['address'] ?? '' }}<br>
+                                    @if (!empty($billingAddress['address2']))
+                                        {{ $billingAddress['address2'] }}<br>
+                                    @endif
+                                    {{ $billingAddress['state'] ?? '' }}, {{ $billingAddress['zip'] ?? '' }}<br>
+                                    {{ $billingAddress['country'] ?? '' }}
+                                </p>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        @endif
+
+        <tr>
+            <td style="background-color: #000; text-align: center; padding: 15px 12px;">
+                <a href="https://www.facebook.com/profile.php?id=61573803892092" target="_blank"
+                    style="color: #333; background-color: #cfcbc6; border: 1px solid #cfcbc6; display: inline-block; padding: 11px; border-radius: 50% 50%; width: 16px; height: 16px; font-size: 16px; line-height: 1;"><i
+                        class="fa fa-facebook"></i></a>
+                <a href="https://www.instagram.com/takshila.co/?igsh=NWZudm9lbWx4OGRn&utm_source=qr#" target="_blank"
+                    style="color: #333; background-color: #cfcbc6; border: 1px solid #cfcbc6; display: inline-block; padding: 11px; border-radius: 50% 50%; width: 16px; height: 16px; font-size: 16px; margin: 0px 6px; line-height: 1;"><i
+                        class="fa fa-instagram"></i></a>
+                <a href="https://www.linkedin.com/company/takshila-inc/about/?viewAsMember=true" target="_blank"
+                    style="color: #333; background-color: #cfcbc6; border: 1px solid #cfcbc6; display: inline-block; padding: 11px; border-radius: 50% 50%; width: 16px; height: 16px; font-size: 16px; line-height: 1;"><i
+                        class="fa fa-linkedin"></i></a>
+            </td>
+        </tr>
+        <tr>
+            <td
+                style="text-align: center; background-color: #000; padding: 14px; border-top: 1px solid #414141; color: #fff; font-family: 'Montserrat', sans-serif;">
+                <a href="#"
+                    style="color: #fff; text-decoration: none; font-family: 'Montserrat', sans-serif; font-size: 13px; margin-right: 5px;">Privacy
+                    Policy</a> |
+                <a href="#" style="color: #fff; text-decoration: none; font-size: 13px; margin-left: 5px;">Terms &
+                    Conditions</a>
+            </td>
+        </tr>
+    </table>
+
 </body>
 
 </html>

@@ -1,96 +1,45 @@
 <!DOCTYPE html>
 <html>
-
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Verify Your Email - Takshila</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            max-width: 600px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-
-        .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 30px;
-            text-align: center;
-            border-radius: 10px 10px 0 0;
-        }
-
-        .content {
-            background: #f9f9f9;
-            padding: 30px;
-            border-radius: 0 0 10px 10px;
-        }
-
-        .button {
-            display: inline-block;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 15px 30px;
-            text-decoration: none;
-            border-radius: 25px;
-            font-weight: bold;
-            margin: 20px 0;
-        }
-
-        .footer {
-            text-align: center;
-            margin-top: 30px;
-            color: #666;
-            font-size: 14px;
-        }
-
-        .logo {
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 10px;
-        }
-    </style>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+	<title> Takshila Email </title>
 </head>
+<body style="margin: 0px;">
 
-<body>
-    <div class="header">
-        <div class="logo">Takshila</div>
-        <h1>Verify Your Email Address</h1>
-    </div>
 
-    <div class="content">
-        <p>Hello <strong>{{ $notifiable->name }}</strong>,</p>
+	<table style="display: table; width: 100%; max-width: 700px; margin: auto; border-spacing: 0px;">
+		<tr>
+			<td style="background-color: #000; padding: 30px; text-align: center;"> <img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="110" />
+		</tr>
+		<tr>
+			<td style="background-color: #000; padding: 17px; border-top: 1px solid #414141;"> <h5 style="margin: 0px; font-family: 'Montserrat', sans-serif; color: #fff; font-size: 19px; text-align: center; text-transform: uppercase;"> Verify Email Address </h5></td>
+		</tr>
+		<tr>
+			<td><img src="https://takshila.co/cdn/shop/files/ai-poster-banner.jpg?v=1752958102" width="100%" style="margin-bottom: -5px;"></td>
+		</tr>
+		<tr>
+			<td style="background-color: #cfcbc6; padding: 10px 20px;"><p style="font-family: 'Montserrat', sans-serif; line-height:1.6; display: inline-block; font-size: 15px;"> <span> {{ $notifiable->name }},</span> <br/><br/>
+			To complete your registration and access all features, please verify your email address by clicking the button below: <br/><br/>
+			<a href="{{ $verificationUrl }}" style="background: linear-gradient(90deg, rgb(24 51 55) 16%, rgb(83 125 127) 80%); font-weight: 600; border: 1px solid #406a6c; border-radius: 30px 30px; padding: 7px 20px; text-decoration: none; color: #fff; margin-top: 5px; margin-bottom: 5px; display: inline-block; font-size: 16px; "> Verify Your Email </a> <br/><br/> If the button above doesn't work, you can copy and paste this link into your browser: <br/>
+			<a href="{{ $verificationUrl }}" style="color:#537d7f;"> {{ $verificationUrl }} </a> </p>
+			<p> Hope you have a great day!<br/><br/> Thanks, <br/> Team Takshila  </p></td>
+		</tr>
 
-        <p>Thank you for registering with Takshila! We're excited to have you on board.</p>
 
-        <p>To complete your registration and access all features, please verify your email address by clicking the
-            button below:</p>
+		<tr>
+			<td style="background-color: #000; text-align: center; padding: 15px 12px;">
+				<a href="https://www.facebook.com/profile.php?id=61573803892092" target="_blank" style="color: #333; background-color: #cfcbc6; border: 1px solid #cfcbc6; display: inline-block; padding: 11px; border-radius: 50% 50%; width: 16px; height: 16px; font-size: 16px; line-height: 1;"><i class="fa fa-facebook"></i></a>
+				<a href="https://www.instagram.com/takshila.co/?igsh=NWZudm9lbWx4OGRn&utm_source=qr#" target="_blank" style="color: #333; background-color: #cfcbc6;  border: 1px solid #cfcbc6; display: inline-block; padding: 11px; border-radius: 50% 50%; width: 16px; height: 16px; font-size: 16px; margin: 0px 6px;line-height: 1;"><i class="fa fa-instagram"></i></a>
+				<a href="https://www.linkedin.com/company/takshila-inc/abou t/?viewAsMember=true" target="_blank" style="color: #333;background-color: #cfcbc6; border: 1px solid #cfcbc6; display: inline-block; padding: 11px; border-radius: 50% 50%; width: 16px; height: 16px; font-size: 16px; line-height: 1;"><i class="fa fa-linkedin"></i></a>
+			</td>
+		</tr>
+		<tr>
+			<td style="text-align: center; background-color: #000; padding: 14px; border-top: 1px solid #414141; color: #fff; font-family: 'Montserrat', sans-serif;"><a href="#" style="color: #fff; text-decoration: none; font-family: 'Montserrat', sans-serif; font-size: 13px; margin-right: 5px;"> Privacy Policy</a> | <a href="#" style="color: #fff; text-decoration: none; font-size: 13px; margin-left: 5px;"> Terms & Conditions </a>  </td>
+		</tr>
+	</table>
 
-        <div style="text-align: center;">
-            <a href="{{ $verificationUrl }}" class="button">Verify Email Address</a>
-        </div>
-
-        <p>If the button above doesn't work, you can copy and paste this link into your browser:</p>
-        <p style="word-break: break-all; background: #eee; padding: 10px; border-radius: 5px;">
-            {{ $verificationUrl }}
-        </p>
-
-        <p><strong>Important:</strong> This verification link will expire in 60 minutes for security reasons.</p>
-
-        <p>If you did not create an account with Takshila, please ignore this email.</p>
-
-        <p>Best regards,<br>
-            <strong>The Takshila Team</strong>
-        </p>
-    </div>
-
-    <div class="footer">
-        <p>This is an automated email. Please do not reply to this message.</p>
-        <p>&copy; {{ date('Y') }} Takshila. All rights reserved.</p>
-    </div>
 </body>
-
 </html>
