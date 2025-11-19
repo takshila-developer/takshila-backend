@@ -83,15 +83,17 @@
             width: 100%;
         }
          .right-top-btn{
-            right: 15px;
+            right: 6px;
             top: 15px;
             outline: none;
             box-shadow: 0px 0px;
+            transition: all 0.2s ease;
         }
         .login-nav{
             right: 54px;
             top: 18px;
         }
+        .rotate-icon{  transform: rotate(180deg); }
 
     </style>
 
@@ -206,6 +208,7 @@
         $(document).ready(function(){
             $('.right-top-btn').click(function(){
                 $('.login-nav').fadeToggle("slow");
+                $(this).toggleClass('rotate-icon');
             });
         });
     </script>

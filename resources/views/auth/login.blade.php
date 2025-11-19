@@ -83,6 +83,7 @@
             top: 15px;
             outline: none;
             box-shadow: 0px 0px;
+            transition: all 0.2s ease;
         }
         .login-nav{
             right: 54px;
@@ -100,6 +101,9 @@
             border-radius: 100%;
             -webkit-animation: sk-scaleout 1s infinite ease-in-out;
             animation: sk-scaleout 1s infinite ease-in-out;
+        }
+        .rotate-icon{
+            transform: rotate(180deg);
         }
 
         @-webkit-keyframes sk-scaleout {
@@ -247,6 +251,7 @@
         $(document).ready(function(){
             $('.right-top-btn').click(function(){
                 $('.login-nav').fadeToggle("slow");
+                $(this).toggleClass('rotate-icon');
             });
         });
     </script>
