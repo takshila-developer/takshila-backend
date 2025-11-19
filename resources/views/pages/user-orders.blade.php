@@ -614,6 +614,13 @@
                                 </div>
                                 <h6 class="mb-3 text-white text-start"> Artisan Assigned </h6>
                                 <p class="text-white"> Your order is now with our master atelier. </p>
+
+                                <div class="mt-4 text-center">
+                                    <a href="#" id="orderDetailsLink" class="text-white"
+                                        style="text-decoration: underline;">
+                                        for more details
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -772,6 +779,13 @@
                                     parseFloat(data.totalAmount).toFixed(2);
                                 document.getElementById('modalOrderId').textContent = data.order
                                     .order_number || data.order.id;
+
+                                // Set the "for more details" link with dynamic order ID
+                                const orderDetailsLink = document.getElementById(
+                                    'orderDetailsLink');
+                                if (orderDetailsLink) {
+                                    orderDetailsLink.href = `/orders/${orderId}/details`;
+                                }
                             })
                             .catch(error => {
                                 console.error('Error fetching order details:', error);

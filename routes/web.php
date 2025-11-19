@@ -655,6 +655,7 @@ Route::get('/order/confirmation', function () {
 use App\Http\Controllers\UserOrderController;
 Route::get('/orders', [UserOrderController::class, 'index'])->middleware('auth');
 Route::get('/orders/{order}', [UserOrderController::class, 'show'])->middleware('auth');
+Route::get('/orders/{order}/details', [UserOrderController::class, 'viewDetails'])->middleware('auth')->name('orders.details');
 Route::get('/track-order/{orderNumber}', [UserOrderController::class, 'trackByOrderNumber'])->middleware('auth');
 
 // Payment completion route

@@ -193,6 +193,16 @@
                 $('#jewelryNameInput').removeClass('editable').prop('readonly', true);
                 $('#editNameBtn').removeClass('active');
 
+                // Reset details textarea to non-editable state
+                $('#jewelryDetailsInput').removeClass('editable').prop('readonly', true);
+                $('#editDetailsBtn').removeClass('active');
+
+                // Disable Update button initially
+                $('#saveJewelryInfoBtn').prop('disabled', true);
+
+                // Store original name value for comparison
+                window.originalNameValue = '';
+
                 // Reset Buy Now button state
                 const $buyNowBtn = $('#homePageBuyNowBtn');
                 $buyNowBtn.html(
@@ -215,6 +225,8 @@
                         const productName = (product.name && product.name !== 'N/A' && product
                             .name.trim() !== '') ? product.name : '';
                         $("#jewelryNameInput").val(productName);
+                        // Store original name value for comparison
+                        window.originalNameValue = productName;
                         $("#modalUserName").text(product.user?.name ?? 'Unknown User');
 
                         // Populate price and commission display (calculated price from product)
@@ -233,9 +245,13 @@
                         if (product.details && product.details.trim() !== '') {
                             console.log("Details found in product:", product.details);
                             $("#jewelryDetailsInput").val(product.details);
+                            $("#jewelryDetailsInput").attr('placeholder',
+                                'Enter details (optional)');
                         } else {
                             console.log("No details found in product");
-                            $("#jewelryDetailsInput").val('Description Not Provided');
+                            $("#jewelryDetailsInput").val('');
+                            $("#jewelryDetailsInput").attr('placeholder',
+                                'Description Not Provided');
                         }
 
                         let attributesData;
@@ -395,6 +411,44 @@
                     $btn.addClass('active');
                     // Select all text for easy editing
                     $input.select();
+                }
+            });
+
+            // Check if name is modified and has content to enable/disable Update button
+            function checkNameForUpdate() {
+                const currentName = $('#jewelryNameInput').val().trim();
+                const originalName = window.originalNameValue || '';
+                const $updateBtn = $('#saveJewelryInfoBtn');
+
+                // Enable button if:
+                // 1. Name is modified (different from original) AND has content
+                // 2. Or if original was empty and now has content
+                if ((currentName !== originalName && currentName !== '') ||
+                    (originalName === '' && currentName !== '')) {
+                    $updateBtn.prop('disabled', false);
+                } else {
+                    $updateBtn.prop('disabled', true);
+                }
+            }
+
+            // Listen for changes in name input
+            $(document).on('input', '#jewelryNameInput', function() {
+                checkNameForUpdate();
+            });
+
+            // Edit details button handler
+            $('#editDetailsBtn').on('click', function(e) {
+                e.preventDefault();
+                const $textarea = $('#jewelryDetailsInput');
+                const $btn = $(this);
+
+                // Toggle editable state
+                if ($textarea.hasClass('editable')) {
+                    $textarea.removeClass('editable').prop('readonly', true);
+                    $btn.removeClass('active');
+                } else {
+                    $textarea.addClass('editable').prop('readonly', false).focus();
+                    $btn.addClass('active');
                 }
             });
         });
