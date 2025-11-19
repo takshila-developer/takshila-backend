@@ -57,10 +57,21 @@ class CommunityController extends Controller
             return response()->json(['success' => false, 'message' => 'Item not found'], 404);
         }
 
+        // Get the product name - either from request or existing product
+        $productName = $request->jewelry_name ?? $item->name;
+
+        // Validate that product name is set and not 'N/A'
+        if (empty($productName) || trim($productName) === '' || trim($productName) === 'N/A') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please assign a name to your product before posting to community.'
+            ], 422);
+        }
+
         // Update the existing product
         $item->update([
             'is_community_uploaded' => true,
-            'name' => $request->jewelry_name, // Update name if provided
+            'name' => $productName,
         ]);
 
         return response()->json(['success' => true, 'message' => 'Product updated successfully']);
