@@ -49,6 +49,21 @@
             color: #d1ffff;
             outline: none;
         }
+        .closepanel {
+            visibility: hidden;
+            height: 0;
+        }
+        .append-filter {
+            width: 100%;
+            background: linear-gradient(90deg, rgb(24 51 55) 16%, rgb(83 125 127) 80%);
+            color: #fff;
+            border-radius: 30px 30px;
+            border: 0px;
+            padding: 12px;
+            margin-top: -14px;
+            margin-bottom: 14px;
+            display: none;
+        }
     </style>
 
 
@@ -64,7 +79,7 @@
                             src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="70"></a>
                     <form id="ringForm1" class="p-2"
                         data-tour="step: 1; title: Choose Your Materials; content: Use the left column to pick your metal, diamond shape, carat weight, ring size, and quality grade. The live price bar in the upper-right updates instantly - including the commission you’ll earn if you share the design with the TAKSHILA community.">
-                        <label for="goldType" class="form-label text-white d-block">
+                        <div for="goldType" class="form-label text-white d-block">
                             <input type="hidden" id="mainTotalPriceValue" name="mainTotalPriceValue" value="">
                             <input type="hidden" id="mainCommissionValue" name="mainCommissionValue" value="">
                             <!-- Gold Options -->
@@ -228,7 +243,9 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
                     </form>
+                    <button class="append-filter"> Selection Panel </button>
                 </div>
 
                 <div class="col-sm-2"></div>
@@ -1336,6 +1353,9 @@
     <script>
         $(document).ready(function() {
             $('body').addClass('aipage');
+            $('#generate-image').click(function(){
+                $('#ringForm1').addClass('closepanel');
+            });
 
             // The jewelry calculator will handle all price calculations and form events
             // No additional setup needed here as it auto-initializes
