@@ -1602,81 +1602,82 @@ $statusText =
                             // Get the latest submission (only one shown to customer)
                             const submission = data.submissions[0];
                             let contentHtml = '';
+                            let textContent = '';
+                            let filesContent = '';
 
                             // Check if it's text content
                             if (submission.notes) {
-                                contentHtml = `
-                                    <div class="cad-slide-card">
-                                        <div class="cad-slide-meta">
-                                            <div class="cad-info-block">
-                                                <h5 class="mb-3 text-uppercase text-white">Content</h5>
-                                                <p class="text-white" style="white-space: pre-wrap;">${submission.notes}</p>
-                                            </div>
-                                            <div class="cad-status-block">
-                                                <div class="cad-info-grid">
-                                                    <div class="cad-info-row">
-                                                        <span class="cad-info-label">Version</span>
-                                                        <span class="cad-info-value">V${submission.version}</span>
-                                                    </div>
-                                                    <div class="cad-info-row">
-                                                        <span class="cad-info-label">Submitted</span>
-                                                        <span class="cad-info-value">${new Date(submission.submitted_at).toLocaleString()}</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
+                                textContent = `
+                                    <div class="mb-4">
+                                        <h5 class="mb-3 text-uppercase text-white">Text Content</h5>
+                                        <p class="text-white" style="white-space: pre-wrap;">${submission.notes}</p>
                                     </div>
                                 `;
                             }
 
-                            // Check if it's file content (video/image)
+                            // Check if it's file content (can be multiple files now)
                             if (submission.files && Array.isArray(submission.files) && submission.files.length >
                                 0) {
-                                const file = submission.files[0];
-                                const fileUrl = file.url || file.path;
-                                const extension = (file.extension || '').toLowerCase();
-                                const isVideo = ['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(extension);
-                                const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension);
+                                let filesHtml =
+                                    '<div class="mb-4"><h5 class="mb-3 text-uppercase text-white">Files</h5><div class="d-flex flex-wrap gap-3">';
 
-                                let mediaHtml = '';
-                                let contentType = 'File';
-                                if (isVideo) {
-                                    mediaHtml =
-                                        `<video controls style="max-width: 100%; max-height: 400px; background: #000;"><source src="${fileUrl}" type="video/${extension || 'mp4'}"></video>`;
-                                    contentType = 'Video';
-                                } else if (isImage) {
-                                    mediaHtml =
-                                        `<img src="${fileUrl}" alt="${file.name || 'Image'}" style="max-width: 100%; max-height: 400px; object-fit: contain;">`;
-                                    contentType = 'Image';
-                                } else {
-                                    mediaHtml =
-                                        `<a href="${fileUrl}" target="_blank" class="btn btn-outline-light">${file.name || 'Download File'}</a>`;
-                                }
+                                submission.files.forEach((file, index) => {
+                                    const fileUrl = file.url || file.path;
+                                    const extension = (file.extension || '').toLowerCase();
+                                    const isVideo = ['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(
+                                    extension);
+                                    const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(
+                                        extension);
 
-                                contentHtml = `
-                                    <div class="cad-slide-card">
-                                        <div class="cad-slide-meta">
-                                            <div class="cad-info-block">
-                                                <h5 class="mb-3 text-uppercase text-white">${contentType} Content</h5>
+                                    let mediaHtml = '';
+                                    if (isVideo) {
+                                        mediaHtml =
+                                            `<video controls style="max-width: 100%; max-height: 400px; background: #000;"><source src="${fileUrl}" type="video/${extension || 'mp4'}"></video>`;
+                                    } else if (isImage) {
+                                        mediaHtml =
+                                            `<img src="${fileUrl}" alt="${file.name || 'Image'}" style="max-width: 100%; max-height: 400px; object-fit: contain; cursor: pointer;" onclick="window.open('${fileUrl}', '_blank')">`;
+                                    } else {
+                                        mediaHtml =
+                                            `<a href="${fileUrl}" target="_blank" class="btn btn-outline-light">${file.name || 'Download File'}</a>`;
+                                    }
+
+                                    filesHtml += `
+                                        <div class="mb-3" style="flex: 0 0 calc(50% - 12px); min-width: 300px;">
+                                            <div class="border rounded p-2" style="background: rgba(255,255,255,0.05);">
                                                 ${mediaHtml}
-                                                ${file.name ? `<p class="text-muted small mt-2"><a href="${fileUrl}" target="_blank" class="text-white">${file.name}</a></p>` : ''}
+                                                ${file.name ? `<p class="text-white-50 mt-2 mb-0 small">${file.name}</p>` : ''}
                                             </div>
-                                            <div class="cad-status-block">
-                                                <div class="cad-info-grid">
-                                                    <div class="cad-info-row">
-                                                        <span class="cad-info-label">Version</span>
-                                                        <span class="cad-info-value">V${submission.version}</span>
-                                                    </div>
-                                                    <div class="cad-info-row">
-                                                        <span class="cad-info-label">Submitted</span>
-                                                        <span class="cad-info-value">${new Date(submission.submitted_at).toLocaleString()}</span>
-                                                    </div>
+                                        </div>
+                                    `;
+                                });
+
+                                filesHtml += '</div></div>';
+                                filesContent = filesHtml;
+                            }
+
+                            // Combine text and files content
+                            contentHtml = `
+                                <div class="cad-slide-card">
+                                    <div class="cad-slide-meta">
+                                        <div class="cad-info-block">
+                                            ${textContent}
+                                            ${filesContent}
+                                        </div>
+                                        <div class="cad-status-block">
+                                            <div class="cad-info-grid">
+                                                <div class="cad-info-row">
+                                                    <span class="cad-info-label">Version</span>
+                                                    <span class="cad-info-value">V${submission.version}</span>
+                                                </div>
+                                                <div class="cad-info-row">
+                                                    <span class="cad-info-label">Submitted</span>
+                                                    <span class="cad-info-value">${new Date(submission.submitted_at).toLocaleString()}</span>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
-                                `;
-                            }
+                                </div>
+                            `;
 
                             container.innerHTML = contentHtml ||
                                 '<div class="cad-empty-state"><p class="mb-0">No content available.</p></div>';

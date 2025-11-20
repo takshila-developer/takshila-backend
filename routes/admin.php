@@ -49,7 +49,9 @@ Route::middleware(['web', 'admin'])->group(function () {
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
-    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('admin.orders.show');
+    // More specific routes must come before general routes
+    Route::get('/orders/{order}/manage', [OrderController::class, 'manage'])->name('orders.manage');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 
     // Order Status Management Routes
     Route::post('/orders/{orderId}/status', [OrderStatusController::class, 'updateStatus'])->name('orders.status.update');

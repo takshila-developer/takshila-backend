@@ -168,29 +168,34 @@ class OrderSubmissionController extends Controller
 
     /**
      * Generic method to submit content (text, video, or audio) for a stage
+     * Now allows text + multiple files (images/videos) at the same time
      */
     private function submitContent(Request $request, $orderId, $type)
     {
-        // Validate: either text (notes) OR single file (video/image)
+        // Validate: at least one of text or files must be provided
         $request->validate([
-            'content' => 'required_without:file',
-            'file' => 'required_without:content|file|max:102400', // 100MB max for video/image
+            'content' => 'nullable|string|max:5000',
+            'files' => 'nullable|array|min:1',
+            'files.*' => [
+                'file',
+                'max:102400', // 100MB max per file
+                function ($attribute, $value, $fail) {
+                    $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
+                    $extension = strtolower($value->getClientOriginalExtension());
+
+                    if (!in_array($extension, $allowedExtensions)) {
+                        $fail('The file must be a video (mp4, mov, avi, mkv, webm) or image (jpg, jpeg, png, gif, webp) file.');
+                    }
+                },
+            ],
         ]);
 
-        // If file is provided, validate it's video or image
-        if ($request->hasFile('file')) {
-            $request->validate([
-                'file' => [
-                    function ($attribute, $value, $fail) {
-                        $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
-                        $extension = strtolower($value->getClientOriginalExtension());
-
-                        if (!in_array($extension, $allowedExtensions)) {
-                            $fail('The file must be a video (mp4, mov, avi, mkv, webm) or image (jpg, jpeg, png, gif, webp) file.');
-                        }
-                    },
-                ],
-            ]);
+        // Ensure at least one is provided
+        if (empty($request->input('content')) && !$request->hasFile('files')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please provide at least text content or upload at least one file.'
+            ], 400);
         }
 
         try {
@@ -229,57 +234,55 @@ class OrderSubmissionController extends Controller
 
             $nextVersion = $latestSubmission ? $latestSubmission->version + 1 : 1;
 
-            $uploadedFile = null;
-            $contentText = null;
+            $uploadedFiles = [];
+            $contentText = $request->input('content');
 
-            // Handle file upload (video/audio)
-            if ($request->hasFile('file')) {
+            // Handle multiple file uploads (videos/images)
+            if ($request->hasFile('files')) {
                 $s3Service = new S3StorageService();
                 $imageUrlService = new ImageUrlService();
-                $file = $request->file('file');
 
-                try {
-                    $extension = strtolower($file->getClientOriginalExtension());
-                    $fileType = in_array($extension, ['mp4', 'mov', 'avi', 'mkv', 'webm']) ? 'video' : 'image';
-                    $fileName = 'orders/' . $orderId . '/' . $type . '/v' . $nextVersion . '/' . uniqid() . '.' . $extension;
-                    $fileContent = file_get_contents($file->getRealPath());
+                foreach ($request->file('files') as $file) {
+                    try {
+                        $extension = strtolower($file->getClientOriginalExtension());
+                        $fileType = in_array($extension, ['mp4', 'mov', 'avi', 'mkv', 'webm']) ? 'video' : 'image';
+                        $fileName = 'orders/' . $orderId . '/' . $type . '/v' . $nextVersion . '/' . uniqid() . '.' . $extension;
+                        $fileContent = file_get_contents($file->getRealPath());
 
-                    $storageResult = $s3Service->storeFile($fileName, $fileContent, 'public');
+                        $storageResult = $s3Service->storeFile($fileName, $fileContent, 'public');
 
-                    if ($storageResult['success']) {
-                        $uploadedFile = [
-                            'path' => $storageResult['path'],
-                            'url' => $imageUrlService->getImageUrl($storageResult['path']),
-                            'name' => $file->getClientOriginalName(),
-                            'size' => $file->getSize(),
-                            'extension' => $extension,
-                            'type' => $fileType,
-                        ];
-                    } else {
-                        throw new \Exception('Failed to upload file: ' . $storageResult['error']);
+                        if ($storageResult['success']) {
+                            $uploadedFiles[] = [
+                                'path' => $storageResult['path'],
+                                'url' => $imageUrlService->getImageUrl($storageResult['path']),
+                                'name' => $file->getClientOriginalName(),
+                                'size' => $file->getSize(),
+                                'extension' => $extension,
+                                'type' => $fileType,
+                            ];
+                        } else {
+                            throw new \Exception('Failed to upload file: ' . $storageResult['error']);
+                        }
+                    } catch (\Exception $e) {
+                        Log::error($type . ' file upload failed', [
+                            'order_id' => $orderId,
+                            'error' => $e->getMessage()
+                        ]);
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Failed to upload file: ' . $e->getMessage()
+                        ], 500);
                     }
-                } catch (\Exception $e) {
-                    Log::error($type . ' file upload failed', [
-                        'order_id' => $orderId,
-                        'error' => $e->getMessage()
-                    ]);
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Failed to upload file: ' . $e->getMessage()
-                    ], 500);
                 }
-            } else {
-                // Handle text content
-                $contentText = $request->input('content');
             }
 
-            // Create submission
+            // Create submission with text and/or files
             $submission = OrderSubmission::create([
                 'order_id' => $orderId,
                 'order_stage_id' => $stage->id,
                 'type' => $type,
                 'version' => $nextVersion,
-                'files' => $uploadedFile ? [$uploadedFile] : null,
+                'files' => !empty($uploadedFiles) ? $uploadedFiles : null,
                 'notes' => $contentText,
                 'status' => 'approved', // Auto-approved, no customer review needed
                 'submitted_at' => now(),
