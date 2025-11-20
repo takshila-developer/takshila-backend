@@ -660,6 +660,7 @@ Route::get('/orders/{order}', [UserOrderController::class, 'show'])->middleware(
 Route::post('/orders/{orderId}/submissions/{submissionId}/approve', [App\Http\Controllers\OrderSubmissionController::class, 'approve'])->middleware('auth')->name('orders.submissions.approve');
 Route::post('/orders/{orderId}/submissions/{submissionId}/reject', [App\Http\Controllers\OrderSubmissionController::class, 'reject'])->middleware('auth')->name('orders.submissions.reject');
 Route::get('/orders/{orderId}/submissions/{stageType?}', [App\Http\Controllers\OrderSubmissionController::class, 'getSubmissions'])->middleware('auth')->name('orders.submissions.get');
+Route::get('/orders/{order}/details', [UserOrderController::class, 'viewDetails'])->middleware('auth')->name('orders.details');
 Route::get('/track-order/{orderNumber}', [UserOrderController::class, 'trackByOrderNumber'])->middleware('auth');
 
 // Payment completion route

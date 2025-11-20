@@ -49,6 +49,21 @@
             color: #d1ffff;
             outline: none;
         }
+        .closepanel {
+            visibility: hidden;
+            height: 0;
+        }
+        .append-filter {
+            width: 100%;
+            background: linear-gradient(90deg, rgb(24 51 55) 16%, rgb(83 125 127) 80%);
+            color: #fff;
+            border-radius: 30px 30px;
+            border: 0px;
+            padding: 12px;
+            margin-top: -14px;
+            margin-bottom: 14px;
+            display: none;
+        }
     </style>
 
 
@@ -64,7 +79,7 @@
                             src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="70"></a>
                     <form id="ringForm1" class="p-2"
                         data-tour="step: 1; title: Choose Your Materials; content: Use the left column to pick your metal, diamond shape, carat weight, ring size, and quality grade. The live price bar in the upper-right updates instantly - including the commission you’ll earn if you share the design with the TAKSHILA community.">
-                        <label for="goldType" class="form-label text-white d-block">
+                        <div for="goldType" class="form-label text-white d-block">
                             <input type="hidden" id="mainTotalPriceValue" name="mainTotalPriceValue" value="">
                             <input type="hidden" id="mainCommissionValue" name="mainCommissionValue" value="">
                             <!-- Gold Options -->
@@ -228,7 +243,9 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
                     </form>
+                    <button class="append-filter"> Selection Panel </button>
                 </div>
 
                 <div class="col-sm-2"></div>
@@ -550,6 +567,16 @@
                 $('#jewelryNameInput').removeClass('editable').prop('readonly', true);
                 $('#editNameBtn').removeClass('active');
 
+                // Reset details textarea to non-editable state
+                $('#jewelryDetailsInput').removeClass('editable').prop('readonly', true);
+                $('#editDetailsBtn').removeClass('active');
+
+                // Disable Update button initially
+                $('#saveJewelryInfoBtn').prop('disabled', true);
+
+                // Store original name value for comparison
+                window.originalNameValue = '';
+
                 // Reset Buy Now button state
                 const $buyNowBtn = $('#homePageBuyNowBtn');
                 $buyNowBtn.html(
@@ -573,6 +600,8 @@
                         const productName = (product.name && product.name !== 'N/A' && product
                             .name.trim() !== '') ? product.name : '';
                         $("#jewelryNameInput").val(productName);
+                        // Store original name value for comparison
+                        window.originalNameValue = productName;
                         $("#modalUserName").text(product.user?.name ?? 'Unknown User');
 
                         // Populate price and commission display (calculated price from product)
@@ -591,9 +620,13 @@
                         if (product.details && product.details.trim() !== '') {
                             console.log("Details found in product:", product.details);
                             $("#jewelryDetailsInput").val(product.details);
+                            $("#jewelryDetailsInput").attr('placeholder',
+                                'Enter details (optional)');
                         } else {
                             console.log("No details found in product");
-                            $("#jewelryDetailsInput").val('Description Not Provided');
+                            $("#jewelryDetailsInput").val('');
+                            $("#jewelryDetailsInput").attr('placeholder',
+                                'Description Not Provided');
                         }
 
                         let attributesData;
@@ -636,6 +669,59 @@
 
                             $("#meta_data").html(attributesHtml);
 
+                            // Populate selection panel fields from attributes if available
+                            if (attributesData) {
+                                // Set gold type
+                                if (attributesData.goldType) {
+                                    $(`input[name="homePageGoldType"][value="${attributesData.goldType}"]`)
+                                        .prop('checked', true);
+                                }
+
+                                // Set gold karat
+                                if (attributesData.goldKarat) {
+                                    $(`input[name="homePageGoldKarat"][value="${attributesData.goldKarat}"]`)
+                                        .prop('checked', true);
+                                }
+
+                                // Set ring size
+                                if (attributesData.ringSize) {
+                                    $("#homePageRingSize").val(attributesData.ringSize);
+                                }
+
+                                // Set diamond shape
+                                if (attributesData.diamondShape) {
+                                    $("#homePageDiamondShape").val(attributesData.diamondShape);
+                                }
+
+                                // Set quality slider
+                                if (attributesData.quality) {
+                                    let qualityValue = 0; // Default to Good
+                                    if (attributesData.quality == 'premium') qualityValue = 1;
+                                    if (attributesData.quality == 'excellent') qualityValue = 2;
+                                    $("#homePageQualityRange").val(qualityValue);
+                                    $("#homePageQualityValue").val(attributesData.quality);
+                                }
+
+                                // Set center stone carat
+                                if (attributesData.centerStoneCarat) {
+                                    $("#homePageCenterStoneCarat").val(attributesData
+                                        .centerStoneCarat);
+                                }
+
+                                // Set total carat weight
+                                if (attributesData.totalCaratWeight) {
+                                    $("#homePageTotalCaratWeight").val(attributesData
+                                        .totalCaratWeight);
+                                }
+                            }
+
+                            // Calculate pricing after populating fields (if function exists)
+                            if (typeof calculateHomePageModalPricing === 'function') {
+                                setTimeout(function() {
+                                    calculateHomePageModalPricing();
+                                }, 500);
+                            }
+
                             // Show appropriate community button based on is_community_uploaded
                             const isCommunityUploaded = product.is_community_uploaded ?? false;
                             if (isCommunityUploaded) {
@@ -664,7 +750,7 @@
                 });
             });
 
-            // Home Page Buy Now - Add to cart with product's existing specs (no customization)
+            // Home Page Buy Now - Add to cart with selected values from selection panel
             $('#homePageBuyNowBtn').on('click', function() {
                 const productId = $("#modalProductId").val();
                 const jewelryName = $("#jewelryNameInput").val()?.trim() || '';
@@ -690,8 +776,59 @@
                     return;
                 }
 
+                // Validate carat weights before proceeding
+                if (window.jewelryCalculator && typeof window.jewelryCalculator
+                    .validateCaratWeightsForSubmission === 'function') {
+                    const validation = window.jewelryCalculator.validateCaratWeightsForSubmission(
+                        "homePageCenterStoneCarat",
+                        "homePageTotalCaratWeight"
+                    );
+
+                    if (!validation.valid) {
+                        Swal.fire({
+                            title: "Validation Error",
+                            text: validation.message,
+                            icon: "error",
+                            confirmButtonText: "OK",
+                        });
+                        return;
+                    }
+                } else {
+                    // Fallback validation
+                    const centerStone = parseFloat($("#homePageCenterStoneCarat").val()) || 0;
+                    const totalCarat = parseFloat($("#homePageTotalCaratWeight").val()) || 0;
+
+                    if (totalCarat > 0 && centerStone > 0 && totalCarat < centerStone) {
+                        Swal.fire({
+                            title: "Validation Error",
+                            text: "Total carat weight can't be smaller than the Center stone weight, because it already counts the Center stone.",
+                            icon: "error",
+                            confirmButtonText: "OK",
+                        });
+                        return;
+                    }
+                }
+
+                // Collect selected values from selection panel
+                const ringSize = $("#homePageRingSize").val();
+                const goldKarat = $('input[name="homePageGoldKarat"]:checked').val();
+                const goldType = $('input[name="homePageGoldType"]:checked').val();
+                const quality = $("#homePageQualityValue").val();
+                const diamondShape = $("#homePageDiamondShape").val();
+                const centerStoneCarat = $("#homePageCenterStoneCarat").val();
+                const totalCaratWeight = $("#homePageTotalCaratWeight").val();
+
                 console.log("=== BUY NOW CLICKED ===");
                 console.log("Product ID:", productId);
+                console.log("Selected values:", {
+                    ringSize,
+                    goldKarat,
+                    goldType,
+                    quality,
+                    diamondShape,
+                    centerStoneCarat,
+                    totalCaratWeight
+                });
 
                 // Show loading state
                 const $btn = $(this);
@@ -699,12 +836,19 @@
                 $btn.html('<span class="spinner-border spinner-border-sm me-2"></span>Adding to cart...')
                     .prop('disabled', true);
 
-                // Add to cart with product's existing specs (no customization needed)
+                // Add to cart with selected values from selection panel
                 $.ajax({
                     url: "/cart/add",
                     method: "POST",
                     data: {
                         product_id: productId,
+                        goldType: goldType,
+                        goldKarat: goldKarat,
+                        ringSize: ringSize,
+                        quality: quality,
+                        diamondShape: diamondShape,
+                        centerStoneCarat: centerStoneCarat,
+                        totalCaratWeight: totalCaratWeight,
                         _token: "{{ csrf_token() }}"
                     },
                     success: function(response) {
@@ -754,6 +898,203 @@
                     // Select all text for easy editing
                     $input.select();
                 }
+            });
+
+            // Check if name is modified and has content to enable/disable Update button
+            function checkNameForUpdate() {
+                const currentName = $('#jewelryNameInput').val().trim();
+                const originalName = window.originalNameValue || '';
+                const $updateBtn = $('#saveJewelryInfoBtn');
+
+                // Enable button if:
+                // 1. Name is modified (different from original) AND has content
+                // 2. Or if original was empty and now has content
+                if ((currentName !== originalName && currentName !== '') ||
+                    (originalName === '' && currentName !== '')) {
+                    $updateBtn.prop('disabled', false);
+                } else {
+                    $updateBtn.prop('disabled', true);
+                }
+            }
+
+            // Listen for changes in name input
+            $(document).on('input', '#jewelryNameInput', function() {
+                checkNameForUpdate();
+            });
+
+            // Edit details button handler
+            $('#editDetailsBtn').on('click', function(e) {
+                e.preventDefault();
+                const $textarea = $('#jewelryDetailsInput');
+                const $btn = $(this);
+
+                // Toggle editable state
+                if ($textarea.hasClass('editable')) {
+                    $textarea.removeClass('editable').prop('readonly', true);
+                    $btn.removeClass('active');
+                } else {
+                    $textarea.addClass('editable').prop('readonly', false).focus();
+                    $btn.addClass('active');
+                }
+            });
+
+            // Quality slider functionality for home page modal
+            $(document).on('input', "#homePageQualityRange", function() {
+                const value = parseInt($(this).val());
+                let qualityText = 'Good';
+                let qualityValue = 'good';
+
+                if (value == 1) {
+                    qualityText = 'Premium';
+                    qualityValue = 'premium';
+                } else if (value == 2) {
+                    qualityText = 'Excellent';
+                    qualityValue = 'excellent';
+                }
+
+                $("#homePageQualityValue").val(qualityValue);
+                calculateHomePageModalPricing(); // Update pricing breakdown
+            });
+
+            // Add carat weight validation for home page modal inputs
+            $(document).on('input', '#homePageCenterStoneCarat, #homePageTotalCaratWeight', function() {
+                if (window.jewelryCalculator && typeof window.jewelryCalculator.validateCaratWeights ===
+                    'function') {
+                    window.jewelryCalculator.validateCaratWeights(
+                        "homePageCenterStoneCarat",
+                        "homePageTotalCaratWeight",
+                        "homePageTotalCaratWeightError"
+                    );
+                } else {
+                    // Fallback validation if jewelryCalculator is not available
+                    const centerStone = parseFloat($("#homePageCenterStoneCarat").val()) || 0;
+                    const totalCarat = parseFloat($("#homePageTotalCaratWeight").val()) || 0;
+
+                    if (totalCarat > 0 && centerStone > 0 && totalCarat < centerStone) {
+                        $("#homePageTotalCaratWeightError").show();
+                    } else {
+                        $("#homePageTotalCaratWeightError").hide();
+                    }
+                }
+                calculateHomePageModalPricing(); // Update pricing breakdown
+            });
+
+            // Dynamic Pricing Calculation for Home Page Modal
+            function calculateHomePageModalPricing() {
+                const ringSize = $("#homePageRingSize").val();
+                const goldKarat = $('input[name="homePageGoldKarat"]:checked').val();
+                const goldType = $('input[name="homePageGoldType"]:checked').val();
+                const quality = $("#homePageQualityValue").val();
+                const diamondShape = $("#homePageDiamondShape").val();
+                const centerStoneCarat = parseFloat($("#homePageCenterStoneCarat").val()) || 1.0;
+                const totalCaratWeight = parseFloat($("#homePageTotalCaratWeight").val()) || 1.0;
+
+                console.log("Home Page Calculation inputs:", {
+                    ringSize,
+                    goldKarat,
+                    goldType,
+                    quality,
+                    diamondShape,
+                    centerStoneCarat,
+                    totalCaratWeight
+                });
+
+                // Check if all required fields are filled
+                if (!ringSize || !goldKarat || !goldType || !quality) {
+                    console.log("Missing required fields, hiding pricing details");
+                    $("#homePagePricingDetails").hide();
+                    return;
+                }
+
+                console.log("Using carat weight:", totalCaratWeight);
+
+                // Prepare calculation data
+                const calculationData = {
+                    ringSize: ringSize,
+                    goldKarat: goldKarat,
+                    goldType: goldType,
+                    totalCaratWeight: totalCaratWeight,
+                    quality: quality
+                };
+
+                console.log("Sending calculation data:", calculationData);
+
+                // Get product ID from modal
+                const productId = $("#modalProductId").val();
+
+                console.log("=== HOME PAGE CALCULATION REQUEST ===");
+                console.log("Product ID:", productId);
+
+                // Make AJAX call to calculate pricing
+                $.ajax({
+                    url: "/calculate-price",
+                    method: "POST",
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        product_id: productId,
+                        ...calculationData
+                    },
+                    success: function(response) {
+                        console.log("=== HOME PAGE PRICING CALCULATION RESPONSE ===");
+                        console.log("Full response:", response);
+
+                        if (response.success) {
+                            // Update pricing breakdown
+                            $("#homePageQualityCost").text("$" + response.qualityCost.toFixed(2));
+                            $("#homePageMetalCost").text("$" + response.metalCost.toFixed(2));
+                            $("#homePageWorkingCharges").text("$" + response.workingChargesCost.toFixed(
+                                2));
+                            $("#homePageSettingCost").text("$" + response.diamondSettingCost.toFixed(
+                                2));
+                            $("#homePageCertificationCost").text("$" + response.certificationCost
+                                .toFixed(2));
+                            $("#homePageShippingCost").text("$" + response.shipmentCost.toFixed(2));
+
+                            // Update quality cost label with actual carat weight
+                            $("#homePageQualityCostLabel").text(
+                                `Quality Cost (${totalCaratWeight} carat):`);
+
+                            // Show royalties if present
+                            if (response.royalties && response.royalties > 0) {
+                                $("#homePageRoyaltiesCost").text("$" + response.royalties.toFixed(2));
+                                $("#homePageRoyaltiesRow").show();
+                            } else {
+                                $("#homePageRoyaltiesRow").hide();
+                            }
+
+                            // Use totalPriceWithRoyalties for the final total
+                            const finalTotal = response.totalPriceWithRoyalties || response.totalPrice;
+                            $("#homePageTotalPrice").text("$" + finalTotal.toFixed(2));
+
+                            // Update price and commission display above image
+                            $("#modalPriceDisplay").text("$" + finalTotal.toFixed(2));
+                            $("#modalCommissionDisplay").text("$" + response.commission.toFixed(2));
+
+                            // Show pricing details
+                            console.log("Showing pricing details");
+                            $("#homePagePricingDetails").show();
+                        } else {
+                            console.error("Pricing calculation failed:", response.error);
+                            $("#homePagePricingDetails").hide();
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error("AJAX error:", error);
+                        $("#homePagePricingDetails").hide();
+                    }
+                });
+            }
+
+            // Bind change events to all home page modal form fields
+            $(document).on('change input',
+                "#homePageRingSize, #homePageDiamondShape, #homePageCenterStoneCarat, #homePageTotalCaratWeight",
+                function() {
+                    calculateHomePageModalPricing(); // Update pricing breakdown
+                });
+
+            // Bind change events to radio buttons
+            $(document).on('change', 'input[name="homePageGoldKarat"], input[name="homePageGoldType"]', function() {
+                calculateHomePageModalPricing(); // Update pricing breakdown
             });
         });
     </script>
@@ -1012,6 +1353,9 @@
     <script>
         $(document).ready(function() {
             $('body').addClass('aipage');
+            $('#generate-image').click(function(){
+                $('#ringForm1').addClass('closepanel');
+            });
 
             // The jewelry calculator will handle all price calculations and form events
             // No additional setup needed here as it auto-initializes

@@ -360,4 +360,60 @@ class UserOrderController extends Controller
             'trackingData' => $trackingData
         ]);
     }
+
+    public function viewDetails(Order $order)
+    {
+        // Ensure the order belongs to the authenticated user
+        if ($order->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized access');
+        }
+
+        // Load order with relationships
+        $order = Order::with('product.user')->find($order->id);
+
+        // Handle JSON decoding for existing encoded data
+        $orderInfo = $order->order_info ?? [];
+        $customerInfo = $order->customer_info ?? [];
+        $shippingAddress = $order->shipping_address ?? [];
+
+        // If data is still JSON string (from pre-fix data), decode it
+        if (is_string($orderInfo)) {
+            $orderInfo = json_decode($orderInfo, true) ?? [];
+        }
+
+        if (is_string($customerInfo)) {
+            $customerInfo = json_decode($customerInfo, true) ?? [];
+        }
+
+        if (is_string($shippingAddress)) {
+            $shippingAddress = json_decode($shippingAddress, true) ?? [];
+        }
+
+        $orderNumber = $order->order_number ?? $order->id;
+        $customerName = ($customerInfo['firstName'] ?? '') . (isset($customerInfo['lastName']) ? ' ' . $customerInfo['lastName'] : '');
+
+        // Fallback: try to get name from different possible field names
+        if (empty($customerName) && isset($customerInfo['name'])) {
+            $customerName = $customerInfo['name'];
+        }
+        if (empty($customerName) && isset($customerInfo['fullName'])) {
+            $customerName = $customerInfo['fullName'];
+        }
+
+        // Generate product image URL
+        $imageUrlService = new ImageUrlService();
+        $productImage = $imageUrlService->getProductImageUrl($order->product);
+
+        return view('pages.order-confirmation', [
+            'order' => $order,
+            'orderInfo' => $orderInfo,
+            'customerInfo' => $customerInfo,
+            'shippingAddress' => $shippingAddress,
+            'orderNumber' => $orderNumber,
+            'customerName' => $customerName,
+            'productImage' => $productImage,
+            'totalAmount' => $order->amount,
+            'paymentMethod' => 'Card',
+        ]);
+    }
 }
