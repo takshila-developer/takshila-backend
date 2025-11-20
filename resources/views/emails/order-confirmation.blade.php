@@ -269,7 +269,7 @@
         <table width="100%" border="0" cellspacing="0" cellpadding="0">
             <tr>
                 <td class="header">
-                    <img src="{{ env('ASSET_URL') }}/assets/images/takshilla-logo1.png" alt="Takshila Jewelry"
+                    <img src="{{ env('ASSET_URL') }}/assets/images/email-logo.png" alt="Takshila Jewelry"
                         class="logo">
                     <h1>Order Confirmed!</h1>
                     <p>Thank you for your purchase with Takshila Jewelry</p>

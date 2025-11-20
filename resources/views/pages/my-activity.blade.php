@@ -211,6 +211,7 @@
 
                         // Populate product details
                         $("#modalImage").attr("src", product.image);
+                        $("#modalImage").parent("a").attr("href", product.image);
                         $("#jewelryNameInput").val(product.name ?? '');
                         $("#modalUserName").text(product.user?.name ?? 'Unknown User');
 

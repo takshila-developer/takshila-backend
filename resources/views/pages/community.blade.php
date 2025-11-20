@@ -83,7 +83,7 @@
                         @foreach ($data as $item)
                             <div class="col-sm-3 px-2 width-box">
                                 <div class="gallery-box-wp">
-                                    <div class="w-100" style="height: 310px; overflow: hidden;">
+                                    <div class="w-100" style="height: auto; overflow: hidden;">
                                         <a href="#" data-bs-toggle="modal" data-bs-target="#productDetailsModal"
                                             data-id="{{ $item['id'] }}">
                                             <img src="{{ $item['image'] ?? 'default.jpg' }}" class="img-fluid"
