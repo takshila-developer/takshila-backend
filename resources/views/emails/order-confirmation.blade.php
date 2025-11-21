@@ -13,17 +13,6 @@
 <body style="margin: 0px;">
     <div class="email-container">
         <!-- Header -->
-        <table width="100%" border="0" cellspacing="0" cellpadding="0">
-            <tr>
-                <td class="header">
-                    <img src="{{ env('ASSET_URL') }}/assets/images/email-logo.png" alt="Takshila Jewelry"
-                        class="logo">
-                    <h1>Order Confirmed!</h1>
-                    <p>Thank you for your purchase with Takshila Jewelry</p>
-                </td>
-            </tr>
-        </table>
-
     @php
         // Get product metadata and image URL
         $productMetaData = [];
@@ -60,7 +49,7 @@
     <table style="display: table; width: 100%; max-width: 700px; margin: auto; border-spacing: 0px;">
         <tr>
             <td style="background-color: #000; padding: 30px; text-align: center;">
-                <img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="110" />
+                <img src="{{ env('ASSET_URL') }}/assets/images/email-logo.png" width="110" />
             </td>
         </tr>
         <tr>

@@ -12,7 +12,7 @@
 
 	<table style="display: table; width: 100%; max-width: 700px; margin: auto; border-spacing: 0px;">
 		<tr>
-			<td style="background-color: #000; padding: 30px; text-align: center;"> <img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="110" />
+			<td style="background-color: #000; padding: 30px; text-align: center;"> <img src="{{ env('ASSET_URL') }}/assets/images/email-logo.png" width="110" />
 		</tr>
 		<tr>
 			<td style="background-color: #000; padding: 17px; border-top: 1px solid #414141;"> <h5 style="margin: 0px; font-family: 'Montserrat', sans-serif; color: #fff; font-size: 19px; text-align: center; text-transform: uppercase;"> Verify Email Address </h5></td>
