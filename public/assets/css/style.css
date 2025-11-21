@@ -1360,6 +1360,10 @@ textarea.review-textarea::-webkit-textarea-placeholder{  color: #f5e6d7; }
 .swal2-container .swal2-popup .swal2-success-fix {
     background: #ffffff5e !important;
 }
+.modal-backdrop.fade.show {  visibility: hidden; }
+.modal.fade.show { background-color: rgb(54 54 54 / 72%); }
+.fancybox-button--share {  display: none !important; }
+
 
 
 

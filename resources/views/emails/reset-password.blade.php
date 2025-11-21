@@ -18,7 +18,7 @@
 					<!-- Header with logo -->
 					<tr>
 						<td style="background-color: #000000; padding: 30px; text-align: center;">
-							<img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="110"
+							<img src="https://ai.takshila.co/assets/images/email-logo.png" width="110"
 								alt="Takshila Logo" style="display: block; margin: 0 auto;" />
 						</td>
 					</tr>

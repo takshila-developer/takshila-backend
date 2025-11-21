@@ -11,6 +11,18 @@
 </head>
 
 <body style="margin: 0px;">
+    <div class="email-container">
+        <!-- Header -->
+        <table width="100%" border="0" cellspacing="0" cellpadding="0">
+            <tr>
+                <td class="header">
+                    <img src="{{ env('ASSET_URL') }}/assets/images/email-logo.png" alt="Takshila Jewelry"
+                        class="logo">
+                    <h1>Order Confirmed!</h1>
+                    <p>Thank you for your purchase with Takshila Jewelry</p>
+                </td>
+            </tr>
+        </table>
 
     @php
         // Get product metadata and image URL
