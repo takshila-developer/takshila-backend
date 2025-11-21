@@ -46,6 +46,7 @@
             : $order->billing_address;
     @endphp
 
+
     <table style="display: table; width: 100%; max-width: 700px; margin: auto; border-spacing: 0px;">
         <tr>
             <td style="background-color: #000; padding: 30px; text-align: center;">
