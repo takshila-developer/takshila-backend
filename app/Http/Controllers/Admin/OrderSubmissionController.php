@@ -288,6 +288,15 @@ class OrderSubmissionController extends Controller
                 'submitted_at' => now(),
             ]);
 
+            // Mark the stage as completed since these stages don't require customer approval
+            if ($stage->is_active) {
+                $stage->update([
+                    'is_active' => false,
+                    'completed_at' => now(),
+                    'status' => 'completed',
+                ]);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => ucfirst(str_replace('_', ' ', $type)) . ' content submitted successfully.',

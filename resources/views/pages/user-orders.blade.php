@@ -974,6 +974,10 @@ $statusText =
                                         <span class="shipping-info-value" id="shippingAddressValue">—</span>
                                     </div>
                                     <div class="shipping-info-row">
+                                        <span class="shipping-info-label">Tracking Details</span>
+                                        <span class="shipping-info-value" id="shippingTrackingDetailsValue">No tracking details available</span>
+                                    </div>
+                                    <div class="shipping-info-row">
                                         <span class="shipping-info-label">Delivery notes</span>
                                         <span class="shipping-info-value" id="shippingNotesValue">No additional
                                             notes</span>
@@ -1718,6 +1722,7 @@ $statusText =
                         const statusEl = document.getElementById('shippingStatusValue');
                         const etaEl = document.getElementById('shippingEtaValue');
                         const addressEl = document.getElementById('shippingAddressValue');
+                        const trackingDetailsEl = document.getElementById('shippingTrackingDetailsValue');
                         const notesEl = document.getElementById('shippingNotesValue');
 
                         const isDeliveredView = viewType === 'delivered';
@@ -1728,10 +1733,11 @@ $statusText =
                             'Final destination and confirmation information.' :
                             'Tracking and address details will appear here.';
                         trackingEl.textContent = 'Tracking: Loading...';
-                        statusEl.textContent = 'Loading...';
-                        etaEl.textContent = 'Loading...';
-                        addressEl.textContent = 'Loading address...';
-                        notesEl.textContent = 'Loading notes...';
+                                statusEl.textContent = 'Loading...';
+                                etaEl.textContent = 'Loading...';
+                                addressEl.textContent = 'Loading address...';
+                                trackingDetailsEl.textContent = 'Loading...';
+                                notesEl.textContent = 'Loading notes...';
 
                         fetch(`/orders/${orderId}`)
                             .then(response => response.json())
@@ -1739,12 +1745,20 @@ $statusText =
                                 const order = data.order || {};
                                 const orderInfo = data.orderInfo || {};
                                 const shippingAddress = data.shippingAddress || {};
+                                const trackingInfo = data.trackingInfo || {};
 
-                                const trackingNumber = order.tracking_number || order.tracking_no || order
-                                    .tracking ||
+                                // Get tracking number from tracking_info or fallback to old fields
+                                const trackingNumber = trackingInfo.tracking_number || order.tracking_number || order.tracking_no || order.tracking ||
                                     (order.order_number ? `${order.order_number}` : null);
                                 trackingEl.textContent =
-                                    `ORDER ID: ${trackingNumber || 'Pending assignment'}`;
+                                    `Tracking: ${trackingNumber || 'Pending assignment'}`;
+
+                                // Display tracking details if available
+                                if (trackingInfo.tracking_details) {
+                                    trackingDetailsEl.textContent = trackingInfo.tracking_details;
+                                } else {
+                                    trackingDetailsEl.textContent = 'No tracking details available';
+                                }
 
                                 const shippingStatus = order.shipping_status || (isDeliveredView ?
                                     'Delivered to customer' :
@@ -1780,6 +1794,7 @@ $statusText =
                                 statusEl.textContent = 'Unable to load status';
                                 etaEl.textContent = 'Unable to load ETA';
                                 addressEl.textContent = 'Unable to load address';
+                                trackingDetailsEl.textContent = 'Unable to load tracking details';
                                 notesEl.textContent = 'Unable to load notes';
                             });
                     });

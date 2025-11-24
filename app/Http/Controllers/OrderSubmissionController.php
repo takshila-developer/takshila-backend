@@ -45,19 +45,12 @@ class OrderSubmissionController extends Controller
                 ->first();
 
             if ($cadStage) {
-                // Mark previous active stages as completed
-                $order->orderStages()
-                    ->where('is_active', true)
-                    ->update([
-                        'completed_at' => now(),
-                        'is_active' => false,
-                    ]);
-
-                // Activate CAD stage
+                // Mark CAD stage as completed (no longer active once customer approves)
                 $cadStage->update([
                     'status' => 'approved',
-                    'is_active' => true,
+                    'is_active' => false,
                     'started_at' => $cadStage->started_at ?? now(),
+                    'completed_at' => now(),
                 ]);
             }
 

@@ -3,6 +3,10 @@
         <div class="alert alert-success">
             <i class="bx bx-check-circle me-2"></i> CAD has been approved by the customer.
         </div>
+    @elseif($isCurrent && $submissions['cad']->count() > 0 && $submissions['cad']->first()['status'] === 'under_review')
+        <div class="alert alert-warning">
+            <i class="bx bx-time me-2"></i> CAD files submitted and pending customer review. Status will update once customer approves or rejects.
+        </div>
     @endif
 
     <!-- Existing Submissions -->

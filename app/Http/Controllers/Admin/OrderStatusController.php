@@ -182,7 +182,8 @@ class OrderStatusController extends Controller
     public function markAsShipped(Request $request, $orderId)
     {
         $request->validate([
-            'tracking_number' => 'nullable|string|max:255'
+            'tracking_number' => 'nullable|string|max:255',
+            'tracking_details' => 'nullable|string|max:1000'
         ]);
 
         try {
@@ -191,9 +192,18 @@ class OrderStatusController extends Controller
             // Update shipping status
             $order->updateOrderStatus('shipping');
 
-            // Update tracking number if provided
+            // Prepare tracking info
+            $trackingInfo = [];
             if ($request->tracking_number) {
-                $order->update(['tracking_number' => $request->tracking_number]);
+                $trackingInfo['tracking_number'] = $request->tracking_number;
+            }
+            if ($request->tracking_details) {
+                $trackingInfo['tracking_details'] = $request->tracking_details;
+            }
+
+            // Update tracking_info column only
+            if (!empty($trackingInfo)) {
+                $order->update(['tracking_info' => $trackingInfo]);
             }
 
             return response()->json([

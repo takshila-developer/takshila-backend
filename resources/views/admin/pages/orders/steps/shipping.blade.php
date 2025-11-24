@@ -5,10 +5,20 @@
         </div>
     @endif
 
-    @if ($order->tracking_number)
+    @php
+        $trackingInfo = is_array($order->tracking_info) ? $order->tracking_info : (is_string($order->tracking_info) ? json_decode($order->tracking_info, true) : []);
+        $trackingNumber = $trackingInfo['tracking_number'] ?? $order->tracking_number ?? '';
+        $trackingDetails = $trackingInfo['tracking_details'] ?? '';
+    @endphp
+
+    @if ($trackingNumber || $trackingDetails)
         <div class="alert alert-info">
-            <strong>Tracking Number:</strong> {{ $order->tracking_number }}<br>
-            <strong>Carrier:</strong> Takshila Express
+            @if ($trackingNumber)
+                <strong>Tracking Number:</strong> {{ $trackingNumber }}<br>
+            @endif
+            @if ($trackingDetails)
+                <strong>Tracking Details:</strong> {{ $trackingDetails }}
+            @endif
         </div>
     @endif
 
@@ -18,7 +28,11 @@
             <div class="mb-3">
                 <label class="form-label">Tracking Number (Optional)</label>
                 <input type="text" id="trackingNumberInput" class="form-control" placeholder="Enter tracking number"
-                    value="{{ $order->tracking_number ?? '' }}">
+                    value="{{ $trackingNumber }}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Tracking Details (Optional)</label>
+                <textarea id="trackingDetailsInput" class="form-control" rows="3" placeholder="Enter tracking details (e.g., carrier info, estimated delivery, etc.)">{{ $trackingDetails }}</textarea>
             </div>
             <button type="button" class="btn btn-primary" onclick="markAsShipped()">
                 <i class="bx bx-check me-1"></i> Mark as Shipped
@@ -36,12 +50,14 @@
 <script>
     function markAsShipped() {
         const trackingNumber = document.getElementById('trackingNumberInput').value;
+        const trackingDetails = document.getElementById('trackingDetailsInput').value;
 
         $.ajax({
             url: `/admin/orders/${orderId}/shipped`,
             method: 'POST',
             data: {
                 tracking_number: trackingNumber,
+                tracking_details: trackingDetails,
                 _token: csrfToken
             },
             success: function(response) {

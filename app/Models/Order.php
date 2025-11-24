@@ -25,6 +25,7 @@ class Order extends Model
         'commission',
         'royalties',
         'tracking_number',
+        'tracking_info',
     ];
 
     protected $casts = [
@@ -33,6 +34,7 @@ class Order extends Model
         'shipping_address' => 'array',
         'billing_address' => 'array',
         'attachments' => 'array',
+        'tracking_info' => 'array',
         'commission' => 'decimal:2',
         'royalties' => 'decimal:2',
     ];

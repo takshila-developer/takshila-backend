@@ -246,8 +246,31 @@ class OrderController extends Controller
         // Determine which steps are available
         $availableSteps = [];
         foreach ($stages as $stageKey => $stageInfo) {
-            $isCompleted = in_array($stageKey, $completedStages);
-            $isCurrent = $currentStageName === $stageKey;
+            // Special handling for CAD: Only completed if there's an approved submission
+            if ($stageKey === 'cad_approved') {
+                $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
+                $hasApprovedCad = $order->submissions()
+                    ->where('type', 'cad')
+                    ->where('status', 'approved')
+                    ->exists();
+                $hasPendingCad = $order->submissions()
+                    ->where('type', 'cad')
+                    ->whereIn('status', ['under_review', 'pending'])
+                    ->exists();
+
+                // CAD is considered completed as soon as a submission is approved
+                $isCompleted = $hasApprovedCad;
+
+                // CAD is in progress only if not completed and there is an active stage or pending submission
+                $isCurrent = !$isCompleted && $cadStage && ($cadStage->is_active || $hasPendingCad);
+            } elseif ($stageKey === 'diamond_sourced') {
+                // Consider diamond stage completed as soon as content is submitted
+                $isCompleted = in_array($stageKey, $completedStages) || $diamondSourcedSubmission;
+                $isCurrent = $isCompleted ? false : $currentStageName === $stageKey;
+            } else {
+                $isCompleted = in_array($stageKey, $completedStages);
+                $isCurrent = $currentStageName === $stageKey;
+            }
 
             // Determine if step is available (can be accessed)
             $canAccess = false;
