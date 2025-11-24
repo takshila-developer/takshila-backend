@@ -536,12 +536,26 @@
                     // Shipping Address (key + value)
                     let shippingHTML = '';
                     if (shipping) {
-                        for (let key in shipping) {
+                        // Define field labels mapping
+                        const fieldLabels = {
+                            'address': 'Address',
+                            'address2': 'Address 2',
+                            'city': 'City',
+                            'country': 'Country',
+                            'state': 'State/Province',
+                            'zip': 'Zip Code'
+                        };
+                        
+                        // Define order for display
+                        const displayOrder = ['address', 'address2', 'city', 'country', 'state', 'zip'];
+                        
+                        // Display in order
+                        displayOrder.forEach(key => {
                             if (shipping[key]) {
-                                shippingHTML +=
-                                    `<li><strong>${key}:</strong> ${shipping[key]}</li>`;
+                                const label = fieldLabels[key] || key.charAt(0).toUpperCase() + key.slice(1);
+                                shippingHTML += `<li><strong>${label}:</strong> ${shipping[key]}</li>`;
                             }
-                        }
+                        });
                     }
                     if (!shippingHTML) shippingHTML = '<li>N/A</li>';
                     $('#orderShipping').html(shippingHTML);
@@ -549,11 +563,26 @@
                     // Billing Address (key + value)
                     let billingHTML = '';
                     if (billing) {
-                        for (let key in billing) {
+                        // Define field labels mapping
+                        const fieldLabels = {
+                            'address': 'Address',
+                            'address2': 'Address 2',
+                            'city': 'City',
+                            'country': 'Country',
+                            'state': 'State/Province',
+                            'zip': 'Zip Code'
+                        };
+                        
+                        // Define order for display
+                        const displayOrder = ['address', 'address2', 'city', 'country', 'state', 'zip'];
+                        
+                        // Display in order
+                        displayOrder.forEach(key => {
                             if (billing[key]) {
-                                billingHTML += `<li><strong>${key}:</strong> ${billing[key]}</li>`;
+                                const label = fieldLabels[key] || key.charAt(0).toUpperCase() + key.slice(1);
+                                billingHTML += `<li><strong>${label}:</strong> ${billing[key]}</li>`;
                             }
-                        }
+                        });
                     }
                     if (!billingHTML) billingHTML = '<li>N/A</li>';
                     $('#orderBilling').html(billingHTML);

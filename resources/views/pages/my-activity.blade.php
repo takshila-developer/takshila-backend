@@ -221,12 +221,8 @@
 
                         // Populate product details
                         $("#modalImage").attr("src", product.image);
-                        // Show placeholder if name is empty or 'N/A', otherwise show the name
-                        const productName = (product.name && product.name !== 'N/A' && product
-                            .name.trim() !== '') ? product.name : '';
-                        $("#jewelryNameInput").val(productName);
-                        // Store original name value for comparison
-                        window.originalNameValue = productName;
+                        $("#modalImage").parent("a").attr("href", product.image);
+                        $("#jewelryNameInput").val(product.name ?? '');
                         $("#modalUserName").text(product.user?.name ?? 'Unknown User');
 
                         // Populate price and commission display (calculated price from product)

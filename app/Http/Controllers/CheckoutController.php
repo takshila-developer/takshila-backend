@@ -25,6 +25,7 @@ class CheckoutController extends Controller
             'customer.lastName' => 'required',
             'customer.email' => 'required|email',
             'shipping.address' => 'required',
+            'shipping.city' => 'required',
             'shipping.country' => 'required',
             'shipping.state' => 'required',
             'shipping.zip' => 'required',
@@ -33,6 +34,7 @@ class CheckoutController extends Controller
             'terms_accepted' => 'required|accepted',
             // If not same, require billing fields
             'billing.address' => 'required_if:same_address,false',
+            'billing.city' => 'required_if:same_address,false',
             'billing.country' => 'required_if:same_address,false',
             'billing.state' => 'required_if:same_address,false',
             'billing.zip' => 'required_if:same_address,false',
@@ -91,6 +93,7 @@ class CheckoutController extends Controller
         $shippingInfo = [
             'address' => $request->input('shipping.address'),
             'address2' => $request->input('shipping.address2'),
+            'city' => $request->input('shipping.city'),
             'country' => $request->input('shipping.country'),
             'state' => $request->input('shipping.state'),
             'zip' => $request->input('shipping.zip'),
@@ -101,6 +104,7 @@ class CheckoutController extends Controller
             $billingInfo = [
                 'address' => $request->input('billing.address'),
                 'address2' => $request->input('billing.address2'),
+                'city' => $request->input('billing.city'),
                 'country' => $request->input('billing.country'),
                 'state' => $request->input('billing.state'),
                 'zip' => $request->input('billing.zip'),
@@ -154,11 +158,13 @@ class CheckoutController extends Controller
                 [
                     'shipping_address' => $request->input('shipping.address'),
                     'shipping_address2' => $request->input('shipping.address2'),
+                    'shipping_city' => $request->input('shipping.city'),
                     'shipping_country' => $request->input('shipping.country'),
                     'shipping_state' => $request->input('shipping.state'),
                     'shipping_zip' => $request->input('shipping.zip'),
                     'billing_address' => $request->input('same_address') ? $request->input('shipping.address') : $request->input('billing.address'),
                     'billing_address2' => $request->input('same_address') ? $request->input('shipping.address2') : $request->input('billing.address2'),
+                    'billing_city' => $request->input('same_address') ? $request->input('shipping.city') : $request->input('billing.city'),
                     'billing_country' => $request->input('same_address') ? $request->input('shipping.country') : $request->input('billing.country'),
                     'billing_state' => $request->input('same_address') ? $request->input('shipping.state') : $request->input('billing.state'),
                     'billing_zip' => $request->input('same_address') ? $request->input('shipping.zip') : $request->input('billing.zip'),

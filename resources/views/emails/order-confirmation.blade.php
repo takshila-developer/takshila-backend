@@ -11,7 +11,8 @@
 </head>
 
 <body style="margin: 0px;">
-
+    <div class="email-container">
+        <!-- Header -->
     @php
         // Get product metadata and image URL
         $productMetaData = [];
@@ -45,10 +46,11 @@
             : $order->billing_address;
     @endphp
 
+
     <table style="display: table; width: 100%; max-width: 700px; margin: auto; border-spacing: 0px;">
         <tr>
             <td style="background-color: #000; padding: 30px; text-align: center;">
-                <img src="{{ env('ASSET_URL') }}/assets/images/3d-logo-tak.png" width="110" />
+                <img src="{{ env('ASSET_URL') }}/assets/images/email-logo.png" width="210" />
             </td>
         </tr>
         <tr>
