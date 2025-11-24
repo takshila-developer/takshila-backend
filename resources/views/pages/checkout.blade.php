@@ -128,10 +128,16 @@
             @error('shipping.zip')
                 <span class="text-danger small">{{ $message }}</span>
             @enderror
+            @error('shipping.city')
+                <span class="text-danger small">{{ $message }}</span>
+            @enderror
             @error('billing.address')
                 <span class="text-danger small">{{ $message }}</span>
             @enderror
             @error('billing.address2')
+                <span class="text-danger small">{{ $message }}</span>
+            @enderror
+            @error('billing.city')
                 <span class="text-danger small">{{ $message }}</span>
             @enderror
             @csrf
@@ -400,7 +406,7 @@
                                 value="{{ old('shipping.address2', $savedCustomerInfo->shipping_address2 ?? '') }}">
                         </div>
                         <div class="row">
-                            <div class="col-md-5 mb-3">
+                            <div class="col-md-3 mb-3">
                                 <label for="shipping_country">Country</label>
                                 @php
                                     $shippingCountry = old(
@@ -670,7 +676,7 @@
                                 </select>
                                 <div class="invalid-feedback">Please select a valid country.</div>
                             </div>
-                            <div class="col-md-4 mb-3">
+                            <div class="col-md-3 mb-3">
                                 <label for="shipping_state">State/Province</label>
                                 <!-- Hidden field for actual form submission -->
                                 @php
@@ -741,6 +747,13 @@
                                 <div class="invalid-feedback">Please provide a valid state/province.</div>
                             </div>
                             <div class="col-md-3 mb-3">
+                                <label for="shipping_city">City</label>
+                                <input type="text" class="form-control" id="shipping_city" name="shipping[city]"
+                                    placeholder="City"
+                                    value="{{ old('shipping.city', $savedCustomerInfo->shipping_city ?? '') }}" required>
+                                <div class="invalid-feedback">Please enter your city.</div>
+                            </div>
+                            <div class="col-md-3 mb-3">
                                 <label for="shipping_zip">Zip</label>
                                 <input type="text" class="form-control" id="shipping_zip" name="shipping[zip]"
                                     placeholder=""
@@ -763,6 +776,13 @@
                             <input type="text" class="form-control" id="billing_address2" name="billing[address2]"
                                 placeholder="Apartment or suite"
                                 value="{{ old('billing.address2', $savedCustomerInfo->billing_address2 ?? '') }}">
+                        </div>
+                        <div class="mb-3">
+                            <label for="billing_city">City</label>
+                            <input type="text" class="form-control" id="billing_city" name="billing[city]"
+                                placeholder="City"
+                                value="{{ old('billing.city', $savedCustomerInfo->billing_city ?? '') }}">
+                            <div class="invalid-feedback">Please enter your city.</div>
                         </div>
                         <div class="row">
                             <div class="col-md-5 mb-3">
@@ -946,10 +966,28 @@
             // Toggle billing address fields
             document.getElementById('same-address').addEventListener('change', function() {
                 var billingFields = document.getElementById('billing-fields');
+                var shippingCity = document.getElementById('shipping_city');
+                var billingCity = document.getElementById('billing_city');
+
                 if (this.checked) {
                     billingFields.style.display = 'none';
+                    // Copy shipping city to billing city
+                    if (shippingCity && billingCity) {
+                        billingCity.value = shippingCity.value;
+                    }
                 } else {
                     billingFields.style.display = 'block';
+                }
+            });
+
+            // Sync shipping city to billing city when same address is checked
+            document.getElementById('shipping_city').addEventListener('input', function() {
+                var sameAddress = document.getElementById('same-address');
+                if (sameAddress && sameAddress.checked) {
+                    var billingCity = document.getElementById('billing_city');
+                    if (billingCity) {
+                        billingCity.value = this.value;
+                    }
                 }
             });
             // On page load, set billing fields visibility
@@ -1113,6 +1151,10 @@
                         name: 'Address'
                     },
                     {
+                        id: 'shipping_city',
+                        name: 'City'
+                    },
+                    {
                         id: 'shipping_country',
                         name: 'Country'
                     },
@@ -1151,6 +1193,14 @@
                 // Check billing state field if billing address is different
                 var sameAddress = document.getElementById('same-address');
                 if (sameAddress && !sameAddress.checked) {
+                    // Validate billing city
+                    var billingCity = document.getElementById('billing_city');
+                    if (billingCity && !billingCity.value.trim()) {
+                        showFieldError(billingCity, 'Please enter your city');
+                        isValid = false;
+                        if (!firstInvalidField) firstInvalidField = billingCity;
+                    }
+
                     var billingCountry = document.getElementById('billing_country');
                     var billingDropdown = document.getElementById('billing_state_dropdown');
                     var billingInput = document.getElementById('billing_state_input');
@@ -1352,6 +1402,14 @@
                             document.getElementById('billing_state_hidden').value = billingState;
                         }
                     @endif
+                @else
+                    // If same address, copy shipping city to billing city
+                    var shippingCity = document.getElementById('shipping_city');
+                    var billingCity = document.getElementById('billing_city');
+                    var sameAddress = document.getElementById('same-address');
+                    if (sameAddress && sameAddress.checked && shippingCity && billingCity) {
+                        billingCity.value = shippingCity.value;
+                    }
                 @endif
             });
         </script>

@@ -139,7 +139,8 @@
 
                 <div class="text-center mb-4">
                     <h1>Thank You, {{ $customerName ?? 'Customer' }}!</h1>
-                    <div class=""><strong>An Order confirmation email has been sent to your ID. Please heck your Spam Folder, if you can't find it in your Inbox.</strong></div>
+                    <div class=""><strong>An Order confirmation email has been sent to your ID. Please heck your Spam
+                            Folder, if you can't find it in your Inbox.</strong></div>
                     <div class="order-id">Order Number: <strong>{{ $orderNumber }}</strong></div>
                     <div class="mt-2">
                         <span class="status-success">Payment Successful</span>
@@ -252,8 +253,14 @@
                                 @endif
                             </div>
                         </div>
+                        @if (isset($shippingAddress['city']))
+                            <div class="info-item">
+                                <div class="spec-label">City</div>
+                                <div class="spec-value">{{ $shippingAddress['city'] }}</div>
+                            </div>
+                        @endif
                         <div class="info-item">
-                            <div class="spec-label">City, State ZIP</div>
+                            <div class="spec-label">State, ZIP</div>
                             <div class="spec-value">
                                 {{ $shippingAddress['state'] ?? 'Not provided' }},
                                 {{ $shippingAddress['zip'] ?? 'Not provided' }}
