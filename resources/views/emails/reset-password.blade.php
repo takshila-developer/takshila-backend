@@ -17,8 +17,8 @@
 					style="max-width: 700px; margin: 0 auto; border-spacing: 0;">
 					<!-- Header with logo -->
 					<tr>
-						<td style="background-color: #000000; padding: 30px; text-align: center;">
-							<img src="https://ai.takshila.co/assets/images/email-logo.png" width="210"
+						<td style="background-color: #000000; padding: 0px; text-align: center;">
+							<img src="{{ env('ASSET_URL') }}/assets/images/email-logo.png" width="280"
 								alt="Takshila Logo" style="display: block; margin: 0 auto;" />
 						</td>
 					</tr>
