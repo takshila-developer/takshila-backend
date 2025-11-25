@@ -202,7 +202,7 @@
                                     @if (!empty($shippingAddress['address2']))
                                         {{ $shippingAddress['address2'] }}<br>
                                     @endif
-                                    {{ $shippingAddress['state'] ?? '' }}, {{ $shippingAddress['zip'] ?? '' }}<br>
+                                    {{ $shippingAddress['state'] ?? '' }},{{ $shippingAddress['city'] ?? '' }}, {{ $shippingAddress['zip'] ?? '' }}<br>
                                     {{ $shippingAddress['country'] ?? '' }}
                                 </p>
                             </td>
@@ -215,7 +215,7 @@
                                     @if (!empty($billingAddress['address2']))
                                         {{ $billingAddress['address2'] }}<br>
                                     @endif
-                                    {{ $billingAddress['state'] ?? '' }}, {{ $billingAddress['zip'] ?? '' }}<br>
+                                    {{ $billingAddress['state'] ?? '' }}, {{ $billingAddress['city'] ?? '' }}, {{ $billingAddress['zip'] ?? '' }}<br>
                                     {{ $billingAddress['country'] ?? '' }}
                                 </p>
                             </td>
