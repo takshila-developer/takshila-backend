@@ -1351,15 +1351,32 @@
     </script>
 
     <script>
-        $(document).ready(function() {
-            $('body').addClass('aipage');
-            $('#generate-image').click(function(){
-                $('#ringForm1').addClass('closepanel');
+            
+            jQuery(document).ready(function($) {
+                $('body').addClass('aipage');
+              $(window).on('resize', function() {
+                var windowWidth = $(window).width();
+
+                if (windowWidth < 690) {
+                  // Code for smaller screens
+                    $('#generate-image').click(function(){
+                        $('#ringForm1').addClass('closepanel');
+                        $('.append-filter').show();
+                    });
+                    $('.append-filter').click(function(){
+                        $('#ringForm1').removeClass('closepanel');
+                        $(this).hide();
+                    })
+                } 
+                else {
+                  
+                }
+              }).trigger('resize'); // Trigger on load
             });
 
             // The jewelry calculator will handle all price calculations and form events
             // No additional setup needed here as it auto-initializes
-        });
+       
     </script>
 
     <script>
