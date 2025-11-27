@@ -1,0 +1,413 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
+use App\Http\Controllers\Api\GoogleAuthController;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+
+// User Registration
+Route::post('/register', function (Request $request) {
+    try {
+        // Validate request
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:users',
+            'password' => 'required|string|min:8|confirmed',
+            'phone' => 'nullable|string|max:20',
+            'dob' => 'nullable|date',
+            'avatar' => 'nullable|url',
+        ]);
+
+        // Create user
+        $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'phone' => $request->phone,
+            'dob' => $request->dob,
+            'avatar' => $request->avatar,
+            'active' => true,
+        ]);
+
+        $emailSent = true;
+        $emailMessage = 'Verification email sent successfully.';
+
+        // Attempt to send verification email
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Exception $e) {
+            $emailSent = false;
+            $emailMessage = 'User registered, but verification email could not be sent. Please contact support.';
+            Log::error('Email verification failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
+        }
+
+        // Return JSON response
+        return response()->json([
+            'success' => true,
+            'message' => $emailSent
+                ? 'User registered successfully. Please verify your email.'
+                : $emailMessage,
+            'email_sent' => $emailSent,
+            'data' => [
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'dob' => $user->dob,
+                    'avatar' => $user->avatar,
+                    'active' => $user->active,
+                    'email_verified_at' => $user->email_verified_at,
+                ]
+            ]
+        ], 201);
+
+    } catch (ValidationException $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Validation failed',
+            'errors' => $e->errors()
+        ], 422);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Registration failed. Please try again later.',
+        ], 500);
+    }
+});
+
+
+// User Login
+Route::post('/login', function (Request $request) {
+    try {
+        $request->validate([
+            'email' => 'required|email',
+            'password' => 'required',
+        ]);
+
+        // Find user by email
+        $user = User::where('email', $request->email)->first();
+
+        // Check if user exists and password is correct
+        if (!$user || !Hash::check($request->password, $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid email or password'
+            ], 401);
+        }
+
+        // Check if user is active
+        if (!$user->active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your account has been deactivated. Please contact support.'
+            ], 401);
+        }
+
+        if (is_null($user->email_verified_at)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your email is not verified. Please verify your email before login.'
+            ], 403);
+        }
+
+        // Create token
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Login successful',
+            'data' => [
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'dob' => $user->dob,
+                    'avatar' => $user->avatar,
+                    'active' => $user->active,
+                    'email_verified_at' => $user->email_verified_at,
+                    'has_google' => !empty($user->google_id),
+                    'has_facebook' => !empty($user->facebook_id),
+                ],
+                'access_token' => $token,
+                'token_type' => 'Bearer',
+            ]
+        ]);
+
+    } catch (ValidationException $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Validation failed',
+            'errors' => $e->errors()
+        ], 422);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Login failed. Please try again.'
+        ], 500);
+    }
+});
+
+Route::prefix('password')->group(function () {
+
+    // Send password reset link
+    Route::post('/forgot', function (Request $request) {
+        try {
+            $request->validate([
+                'email' => 'required|email|exists:users,email',
+            ], [
+                'email.exists' => 'We could not find a user with that email address.',
+            ]);
+
+            $status = Password::sendResetLink(
+                $request->only('email')
+            );
+
+            if ($status === Password::RESET_LINK_SENT) {
+                return response()->json([
+                    'success' => true,
+                    'message' => __($status),
+                    'data' => [
+                        'status' => 'reset_link_sent'
+                    ]
+                ]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => __($status),
+                'errors' => [
+                    'email' => [__($status)]
+                ]
+            ], 422);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Password reset request error: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to send reset link. Please try again.'
+            ], 500);
+        }
+    });
+
+    // Reset password
+    Route::post('/reset', function (Request $request) {
+        try {
+            $request->validate([
+                'token' => 'required',
+                'email' => 'required|email',
+                'password' => 'required|string|min:8|confirmed',
+            ]);
+
+            $status = Password::reset(
+                $request->only('email', 'password', 'password_confirmation', 'token'),
+                function (User $user, string $password) {
+                    $user->forceFill([
+                        'password' => Hash::make($password)
+                    ])->setRememberToken(Str::random(60));
+
+                    $user->save();
+                }
+            );
+
+            if ($status === Password::PASSWORD_RESET) {
+                return response()->json([
+                    'success' => true,
+                    'message' => __($status),
+                    'data' => [
+                        'status' => 'password_reset_successful'
+                    ]
+                ]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => __($status),
+                'errors' => [
+                    'email' => [__($status)]
+                ]
+            ], 422);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Password reset error: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to reset password. Please try again.'
+            ], 500);
+        }
+    });
+
+    // Check reset token validity
+    Route::post('/validate-token', function (Request $request) {
+        try {
+            $request->validate([
+                'token' => 'required',
+                'email' => 'required|email',
+            ]);
+
+            // Check if token exists and is valid
+            $user = Password::getUser($request->only('email'));
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid email address'
+                ], 422);
+            }
+
+            $tokenExists = Password::getRepository()->exists($user, $request->token);
+
+            if (!$tokenExists) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid or expired reset token'
+                ], 422);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Token is valid',
+                'data' => [
+                    'valid' => true,
+                    'email' => $user->email
+                ]
+            ]);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to validate token'
+            ], 500);
+        }
+    });
+});
+
+
+// Google OAuth routes
+Route::prefix('auth/google')->group(function () {
+    // Get redirect URL for web apps
+    Route::get('/redirect', [GoogleAuthController::class, 'redirectUrl']);
+
+    // Callback for web apps (stateless)
+    Route::get('/callback', [GoogleAuthController::class, 'handleCallback']);
+
+    // Direct auth with access token (for mobile apps)
+    Route::post('/token', [GoogleAuthController::class, 'authWithToken']);
+});
+
+// Protected Routes Group
+Route::middleware('auth:sanctum')->group(function () {
+
+    // Get user profile
+    Route::get('/user', function (Request $request) {
+        $user = $request->user();
+        
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'dob' => $user->dob,
+                    'avatar' => $user->avatar,
+                    'active' => $user->active,
+                    'email_verified_at' => $user->email_verified_at,
+                    'has_google' => !empty($user->google_id),
+                    'has_facebook' => !empty($user->facebook_id),
+                    'created_at' => $user->created_at,
+                ]
+            ]
+        ]);
+    });
+
+    // Update User Profile
+    Route::put('/user', function (Request $request) {
+        try {
+            $user = $request->user();
+
+            $request->validate([
+                'name' => 'sometimes|string|max:255',
+                'phone' => 'sometimes|nullable|string|max:20',
+                'dob' => 'sometimes|nullable|date',
+                'avatar' => 'sometimes|nullable|url',
+            ]);
+
+            $user->update($request->only(['name', 'phone', 'dob', 'avatar']));
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Profile updated successfully',
+                'data' => [
+                    'user' => [
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'phone' => $user->phone,
+                        'dob' => $user->dob,
+                        'avatar' => $user->avatar,
+                        'active' => $user->active,
+                    ]
+                ]
+            ]);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Profile update failed'
+            ], 500);
+        }
+    });
+
+    // Logout
+    Route::post('/logout', function (Request $request) {
+        try {
+            $request->user()->currentAccessToken()->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Successfully logged out'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Logout failed'
+            ], 500);
+        }
+    });
+
+});
