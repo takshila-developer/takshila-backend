@@ -117,7 +117,7 @@
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                    <h3 class="text-xl font-medium text-white">/api/auth/google/redirect</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/auth/google/redirect</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Redirect user to Google OAuth login page</p>
             </div>
@@ -125,7 +125,7 @@
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                    <h3 class="text-xl font-medium text-white">/api/auth/google/callback</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/auth/google/callback</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Handle Google callback and login/register the user</p>
 
