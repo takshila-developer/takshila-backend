@@ -27,6 +27,10 @@ Route::get('/community', [CommunityController::class, 'index'])->name('community
 Route::get('/product-data/{productId}', [ProductInteractionController::class, 'fetchProductData'])->name('product.data');
 Route::get('/community/{id}', [CommunityController::class, 'show'])->name('community.product.show');
 
+Route::get('/api-docs-v1', function () {
+    return view('pages.api-docs-v1');
+})->name('api.docs.v1');
+
 // Terms and Privacy pages
 Route::get('/terms', function () {
     return view('pages.terms');
