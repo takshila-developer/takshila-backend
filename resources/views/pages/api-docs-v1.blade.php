@@ -34,6 +34,7 @@
                     <div class="bg-gray-900 rounded p-4">
                         <pre class="text-sm">{
     "name": "string (required)",
+    "username": "string (required)(unique)",
     "email": "string (required, unique)",
     "password": "string (required, min:8)",
     "password_confirmation": "string (required)",
@@ -54,6 +55,7 @@
     "data": {
         "user": {
             "id": 1,
+            "username": "johndoe",
             "name": "John Doe",
             "email": "john@example.com",
             "phone": null,
@@ -95,6 +97,7 @@
     "data": {
         "user": {
             "id": 1,
+            "username": "johndoe",
             "name": "John Doe",
             "email": "john@example.com",
             "phone": null,
@@ -110,6 +113,69 @@
                     </div>
                 </div>
             </div>
+            <!-- Google Authentication -->
+            <div class="bg-gray-800 rounded-lg p-6 mb-6">
+                <div class="flex items-center mb-4">
+                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                    <h3 class="text-xl font-medium text-white">/api/auth/google/redirect</h3>
+                </div>
+                <p class="text-gray-400 mb-4">Get Google OAuth redirect URL</p>
+
+                <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                <div class="bg-gray-900 rounded p-4 mb-6">
+                    <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "url": "https://accounts.google.com/o/oauth2/auth?client_id=..."
+    }
+}</pre>
+                </div>
+
+                <div class="flex items-center mb-4 mt-8">
+                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                    <h3 class="text-xl font-medium text-white">/api/auth/google/callback</h3>
+                </div>
+                <p class="text-gray-400 mb-4">Google OAuth callback URL (used internally)</p>
+
+                <div class="flex items-center mb-4 mt-8">
+                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                    <h3 class="text-xl font-medium text-white">/api/auth/google/token</h3>
+                </div>
+                <p class="text-gray-400 mb-4">Login using Google access_token (for mobile apps)</p>
+
+                <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                <div class="bg-gray-900 rounded p-4">
+                    <pre class="text-sm">{
+    "access_token": "string (required)"
+}</pre>
+                </div>
+
+                <h4 class="text-white font-medium mb-2 mt-4">Success Response:</h4>
+                <div class="bg-gray-900 rounded p-4">
+                    <pre class="text-sm">{
+    "success": true,
+    "message": "Google authentication successful",
+    "data": {
+        "user": {
+            "id": 1,
+            "username": "johndoe_abc12",
+            "name": "John Doe",
+            "email": "john@gmail.com",
+            "avatar": "https://google/avatar.jpg",
+            "phone": null,
+            "dob": null,
+            "active": true,
+            "email_verified_at": "2024-01-01 12:00:00",
+            "has_google": true,
+            "has_facebook": false
+        },
+        "access_token": "token_here",
+        "token_type": "Bearer"
+    }
+}</pre>
+                </div>
+            </div>
+
         </div>
 
         <!-- Password Management -->

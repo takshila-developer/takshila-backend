@@ -16,6 +16,7 @@ Route::post('/register', function (Request $request) {
         // Validate request
         $request->validate([
             'name' => 'required|string|max:255',
+            'username' => 'required|string|max:255|unique:users',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'phone' => 'nullable|string|max:20',
@@ -26,6 +27,7 @@ Route::post('/register', function (Request $request) {
         // Create user
         $user = User::create([
             'name' => $request->name,
+            'username' => $request->username,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'phone' => $request->phone,
@@ -57,6 +59,7 @@ Route::post('/register', function (Request $request) {
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'username' => $user->username,
                     'email' => $user->email,
                     'phone' => $user->phone,
                     'dob' => $user->dob,
@@ -126,6 +129,7 @@ Route::post('/login', function (Request $request) {
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'username' => $user->username,
                     'email' => $user->email,
                     'phone' => $user->phone,
                     'dob' => $user->dob,

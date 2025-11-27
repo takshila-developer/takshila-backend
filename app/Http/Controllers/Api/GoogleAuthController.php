@@ -52,6 +52,7 @@ class GoogleAuthController extends Controller
                 // Create new user
                 $user = User::create([
                     'name' => $googleUser->getName(),
+                    'username' => Str::slug($googleUser->getName()) . '_' . Str::random(5),
                     'email' => $googleUser->getEmail(),
                     'google_id' => $googleUser->getId(),
                     'avatar' => $googleUser->getAvatar(),
@@ -79,6 +80,7 @@ class GoogleAuthController extends Controller
                     'user' => [
                         'id' => $user->id,
                         'name' => $user->name,
+                        'username' => $user->username,
                         'email' => $user->email,
                         'avatar' => $user->avatar,
                         'phone' => $user->phone,
