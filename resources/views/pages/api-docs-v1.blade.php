@@ -25,7 +25,7 @@
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/register</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/register</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Register a new user account</p>
 
@@ -74,7 +74,7 @@
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/login</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/login</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Authenticate user and get access token</p>
 
@@ -116,65 +116,40 @@
             <!-- Google Authentication -->
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
-                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                    <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
                     <h3 class="text-xl font-medium text-white">/api/auth/google/redirect</h3>
                 </div>
-                <p class="text-gray-400 mb-4">Get Google OAuth redirect URL</p>
+                <p class="text-gray-400 mb-4">Redirect user to Google OAuth login page</p>
+            </div>
 
-                <h4 class="text-white font-medium mb-2">Success Response:</h4>
-                <div class="bg-gray-900 rounded p-4 mb-6">
-                    <pre class="text-sm">{
-    "success": true,
-    "data": {
-        "url": "https://accounts.google.com/o/oauth2/auth?client_id=..."
-    }
-}</pre>
-                </div>
-
-                <div class="flex items-center mb-4 mt-8">
-                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+            <div class="bg-gray-800 rounded-lg p-6 mb-6">
+                <div class="flex items-center mb-4">
+                    <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
                     <h3 class="text-xl font-medium text-white">/api/auth/google/callback</h3>
                 </div>
-                <p class="text-gray-400 mb-4">Google OAuth callback URL (used internally)</p>
+                <p class="text-gray-400 mb-4">Handle Google callback and login/register the user</p>
 
-                <div class="flex items-center mb-4 mt-8">
-                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/auth/google/token</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Login using Google access_token (for mobile apps)</p>
-
-                <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                <h4 class="text-white font-medium mb-2">Success Response:</h4>
                 <div class="bg-gray-900 rounded p-4">
                     <pre class="text-sm">{
-    "access_token": "string (required)"
-}</pre>
-                </div>
-
-                <h4 class="text-white font-medium mb-2 mt-4">Success Response:</h4>
-                <div class="bg-gray-900 rounded p-4">
-                    <pre class="text-sm">{
-    "success": true,
-    "message": "Google authentication successful",
-    "data": {
-        "user": {
-            "id": 1,
-            "username": "johndoe_abc12",
-            "name": "John Doe",
-            "email": "john@gmail.com",
-            "avatar": "https://google/avatar.jpg",
-            "phone": null,
-            "dob": null,
-            "active": true,
-            "email_verified_at": "2024-01-01 12:00:00",
-            "has_google": true,
-            "has_facebook": false
-        },
-        "access_token": "token_here",
-        "token_type": "Bearer"
-    }
-}</pre>
+                "success": true,
+                "message": "Google login successful",
+                "data": {
+                    "user": {
+                        "id": 1,
+                        "username": "john_doe",
+                        "name": "John Doe",
+                        "email": "john@gmail.com",
+                        "avatar": "https://image-link",
+                        "active": true
+                    },
+                    "access_token": "token_here",
+                    "token_type": "Bearer"
+                }
+            }</pre>
                 </div>
             </div>
+
 
         </div>
 
@@ -186,7 +161,7 @@
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/password/forgot</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/password/forgot</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Send password reset link</p>
 
@@ -204,7 +179,7 @@
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/password/reset</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/password/reset</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Reset user password</p>
 
@@ -230,7 +205,7 @@
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                    <h3 class="text-xl font-medium text-white">/api/user</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Get current user profile</p>
                 <p class="text-yellow-400 text-sm">Requires: Bearer Token</p>
@@ -240,7 +215,7 @@
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-yellow-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">PUT</span>
-                    <h3 class="text-xl font-medium text-white">/api/user</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Update user profile</p>
 
@@ -262,7 +237,7 @@
             <div class="bg-gray-800 rounded-lg p-6">
                 <div class="flex items-center mb-4">
                     <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/logout</h3>
+                    <h3 class="text-xl font-medium text-white">/api/v1/logout</h3>
                 </div>
                 <p class="text-gray-400 mb-4">Logout user and revoke token</p>
                 <p class="text-yellow-400 text-sm">Requires: Bearer Token</p>
