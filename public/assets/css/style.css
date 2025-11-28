@@ -1444,6 +1444,7 @@ button.navbar-toggler {
 .tools-box-side form label {  font-size: 11px; }
 .cut-range li {  font-size: 8px; }
 .gallery-box-wp {  height: auto; }
+.social-btn {  max-width: 95% !important; }
 	}
 	
 	

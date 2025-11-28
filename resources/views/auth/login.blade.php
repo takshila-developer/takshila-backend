@@ -22,14 +22,17 @@
             align-items: center;
             gap: 0.5rem;
             background-color: #fff;
-            border: 1px solid #ddd;
+            border: 0px solid #ddd;
             border-radius: 5px;
-            padding: 0.5rem 0.8rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.1);
-            font-size: 1rem;
-            text-decoration: none;
+           padding: 0.7rem 0.8rem;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.1);
+          font-size: 1rem;
+          text-decoration: none;
+          width: 100%;
+          max-width: 41%;
+          justify-content: center;
         }
 
         .social-btn:hover {
@@ -50,7 +53,7 @@
         }
 
         .social-text {
-            font-size: 0.75rem;
+            font-size: 14px;
             font-weight: 600;
             color: #333;
         }
@@ -218,20 +221,20 @@
                                         </path>
                                     </svg>
                                 </span>
-                                <span class="social-text">Continue with Google</span>
+                                <span class="social-text">Sign in with Google</span>
                             </a>
                             <a class="social-btn"
-                                href="{{ route('facebook.login') }}{{ isset($redirect) ? '?redirect=' . urlencode($redirect) : '' }}">
+                                href="{{ route('facebook.login') }}{{ isset($redirect) ? '?redirect=' . urlencode($redirect) : '' }}" style="background-color: #4267b2;">
                                 <span class="social-logo-wrapper">
                                     <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100"
                                         height="100" viewBox="0 0 48 48">
-                                        <path fill="#039be5" d="M24 5A19 19 0 1 0 24 43A19 19 0 1 0 24 5Z"></path>
-                                        <path fill="#fff"
+                                        <path fill="#fff" d="M24 5A19 19 0 1 0 24 43A19 19 0 1 0 24 5Z"></path>
+                                        <path fill="#4267b2"
                                             d="M26.572,29.036h4.917l0.772-4.995h-5.69v-2.73c0-2.075,0.678-3.915,2.619-3.915h3.119v-4.359c-0.548-0.074-1.707-0.236-3.897-0.236c-4.573,0-7.254,2.415-7.254,7.917v3.323h-4.701v4.995h4.701v13.729C22.089,42.905,23.032,43,24,43c0.875,0,1.729-0.08,2.572-0.194V29.036z">
                                         </path>
                                     </svg>
                                 </span>
-                                <span class="social-text">Continue with Facebook </span>
+                                <span class="social-text text-white">Sign in with Facebook </span>
                             </a>
                         </div>
 
