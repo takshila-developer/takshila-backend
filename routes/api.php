@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\GoogleAuthController;
+use App\Http\Controllers\Api\FacebookAuthController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -315,14 +316,14 @@ Route::prefix('password')->group(function () {
 
 // Google OAuth routes
 Route::prefix('auth/google')->group(function () {
-    // Get redirect URL for web apps
     Route::get('/redirect', [GoogleAuthController::class, 'redirectUrl']);
-
-    // Callback for web apps (stateless)
     Route::get('/callback', [GoogleAuthController::class, 'handleCallback']);
 
-    // Direct auth with access token (for mobile apps)
-    Route::post('/token', [GoogleAuthController::class, 'authWithToken']);
+});
+
+Route::prefix('auth/facebook')->group(function () {
+    Route::get('/redirect', [FacebookAuthController::class, 'redirectUrl']);
+    Route::get('/callback', [FacebookAuthController::class, 'handleCallback']);
 });
 
 // Protected Routes Group
