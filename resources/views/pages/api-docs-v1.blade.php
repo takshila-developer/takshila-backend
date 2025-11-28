@@ -240,14 +240,37 @@
             <h2 class="text-2xl font-semibold text-white mb-6">Protected Routes (Requires Auth)</h2>
 
             <!-- Get User -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
-                </div>
-                <p class="text-gray-400 mb-4">Get current user profile</p>
-                <p class="text-yellow-400 text-sm">Requires: Bearer Token</p>
-            </div>
+<div class="bg-gray-800 rounded-lg p-6 mb-6">
+    <div class="flex items-center mb-4">
+        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+        <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
+    </div>
+
+    <p class="text-gray-400 mb-4">Get current authenticated user profile</p>
+    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+
+    <h4 class="text-white font-medium mb-2">Success Response:</h4>
+    <div class="bg-gray-900 rounded p-4">
+        <pre class="text-sm">{
+    "success": true,
+    "message": "User profile fetched successfully",
+    "data": {
+        "id": 1,
+        "username": "johndoe",
+        "name": "John Doe",
+        "email": "john@example.com",
+        "phone": "123456789",
+        "dob": "1995-04-20",
+        "avatar": "https://your-app.com/storage/avatars/john.png",
+        "active": true,
+        "email_verified_at": "2024-01-01 12:00:00",
+        "created_at": "2024-01-01T10:30:00Z",
+        "updated_at": "2024-01-10T14:12:00Z"
+    }
+}</pre>
+    </div>
+</div>
+
 
             <!-- Update User -->
             <div class="bg-gray-800 rounded-lg p-6 mb-6">
