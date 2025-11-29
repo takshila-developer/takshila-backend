@@ -13,7 +13,8 @@ class UserController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $users = User::select(['id', 'name', 'email', 'avatar', 'google_id', 'facebook_id', 'active', 'email_verified_at']);
+            $users = User::select(['id', 'name', 'email', 'avatar', 'google_id', 'facebook_id', 'active', 'email_verified_at', 'created_at'])
+                ->latest('created_at');
             return DataTables::of($users)
                 ->addColumn('avatar', function ($user) {
                     $avatar = $user->avatar ?? asset('dashboard/assets/img/avatars/default.png');

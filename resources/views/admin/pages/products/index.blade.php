@@ -71,7 +71,7 @@
             var table = $('#productsTable').DataTable({
                 processing: true,
                 serverSide: true,
-                ordering: false, // 🔒 disables sorting globally
+                order: [[1, 'desc']], // Order by ID (second column) descending (latest first)
                 ajax: "{{ url('/admin/products') }}",
                 drawCallback: function() {
                     // Reset select all checkbox when table redraws

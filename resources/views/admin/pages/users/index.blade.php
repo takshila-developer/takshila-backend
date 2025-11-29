@@ -38,6 +38,7 @@
             var table = $('#usersTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [[0, 'desc']], // Order by ID descending (latest first)
                 ajax: "{{ url('/admin/users') }}",
                 columns: [{
                         data: 'id',

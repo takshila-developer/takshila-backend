@@ -19,7 +19,8 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $products = Product::select(['id', 'name', 'user_id', 'meta_data', 'images', 'price', 'is_active', 'is_community_uploaded'])->latest()->get();
+            $products = Product::select(['id', 'name', 'user_id', 'meta_data', 'images', 'price', 'is_active', 'is_community_uploaded', 'created_at'])
+                ->latest('created_at');
             $imageUrlService = new ImageUrlService();
 
             return DataTables::of($products)
