@@ -14,6 +14,7 @@
                             <th>#</th>
                             <th>Name</th>
                             <th>Email</th>
+                            <th>Total Products</th>
                             <th>Email Verified</th>
                             <th>Avatar</th>
                             <th>Google ID</th>
@@ -51,6 +52,12 @@
                     {
                         data: 'email',
                         name: 'email'
+                    },
+                    {
+                        data: 'total_products',
+                        name: 'total_products',
+                        orderable: true,
+                        searchable: false
                     },
                     {
                         data: 'email_verified',

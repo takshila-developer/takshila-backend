@@ -14,11 +14,15 @@ class UserController extends Controller
     {
         if ($request->ajax()) {
             $users = User::select(['id', 'name', 'email', 'avatar', 'google_id', 'facebook_id', 'active', 'email_verified_at', 'created_at'])
+                ->withCount('products')
                 ->latest('created_at');
             return DataTables::of($users)
                 ->addColumn('avatar', function ($user) {
                     $avatar = $user->avatar ?? asset('dashboard/assets/img/avatars/default.png');
                     return '<img src="' . $avatar . '" alt="Avatar" class="rounded-circle" width="40">';
+                })
+                ->addColumn('total_products', function ($user) {
+                    return '<span class="badge bg-info">' . ($user->products_count ?? 0) . '</span>';
                 })
                 ->addColumn('email_verified', function ($user) {
                     if ($user->email_verified_at) {
@@ -49,7 +53,7 @@ class UserController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['avatar', 'email_verified', 'status', 'action'])
+                ->rawColumns(['avatar', 'total_products', 'email_verified', 'status', 'action'])
                 ->make(true);
         }
         return view('admin.pages.users.index');
