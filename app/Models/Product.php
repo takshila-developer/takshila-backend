@@ -25,6 +25,30 @@ class Product extends Model
     }
 
     /**
+     * Get the orders for the product.
+     */
+    public function orders()
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /**
+     * Get the reviews for the product.
+     */
+    public function reviews()
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    /**
+     * Get the likes for the product.
+     */
+    public function likes()
+    {
+        return $this->hasMany(Like::class);
+    }
+
+    /**
      * Calculate product price dynamically based on meta_data attributes
      * This ensures prices always reflect current gold rates and calculation factors
      * 
