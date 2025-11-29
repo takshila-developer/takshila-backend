@@ -4,11 +4,16 @@
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
         <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light"></span> All Users</h4>
-        <!-- Create Button -->
-        <div class="mb-3">
-            <a href="{{ route('admin.products.create') }}" class="btn btn-primary">
-                <i class="bx bx-plus"></i> Create Product
-            </a>
+        <!-- Action Buttons -->
+        <div class="mb-3 d-flex justify-content-between align-items-center">
+            <div>
+                <a href="{{ route('admin.products.create') }}" class="btn btn-primary">
+                    <i class="bx bx-plus"></i> Create Product
+                </a>
+                <button type="button" id="bulkDeleteBtn" class="btn btn-danger" style="display: none;">
+                    <i class="bx bx-trash"></i> Delete Selected
+                </button>
+            </div>
         </div>
         <div class="card">
             <h5 class="card-header">Users</h5>
@@ -16,6 +21,9 @@
                 <table id="productsTable" class="table table-striped table-bordered">
                     <thead>
                         <tr>
+                            <th>
+                                <input type="checkbox" id="selectAll" title="Select All">
+                            </th>
                             <th>#</th>
                             <th>Name</th>
                             <th>Image</th>
@@ -65,7 +73,19 @@
                 serverSide: true,
                 ordering: false, // 🔒 disables sorting globally
                 ajax: "{{ url('/admin/products') }}",
+                drawCallback: function() {
+                    // Reset select all checkbox when table redraws
+                    $('#selectAll').prop('checked', false);
+                    $('#bulkDeleteBtn').hide();
+                },
                 columns: [{
+                        data: 'checkbox',
+                        name: 'checkbox',
+                        orderable: false,
+                        searchable: false,
+                        width: '50px'
+                    },
+                    {
                         data: 'id',
                         name: 'id'
                     },
@@ -174,6 +194,72 @@
                         },
                         success: function() {
                             table.ajax.reload();
+                        }
+                    });
+                }
+            });
+
+            // Select All Checkbox
+            $('#selectAll').on('click', function() {
+                $('.product-checkbox').prop('checked', this.checked);
+                toggleBulkDeleteButton();
+            });
+
+            // Individual Checkbox Change
+            $(document).on('change', '.product-checkbox', function() {
+                if ($('.product-checkbox').length === $('.product-checkbox:checked').length) {
+                    $('#selectAll').prop('checked', true);
+                } else {
+                    $('#selectAll').prop('checked', false);
+                }
+                toggleBulkDeleteButton();
+            });
+
+            // Toggle Bulk Delete Button
+            function toggleBulkDeleteButton() {
+                if ($('.product-checkbox:checked').length > 0) {
+                    $('#bulkDeleteBtn').show();
+                } else {
+                    $('#bulkDeleteBtn').hide();
+                }
+            }
+
+            // Bulk Delete
+            $('#bulkDeleteBtn').on('click', function() {
+                let selectedIds = [];
+                $('.product-checkbox:checked').each(function() {
+                    selectedIds.push($(this).val());
+                });
+
+                if (selectedIds.length === 0) {
+                    alert('Please select at least one product to delete.');
+                    return;
+                }
+
+                if (confirm('Are you sure you want to delete ' + selectedIds.length + ' selected product(s)?')) {
+                    $.ajax({
+                        url: "{{ route('admin.products.bulk-delete') }}",
+                        type: "POST",
+                        data: {
+                            ids: selectedIds,
+                            _token: "{{ csrf_token() }}"
+                        },
+                        success: function(response) {
+                            if (response.success) {
+                                alert(response.message || response.deleted_count + ' product(s) deleted successfully.');
+                                table.ajax.reload();
+                                $('#selectAll').prop('checked', false);
+                                $('#bulkDeleteBtn').hide();
+                            } else {
+                                alert('Error deleting products. Please try again.');
+                            }
+                        },
+                        error: function(xhr) {
+                            let errorMsg = 'Error deleting products.';
+                            if (xhr.responseJSON && xhr.responseJSON.message) {
+                                errorMsg = xhr.responseJSON.message;
+                            }
+                            alert(errorMsg);
                         }
                     });
                 }

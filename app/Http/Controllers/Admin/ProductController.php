@@ -23,6 +23,9 @@ class ProductController extends Controller
             $imageUrlService = new ImageUrlService();
 
             return DataTables::of($products)
+                ->addColumn('checkbox', function ($product) {
+                    return '<input type="checkbox" class="product-checkbox" value="' . $product->id . '">';
+                })
                 ->addColumn('images', function ($product) use ($imageUrlService) {
                     $images = json_decode($product->images, true);
                     if (isset($images['image_1'])) {
@@ -62,7 +65,7 @@ class ProductController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['images', 'price', 'is_active', 'is_community_uploaded', 'action'])
+                ->rawColumns(['checkbox', 'images', 'price', 'is_active', 'is_community_uploaded', 'action'])
                 ->make(true);
         }
         return view('admin.pages.products.index');
@@ -183,6 +186,23 @@ class ProductController extends Controller
     {
         Product::destroy($id);
         return response()->json(['success' => true]);
+    }
+
+    public function bulkDelete(Request $request)
+    {
+        $request->validate([
+            'ids' => 'required|array',
+            'ids.*' => 'exists:products,id'
+        ]);
+
+        $ids = $request->ids;
+        $deletedCount = Product::whereIn('id', $ids)->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => $deletedCount . ' product(s) deleted successfully.',
+            'deleted_count' => $deletedCount
+        ]);
     }
 
 
