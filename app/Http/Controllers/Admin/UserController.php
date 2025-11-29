@@ -13,11 +13,22 @@ class UserController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $users = User::select(['id', 'name', 'email', 'avatar', 'google_id', 'facebook_id', 'active']);
+            $users = User::select(['id', 'name', 'email', 'avatar', 'google_id', 'facebook_id', 'active', 'email_verified_at']);
             return DataTables::of($users)
                 ->addColumn('avatar', function ($user) {
                     $avatar = $user->avatar ?? asset('dashboard/assets/img/avatars/default.png');
                     return '<img src="' . $avatar . '" alt="Avatar" class="rounded-circle" width="40">';
+                })
+                ->addColumn('email_verified', function ($user) {
+                    if ($user->email_verified_at) {
+                        return '<span class="badge bg-success">
+                            <i class="bx bx-check-circle me-1"></i>Verified
+                        </span>';
+                    } else {
+                        return '<span class="badge bg-warning">
+                            <i class="bx bx-x-circle me-1"></i>Not Verified
+                        </span>';
+                    }
                 })
                 ->addColumn('status', function ($user) {
                     $btnClass = $user->active ? 'btn-success' : 'btn-danger';
@@ -37,7 +48,7 @@ class UserController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['avatar', 'status', 'action'])
+                ->rawColumns(['avatar', 'email_verified', 'status', 'action'])
                 ->make(true);
         }
         return view('admin.pages.users.index');

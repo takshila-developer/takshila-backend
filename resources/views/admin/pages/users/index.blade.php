@@ -14,6 +14,7 @@
                             <th>#</th>
                             <th>Name</th>
                             <th>Email</th>
+                            <th>Email Verified</th>
                             <th>Avatar</th>
                             <th>Google ID</th>
                             <th>Facebook ID</th>
@@ -49,6 +50,12 @@
                     {
                         data: 'email',
                         name: 'email'
+                    },
+                    {
+                        data: 'email_verified',
+                        name: 'email_verified',
+                        orderable: true,
+                        searchable: false
                     },
                     {
                         data: 'avatar',
