@@ -7,6 +7,7 @@
     <link rel="stylesheet" type="text/css" href="{{ env('ASSET_URL') }}/assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}"></script>
 
     <style>
         body{  background-color: #e9e9e9; }
@@ -120,8 +121,9 @@
                 </ul>
                 <div class="w-100 p-sm-0 rounded-4 mx-auto" style=" max-width: 560px; ">
                     <h3 class="text-darkgreen fw-bolder mb-0 h1 text-center"> SignUp </h3>
-                    <form action="{{ route('register') }}" method="POST" class="mt-3 d-flex flex-wrap ">
+                    <form action="{{ route('register') }}" method="POST" class="mt-3 d-flex flex-wrap " id="registerForm">
                         @csrf
+                        <input type="hidden" name="recaptcha_token" id="recaptcha_token">
                         <div class="col-sm-6 col-12 mb-3 d-block pe-sm-2">
                             <!-- <label class="text-white mb-1">Name </label> -->
                             <input type="text" name="name" value="{{ old('name') }}" placeholder="Name"
@@ -160,6 +162,9 @@
                             </label>
                         </div>
                         @error('terms_accepted')
+                            <div class="text-danger mb-3">{{ $message }}</div>
+                        @enderror
+                        @error('recaptcha')
                             <div class="text-danger mb-3">{{ $message }}</div>
                         @enderror
 
@@ -211,6 +216,27 @@
             $('.right-top-btn').click(function(){
                 $('.login-nav').fadeToggle("slow");
                 $(this).toggleClass('rotate-icon');
+            });
+
+            // reCAPTCHA v3 handling
+            $('#registerForm').on('submit', function(e) {
+                e.preventDefault();
+                var form = this;
+                
+                if (typeof grecaptcha === 'undefined') {
+                    alert('reCAPTCHA failed to load. Please refresh the page and try again.');
+                    return;
+                }
+                
+                grecaptcha.ready(function() {
+                    grecaptcha.execute('{{ config('services.recaptcha.site_key') }}', {action: 'register'}).then(function(token) {
+                        document.getElementById('recaptcha_token').value = token;
+                        form.submit();
+                    }).catch(function(error) {
+                        console.error('reCAPTCHA error:', error);
+                        alert('reCAPTCHA verification failed. Please try again.');
+                    });
+                });
             });
         });
     </script>

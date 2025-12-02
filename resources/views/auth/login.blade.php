@@ -8,6 +8,7 @@
     <link rel="stylesheet" type="text/css" href="{{ env('ASSET_URL') }}/assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}"></script>
 
     <style>
         body{  background-color: #e9e9e9; }
@@ -166,11 +167,12 @@
                 </ul>
                 <div class="w-100 p-sm-0 rounded-4 mx-auto bg-login" style="max-width: 560px;">
                     <h3 class="text-darkgreen fw-bolder mb-0 h2 text-center"> Please Login To Continue </h3>
-                    <form action="{{ route('login') }}" method="POST" class="mt-3">
+                    <form action="{{ route('login') }}" method="POST" class="mt-3" id="loginForm">
                         @csrf
                         @if (isset($redirect))
                             <input type="hidden" name="redirect" value="{{ $redirect }}">
                         @endif
+                        <input type="hidden" name="recaptcha_token" id="recaptcha_token">
                         <div class="w-100 mb-3 d-block">
                             <input type="text" name="email" value="" placeholder="Enter Your Email"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-dark" />
@@ -183,7 +185,11 @@
                             <a href="{{ route('password.request') }}"
                                 class="text-dark fw-bold text-decoration-none">Forgot Password?</a>
                         </div>
-
+                        @error('recaptcha')
+                            <div class="w-100 mb-3 d-block">
+                                <div class="text-danger">{{ $message }}</div>
+                            </div>
+                        @enderror
 
                         <div class="d-flex flex-wrap">
                             <div class="col-sm-6 col-6 pe-2">
@@ -253,6 +259,27 @@
             $('.right-top-btn').click(function(){
                 $('.login-nav').fadeToggle("slow");
                 $(this).toggleClass('rotate-icon');
+            });
+
+            // reCAPTCHA v3 handling
+            $('#loginForm').on('submit', function(e) {
+                e.preventDefault();
+                var form = this;
+                
+                if (typeof grecaptcha === 'undefined') {
+                    alert('reCAPTCHA failed to load. Please refresh the page and try again.');
+                    return;
+                }
+                
+                grecaptcha.ready(function() {
+                    grecaptcha.execute('{{ config('services.recaptcha.site_key') }}', {action: 'login'}).then(function(token) {
+                        document.getElementById('recaptcha_token').value = token;
+                        form.submit();
+                    }).catch(function(error) {
+                        console.error('reCAPTCHA error:', error);
+                        alert('reCAPTCHA verification failed. Please try again.');
+                    });
+                });
             });
         });
     </script>
