@@ -3,7 +3,7 @@
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
-        <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light"></span> All Users</h4>
+        <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light"></span> All Products</h4>
         <!-- Action Buttons -->
         <div class="mb-3 d-flex justify-content-between align-items-center">
             <div>
@@ -16,7 +16,7 @@
             </div>
         </div>
         <div class="card">
-            <h5 class="card-header">Users</h5>
+            <h5 class="card-header">Products</h5>
             <div class="table-responsive text-nowrap p-3">
                 <table id="productsTable" class="table table-striped table-bordered">
                     <thead>
@@ -25,6 +25,7 @@
                                 <input type="checkbox" id="selectAll" title="Select All">
                             </th>
                             <th>#</th>
+                            <th>Designer name</th>
                             <th>Name</th>
                             <th>Image</th>
                             <th>Price ($)</th>
@@ -71,7 +72,9 @@
             var table = $('#productsTable').DataTable({
                 processing: true,
                 serverSide: true,
-                order: [[1, 'desc']], // Order by ID (second column) descending (latest first)
+                order: [
+                    [1, 'desc']
+                ], // Order by ID (second column) descending (latest first)
                 ajax: "{{ url('/admin/products') }}",
                 drawCallback: function() {
                     // Reset select all checkbox when table redraws
@@ -88,6 +91,10 @@
                     {
                         data: 'id',
                         name: 'id'
+                    },
+                    {
+                        data: 'creator_name',
+                        name: 'creator_name'
                     },
                     {
                         data: 'name',
@@ -236,7 +243,8 @@
                     return;
                 }
 
-                if (confirm('Are you sure you want to delete ' + selectedIds.length + ' selected product(s)?')) {
+                if (confirm('Are you sure you want to delete ' + selectedIds.length +
+                        ' selected product(s)?')) {
                     $.ajax({
                         url: "{{ route('admin.products.bulk-delete') }}",
                         type: "POST",
@@ -246,7 +254,8 @@
                         },
                         success: function(response) {
                             if (response.success) {
-                                alert(response.message || response.deleted_count + ' product(s) deleted successfully.');
+                                alert(response.message || response.deleted_count +
+                                    ' product(s) deleted successfully.');
                                 table.ajax.reload();
                                 $('#selectAll').prop('checked', false);
                                 $('#bulkDeleteBtn').hide();

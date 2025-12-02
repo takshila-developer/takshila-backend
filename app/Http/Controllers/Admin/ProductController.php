@@ -20,6 +20,7 @@ class ProductController extends Controller
     {
         if ($request->ajax()) {
             $products = Product::select(['id', 'name', 'user_id', 'meta_data', 'images', 'price', 'is_active', 'is_community_uploaded', 'created_at'])
+                ->with('user:id,name')
                 ->latest('created_at');
             $imageUrlService = new ImageUrlService();
 
@@ -39,6 +40,9 @@ class ProductController extends Controller
                 ->editColumn('price', function ($product) {
                     $dynamicPrice = $product->getDisplayPrice();
                     return '$' . number_format($dynamicPrice, 2);
+                })
+                ->addColumn('creator_name', function ($product) {
+                    return $product->user ? $product->user->name : 'N/A';
                 })
                 ->addColumn('is_active', function ($product) {
                     $btnClass = $product->is_active ? 'btn-success' : 'btn-danger';
