@@ -1399,9 +1399,9 @@ textarea.review-textarea::-webkit-textarea-placeholder{  color: #f5e6d7; }
         border-radius: 14px 13px;
         margin: auto;
 }
-.gallery-box-wp div:first-child {
+/*.gallery-box-wp div:first-child {
     height: auto !important;
-}
+}*/
 button.navbar-toggler {
     border: 0px;
     outline:none;
@@ -1443,7 +1443,8 @@ button.navbar-toggler {
 .select2.select2-container {  width: 100% !important; }
 .tools-box-side form label {  font-size: 11px; }
 .cut-range li {  font-size: 8px; }
-
+.gallery-box-wp {  height: auto; }
+.social-btn {  max-width: 95% !important; }
 	}
 	
 	
