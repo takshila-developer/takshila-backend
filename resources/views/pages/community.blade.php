@@ -191,6 +191,10 @@
                                             <img src="{{ env('ASSET_URL') }}/assets/images/price-icon.png" width="38">
                                             <i class="fa fa-dollar-sign me-0"></i>
                                             <span id="modalPriceDisplay" class="fs19px">$0.00</span>
+                                            <a class="text-white rounded-circle ques-icon" data-bs-toggle="tooltip"
+                                            aria-label="Final Price of your Design, calculated based the on materials and weights you selected."
+                                            data-bs-original-title="Final Price of your Design, calculated based the on materials and weights you selected."><i
+                                                class="fa fa-question"></i></a>
                                         </div>
                                         <hr class="text-white my-0 ms-auto" style="opacity: 0.8; height:2px; width:140px;">
                                         <div class="text-brown text-end">
@@ -198,6 +202,10 @@
                                                 width="38">
                                             <i class="fa fa-percentage me-0"></i>
                                             <span id="modalCommissionDisplay" class="fs17px">$0.00</span>
+                                            <a class="text-white rounded-circle ques-icon" data-bs-toggle="tooltip"
+                                            aria-label="The Payout you’ll earn if someone buys your design, to start earning simple Post your Design on Community."
+                                            data-bs-original-title="The Payout you’ll earn if someone buys your design, to start earning simple Post your Design on Community."><i
+                                                class="fa fa-question"></i></a>
                                         </div>
                                     </div>
                                 </div>
@@ -1457,4 +1465,14 @@
         // The jewelry calculator will handle all quality options loading and validation
         // No additional setup needed here as it auto-initializes for community page
     </script>
+
+
+     <script>
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+        var tooltipList = tooltipTriggerList.map(function(tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl)
+        })
+    </script>
+    
 @endsection
