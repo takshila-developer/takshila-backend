@@ -3,10 +3,12 @@
 
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link href="{{ env('ASSET_URL') }}/assets/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" type="text/css" href="{{ env('ASSET_URL') }}/assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}"></script>
 
     <style>
         body{  background-color: #e9e9e9; }
@@ -22,14 +24,17 @@
             align-items: center;
             gap: 0.5rem;
             background-color: #fff;
-            border: 1px solid #ddd;
+            border: 0px solid #ddd;
             border-radius: 5px;
-            padding: 0.5rem 0.8rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.1);
-            font-size: 1rem;
-            text-decoration: none;
+           padding: 0.7rem 0.8rem;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.1);
+          font-size: 1rem;
+          text-decoration: none;
+          width: 100%;
+          max-width: 41%;
+          justify-content: center;
         }
 
         .social-btn:hover {
@@ -50,7 +55,7 @@
         }
 
         .social-text {
-            font-size: 0.75rem;
+            font-size: 14px;
             font-weight: 600;
             color: #333;
         }
@@ -162,11 +167,12 @@
                 </ul>
                 <div class="w-100 p-sm-0 rounded-4 mx-auto bg-login" style="max-width: 560px;">
                     <h3 class="text-darkgreen fw-bolder mb-0 h2 text-center"> Please Login To Continue </h3>
-                    <form action="{{ route('login') }}" method="POST" class="mt-3">
+                    <form action="{{ route('login') }}" method="POST" class="mt-3" id="loginForm">
                         @csrf
                         @if (isset($redirect))
                             <input type="hidden" name="redirect" value="{{ $redirect }}">
                         @endif
+                        <input type="hidden" name="recaptcha_token" id="recaptcha_token">
                         <div class="w-100 mb-3 d-block">
                             <input type="text" name="email" value="" placeholder="Enter Your Email"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 text-dark" />
@@ -179,7 +185,11 @@
                             <a href="{{ route('password.request') }}"
                                 class="text-dark fw-bold text-decoration-none">Forgot Password?</a>
                         </div>
-
+                        @error('recaptcha')
+                            <div class="w-100 mb-3 d-block">
+                                <div class="text-danger">{{ $message }}</div>
+                            </div>
+                        @enderror
 
                         <div class="d-flex flex-wrap">
                             <div class="col-sm-6 col-6 pe-2">
@@ -218,27 +228,24 @@
                                         </path>
                                     </svg>
                                 </span>
-                                <span class="social-text">Continue with Google</span>
+                                <span class="social-text">Sign in with Google</span>
                             </a>
                             <a class="social-btn"
-                                href="{{ route('facebook.login') }}{{ isset($redirect) ? '?redirect=' . urlencode($redirect) : '' }}">
+                                href="{{ route('facebook.login') }}{{ isset($redirect) ? '?redirect=' . urlencode($redirect) : '' }}" style="background-color: #4267b2;">
                                 <span class="social-logo-wrapper">
                                     <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100"
                                         height="100" viewBox="0 0 48 48">
-                                        <path fill="#039be5" d="M24 5A19 19 0 1 0 24 43A19 19 0 1 0 24 5Z"></path>
-                                        <path fill="#fff"
+                                        <path fill="#fff" d="M24 5A19 19 0 1 0 24 43A19 19 0 1 0 24 5Z"></path>
+                                        <path fill="#4267b2"
                                             d="M26.572,29.036h4.917l0.772-4.995h-5.69v-2.73c0-2.075,0.678-3.915,2.619-3.915h3.119v-4.359c-0.548-0.074-1.707-0.236-3.897-0.236c-4.573,0-7.254,2.415-7.254,7.917v3.323h-4.701v4.995h4.701v13.729C22.089,42.905,23.032,43,24,43c0.875,0,1.729-0.08,2.572-0.194V29.036z">
                                         </path>
                                     </svg>
                                 </span>
-                                <span class="social-text">Continue with Facebook </span>
+                                <span class="social-text text-white">Sign in with Facebook </span>
                             </a>
                         </div>
-
-
-
+                    </form>
                 </div>
-                </form>
             </div>
         </div>
     </div>
@@ -252,6 +259,27 @@
             $('.right-top-btn').click(function(){
                 $('.login-nav').fadeToggle("slow");
                 $(this).toggleClass('rotate-icon');
+            });
+
+            // reCAPTCHA v3 handling
+            $('#loginForm').on('submit', function(e) {
+                e.preventDefault();
+                var form = this;
+                
+                if (typeof grecaptcha === 'undefined') {
+                    alert('reCAPTCHA failed to load. Please refresh the page and try again.');
+                    return;
+                }
+                
+                grecaptcha.ready(function() {
+                    grecaptcha.execute('{{ config('services.recaptcha.site_key') }}', {action: 'login'}).then(function(token) {
+                        document.getElementById('recaptcha_token').value = token;
+                        form.submit();
+                    }).catch(function(error) {
+                        console.error('reCAPTCHA error:', error);
+                        alert('reCAPTCHA verification failed. Please try again.');
+                    });
+                });
             });
         });
     </script>

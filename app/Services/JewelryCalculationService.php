@@ -129,15 +129,20 @@ class JewelryCalculationService
             $certificationCost = $this->jewelryCosts['certification'];
             $shipmentCost = $this->jewelryCosts['shipmentInsurance'];
 
-            //todo
-            // Base total price without certification and shipment costs
-            $baseTotalPrice = (
+            // Calculate base subtotal (before markup)
+            $baseSubtotal = (
                 $qualityCost +
                 $metalCost +
                 $rodiumCost +
                 $workingChargesCost +
                 $diamondSettingCost
-            ) * 1.3;
+            );
+            
+            // Calculate markup (30%)
+            $markupAmount = $baseSubtotal * 0.3;
+            
+            // Base total price without certification and shipment costs (with markup)
+            $baseTotalPrice = $baseSubtotal * 1.3;
 
             // Add certification and shipment costs separately
             $totalPrice = $baseTotalPrice + $certificationCost + $shipmentCost;
@@ -153,6 +158,8 @@ class JewelryCalculationService
                 'diamondSettingCost' => round($diamondSettingCost, 2),
                 'certificationCost' => round($certificationCost, 2),
                 'shipmentCost' => round($shipmentCost, 2),
+                'baseSubtotal' => round($baseSubtotal, 2),
+                'markupAmount' => round($markupAmount, 2),
                 'baseTotalPrice' => round($baseTotalPrice, 2),
                 'totalPrice' => round($totalPrice, 2),
                 'commission' => round($commission, 2),

@@ -9,9 +9,33 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Support\Facades\Http;
 
 class AuthController extends Controller
 {
+    /**
+     * Verify reCAPTCHA token with Google
+     */
+    private function verifyRecaptcha($token)
+    {
+        if (empty($token)) {
+            return false;
+        }
+
+        $secretKey = config('services.recaptcha.secret_key');
+        
+        $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
+            'secret' => $secretKey,
+            'response' => $token,
+        ]);
+
+        $result = $response->json();
+
+        // Check if verification was successful and score is acceptable (v3 returns score 0.0-1.0)
+        return isset($result['success']) && $result['success'] === true && 
+               isset($result['score']) && $result['score'] >= 0.5;
+    }
+
     // Show login form
     public function showLoginForm(Request $request)
     {
@@ -31,6 +55,12 @@ class AuthController extends Controller
     // Handle login request
     public function login(Request $request)
     {
+        // Verify reCAPTCHA token
+        $recaptchaToken = $request->input('recaptcha_token');
+        if (!$this->verifyRecaptcha($recaptchaToken)) {
+            return back()->withErrors(['recaptcha' => 'reCAPTCHA verification failed. Please try again.'])->withInput();
+        }
+
         $credentials = $request->only('email', 'password');
         $redirectUrl = $request->get('redirect');
 
@@ -62,6 +92,12 @@ class AuthController extends Controller
     // Handle registration request
     public function register(Request $request)
     {
+        // Verify reCAPTCHA token
+        $recaptchaToken = $request->input('recaptcha_token');
+        if (!$this->verifyRecaptcha($recaptchaToken)) {
+            return back()->withErrors(['recaptcha' => 'reCAPTCHA verification failed. Please try again.'])->withInput();
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',

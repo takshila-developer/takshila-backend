@@ -420,10 +420,13 @@ Route::post('/calculate-price', function (\Illuminate\Http\Request $request) {
             'commission' => $result['commission'],
             'qualityCost' => $result['qualityCost'],
             'metalCost' => $result['metalCost'],
+            'rodiumCost' => $result['rodiumCost'],
             'workingChargesCost' => $result['workingChargesCost'],
             'diamondSettingCost' => $result['diamondSettingCost'],
             'certificationCost' => $result['certificationCost'],
             'shipmentCost' => $result['shipmentCost'],
+            'baseSubtotal' => $result['baseSubtotal'],
+            'markupAmount' => $result['markupAmount'],
             'quality' => $result['quality'],
             'qualityPrice' => $result['qualityPrice']
         ]);

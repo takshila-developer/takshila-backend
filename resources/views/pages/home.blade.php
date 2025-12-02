@@ -484,9 +484,9 @@
 
 
                         <!-- Jewelry Images -->
-                        <div class="col-sm-3 px-2 d-none" id="loader">
+                        <div class="col-sm-3 col-12 px-2 d-none" id="loader">
                             <div class="gallery-box-wp">
-                                <div class="w-100" style="height: 312px; overflow: hidden;">
+                                <div class="w-100" style="height: 292px; overflow: hidden;">
                                     <div class="loader-container" role="img"
                                         aria-label="Thin layered 3D jewelry ring loading animation">
                                         <div class="ring-wrapper">
@@ -499,7 +499,7 @@
                         </div>
                         @if (count($data) > 0)
                             @foreach ($data as $item)
-                                <div class="col-sm-3 px-1">
+                                <div class="col-sm-3 col-12 px-1">
                                     <div class="gallery-box-wp">
                                         <div class="w-100" style="height: 100%; overflow: hidden;">
                                             <a href="#" data-bs-toggle="modal"
@@ -513,7 +513,7 @@
                                 </div>
                             @endforeach
                         @else
-                            <div class="col-12 text-center">
+                            <div class="col-12 col-12 text-center">
                                 <div class="empty-state">
                                     <i class="fa fa-image" style="font-size: 4rem; color: #ccc; margin-bottom: 1rem;"></i>
                                     <h3 class="text-muted">No Designs Yet</h3>
@@ -1351,15 +1351,32 @@
     </script>
 
     <script>
-        $(document).ready(function() {
-            $('body').addClass('aipage');
-            $('#generate-image').click(function(){
-                $('#ringForm1').addClass('closepanel');
+            
+            jQuery(document).ready(function($) {
+                $('body').addClass('aipage');
+              $(window).on('resize', function() {
+                var windowWidth = $(window).width();
+
+                if (windowWidth < 690) {
+                  // Code for smaller screens
+                    $('#generate-image').click(function(){
+                        $('#ringForm1').addClass('closepanel');
+                        $('.append-filter').show();
+                    });
+                    $('.append-filter').click(function(){
+                        $('#ringForm1').removeClass('closepanel');
+                        $(this).hide();
+                    })
+                } 
+                else {
+                  
+                }
+              }).trigger('resize'); // Trigger on load
             });
 
             // The jewelry calculator will handle all price calculations and form events
             // No additional setup needed here as it auto-initializes
-        });
+       
     </script>
 
     <script>

@@ -7,6 +7,7 @@
     <link rel="stylesheet" type="text/css" href="{{ env('ASSET_URL') }}/assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}"></script>
 
     <style>
         body{  background-color: #e9e9e9; }
@@ -24,12 +25,15 @@
             background-color: #fff;
             border: 1px solid #ddd;
             border-radius: 5px;
-            padding: 0.5rem 1rem;
+            padding: 0.7rem 0.8rem;
             cursor: pointer;
             transition: all 0.3s ease;
             box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.1);
             font-size: 1rem;
             text-decoration: none;
+            width: 100%;
+            max-width: 41%;
+            justify-content: center;
         }
 
         .social-btn:hover {
@@ -50,11 +54,10 @@
         }
 
         .social-text {
-             font-size: 0.8rem;
+             font-size: 14px;
              font-weight: 600;
             color: #333;
         }
-
         .terms-checkbox {
             display: flex;
             align-items: flex-start;
@@ -118,8 +121,9 @@
                 </ul>
                 <div class="w-100 p-sm-0 rounded-4 mx-auto" style=" max-width: 560px; ">
                     <h3 class="text-darkgreen fw-bolder mb-0 h1 text-center"> SignUp </h3>
-                    <form action="{{ route('register') }}" method="POST" class="mt-3 d-flex flex-wrap ">
+                    <form action="{{ route('register') }}" method="POST" class="mt-3 d-flex flex-wrap " id="registerForm">
                         @csrf
+                        <input type="hidden" name="recaptcha_token" id="recaptcha_token">
                         <div class="col-sm-6 col-12 mb-3 d-block pe-sm-2">
                             <!-- <label class="text-white mb-1">Name </label> -->
                             <input type="text" name="name" value="{{ old('name') }}" placeholder="Name"
@@ -160,6 +164,9 @@
                         @error('terms_accepted')
                             <div class="text-danger mb-3">{{ $message }}</div>
                         @enderror
+                        @error('recaptcha')
+                            <div class="text-danger mb-3">{{ $message }}</div>
+                        @enderror
 
                              <div class="d-flex flex-wrap w-100">
                                 <div class="col-sm-6 col-6 pe-2">
@@ -185,15 +192,15 @@
 <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"></path><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"></path><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"></path><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"></path>
 </svg>
                             </span>
-                            <span class="social-text">Continue with Google</span>
+                            <span class="social-text">Sign in with Google</span>
                         </a>
-                        <a class="social-btn" href="{{ route('facebook.login') }}">
+                        <a class="social-btn" href="{{ route('facebook.login') }}" style="background-color: #4267b2;"">
                             <span class="social-logo-wrapper">
                             <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100" height="100" viewBox="0 0 48 48">
 <path fill="#039be5" d="M24 5A19 19 0 1 0 24 43A19 19 0 1 0 24 5Z"></path><path fill="#fff" d="M26.572,29.036h4.917l0.772-4.995h-5.69v-2.73c0-2.075,0.678-3.915,2.619-3.915h3.119v-4.359c-0.548-0.074-1.707-0.236-3.897-0.236c-4.573,0-7.254,2.415-7.254,7.917v3.323h-4.701v4.995h4.701v13.729C22.089,42.905,23.032,43,24,43c0.875,0,1.729-0.08,2.572-0.194V29.036z"></path>
 </svg>
                             </span>
-                            <span class="social-text">Continue with Facebook</span>
+                            <span class="social-text text-white">Sign in with Facebook</span>
                         </a>
                     </div>
                 </div>
@@ -209,6 +216,27 @@
             $('.right-top-btn').click(function(){
                 $('.login-nav').fadeToggle("slow");
                 $(this).toggleClass('rotate-icon');
+            });
+
+            // reCAPTCHA v3 handling
+            $('#registerForm').on('submit', function(e) {
+                e.preventDefault();
+                var form = this;
+                
+                if (typeof grecaptcha === 'undefined') {
+                    alert('reCAPTCHA failed to load. Please refresh the page and try again.');
+                    return;
+                }
+                
+                grecaptcha.ready(function() {
+                    grecaptcha.execute('{{ config('services.recaptcha.site_key') }}', {action: 'register'}).then(function(token) {
+                        document.getElementById('recaptcha_token').value = token;
+                        form.submit();
+                    }).catch(function(error) {
+                        console.error('reCAPTCHA error:', error);
+                        alert('reCAPTCHA verification failed. Please try again.');
+                    });
+                });
             });
         });
     </script>

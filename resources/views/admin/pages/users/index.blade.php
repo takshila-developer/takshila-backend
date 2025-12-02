@@ -14,6 +14,8 @@
                             <th>#</th>
                             <th>Name</th>
                             <th>Email</th>
+                            <th>Total Products</th>
+                            <th>Email Verified</th>
                             <th>Avatar</th>
                             <th>Google ID</th>
                             <th>Facebook ID</th>
@@ -37,6 +39,7 @@
             var table = $('#usersTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [[0, 'desc']], // Order by ID descending (latest first)
                 ajax: "{{ url('/admin/users') }}",
                 columns: [{
                         data: 'id',
@@ -49,6 +52,18 @@
                     {
                         data: 'email',
                         name: 'email'
+                    },
+                    {
+                        data: 'total_products',
+                        name: 'total_products',
+                        orderable: true,
+                        searchable: false
+                    },
+                    {
+                        data: 'email_verified',
+                        name: 'email_verified',
+                        orderable: true,
+                        searchable: false
                     },
                     {
                         data: 'avatar',

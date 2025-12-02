@@ -43,6 +43,7 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/products/toggle-community', [App\Http\Controllers\Admin\ProductController::class, 'productToggleCommunity']);
     Route::get('/products/details/{id}', [App\Http\Controllers\Admin\ProductController::class, 'productDetails']);
     Route::delete('/products/delete/{id}', [App\Http\Controllers\Admin\ProductController::class, 'destroy']);
+    Route::post('/products/bulk-delete', [App\Http\Controllers\Admin\ProductController::class, 'bulkDelete'])->name('products.bulk-delete');
 
     Route::get('/jewelry-settings/edit-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'editAll'])->name('jewelry_settings.edit_all');
     Route::post('/jewelry-settings/update-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'updateAll'])->name('jewelry_settings.update_all');

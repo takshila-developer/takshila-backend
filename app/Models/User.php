@@ -88,4 +88,36 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasOne(\App\Models\CustomerInfo::class)->where('is_default', true);
     }
+
+    /**
+     * Get the orders for the user.
+     */
+    public function orders()
+    {
+        return $this->hasMany(\App\Models\Order::class);
+    }
+
+    /**
+     * Get the products created by the user.
+     */
+    public function products()
+    {
+        return $this->hasMany(\App\Models\Product::class);
+    }
+
+    /**
+     * Get the reviews written by the user.
+     */
+    public function reviews()
+    {
+        return $this->hasMany(\App\Models\Review::class);
+    }
+
+    /**
+     * Get the likes given by the user.
+     */
+    public function likes()
+    {
+        return $this->hasMany(\App\Models\Like::class);
+    }
 }
