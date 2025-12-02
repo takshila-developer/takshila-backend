@@ -71,6 +71,29 @@
             opacity: 1;
             /* Ensure full opacity for the placeholder */
         }
+
+        /* Collapse toggle styling */
+        .collapse-toggle {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .collapse-toggle:hover {
+            opacity: 0.8;
+        }
+
+        .collapse-toggle .collapse-icon {
+            transition: transform 0.3s ease;
+        }
+
+        .collapse-toggle.collapsed .collapse-icon,
+        .collapse-toggle[aria-expanded="false"] .collapse-icon {
+            transform: rotate(-90deg);
+        }
+
+        .pricing-breakdown .collapse.show {
+            display: block;
+        }
     </style>
     <section class="pt-5 pb-5">
         <div class="container">
@@ -452,38 +475,77 @@
                                 <!-- Pricing Breakdown -->
                                 <h6 class="text-white mb-3">Pricing Breakdown:</h6>
                                 <div class="pricing-breakdown">
-                                    <div class="d-flex justify-content-between mb-2">
-                                        <span class="text-white" id="qualityCostLabel">Quality Cost:</span>
-                                        <span class="text-lightgreen" id="qualityCost">$0.00</span>
+                                    <!-- Raw Material Section (Collapsible) -->
+                                    <div class="mb-3">
+                                        <button class="btn btn-link text-white p-0 w-100 text-start text-decoration-none d-flex justify-content-between align-items-center collapse-toggle collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#rawMaterialBreakdown" aria-expanded="false" aria-controls="rawMaterialBreakdown">
+                                            <span class="text-white d-flex align-items-center">
+                                                <span>Raw Material:</span>
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down ms-2 collapse-icon" viewBox="0 0 16 16">
+                                                    <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                                </svg>
+                                            </span>
+                                            <span class="text-lightgreen" id="rawMaterialTotal">$0.00</span>
+                                        </button>
+                                        <div class="collapse" id="rawMaterialBreakdown">
+                                            <div class="mt-2 ps-3">
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span class="text-white" id="qualityCostLabel" style="font-size: 0.9rem;">Diamond:</span>
+                                                    <span class="text-lightgreen" id="qualityCost" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span class="text-white" style="font-size: 0.9rem;">Metal:</span>
+                                                    <span class="text-lightgreen" id="metalCost" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span class="text-white" style="font-size: 0.9rem;">Rhodium:</span>
+                                                    <span class="text-lightgreen" id="rodiumCost" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="d-flex justify-content-between mb-2">
-                                        <span class="text-white">Metal Cost:</span>
-                                        <span class="text-lightgreen" id="metalCost">$0.00</span>
-                                    </div>
-                                    <div class="d-flex justify-content-between mb-2">
+
+                                    <!-- Working Charges Section -->
+                                    <div class="d-flex justify-content-between mb-3">
                                         <span class="text-white">Working Charges:</span>
-                                        <span class="text-lightgreen" id="workingCharges">$0.00</span>
+                                        <span class="text-lightgreen" id="workingChargesTotal">$0.00</span>
                                     </div>
+
+                                    <!-- Platform Fee Section -->
+                                    <div class="d-flex justify-content-between mb-3">
+                                        <span class="text-white">Platform Fee:</span>
+                                        <span class="text-lightgreen" id="markupAmount">$0.00</span>
+                                    </div>
+
+                                    <!-- Certification and Shipment Section (Collapsible) -->
+                                    <div class="mb-3">
+                                        <button class="btn btn-link text-white p-0 w-100 text-start text-decoration-none d-flex justify-content-between align-items-center collapse-toggle collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#certShipmentBreakdown" aria-expanded="false" aria-controls="certShipmentBreakdown">
+                                            <span class="text-white d-flex align-items-center">
+                                                <span>Certification and Shipment:</span>
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down ms-2 collapse-icon" viewBox="0 0 16 16">
+                                                    <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                                </svg>
+                                            </span>
+                                            <span class="text-lightgreen" id="certShipmentTotal">$0.00</span>
+                                        </button>
+                                        <div class="collapse" id="certShipmentBreakdown">
+                                            <div class="mt-2 ps-3">
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span class="text-white" style="font-size: 0.9rem;">Certification:</span>
+                                                    <span class="text-lightgreen" id="certificationCost" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span class="text-white" style="font-size: 0.9rem;">Shipment inc. Insurance:</span>
+                                                    <span class="text-lightgreen" id="shippingCost" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <hr class="text-lightgreen my-3">
+                                    
+                                    <!-- Final Price -->
                                     <div class="d-flex justify-content-between mb-2">
-                                        <span class="text-white">Setting Cost:</span>
-                                        <span class="text-lightgreen" id="settingCost">$0.00</span>
-                                    </div>
-                                    <div class="d-flex justify-content-between mb-2">
-                                        <span class="text-white">Certification:</span>
-                                        <span class="text-lightgreen" id="certificationCost">$0.00</span>
-                                    </div>
-                                    <div class="d-flex justify-content-between mb-2">
-                                        <span class="text-white">Shipping:</span>
-                                        <span class="text-lightgreen" id="shippingCost">$0.00</span>
-                                    </div>
-                                    <div class="d-flex justify-content-between mb-2" id="royaltiesRow"
-                                        style="display: none;">
-                                        <span class="text-white">Designer Royalties:</span>
-                                        <span class="text-lightgreen" id="royaltiesCost">$0.00</span>
-                                    </div>
-                                    <hr class="text-lightgreen">
-                                    <div class="d-flex justify-content-between mb-2">
-                                        <span class="text-white fw-bold">Total Price:</span>
+                                        <span class="text-white fw-bold">Price:</span>
                                         <span class="text-lightgreen fw-bold" id="totalPrice">$0.00</span>
                                     </div>
                                 </div>
@@ -1227,24 +1289,32 @@
                         $("#summaryCaratWeight").text(
                             `${centerStoneCarat} / ${totalCaratWeight} carat`);
 
-                        // Update pricing breakdown
+                        // Calculate Raw Material Total (Diamond + Metal + Rhodium)
+                        const rawMaterialTotal = response.qualityCost + response.metalCost + (response.rodiumCost || 0);
+                        $("#rawMaterialTotal").text("$" + rawMaterialTotal.toFixed(2));
+                        
+                        // Update Raw Material breakdown
+                        $("#qualityCostLabel").text(`Diamond (${totalCaratWeight} carat):`);
                         $("#qualityCost").text("$" + response.qualityCost.toFixed(2));
                         $("#metalCost").text("$" + response.metalCost.toFixed(2));
-                        $("#workingCharges").text("$" + response.workingChargesCost.toFixed(2));
-                        $("#settingCost").text("$" + response.diamondSettingCost.toFixed(2));
+                        $("#rodiumCost").text("$" + (response.rodiumCost || 0).toFixed(2));
+
+                        // Calculate Working Charges Total (Working Charges + Setting Cost + Designer Royalties)
+                        const royalties = response.royalties || 0;
+                        const workingChargesTotal = response.workingChargesCost + response.diamondSettingCost + royalties;
+                        $("#workingChargesTotal").text("$" + workingChargesTotal.toFixed(2));
+
+                        // Display Markup (30%)
+                        const markupAmount = response.markupAmount || 0;
+                        $("#markupAmount").text("$" + markupAmount.toFixed(2));
+
+                        // Calculate Certification and Shipment Total
+                        const certShipmentTotal = response.certificationCost + response.shipmentCost;
+                        $("#certShipmentTotal").text("$" + certShipmentTotal.toFixed(2));
+                        
+                        // Update Certification and Shipment breakdown
                         $("#certificationCost").text("$" + response.certificationCost.toFixed(2));
                         $("#shippingCost").text("$" + response.shipmentCost.toFixed(2));
-
-                        // Update quality cost label with actual carat weight
-                        $("#qualityCostLabel").text(`Quality Cost (${totalCaratWeight} carat):`);
-
-                        // Show royalties if present
-                        if (response.royalties && response.royalties > 0) {
-                            $("#royaltiesCost").text("$" + response.royalties.toFixed(2));
-                            $("#royaltiesRow").show();
-                        } else {
-                            $("#royaltiesRow").hide();
-                        }
 
                         // Use totalPriceWithRoyalties for the final total
                         const finalTotal = response.totalPriceWithRoyalties || response.totalPrice;
