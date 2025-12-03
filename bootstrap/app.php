@@ -27,6 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web([
             StartSession::class,
         ]);
+        $middleware->api(prepend: [
+            \Illuminate\Http\Middleware\HandleCors::class,
+        ]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminAuth::class,
             'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
