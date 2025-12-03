@@ -512,16 +512,54 @@
                                         </div>
                                     </div>
 
-                                    <!-- Working Charges Section -->
-                                    <div class="d-flex justify-content-between mb-3">
-                                        <span class="text-white">Working Charges:</span>
-                                        <span class="text-lightgreen" id="workingChargesTotal">$0.00</span>
+                                    <!-- Crafting Charges Section (Collapsible) -->
+                                    <div class="mb-3">
+                                        <button class="btn btn-link text-white p-0 w-100 text-start text-decoration-none d-flex justify-content-between align-items-center collapse-toggle collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#craftingChargesBreakdown" aria-expanded="false" aria-controls="craftingChargesBreakdown">
+                                            <span class="text-white d-flex align-items-center">
+                                                <span>Crafting Charges:</span>
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down ms-2 collapse-icon" viewBox="0 0 16 16">
+                                                    <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                                </svg>
+                                            </span>
+                                            <span class="text-lightgreen" id="craftingChargesTotal">$0.00</span>
+                                        </button>
+                                        <div class="collapse" id="craftingChargesBreakdown">
+                                            <div class="mt-2 ps-3">
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span class="text-white" style="font-size: 0.9rem;">Working Charges:</span>
+                                                    <span class="text-lightgreen" id="workingCharges" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span class="text-white" style="font-size: 0.9rem;">Diamond Setting:</span>
+                                                    <span class="text-lightgreen" id="settingCost" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
 
-                                    <!-- Platform Fee Section -->
-                                    <div class="d-flex justify-content-between mb-3">
-                                        <span class="text-white">Platform Fee:</span>
-                                        <span class="text-lightgreen" id="markupAmount">$0.00</span>
+                                    <!-- Designer Payout Section (Collapsible) -->
+                                    <div class="mb-3">
+                                        <button class="btn btn-link text-white p-0 w-100 text-start text-decoration-none d-flex justify-content-between align-items-center collapse-toggle collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#designerPayoutBreakdown" aria-expanded="false" aria-controls="designerPayoutBreakdown">
+                                            <span class="text-white d-flex align-items-center">
+                                                <span>Designer Payout:</span>
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down ms-2 collapse-icon" viewBox="0 0 16 16">
+                                                    <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                                </svg>
+                                            </span>
+                                            <span class="text-lightgreen" id="designerPayoutTotal">$0.00</span>
+                                        </button>
+                                        <div class="collapse" id="designerPayoutBreakdown">
+                                            <div class="mt-2 ps-3">
+                                                <div class="d-flex justify-content-between mb-2" id="royaltiesRow" style="display: none;">
+                                                    <span class="text-white" style="font-size: 0.9rem;">Royalties:</span>
+                                                    <span class="text-lightgreen" id="royaltiesCost" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between mb-2">
+                                                    <span class="text-white" style="font-size: 0.9rem;">Commission:</span>
+                                                    <span class="text-lightgreen" id="commissionCost" style="font-size: 0.9rem;">$0.00</span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <!-- Certification and Shipment Section (Collapsible) -->
@@ -547,6 +585,12 @@
                                                 </div>
                                             </div>
                                         </div>
+                                    </div>
+
+                                    <!-- Platform Fee Section -->
+                                    <div class="d-flex justify-content-between mb-3">
+                                        <span class="text-white">Platform Fee:</span>
+                                        <span class="text-lightgreen" id="markupAmount">$0.00</span>
                                     </div>
 
                                     <hr class="text-lightgreen my-3">
@@ -1307,14 +1351,32 @@
                         $("#metalCost").text("$" + response.metalCost.toFixed(2));
                         $("#rodiumCost").text("$" + (response.rodiumCost || 0).toFixed(2));
 
-                        // Calculate Working Charges Total (Working Charges + Setting Cost + Designer Royalties)
-                        const royalties = response.royalties || 0;
-                        const workingChargesTotal = response.workingChargesCost + response.diamondSettingCost + royalties;
-                        $("#workingChargesTotal").text("$" + workingChargesTotal.toFixed(2));
+                        // Calculate Crafting Charges Total (Working Charges + Diamond Setting only, excluding royalties)
+                        const craftingChargesTotal = response.workingChargesCost + response.diamondSettingCost;
+                        $("#craftingChargesTotal").text("$" + craftingChargesTotal.toFixed(2));
+                        
+                        // Update Crafting Charges breakdown
+                        $("#workingCharges").text("$" + response.workingChargesCost.toFixed(2));
+                        $("#settingCost").text("$" + response.diamondSettingCost.toFixed(2));
 
-                        // Display Markup (30%)
+                        // Display Platform Fee (30% markup)
                         const markupAmount = response.markupAmount || 0;
                         $("#markupAmount").text("$" + markupAmount.toFixed(2));
+
+                        // Calculate Designer Payout Total (Royalties + Commission)
+                        const royalties = response.royalties || 0;
+                        const commission = response.commission || 0;
+                        const designerPayoutTotal = royalties + commission;
+                        $("#designerPayoutTotal").text("$" + designerPayoutTotal.toFixed(2));
+                        
+                        // Update Designer Payout breakdown
+                        if (royalties > 0) {
+                            $("#royaltiesCost").text("$" + royalties.toFixed(2));
+                            $("#royaltiesRow").show();
+                        } else {
+                            $("#royaltiesRow").hide();
+                        }
+                        $("#commissionCost").text("$" + commission.toFixed(2));
 
                         // Calculate Certification and Shipment Total
                         const certShipmentTotal = response.certificationCost + response.shipmentCost;
