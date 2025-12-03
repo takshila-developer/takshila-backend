@@ -40,9 +40,9 @@ Route::post('/register', function (Request $request) {
         $emailSent = true;
         $emailMessage = 'Verification email sent successfully.';
 
-        // Attempt to send verification email
+        // Attempt to send verification email (API-specific)
         try {
-            $user->sendEmailVerificationNotification();
+            $user->notify(new \App\Notifications\Api\ApiVerifyEmailNotification());
         } catch (\Exception $e) {
             $emailSent = false;
             $emailMessage = 'User registered, but verification email could not be sent. Please contact support.';
@@ -170,27 +170,20 @@ Route::prefix('password')->group(function () {
                 'email.exists' => 'We could not find a user with that email address.',
             ]);
 
-            $status = Password::sendResetLink(
-                $request->only('email')
-            );
-
-            if ($status === Password::RESET_LINK_SENT) {
-                return response()->json([
-                    'success' => true,
-                    'message' => __($status),
-                    'data' => [
-                        'status' => 'reset_link_sent'
-                    ]
-                ]);
-            }
+            // Use Password broker but with API-specific notification
+            $user = User::where('email', $request->email)->first();
+            $token = Password::createToken($user);
+            
+            // Send API-specific notification
+            $user->notify(new \App\Notifications\Api\ApiResetPasswordNotification($token));
 
             return response()->json([
-                'success' => false,
-                'message' => __($status),
-                'errors' => [
-                    'email' => [__($status)]
+                'success' => true,
+                'message' => 'We have emailed your password reset link.',
+                'data' => [
+                    'status' => 'reset_link_sent'
                 ]
-            ], 422);
+            ]);
 
         } catch (ValidationException $e) {
             return response()->json([
@@ -314,16 +307,107 @@ Route::prefix('password')->group(function () {
 });
 
 
-// Google OAuth routes
+// Google OAuth routes - Frontend handles OAuth, backend verifies token
 Route::prefix('auth/google')->group(function () {
-    Route::get('/redirect', [GoogleAuthController::class, 'redirectUrl']);
-    Route::get('/callback', [GoogleAuthController::class, 'handleCallback']);
-
+    Route::post('/verify', [GoogleAuthController::class, 'verify']);
 });
 
+// Facebook OAuth routes - Frontend handles OAuth, backend verifies token
 Route::prefix('auth/facebook')->group(function () {
-    Route::get('/redirect', [FacebookAuthController::class, 'redirectUrl']);
-    Route::get('/callback', [FacebookAuthController::class, 'handleCallback']);
+    Route::post('/verify', [FacebookAuthController::class, 'verify']);
+});
+
+// Email Verification Routes
+Route::prefix('email')->group(function () {
+    // Verify email
+    Route::get('/verify/{id}/{hash}', function (Request $request, $id, $hash) {
+        try {
+            $user = User::findOrFail($id);
+
+            // Verify the hash matches
+            if (!hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid verification link'
+                ], 400);
+            }
+
+            // Check if already verified
+            if ($user->hasVerifiedEmail()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Email already verified',
+                    'data' => [
+                        'verified' => true
+                    ]
+                ]);
+            }
+
+            // Mark email as verified
+            if ($user->markEmailAsVerified()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Email verified successfully',
+                    'data' => [
+                        'verified' => true,
+                        'user' => [
+                            'id' => $user->id,
+                            'name' => $user->name,
+                            'email' => $user->email,
+                            'email_verified_at' => $user->email_verified_at,
+                        ]
+                    ]
+                ]);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to verify email'
+            ], 500);
+
+        } catch (\Exception $e) {
+            Log::error('Email verification error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Email verification failed'
+            ], 500);
+        }
+    })->name('api.verification.verify')->middleware('signed');
+
+    // Resend verification email
+    Route::post('/verification-notification', function (Request $request) {
+        try {
+            if (!$request->user()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not authenticated'
+                ], 401);
+            }
+
+            $user = $request->user();
+
+            if ($user->hasVerifiedEmail()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Email already verified'
+                ], 400);
+            }
+
+            $user->notify(new \App\Notifications\Api\ApiVerifyEmailNotification());
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Verification link sent successfully'
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Resend verification error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to send verification email'
+            ], 500);
+        }
+    })->middleware(['auth:sanctum', 'throttle:6,1']);
 });
 
 // Protected Routes Group

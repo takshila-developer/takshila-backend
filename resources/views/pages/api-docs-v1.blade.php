@@ -10,6 +10,43 @@
         body {
             background-color: #0f172a;
         }
+        .collapse-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .collapse-content.open {
+            max-height: 5000px;
+            transition: max-height 0.5s ease-in;
+        }
+        .collapse-icon {
+            transition: transform 0.3s ease;
+        }
+        .collapse-icon.rotated {
+            transform: rotate(180deg);
+        }
+        .api-endpoint-content:not(.open) {
+            display: none;
+        }
+        .api-endpoint-header {
+            cursor: pointer;
+            user-select: none;
+        }
+        .api-endpoint-header:hover {
+            background-color: rgba(55, 65, 81, 0.5);
+        }
+        .api-endpoint-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            padding: 0 !important;
+        }
+        .api-endpoint-content.open {
+            max-height: 5000px;
+            transition: max-height 0.5s ease-in;
+            padding: 1.5rem !important;
+            padding-bottom: 1.5rem !important;
+        }
     </style>
 </head>
 
@@ -22,11 +59,17 @@
             <h2 class="text-2xl font-semibold text-white mb-6">Authentication</h2>
 
             <!-- Register -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/register</h3>
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('register')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/register</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="register-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
                 </div>
+                <div id="register-content" class="api-endpoint-content px-6 pb-6">
                 <p class="text-gray-400 mb-4">Register a new user account</p>
 
                 <div class="mb-4">
@@ -67,15 +110,22 @@
     }
 }</pre>
                     </div>
+                    </div>
                 </div>
             </div>
 
             <!-- Login -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/login</h3>
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('login')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/login</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="login-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
                 </div>
+                <div id="login-content" class="api-endpoint-content px-6 pb-6">
                 <p class="text-gray-400 mb-4">Authenticate user and get access token</p>
 
                 <div class="mb-4">
@@ -111,66 +161,95 @@
     }
 }</pre>
                     </div>
+                    </div>
                 </div>
             </div>
             <!-- Google Authentication -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/auth/google/redirect</h3>
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('google-verify')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/auth/google/verify</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="google-verify-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
                 </div>
-                <p class="text-gray-400 mb-4">Redirect user to Google OAuth login page</p>
+                <div id="google-verify-content" class="api-endpoint-content px-6 pb-6">
+                <p class="text-gray-400 mb-4">Verify Google OAuth ID token and authenticate user. Frontend handles the OAuth flow and sends the ID token to this endpoint.</p>
+                
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "token": "string (required) - Google ID token from frontend OAuth"
+}</pre>
             </div>
-
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/auth/google/callback</h3>
                 </div>
-                <p class="text-gray-400 mb-4">Handle Google callback and login/register the user</p>
 
+                <div class="mb-4">
                 <h4 class="text-white font-medium mb-2">Success Response:</h4>
                 <div class="bg-gray-900 rounded p-4">
                     <pre class="text-sm">{
                 "success": true,
-                "message": "Google login successful",
+    "message": "Google authentication successful",
                 "data": {
                     "user": {
                         "id": 1,
-                        "username": "john_doe",
+            "username": "john_doe_abc12",
                         "name": "John Doe",
                         "email": "john@gmail.com",
                         "avatar": "https://image-link",
-                        "active": true
-                    },
-                    "access_token": "token_here",
+            "phone": null,
+            "dob": null,
+            "active": true,
+            "email_verified_at": "2024-01-01 12:00:00",
+            "has_google": true,
+            "has_facebook": false
+        },
+        "access_token": "sanctum_token_here",
                     "token_type": "Bearer"
                 }
             }</pre>
                 </div>
             </div>
 
-            <!-- Facebook Authentication -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/auth/facebook/redirect</h3>
+                <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                    <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                    <p class="text-blue-200 text-sm">The frontend must handle the Google OAuth flow using Google Identity Services. After the user authenticates, send the ID token to this endpoint for verification.</p>
                 </div>
-                <p class="text-gray-400 mb-4">Get Facebook OAuth redirect URL</p>
+                </div>
             </div>
 
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/auth/facebook/callback</h3>
+            <!-- Facebook Authentication -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('facebook-verify')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/auth/facebook/verify</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="facebook-verify-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
                 </div>
-                <p class="text-gray-400 mb-4">Handle Facebook callback and authenticate user</p>
+                <div id="facebook-verify-content" class="api-endpoint-content px-6 pb-6">
+                <p class="text-gray-400 mb-4">Verify Facebook OAuth access token and authenticate user. Frontend handles the OAuth flow and sends the access token to this endpoint.</p>
+                
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "token": "string (required) - Facebook access token from frontend OAuth"
+}</pre>
+                    </div>
+                </div>
 
+                <div class="mb-4">
                 <h4 class="text-white font-medium mb-2">Success Response:</h4>
                 <div class="bg-gray-900 rounded p-4">
                     <pre class="text-sm">{
                 "success": true,
-                "message": "Facebook login successful",
+    "message": "Facebook authentication successful",
                 "data": {
                     "user": {
                         "id": 1,
@@ -178,17 +257,94 @@
                         "name": "John Doe",
                         "email": "john@gmail.com",
                         "avatar": "https://image-link",
-                        "active": true
-                    },
-                    "access_token": "token_here",
+            "phone": null,
+            "dob": null,
+            "active": true,
+            "email_verified_at": "2024-01-01 12:00:00",
+            "has_google": false,
+            "has_facebook": true
+        },
+        "access_token": "sanctum_token_here",
                     "token_type": "Bearer"
                 }
             }</pre>
                 </div>
             </div>
 
+                <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                    <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                    <p class="text-blue-200 text-sm">The frontend must handle the Facebook OAuth flow using Facebook SDK. After the user authenticates, send the access token to this endpoint for verification.</p>
+                </div>
+                </div>
+            </div>
+        </div>
 
+        <!-- Email Verification -->
+        <div class="mb-12">
+            <h2 class="text-2xl font-semibold text-white mb-6">Email Verification</h2>
 
+            <!-- Verify Email -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('email-verify')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/email/verify/{id}/{hash}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="email-verify-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="email-verify-content" class="api-endpoint-content px-6 pb-6">
+                <p class="text-gray-400 mb-4">Verify user email address using the link sent in verification email</p>
+                <p class="text-yellow-400 text-sm mb-4">Note: This is a signed URL that expires. Use the link from the verification email.</p>
+
+                <div>
+                    <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "success": true,
+    "message": "Email verified successfully",
+    "data": {
+        "verified": true,
+        "user": {
+            "id": 1,
+            "name": "John Doe",
+            "email": "john@example.com",
+            "email_verified_at": "2024-01-01 12:00:00"
+        }
+    }
+}</pre>
+                    </div>
+                </div>
+                </div>
+            </div>
+
+            <!-- Resend Verification Email -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('email-resend')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/email/verification-notification</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="email-resend-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="email-resend-content" class="api-endpoint-content px-6 pb-6">
+                <p class="text-gray-400 mb-4">Resend email verification link</p>
+                <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token | Rate Limit: 6 requests per minute</p>
+
+                <div>
+                    <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "success": true,
+    "message": "Verification link sent successfully"
+}</pre>
+                    </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Password Management -->
@@ -196,11 +352,17 @@
             <h2 class="text-2xl font-semibold text-white mb-6">Password Management</h2>
 
             <!-- Forgot Password -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/password/forgot</h3>
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('password-forgot')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/password/forgot</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="password-forgot-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
                 </div>
+                <div id="password-forgot-content" class="api-endpoint-content px-6 pb-6">
                 <p class="text-gray-400 mb-4">Send password reset link</p>
 
                 <div class="mb-4">
@@ -211,14 +373,21 @@
 }</pre>
                     </div>
                 </div>
+                </div>
             </div>
 
             <!-- Reset Password -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/password/reset</h3>
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('password-reset')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/password/reset</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="password-reset-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
                 </div>
+                <div id="password-reset-content" class="api-endpoint-content px-6 pb-6">
                 <p class="text-gray-400 mb-4">Reset user password</p>
 
                 <div class="mb-4">
@@ -231,6 +400,7 @@
     "password_confirmation": "string (required)"
 }</pre>
                     </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -240,12 +410,17 @@
             <h2 class="text-2xl font-semibold text-white mb-6">Protected Routes (Requires Auth)</h2>
 
             <!-- Get User -->
-<div class="bg-gray-800 rounded-lg p-6 mb-6">
-    <div class="flex items-center mb-4">
-        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-        <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
+<div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+    <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('user-get')">
+        <div class="flex items-center">
+            <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+            <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
+        </div>
+        <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="user-get-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+        </svg>
     </div>
-
+    <div id="user-get-content" class="api-endpoint-content px-6 pb-6">
     <p class="text-gray-400 mb-4">Get current authenticated user profile</p>
     <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
 
@@ -269,15 +444,22 @@
     }
 }</pre>
     </div>
+    </div>
 </div>
 
 
             <!-- Update User -->
-            <div class="bg-gray-800 rounded-lg p-6 mb-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-yellow-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">PUT</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('user-update')">
+                    <div class="flex items-center">
+                        <span class="bg-yellow-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">PUT</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="user-update-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
                 </div>
+                <div id="user-update-content" class="api-endpoint-content px-6 pb-6">
                 <p class="text-gray-400 mb-4">Update user profile</p>
 
                 <div class="mb-4">
@@ -292,16 +474,24 @@
                     </div>
                 </div>
                 <p class="text-yellow-400 text-sm">Requires: Bearer Token</p>
+                </div>
             </div>
 
             <!-- Logout -->
-            <div class="bg-gray-800 rounded-lg p-6">
-                <div class="flex items-center mb-4">
-                    <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                    <h3 class="text-xl font-medium text-white">/api/v1/logout</h3>
+            <div class="bg-gray-800 rounded-lg overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('logout')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/logout</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="logout-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
                 </div>
-                <p class="text-gray-400 mb-4">Logout user and revoke token</p>
-                <p class="text-yellow-400 text-sm">Requires: Bearer Token</p>
+                <div id="logout-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Logout user and revoke token</p>
+                    <p class="text-yellow-400 text-sm">Requires: Bearer Token</p>
+                </div>
             </div>
         </div>
 
@@ -330,6 +520,24 @@
             </div>
         </div>
     </div>
+    </div>
+
+    <script>
+        function toggleEndpoint(endpointId) {
+            const content = document.getElementById(endpointId + '-content');
+            const icon = document.getElementById(endpointId + '-icon');
+            
+            if (content.classList.contains('open')) {
+                content.classList.remove('open');
+                if (!icon.classList.contains('rotated')) {
+                    icon.classList.add('rotated');
+                }
+            } else {
+                content.classList.add('open');
+                icon.classList.remove('rotated');
+            }
+        }
+    </script>
 </body>
 
 </html>

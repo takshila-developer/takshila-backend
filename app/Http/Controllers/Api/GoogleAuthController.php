@@ -8,56 +8,59 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Laravel\Socialite\Facades\Socialite;
-use Exception;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class GoogleAuthController extends Controller
 {
     /**
-     * Get Google OAuth URL for API
+     * Verify Google OAuth token and authenticate user
+     * 
+     * Frontend sends the Google OAuth token/ID token after user authenticates
+     * Backend verifies the token with Google and returns Sanctum token
+     * 
+     * @param Request $request - Should contain 'token' or 'id_token' from Google
      */
-    public function redirectUrl(): JsonResponse
-    {
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'url' => Socialite::driver('google')
-                    ->stateless()
-                    ->redirect()
-                    ->getTargetUrl()
-            ]
-        ]);
-    }
-
-    /**
-     * Handle Google callback for API
-     */
-    public function handleCallback(Request $request): JsonResponse
+    public function verify(Request $request): JsonResponse
     {
         try {
-            $googleUser = Socialite::driver('google')->stateless()->user();
+            $request->validate([
+                'token' => 'required|string', // Google ID token
+            ]);
+
+            $idToken = $request->input('token');
+            $apiGoogleConfig = config('services.api_google');
+
+            // Verify the token with Google
+            $googleUser = $this->verifyGoogleToken($idToken, $apiGoogleConfig);
+
+            if (!$googleUser) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid Google token'
+                ], 401);
+            }
 
             // Find or create user
-            $user = User::where('email', $googleUser->getEmail())->first();
+            $user = User::where('email', $googleUser['email'])->first();
 
             if ($user) {
                 // Update existing user with Google data
                 $user->update([
-                    'google_id' => $googleUser->getId(),
-                    'avatar' => $googleUser->getAvatar(),
-                    'name' => $googleUser->getName(),
+                    'google_id' => $googleUser['sub'],
+                    'avatar' => $googleUser['picture'] ?? null,
+                    'name' => $googleUser['name'] ?? $user->name,
                 ]);
             } else {
                 // Create new user
                 $user = User::create([
-                    'name' => $googleUser->getName(),
-                    'username' => Str::slug($googleUser->getName()) . '_' . Str::random(5),
-                    'email' => $googleUser->getEmail(),
-                    'google_id' => $googleUser->getId(),
-                    'avatar' => $googleUser->getAvatar(),
+                    'name' => $googleUser['name'] ?? 'User',
+                    'username' => Str::slug($googleUser['name'] ?? 'user') . '_' . Str::random(5),
+                    'email' => $googleUser['email'],
+                    'google_id' => $googleUser['sub'],
+                    'avatar' => $googleUser['picture'] ?? null,
                     'password' => Hash::make(Str::random(16)),
-                    'email_verified_at' => now(),
+                    'email_verified_at' => now(), // Google emails are pre-verified
                     'active' => true,
                 ]);
             }
@@ -70,7 +73,7 @@ class GoogleAuthController extends Controller
                 ], 401);
             }
 
-            // Create API token
+            // Create Sanctum token
             $token = $user->createToken('google_auth_token')->plainTextToken;
 
             return response()->json([
@@ -95,6 +98,12 @@ class GoogleAuthController extends Controller
                 ]
             ]);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
         } catch (\Exception $e) {
             Log::error('Google API Auth Error: ' . $e->getMessage());
 
@@ -102,6 +111,50 @@ class GoogleAuthController extends Controller
                 'success' => false,
                 'message' => 'Google authentication failed'
             ], 500);
+        }
+    }
+
+    /**
+     * Verify Google ID token with Google's API
+     */
+    private function verifyGoogleToken($idToken, $config)
+    {
+        try {
+            // Verify token with Google
+            $response = Http::get('https://oauth2.googleapis.com/tokeninfo', [
+                'id_token' => $idToken
+            ]);
+
+            if (!$response->successful()) {
+                Log::error('Google token verification failed: ' . $response->body());
+                return null;
+            }
+
+            $tokenData = $response->json();
+
+            // Verify the token is for our client
+            if ($tokenData['aud'] !== $config['client_id']) {
+                Log::error('Google token audience mismatch');
+                return null;
+            }
+
+            // Verify token hasn't expired
+            if (isset($tokenData['exp']) && $tokenData['exp'] < time()) {
+                Log::error('Google token expired');
+                return null;
+            }
+
+            return [
+                'sub' => $tokenData['sub'] ?? null, // Google user ID
+                'email' => $tokenData['email'] ?? null,
+                'name' => $tokenData['name'] ?? null,
+                'picture' => $tokenData['picture'] ?? null,
+                'email_verified' => $tokenData['email_verified'] ?? false,
+            ];
+
+        } catch (\Exception $e) {
+            Log::error('Google token verification exception: ' . $e->getMessage());
+            return null;
         }
     }
 }
