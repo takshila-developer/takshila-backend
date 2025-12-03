@@ -1359,15 +1359,17 @@
                         $("#workingCharges").text("$" + response.workingChargesCost.toFixed(2));
                         $("#settingCost").text("$" + response.diamondSettingCost.toFixed(2));
 
-                        // Display Platform Fee (30% markup)
-                        const markupAmount = response.markupAmount || 0;
-                        $("#markupAmount").text("$" + markupAmount.toFixed(2));
+
 
                         // Calculate Designer Payout Total (Royalties + Commission)
                         const royalties = response.royalties || 0;
                         const commission = response.commission || 0;
                         const designerPayoutTotal = royalties + commission;
                         $("#designerPayoutTotal").text("$" + designerPayoutTotal.toFixed(2));
+
+                        // Display Platform Fee (30% markup)
+                        const markupAmount = (response.markupAmount - commission) || 0;
+                        $("#markupAmount").text("$" + markupAmount.toFixed(2));
                         
                         // Update Designer Payout breakdown
                         if (royalties > 0) {
