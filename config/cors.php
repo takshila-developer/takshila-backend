@@ -26,6 +26,7 @@ return [
         'http://127.0.0.1:3000',
         'https://development.takshila.co',
         'https://takshila.co',
+        'https://takshila.cloud',
     ],
 
     'allowed_origins_patterns' => [],
