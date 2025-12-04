@@ -324,55 +324,29 @@ Route::prefix('email')->group(function () {
         try {
             $user = User::findOrFail($id);
 
-            // Verify the hash matches
+            // Validate hash
             if (!hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Invalid verification link'
-                ], 400);
+                return redirect()->away('https://takshila.cloud?status=invalid');
             }
 
-            // Check if already verified
+            // If already verified → redirect
             if ($user->hasVerifiedEmail()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Email already verified',
-                    'data' => [
-                        'verified' => true
-                    ]
-                ]);
+                return redirect()->away('https://takshila.cloud?status=already_verified');
             }
 
             // Mark email as verified
             if ($user->markEmailAsVerified()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Email verified successfully',
-                    'data' => [
-                        'verified' => true,
-                        'user' => [
-                            'id' => $user->id,
-                            'name' => $user->name,
-                            'email' => $user->email,
-                            'email_verified_at' => $user->email_verified_at,
-                        ]
-                    ]
-                ]);
+                return redirect()->away('https://takshila.cloud?status=verified');
             }
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to verify email'
-            ], 500);
+            return redirect()->away('https://takshila.cloud?status=failed');
 
         } catch (\Exception $e) {
             Log::error('Email verification error: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Email verification failed'
-            ], 500);
+            return redirect()->away('https://takshila.cloud?status=error');
         }
     })->name('api.verification.verify')->middleware('signed');
+
 
     // Resend verification email
     Route::post('/verification-notification', function (Request $request) {
