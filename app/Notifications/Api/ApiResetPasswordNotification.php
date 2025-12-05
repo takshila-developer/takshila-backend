@@ -41,23 +41,23 @@ class ApiResetPasswordNotification extends Notification
      */
     public function toMail($notifiable): MailMessage
     {
-        // Get API base URL - prioritize env variable, then config, then fallback
-        $apiBaseUrl = env('API_BASE_URL');
-        if (empty($apiBaseUrl)) {
-            $apiBaseUrl = config('services.api_base_url');
+        // Get frontend base URL - prioritize env variable, then config, then fallback
+        $frontendBaseUrl = env('FRONTEND_BASE_URL');
+        if (empty($frontendBaseUrl)) {
+            $frontendBaseUrl = config('services.frontend_base_url');
         }
-        if (empty($apiBaseUrl)) {
-            $apiBaseUrl = config('app.url');
+        if (empty($frontendBaseUrl)) {
+            $frontendBaseUrl = 'https://takshila.cloud';
         }
         
         // Ensure no trailing slash
-        $apiBaseUrl = rtrim($apiBaseUrl, '/');
+        $frontendBaseUrl = rtrim($frontendBaseUrl, '/');
         
-        // Build API password reset URL
-        $url = $apiBaseUrl . '/api/v1/password/reset?' . http_build_query([
-            'token' => $this->token,
-            'email' => $notifiable->getEmailForPasswordReset(),
-        ]);
+        // Get user email
+        $email = $notifiable->getEmailForPasswordReset();
+        
+        // Build frontend password reset URL: https://takshila.cloud/reset-password/:token?email={email}
+        $url = $frontendBaseUrl . '/reset-password/' . $this->token . '?email=' . urlencode($email);
 
         return (new MailMessage)
             ->subject('Reset Your Password - Takshila')

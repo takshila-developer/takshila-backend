@@ -348,8 +348,55 @@ Route::prefix('email')->group(function () {
     })->name('api.verification.verify')->middleware('signed');
 
 
-    // Resend verification email
+    // Resend verification email (unauthenticated - for users who just registered)
     Route::post('/verification-notification', function (Request $request) {
+        try {
+            $request->validate([
+                'email' => 'required|email|exists:users,email',
+            ], [
+                'email.exists' => 'We could not find a user with that email address.',
+            ]);
+
+            $user = User::where('email', $request->email)->first();
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'We could not find a user with that email address.'
+                ], 404);
+            }
+
+            if ($user->hasVerifiedEmail()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Email already verified'
+                ], 400);
+            }
+
+            $user->notify(new \App\Notifications\Api\ApiVerifyEmailNotification());
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Verification link sent successfully'
+            ]);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Resend verification error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to send verification email'
+            ], 500);
+        }
+    })->middleware(['throttle:6,1']);
+
+    // Resend verification email (authenticated - for logged-in users)
+    Route::post('/verification-notification-authenticated', function (Request $request) {
         try {
             if (!$request->user()) {
                 return response()->json([

@@ -331,10 +331,19 @@
                     </svg>
                 </div>
                 <div id="email-resend-content" class="api-endpoint-content px-6 pb-6">
-                <p class="text-gray-400 mb-4">Resend email verification link</p>
-                <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token | Rate Limit: 6 requests per minute</p>
+                <p class="text-gray-400 mb-4">Resend email verification link (No authentication required - for users who just registered)</p>
+                <p class="text-yellow-400 text-sm mb-4">Rate Limit: 6 requests per minute</p>
 
-                <div>
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "email": "string (required) - User's email address"
+}</pre>
+                    </div>
+                </div>
+
+                <div class="mb-4">
                     <h4 class="text-white font-medium mb-2">Success Response:</h4>
                     <div class="bg-gray-900 rounded p-4">
                         <pre class="text-sm">{
@@ -342,7 +351,44 @@
     "message": "Verification link sent successfully"
 }</pre>
                     </div>
+                </div>
+
+                <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                    <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                    <p class="text-blue-200 text-sm">This endpoint does NOT require authentication. Perfect for users who just registered and need to resend the verification email. For authenticated users, use <code class="bg-gray-800 px-2 py-1 rounded">/api/v1/email/verification-notification-authenticated</code> instead.</p>
+                </div>
+                </div>
+            </div>
+
+            <!-- Resend Verification Email (Authenticated) -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('email-resend-auth')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/email/verification-notification-authenticated</h3>
                     </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="email-resend-auth-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="email-resend-auth-content" class="api-endpoint-content px-6 pb-6">
+                <p class="text-gray-400 mb-4">Resend email verification link (for authenticated users)</p>
+                <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token | Rate Limit: 6 requests per minute</p>
+
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "success": true,
+    "message": "Verification link sent successfully"
+}</pre>
+                    </div>
+                </div>
+
+                <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                    <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                    <p class="text-blue-200 text-sm">This endpoint requires authentication. Uses the authenticated user's email. For unauthenticated requests (e.g., after registration), use <code class="bg-gray-800 px-2 py-1 rounded">/api/v1/email/verification-notification</code> instead.</p>
+                </div>
                 </div>
             </div>
         </div>
@@ -363,7 +409,7 @@
                     </svg>
                 </div>
                 <div id="password-forgot-content" class="api-endpoint-content px-6 pb-6">
-                <p class="text-gray-400 mb-4">Send password reset link</p>
+                <p class="text-gray-400 mb-4">Send password reset link via email</p>
 
                 <div class="mb-4">
                     <h4 class="text-white font-medium mb-2">Request Body:</h4>
@@ -372,6 +418,24 @@
     "email": "string (required)"
 }</pre>
                     </div>
+                </div>
+
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "success": true,
+    "message": "We have emailed your password reset link.",
+    "data": {
+        "status": "reset_link_sent"
+    }
+}</pre>
+                    </div>
+                </div>
+
+                <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                    <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                    <p class="text-blue-200 text-sm">The password reset email will contain a link that redirects to: <code class="bg-gray-800 px-2 py-1 rounded">https://takshila.cloud/reset-password/{token}?email={email}</code></p>
                 </div>
                 </div>
             </div>
@@ -388,19 +452,87 @@
                     </svg>
                 </div>
                 <div id="password-reset-content" class="api-endpoint-content px-6 pb-6">
-                <p class="text-gray-400 mb-4">Reset user password</p>
+                <p class="text-gray-400 mb-4">Reset user password using the token from the reset email</p>
 
                 <div class="mb-4">
                     <h4 class="text-white font-medium mb-2">Request Body:</h4>
                     <div class="bg-gray-900 rounded p-4">
                         <pre class="text-sm">{
-    "token": "string (required)",
-    "email": "string (required)",
+    "token": "string (required) - Reset token from email link",
+    "email": "string (required) - User's email address",
     "password": "string (required, min:8)",
     "password_confirmation": "string (required)"
 }</pre>
                     </div>
+                </div>
+
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "success": true,
+    "message": "Your password has been reset.",
+    "data": {
+        "status": "password_reset_successful"
+    }
+}</pre>
                     </div>
+                </div>
+
+                <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                    <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                    <p class="text-blue-200 text-sm">The reset token is obtained from the password reset email link. The token is typically passed in the URL path when users click the reset link.</p>
+                </div>
+                </div>
+            </div>
+
+            <!-- Validate Reset Token -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('password-validate-token')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/password/validate-token</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="password-validate-token-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="password-validate-token-content" class="api-endpoint-content px-6 pb-6">
+                <p class="text-gray-400 mb-4">Validate if a password reset token is valid before showing the reset form</p>
+
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "token": "string (required) - Reset token to validate",
+    "email": "string (required) - User's email address"
+}</pre>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "success": true,
+    "message": "Token is valid",
+    "data": {
+        "valid": true,
+        "email": "user@example.com"
+    }
+}</pre>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h4 class="text-white font-medium mb-2">Error Response (Invalid Token):</h4>
+                    <div class="bg-gray-900 rounded p-4">
+                        <pre class="text-sm">{
+    "success": false,
+    "message": "Invalid or expired reset token"
+}</pre>
+                    </div>
+                </div>
                 </div>
             </div>
         </div>
