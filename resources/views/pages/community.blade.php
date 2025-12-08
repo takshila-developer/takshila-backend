@@ -445,7 +445,7 @@
                             </div>
                             <!-- Dynamic Pricing Details -->
                             <div class="mt-4 pb-4 w-100 text-start" id="pricingDetails" style="display: none;">
-                                <h5 class="text-lightgreen fw-bold"> Summary: </h5>
+                                <!-- <h5 class="text-lightgreen fw-bold"> Summary: </h5> -->
 
                                 <!-- Selected Fields Summary - Hidden -->
                                 <div class="mb-4" style="display: none;">
@@ -481,13 +481,23 @@
                                 </div>
 
                                 <!-- Pricing Breakdown -->
-                                <h6 class="text-white mb-3">Pricing Breakdown:</h6>
+                                          <h6 class="text-lightgreen fw-bold mb-3 fs-5">Pricing Breakdown:</h6>
+
+                                    
                                 <div class="pricing-breakdown">
+                                     <!-- Final Price -->
+                                            <div class="d-flex justify-content-between mb-2">
+                                                <span class="text-white fw-bold fs-5">Total Price:</span>
+                                                <span class="text-lightgreen fw-bold fs-5" id="totalPrice">$0.00</span>
+                                            </div>
+
+                                        <hr class="text-lightgreen my-3">
+
                                     <!-- Raw Material Section (Collapsible) -->
                                     <div class="mb-3">
                                         <button class="btn btn-link text-white p-0 w-100 text-start text-decoration-none d-flex justify-content-between align-items-center collapse-toggle collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#rawMaterialBreakdown" aria-expanded="false" aria-controls="rawMaterialBreakdown">
                                             <span class="text-white d-flex align-items-center">
-                                                <span>Raw Material:</span>
+                                                <span><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#e1e1e1"><path d="M480-120 80-600l120-240h560l120 240-400 480Zm-95-520h190l-60-120h-70l-60 120Zm55 347v-267H218l222 267Zm80 0 222-267H520v267Zm144-347h106l-60-120H604l60 120Zm-474 0h106l60-120H250l-60 120Z"/></svg> Raw Material:</span>
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down ms-2 collapse-icon" viewBox="0 0 16 16">
                                                     <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
                                                 </svg>
@@ -495,7 +505,7 @@
                                             <span class="text-lightgreen" id="rawMaterialTotal">$0.00</span>
                                         </button>
                                         <div class="collapse" id="rawMaterialBreakdown">
-                                            <div class="mt-2 ps-3">
+                                            <div class="mt-2 px-3">
                                                 <div class="d-flex justify-content-between mb-2">
                                                     <span class="text-white" id="qualityCostLabel" style="font-size: 0.9rem;">Diamond:</span>
                                                     <span class="text-lightgreen" id="qualityCost" style="font-size: 0.9rem;">$0.00</span>
@@ -516,7 +526,7 @@
                                     <div class="mb-3">
                                         <button class="btn btn-link text-white p-0 w-100 text-start text-decoration-none d-flex justify-content-between align-items-center collapse-toggle collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#craftingChargesBreakdown" aria-expanded="false" aria-controls="craftingChargesBreakdown">
                                             <span class="text-white d-flex align-items-center">
-                                                <span>Crafting Charges:</span>
+                                                <span><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#e1e1e1"><path d="m80-160 400-640 400 640H80Zm144-80h512L480-650 224-240Zm256-205Z"/></svg> Crafting Charges:</span>
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down ms-2 collapse-icon" viewBox="0 0 16 16">
                                                     <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
                                                 </svg>
@@ -524,7 +534,7 @@
                                             <span class="text-lightgreen" id="craftingChargesTotal">$0.00</span>
                                         </button>
                                         <div class="collapse" id="craftingChargesBreakdown">
-                                            <div class="mt-2 ps-3">
+                                            <div class="mt-2 px-3">
                                                 <div class="d-flex justify-content-between mb-2">
                                                     <span class="text-white" style="font-size: 0.9rem;">Working Charges:</span>
                                                     <span class="text-lightgreen" id="workingCharges" style="font-size: 0.9rem;">$0.00</span>
@@ -541,7 +551,7 @@
                                     <div class="mb-3">
                                         <button class="btn btn-link text-white p-0 w-100 text-start text-decoration-none d-flex justify-content-between align-items-center collapse-toggle collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#designerPayoutBreakdown" aria-expanded="false" aria-controls="designerPayoutBreakdown">
                                             <span class="text-white d-flex align-items-center">
-                                                <span>Designer Payout:</span>
+                                                <span><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#e1e1e1"><path d="M240-120q-45 0-89-22t-71-58q26 0 53-20.5t27-59.5q0-50 35-85t85-35q50 0 85 35t35 85q0 66-47 113t-113 47Zm0-80q33 0 56.5-23.5T320-280q0-17-11.5-28.5T280-320q-17 0-28.5 11.5T240-280q0 23-5.5 42T220-202q5 2 10 2h10Zm230-160L360-470l358-358q11-11 27.5-11.5T774-828l54 54q12 12 12 28t-12 28L470-360Zm-190 80Z"/></svg> Designer Payout:</span>
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down ms-2 collapse-icon" viewBox="0 0 16 16">
                                                     <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
                                                 </svg>
@@ -549,7 +559,7 @@
                                             <span class="text-lightgreen" id="designerPayoutTotal">$0.00</span>
                                         </button>
                                         <div class="collapse" id="designerPayoutBreakdown">
-                                            <div class="mt-2 ps-3">
+                                            <div class="mt-2 px-3">
                                                 <div class="d-flex justify-content-between mb-2" id="royaltiesRow" style="display: none;">
                                                     <span class="text-white" style="font-size: 0.9rem;">Royalties:</span>
                                                     <span class="text-lightgreen" id="royaltiesCost" style="font-size: 0.9rem;">$0.00</span>
@@ -566,7 +576,7 @@
                                     <div class="mb-3">
                                         <button class="btn btn-link text-white p-0 w-100 text-start text-decoration-none d-flex justify-content-between align-items-center collapse-toggle collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#certShipmentBreakdown" aria-expanded="false" aria-controls="certShipmentBreakdown">
                                             <span class="text-white d-flex align-items-center">
-                                                <span>Certification and Shipment:</span>
+                                                <span><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#e1e1e1"><path d="m387-412 35-114-92-74h114l36-112 36 112h114l-93 74 35 114-92-71-93 71ZM240-40v-309q-38-42-59-96t-21-115q0-134 93-227t227-93q134 0 227 93t93 227q0 61-21 115t-59 96v309l-240-80-240 80Zm240-280q100 0 170-70t70-170q0-100-70-170t-170-70q-100 0-170 70t-70 170q0 100 70 170t170 70ZM320-159l160-41 160 41v-124q-35 20-75.5 31.5T480-240q-44 0-84.5-11.5T320-283v124Zm160-62Z"/></svg> Certification and Shipment:</span>
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-down ms-2 collapse-icon" viewBox="0 0 16 16">
                                                     <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
                                                 </svg>
@@ -574,7 +584,7 @@
                                             <span class="text-lightgreen" id="certShipmentTotal">$0.00</span>
                                         </button>
                                         <div class="collapse" id="certShipmentBreakdown">
-                                            <div class="mt-2 ps-3">
+                                            <div class="mt-2 px-3">
                                                 <div class="d-flex justify-content-between mb-2">
                                                     <span class="text-white" style="font-size: 0.9rem;">Certification:</span>
                                                     <span class="text-lightgreen" id="certificationCost" style="font-size: 0.9rem;">$0.00</span>
@@ -589,17 +599,17 @@
 
                                     <!-- Platform Fee Section -->
                                     <div class="d-flex justify-content-between mb-3">
-                                        <span class="text-white">Platform Fee:</span>
+                                        <span class="text-white"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#e1e1e1"><path d="M480-440q-58 0-99-41t-41-99q0-58 41-99t99-41q58 0 99 41t41 99q0 58-41 99t-99 41Zm0-80q25 0 42.5-17.5T540-580q0-25-17.5-42.5T480-640q-25 0-42.5 17.5T420-580q0 25 17.5 42.5T480-520Zm0 460L120-280v-400l360-220 360 220v400L480-60Zm0-93 147-91q-34-18-71.5-27t-75.5-9q-38 0-75.5 9T333-244l147 91ZM256-291q50-34 107-51.5T480-360q60 0 117 17.5T704-291l56-33v-311L480-806 200-635v311l56 33Zm224-189Z"/></svg> Platform Fee:</span>
                                         <span class="text-lightgreen" id="markupAmount">$0.00</span>
                                     </div>
 
-                                    <hr class="text-lightgreen my-3">
+                                   <!--  <hr class="text-lightgreen my-3">
                                     
-                                    <!-- Final Price -->
+                                      Final Price 
                                     <div class="d-flex justify-content-between mb-2">
                                         <span class="text-white fw-bold">Price:</span>
                                         <span class="text-lightgreen fw-bold" id="totalPrice">$0.00</span>
-                                    </div>
+                                    </div> -->
                                 </div>
                             </div>
                         </div>

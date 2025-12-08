@@ -34,6 +34,7 @@ class AuthController extends Controller
         // Check if verification was successful and score is acceptable (v3 returns score 0.0-1.0)
         return isset($result['success']) && $result['success'] === true && 
                isset($result['score']) && $result['score'] >= 0.5;
+
     }
 
     // Show login form
@@ -215,4 +216,5 @@ class AuthController extends Controller
             ? redirect()->route('login')->with('status', __($status))
             : back()->withErrors(['email' => [__($status)]]);
     }
+
 }
