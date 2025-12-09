@@ -627,6 +627,357 @@
             </div>
         </div>
 
+        <!-- Product APIs -->
+        <div class="mb-12">
+            <h2 class="text-2xl font-semibold text-white mb-6">Product APIs</h2>
+
+            <!-- Get All Products -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('product-list')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/product</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-list-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="product-list-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get paginated list of all products</p>
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Query Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">per_page (optional, default: 12) - Number of items per page
+page (optional, default: 1) - Page number</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "products": [
+            {
+                "id": 1,
+                "name": "Product Name",
+                "user": {
+                    "id": 1,
+                    "name": "User Name",
+                    "avatar": "https://..."
+                },
+                "description": "Product description",
+                "image": "https://...",
+                "images": ["https://..."],
+                "price": 1500.00,
+                "meta_data": {...},
+                "likes_count": 10,
+                "reviews_count": 5,
+                "created_at": "2024-01-01 12:00:00"
+            }
+        ],
+        "pagination": {
+            "current_page": 1,
+            "last_page": 5,
+            "per_page": 12,
+            "total": 50,
+            "from": 1,
+            "to": 12
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get Single Product -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('product-get')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-get-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="product-get-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get single product details with reviews and likes</p>
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required (user_liked will be false if not authenticated)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "product": {
+            "id": 1,
+            "name": "Product Name",
+            "user": {
+                "id": 1,
+                "name": "User Name",
+                "avatar": "https://..."
+            },
+            "description": "Product description",
+            "image": "https://...",
+            "images": ["https://..."],
+            "price": 1500.00,
+            "meta_data": {...},
+            "attributes": {...},
+            "details": "Additional product details",
+            "likes_count": 10,
+            "reviews_count": 5,
+            "user_liked": false,
+            "reviews": [
+                {
+                    "id": 1,
+                    "user": {
+                        "id": 2,
+                        "name": "Reviewer Name",
+                        "avatar": "https://..."
+                    },
+                    "review": "Great product!",
+                    "rating": 5,
+                    "created_at": "2024-01-02 10:00:00"
+                }
+            ],
+            "created_at": "2024-01-01 12:00:00"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Like Product -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('product-like')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}/like</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-like-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="product-like-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Toggle like on a product (like if not liked, unlike if already liked)</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Product liked successfully",
+    "data": {
+        "liked": true,
+        "likes_count": 11
+    }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Add Review -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('product-review')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}/review</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-review-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="product-review-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Add a review and rating to a product</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "review": "string (required, max:500)",
+    "rating": "integer (required, min:1, max:5)"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Review submitted successfully",
+    "data": {
+        "review": {
+            "id": 1,
+            "user": {
+                "id": 2,
+                "name": "Reviewer Name",
+                "avatar": "https://..."
+            },
+            "review": "This is a great product!",
+            "rating": 5,
+            "created_at": "2024-01-02 10:00:00"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload Product -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('product-upload')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/upload</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-upload-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="product-upload-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Upload an existing product (must own the product)</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "product_id": "integer (required, must exist)",
+    "name": "string (optional, max:255)"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Product uploaded successfully",
+    "data": {
+        "product": {
+            "id": 1,
+            "name": "Product Name",
+            "is_community_uploaded": true
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-red-900/30 rounded border border-red-700">
+                        <p class="text-red-300 text-sm font-medium mb-2">⚠️ Note:</p>
+                        <p class="text-red-200 text-sm">You can only upload products that you own. The product must have a valid name (not empty or 'N/A').</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Remove Product -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('product-remove')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}/remove</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-remove-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="product-remove-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Remove a product (must own the product)</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Product removed successfully",
+    "data": {
+        "product": {
+            "id": 1,
+            "name": "Product Name",
+            "is_community_uploaded": false
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-red-900/30 rounded border border-red-700">
+                        <p class="text-red-300 text-sm font-medium mb-2">⚠️ Note:</p>
+                        <p class="text-red-200 text-sm">You can only remove products that you own.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Post New Design -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('product-post-design')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/post-design</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-post-design-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="product-post-design-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Create a new product and upload it directly with images</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token | Content-Type: multipart/form-data</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body (multipart/form-data):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">name: "string (required, max:255)"
+description: "string (required)"
+price: "numeric (required, min:0)"
+images[]: "file (optional, image files, max:2048KB each)"
+meta_data: "array (optional)"</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Design posted successfully!",
+    "data": {
+        "product": {
+            "id": 1,
+            "name": "Product Name",
+            "image": "https://...",
+            "price": 1500.00,
+            "is_community_uploaded": true,
+            "created_at": "2024-01-01 12:00:00"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                        <p class="text-blue-200 text-sm">Use multipart/form-data for file uploads. Images are stored using S3 with local fallback. Supported formats: jpeg, png, jpg, gif (max 2MB each).</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Response Codes -->
         <div class="mb-12">
             <h2 class="text-2xl font-semibold text-white mb-6">Response Codes</h2>
@@ -641,7 +992,10 @@
                     <span class="text-yellow-400 font-medium">401</span> - Unauthorized
                 </div>
                 <div class="bg-gray-800 rounded-lg p-4">
-                    <span class="text-yellow-400 font-medium">403</span> - Forbidden (Email not verified)
+                    <span class="text-yellow-400 font-medium">403</span> - Forbidden (Email not verified / No permission)
+                </div>
+                <div class="bg-gray-800 rounded-lg p-4">
+                    <span class="text-orange-400 font-medium">404</span> - Not Found
                 </div>
                 <div class="bg-gray-800 rounded-lg p-4">
                     <span class="text-red-400 font-medium">422</span> - Validation Error

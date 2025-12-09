@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\FacebookAuthController;
@@ -173,7 +174,7 @@ Route::prefix('password')->group(function () {
             // Use Password broker but with API-specific notification
             $user = User::where('email', $request->email)->first();
             $token = Password::createToken($user);
-            
+
             // Send API-specific notification
             $user->notify(new \App\Notifications\Api\ApiResetPasswordNotification($token));
 
@@ -437,7 +438,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Get user profile
     Route::get('/user', function (Request $request) {
         $user = $request->user();
-        
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -520,4 +521,486 @@ Route::middleware('auth:sanctum')->group(function () {
         }
     });
 
+});
+
+// Product API Routes
+use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\ProductInteractionController;
+use App\Models\Product;
+use App\Models\Review;
+use App\Models\Like;
+use App\Services\ImageUrlService;
+
+// Public Product Routes
+Route::prefix('product')->group(function () {
+
+    // Get all products (paginated)
+    Route::get('/', function (Request $request) {
+        try {
+            $perPage = $request->get('per_page', 12);
+            $page = $request->get('page', 1);
+
+            $generatedImages = Product::where('is_community_uploaded', true)
+                ->where('is_active', true)
+                ->with('user')
+                ->latest()
+                ->paginate($perPage, ['*'], 'page', $page);
+
+            $imageUrlService = new ImageUrlService();
+            $data = $generatedImages->map(function ($item) use ($imageUrlService) {
+                $metaData = json_decode($item->meta_data, true) ?? [];
+                $images = json_decode($item->images, true) ?? [];
+
+                return [
+                    'id' => $item->id,
+                    'name' => $item->name ?? 'Untitled',
+                    'user' => [
+                        'id' => $item->user->id ?? null,
+                        'name' => $item->user->name ?? 'Unknown User',
+                        'avatar' => $item->user->avatar ?? null,
+                    ],
+                    'description' => $metaData['description'] ?? 'No description provided',
+                    'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
+                    'images' => collect($images)->map(function ($img) use ($imageUrlService) {
+                        return $imageUrlService->getImageUrl($img);
+                    })->values()->all(),
+                    'price' => $item->getDisplayPrice(),
+                    'meta_data' => $metaData,
+                    'likes_count' => Like::where('product_id', $item->id)->count(),
+                    'reviews_count' => Review::where('product_id', $item->id)->count(),
+                    'created_at' => $item->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'products' => $data,
+                    'pagination' => [
+                        'current_page' => $generatedImages->currentPage(),
+                        'last_page' => $generatedImages->lastPage(),
+                        'per_page' => $generatedImages->perPage(),
+                        'total' => $generatedImages->total(),
+                        'from' => $generatedImages->firstItem(),
+                        'to' => $generatedImages->lastItem(),
+                    ]
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch products',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Get single product details with reviews and likes
+    Route::get('/{id}', function ($id) {
+        try {
+            $product = Product::with('user')->findOrFail($id);
+
+            if (!$product->is_community_uploaded || !$product->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product not found or not available'
+                ], 404);
+            }
+
+            // Fetch reviews with user relationship
+            $reviews = Review::with('user')
+                ->where('product_id', $id)
+                ->latest()
+                ->get()
+                ->map(function ($review) {
+                    return [
+                        'id' => $review->id,
+                        'user' => [
+                            'id' => $review->user->id ?? null,
+                            'name' => $review->user->name ?? 'Unknown User',
+                            'avatar' => $review->user->avatar ?? null,
+                        ],
+                        'review' => $review->review,
+                        'rating' => $review->rating,
+                        'created_at' => $review->created_at->format('Y-m-d H:i:s'),
+                    ];
+                });
+
+            // Get likes count and user liked status
+            $likeCount = Like::where('product_id', $id)->count();
+            $userLiked = false;
+
+            if (Auth::check()) {
+                $userLiked = Like::where('product_id', $id)
+                    ->where('user_id', Auth::id())
+                    ->exists();
+            }
+
+            $imageUrlService = new ImageUrlService();
+            $metaData = json_decode($product->meta_data, true) ?? [];
+            $images = json_decode($product->images, true) ?? [];
+
+            $productData = [
+                'id' => $product->id,
+                'name' => $product->name ?? 'Untitled',
+                'user' => [
+                    'id' => $product->user->id ?? null,
+                    'name' => $product->user->name ?? 'Unknown User',
+                    'avatar' => $product->user->avatar ?? null,
+                ],
+                'description' => $metaData['description'] ?? 'No description provided',
+                'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
+                'images' => collect($images)->map(function ($img) use ($imageUrlService) {
+                    return $imageUrlService->getImageUrl($img);
+                })->values()->all(),
+                'price' => $product->getDisplayPrice(),
+                'meta_data' => $metaData,
+                'attributes' => $metaData,
+                'details' => $product->details,
+                'likes_count' => $likeCount,
+                'reviews_count' => Review::where('product_id', $product->id)->count(),
+                'user_liked' => $userLiked,
+                'reviews' => $reviews,
+                'created_at' => $product->created_at->format('Y-m-d H:i:s'),
+            ];
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'product' => $productData
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch product',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+});
+
+// Protected Product Routes
+Route::middleware('auth:sanctum')->prefix('product')->group(function () {
+
+    // Toggle like on a product
+    Route::post('/{id}/like', function ($id) {
+        try {
+            $product = Product::findOrFail($id);
+
+            if (!$product->is_community_uploaded || !$product->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product not found or not available'
+                ], 404);
+            }
+
+            $userId = Auth::id();
+            $like = Like::where('product_id', $id)->where('user_id', $userId)->first();
+
+            if ($like) {
+                $like->delete();
+                $liked = false;
+            } else {
+                Like::create([
+                    'user_id' => $userId,
+                    'product_id' => $id
+                ]);
+                $liked = true;
+            }
+
+            $likesCount = Like::where('product_id', $id)->count();
+
+            return response()->json([
+                'success' => true,
+                'message' => $liked ? 'Product liked successfully' : 'Product unliked successfully',
+                'data' => [
+                    'liked' => $liked,
+                    'likes_count' => $likesCount
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to toggle like',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Add review to a product
+    Route::post('/{id}/review', function (Request $request, $id) {
+        try {
+            $request->validate([
+                'review' => 'required|string|max:500',
+                'rating' => 'required|integer|min:1|max:5',
+            ]);
+
+            $product = Product::findOrFail($id);
+
+            if (!$product->is_community_uploaded || !$product->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product not found or not available'
+                ], 404);
+            }
+
+            $review = Review::create([
+                'user_id' => Auth::id(),
+                'product_id' => $id,
+                'review' => $request->review,
+                'rating' => $request->rating
+            ]);
+
+            $review->load('user');
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Review submitted successfully',
+                'data' => [
+                    'review' => [
+                        'id' => $review->id,
+                        'user' => [
+                            'id' => $review->user->id ?? null,
+                            'name' => $review->user->name ?? 'Unknown User',
+                            'avatar' => $review->user->avatar ?? null,
+                        ],
+                        'review' => $review->review,
+                        'rating' => $review->rating,
+                        'created_at' => $review->created_at->format('Y-m-d H:i:s'),
+                    ]
+                ]
+            ], 201);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to submit review',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Upload product
+    Route::post('/upload', function (Request $request) {
+        try {
+            $request->validate([
+                'product_id' => 'required|exists:products,id',
+                'name' => 'sometimes|string|max:255',
+            ]);
+
+            $product = Product::findOrFail($request->product_id);
+
+            // Check if user owns the product
+            if ($product->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have permission to upload this product'
+                ], 403);
+            }
+
+            $productName = $request->name ?? $product->name;
+
+            if (empty($productName) || trim($productName) === '' || trim($productName) === 'N/A') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Please assign a name to your product before posting.'
+                ], 422);
+            }
+
+            $product->update([
+                'is_community_uploaded' => true,
+                'name' => $productName,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Product uploaded successfully',
+                'data' => [
+                    'product' => [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'is_community_uploaded' => $product->is_community_uploaded,
+                    ]
+                ]
+            ]);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to upload product',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Remove product
+    Route::post('/{id}/remove', function ($id) {
+        try {
+            $product = Product::findOrFail($id);
+
+            // Check if user owns the product
+            if ($product->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have permission to remove this product'
+                ], 403);
+            }
+
+            $product->update([
+                'is_community_uploaded' => false,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Product removed successfully',
+                'data' => [
+                    'product' => [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'is_community_uploaded' => $product->is_community_uploaded,
+                    ]
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to remove product',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Post new design (with image upload)
+    Route::post('/post-design', function (Request $request) {
+        try {
+            $request->validate([
+                'name' => 'required|string|max:255',
+                'description' => 'required|string',
+                'price' => 'required|numeric|min:0',
+                'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
+                'meta_data' => 'sometimes|array',
+            ]);
+
+            $images = [];
+            if ($request->hasFile('images')) {
+                $s3Service = new \App\Services\S3StorageService();
+
+                foreach ($request->file('images') as $index => $image) {
+                    try {
+                        $uniqueName = 'uploaded/' . uniqid('img_') . '_' . time() . '.' . $image->getClientOriginalExtension();
+                        $filePath = "designs/uploaded/{$uniqueName}";
+                        $storageResult = $s3Service->storeFile($filePath, file_get_contents($image), 'public');
+
+                        if ($storageResult['success']) {
+                            $images["image_" . ($index + 1)] = $storageResult['path'];
+                        } else {
+                            Log::error('Failed to store product image', [
+                                'error' => $storageResult['error'],
+                                'index' => $index
+                            ]);
+                            throw new \Exception('Failed to store image: ' . $storageResult['error']);
+                        }
+                    } catch (\Exception $e) {
+                        Log::error('Product image storage failed', [
+                            'error' => $e->getMessage(),
+                            'index' => $index
+                        ]);
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Failed to upload image: ' . $e->getMessage()
+                        ], 500);
+                    }
+                }
+            }
+
+            $metaData = $request->meta_data ?? [];
+            $metaData['description'] = $request->description;
+
+            $product = Product::create([
+                'name' => $request->name,
+                'user_id' => Auth::id(),
+                'meta_data' => json_encode($metaData),
+                'images' => json_encode($images),
+                'price' => $request->price,
+                'is_community_uploaded' => true,
+            ]);
+
+            $imageUrlService = new ImageUrlService();
+            $decodedImages = json_decode($product->images, true) ?? [];
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Design posted successfully!',
+                'data' => [
+                    'product' => [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'image' => $imageUrlService->getImageUrl($decodedImages['image_1'] ?? 'default.jpg'),
+                        'price' => $product->price,
+                        'is_community_uploaded' => $product->is_community_uploaded,
+                        'created_at' => $product->created_at->format('Y-m-d H:i:s'),
+                    ]
+                ]
+            ], 201);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Failed to create product', [
+                'error' => $e->getMessage(),
+                'user_id' => Auth::id()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to post design: ' . $e->getMessage()
+            ], 500);
+        }
+    });
 });
