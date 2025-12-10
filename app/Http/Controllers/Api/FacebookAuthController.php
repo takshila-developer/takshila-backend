@@ -45,16 +45,23 @@ class FacebookAuthController extends Controller
 
             if ($user) {
                 // Update existing user with Facebook data
-                $user->update([
+                $updateData = [
                     'facebook_id' => $facebookUser['id'],
                     'avatar' => $facebookUser['picture']['data']['url'] ?? null,
                     'name' => $facebookUser['name'] ?? $user->name,
-                ]);
+                ];
+                
+                // Generate username if not set
+                if (empty($user->username)) {
+                    $updateData['username'] = User::generateUsername($facebookUser['name'] ?? $user->name);
+                }
+                
+                $user->update($updateData);
             } else {
                 // Create new user
                 $user = User::create([
                     'name' => $facebookUser['name'] ?? 'User',
-                    'username' => Str::slug($facebookUser['name'] ?? 'user') . '_' . Str::random(5),
+                    'username' => User::generateUsername($facebookUser['name'] ?? 'User'),
                     'email' => $facebookUser['email'],
                     'facebook_id' => $facebookUser['id'],
                     'avatar' => $facebookUser['picture']['data']['url'] ?? null,

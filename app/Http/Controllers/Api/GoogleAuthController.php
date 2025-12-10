@@ -46,16 +46,23 @@ class GoogleAuthController extends Controller
 
             if ($user) {
                 // Update existing user with Google data
-                $user->update([
+                $updateData = [
                     'google_id' => $googleUser['sub'],
                     'avatar' => $googleUser['picture'] ?? null,
                     'name' => $googleUser['name'] ?? $user->name,
-                ]);
+                ];
+                
+                // Generate username if not set
+                if (empty($user->username)) {
+                    $updateData['username'] = User::generateUsername($googleUser['name'] ?? $user->name);
+                }
+                
+                $user->update($updateData);
             } else {
                 // Create new user
                 $user = User::create([
                     'name' => $googleUser['name'] ?? 'User',
-                    'username' => Str::slug($googleUser['name'] ?? 'user') . '_' . Str::random(5),
+                    'username' => User::generateUsername($googleUser['name'] ?? 'User'),
                     'email' => $googleUser['email'],
                     'google_id' => $googleUser['sub'],
                     'avatar' => $googleUser['picture'] ?? null,
