@@ -110,6 +110,7 @@
                                 <select id="statusSelect" class="form-select bg-dark text-white border-secondary" required>
                                     <option value="">-- Select Next Status --</option>
                                     <option value="order_placed">Order Placed</option>
+                                    <option value="cad_approved">CAD Approved</option>
                                     <option value="diamond_sourced">Diamond Sourced</option>
                                     <option value="ring_in_production">Ring In Production</option>
                                     <option value="certification">Certification</option>
@@ -126,139 +127,6 @@
                         </div>
                         <small class="text-muted mt-1 d-block">Select the next status to mark this order stage as
                             complete.</small>
-                    </div>
-
-                    <hr class="border-secondary">
-
-                    <!-- CAD Submission Section -->
-                    <div id="cadSubmissionSection" style="display: none;" class="mb-4">
-                        <h5 class="text-white mb-3">Submit CAD Files</h5>
-                        <div class="mb-3">
-                            <label class="form-label text-white mb-2">Upload CAD Files:</label>
-                            <input type="file" id="cadFilesInput"
-                                class="form-control bg-dark text-white border-secondary" multiple
-                                accept="image/*,.pdf,.zip,.glb,.stl">
-                            <small class="text-muted d-block mt-1">You can upload multiple files (Images, PDF, ZIP, GLB,
-                                STL). Max
-                                10MB per file.</small>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label text-white mb-2">Notes (Optional):</label>
-                            <textarea id="cadNotesInput" class="form-control bg-dark text-white border-secondary" rows="3"
-                                placeholder="Add any notes about this CAD submission..."></textarea>
-                        </div>
-                        <button type="button" id="submitCadBtn" class="btn btn-success">
-                            <i class="bx bx-upload me-1"></i> Submit CAD Files
-                        </button>
-
-                        <!-- Previous Submissions -->
-                        <div id="cadSubmissionsHistory" class="mt-4" style="display: none;">
-                            <h6 class="text-white mb-3">Submission History</h6>
-                            <div id="cadSubmissionsList"></div>
-                        </div>
-                    </div>
-
-                    <!-- Diamond Sourced Submission Section -->
-                    <div id="diamondSourcedSubmissionSection" style="display: none;" class="mb-4">
-                        <h5 class="text-white mb-3">Submit Diamond Sourced Content</h5>
-                        <div class="mb-3">
-                            <label class="form-label text-white mb-2">Content Type:</label>
-                            <select id="diamondSourcedContentType"
-                                class="form-select bg-dark text-white border-secondary">
-                                <option value="text">Text</option>
-                                <option value="video">Video</option>
-                                <option value="image">Image</option>
-                            </select>
-                        </div>
-                        <div class="mb-3" id="diamondSourcedTextContainer">
-                            <label class="form-label text-white mb-2">Text Content:</label>
-                            <textarea id="diamondSourcedTextInput" class="form-control bg-dark text-white border-secondary" rows="5"
-                                placeholder="Enter text content..."></textarea>
-                        </div>
-                        <div class="mb-3" id="diamondSourcedFileContainer" style="display: none;">
-                            <label class="form-label text-white mb-2">Upload File:</label>
-                            <input type="file" id="diamondSourcedFileInput"
-                                class="form-control bg-dark text-white border-secondary" accept="video/*,image/*">
-                            <small class="text-muted d-block mt-1">Max 100MB. Supported: MP4, MOV, AVI, MKV, WebM (video)
-                                or JPG, PNG, GIF, WebP (image)</small>
-                        </div>
-                        <button type="button" id="submitDiamondSourcedBtn" class="btn btn-success">
-                            <i class="bx bx-upload me-1"></i> Submit Content
-                        </button>
-
-                        <!-- Previous Submissions -->
-                        <div id="diamondSourcedSubmissionsHistory" class="mt-4" style="display: none;">
-                            <h6 class="text-white mb-3">Submission History</h6>
-                            <div id="diamondSourcedSubmissionsList"></div>
-                        </div>
-                    </div>
-
-                    <!-- Ring Status Submission Section -->
-                    <div id="ringStatusSubmissionSection" style="display: none;" class="mb-4">
-                        <h5 class="text-white mb-3">Submit Ring Status Content</h5>
-                        <div class="mb-3">
-                            <label class="form-label text-white mb-2">Content Type:</label>
-                            <select id="ringStatusContentType" class="form-select bg-dark text-white border-secondary">
-                                <option value="text">Text</option>
-                                <option value="video">Video</option>
-                                <option value="image">Image</option>
-                            </select>
-                        </div>
-                        <div class="mb-3" id="ringStatusTextContainer">
-                            <label class="form-label text-white mb-2">Text Content:</label>
-                            <textarea id="ringStatusTextInput" class="form-control bg-dark text-white border-secondary" rows="5"
-                                placeholder="Enter text content..."></textarea>
-                        </div>
-                        <div class="mb-3" id="ringStatusFileContainer" style="display: none;">
-                            <label class="form-label text-white mb-2">Upload File:</label>
-                            <input type="file" id="ringStatusFileInput"
-                                class="form-control bg-dark text-white border-secondary" accept="video/*,image/*">
-                            <small class="text-muted d-block mt-1">Max 100MB. Supported: MP4, MOV, AVI, MKV, WebM (video)
-                                or JPG, PNG, GIF, WebP (image)</small>
-                        </div>
-                        <button type="button" id="submitRingStatusBtn" class="btn btn-success">
-                            <i class="bx bx-upload me-1"></i> Submit Content
-                        </button>
-
-                        <!-- Previous Submissions -->
-                        <div id="ringStatusSubmissionsHistory" class="mt-4" style="display: none;">
-                            <h6 class="text-white mb-3">Submission History</h6>
-                            <div id="ringStatusSubmissionsList"></div>
-                        </div>
-                    </div>
-
-                    <!-- Certification Submission Section -->
-                    <div id="certificationSubmissionSection" style="display: none;" class="mb-4">
-                        <h5 class="text-white mb-3">Submit Certification Content</h5>
-                        <div class="mb-3">
-                            <label class="form-label text-white mb-2">Content Type:</label>
-                            <select id="certificationContentType" class="form-select bg-dark text-white border-secondary">
-                                <option value="text">Text</option>
-                                <option value="video">Video</option>
-                                <option value="image">Image</option>
-                            </select>
-                        </div>
-                        <div class="mb-3" id="certificationTextContainer">
-                            <label class="form-label text-white mb-2">Text Content:</label>
-                            <textarea id="certificationTextInput" class="form-control bg-dark text-white border-secondary" rows="5"
-                                placeholder="Enter text content..."></textarea>
-                        </div>
-                        <div class="mb-3" id="certificationFileContainer" style="display: none;">
-                            <label class="form-label text-white mb-2">Upload File:</label>
-                            <input type="file" id="certificationFileInput"
-                                class="form-control bg-dark text-white border-secondary" accept="video/*,image/*">
-                            <small class="text-muted d-block mt-1">Max 100MB. Supported: MP4, MOV, AVI, MKV, WebM (video)
-                                or JPG, PNG, GIF, WebP (image)</small>
-                        </div>
-                        <button type="button" id="submitCertificationBtn" class="btn btn-success">
-                            <i class="bx bx-upload me-1"></i> Submit Content
-                        </button>
-
-                        <!-- Previous Submissions -->
-                        <div id="certificationSubmissionsHistory" class="mt-4" style="display: none;">
-                            <h6 class="text-white mb-3">Submission History</h6>
-                            <div id="certificationSubmissionsList"></div>
-                        </div>
                     </div>
 
                     <hr class="border-secondary">
@@ -642,7 +510,7 @@
                         // Format values based on field type
                         const formatValue = (key, value) => {
                             if (value === null || value === undefined || value === '')
-                                return 'N/A';
+                            return 'N/A';
                             if (key === 'goldType' && typeof value === 'string') {
                                 return value.charAt(0).toUpperCase() + value.slice(1);
                             }
@@ -722,10 +590,14 @@
                     // Set order number
                     $('#trackingOrderNumber').text(res.order.order_number || res.order.id);
 
-                    // Define status order (removed cad_approved as it's handled separately)
+                    // Define status order
                     const statusOrder = [{
                             key: 'order_placed',
                             label: 'Order Status'
+                        },
+                        {
+                            key: 'cad_approved',
+                            label: 'CAD Approved'
                         },
                         {
                             key: 'diamond_sourced',
@@ -827,45 +699,6 @@
                     // Reset status select
                     $('#statusSelect').val('');
 
-                    // Show/hide CAD submission section if order is placed (can submit CAD files)
-                    // Also show if CAD stage exists (even if approved, admin can upload new versions if rejected)
-                    const isOrderPlaced = completedStatuses.includes('order_placed');
-                    const hasCadStage = orderStages.some(s => s.stage === 'cad_approved');
-
-                    if (isOrderPlaced || hasCadStage) {
-                        $('#cadSubmissionSection').show();
-                        loadCadSubmissions(currentOrderId);
-                    } else {
-                        $('#cadSubmissionSection').hide();
-                    }
-
-                    // Show/hide Diamond Sourced section
-                    const hasDiamondStage = orderStages.some(s => s.stage === 'diamond_sourced');
-                    if (hasDiamondStage || completedStatuses.includes('cad_approved')) {
-                        $('#diamondSourcedSubmissionSection').show();
-                        loadSubmissions(currentOrderId, 'diamond_sourced');
-                    } else {
-                        $('#diamondSourcedSubmissionSection').hide();
-                    }
-
-                    // Show/hide Ring Status section
-                    const hasRingStage = orderStages.some(s => s.stage === 'ring_in_production');
-                    if (hasRingStage || completedStatuses.includes('diamond_sourced')) {
-                        $('#ringStatusSubmissionSection').show();
-                        loadSubmissions(currentOrderId, 'ring_status');
-                    } else {
-                        $('#ringStatusSubmissionSection').hide();
-                    }
-
-                    // Show/hide Certification section
-                    const hasCertStage = orderStages.some(s => s.stage === 'certification');
-                    if (hasCertStage || completedStatuses.includes('ring_in_production')) {
-                        $('#certificationSubmissionSection').show();
-                        loadSubmissions(currentOrderId, 'certification');
-                    } else {
-                        $('#certificationSubmissionSection').hide();
-                    }
-
                     // Show modal
                     $('#orderTrackingModal').modal('show');
                 }).fail(function() {
@@ -898,8 +731,10 @@
                     return;
                 }
 
+                // Get status label for confirmation
                 const statusLabels = {
                     'order_placed': 'Order Placed',
+                    'cad_approved': 'CAD Approved',
                     'diamond_sourced': 'Diamond Sourced',
                     'ring_in_production': 'Ring In Production',
                     'certification': 'Certification',
@@ -973,314 +808,6 @@
                     }
                 });
             });
-
-            // Load CAD submissions
-            function loadCadSubmissions(orderId) {
-                $.get(`/admin/orders/${orderId}/submissions/cad`, function(res) {
-                    if (res.success && res.submissions && res.submissions.length > 0) {
-                        $('#cadSubmissionsHistory').show();
-                        let html = '';
-                        res.submissions.forEach(function(submission) {
-                            const statusBadge = submission.status === 'approved' ?
-                                '<span class="badge bg-success">Approved</span>' :
-                                submission.status === 'rejected' ?
-                                '<span class="badge bg-danger">Rejected</span>' :
-                                submission.status === 'under_review' ?
-                                '<span class="badge bg-info">Under Review</span>' :
-                                '<span class="badge bg-warning">Pending</span>';
-
-                            const files = submission.files || [];
-                            let filesHtml = '';
-                            files.forEach(function(file) {
-                                const isImage = /\.(jpg|jpeg|png|gif)$/i.test(file.name ||
-                                    file.path);
-                                const is3D = /\.(glb|stl)$/i.test(file.extension || file
-                                    .name ||
-                                    file.path);
-                                const fileUrl = file.url || file.path;
-
-                                if (isImage) {
-                                    filesHtml +=
-                                        `<img src="${fileUrl}" class="rounded me-2 mb-2" style="max-width: 100px; max-height: 100px;" alt="CAD File">`;
-                                } else if (is3D) {
-                                    filesHtml +=
-                                        `<div class="mb-2"><a href="${fileUrl}" target="_blank" class="btn btn-sm btn-outline-light me-2">${file.name || 'View 3D Model'} (.${file.extension || 'glb'})</a></div>`;
-                                } else {
-                                    filesHtml +=
-                                        `<a href="${fileUrl}" target="_blank" class="btn btn-sm btn-outline-light me-2 mb-2">${file.name || 'Download'}</a>`;
-                                }
-                            });
-
-                            html += `
-                                <div class="card bg-dark border-secondary mb-3">
-                                    <div class="card-body">
-                                        <div class="d-flex justify-content-between align-items-start mb-2">
-                                            <h6 class="text-white mb-0">Version ${submission.version}</h6>
-                                            ${statusBadge}
-                                        </div>
-                                        <p class="text-muted small mb-2">Submitted: ${new Date(submission.submitted_at).toLocaleString()}</p>
-                                        ${submission.notes ? `<p class="text-white small mb-2"><strong>Notes:</strong> ${submission.notes}</p>` : ''}
-                                        ${submission.feedback ? `<p class="text-danger small mb-2"><strong>Feedback:</strong> ${submission.feedback}</p>` : ''}
-                                        <div class="mt-2">${filesHtml}</div>
-                                    </div>
-                                </div>
-                            `;
-                        });
-                        $('#cadSubmissionsList').html(html);
-                    } else {
-                        $('#cadSubmissionsHistory').hide();
-                    }
-                }).fail(function() {
-                    $('#cadSubmissionsHistory').hide();
-                });
-            }
-
-            // Submit CAD files
-            $('#submitCadBtn').on('click', function() {
-                const files = $('#cadFilesInput')[0].files;
-                if (!files || files.length === 0) {
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'No Files Selected',
-                        text: 'Please select at least one file to upload.'
-                    });
-                    return;
-                }
-
-                const formData = new FormData();
-                for (let i = 0; i < files.length; i++) {
-                    formData.append('files[]', files[i]);
-                }
-                formData.append('notes', $('#cadNotesInput').val());
-                formData.append('_token', '{{ csrf_token() }}');
-
-                const $btn = $('#submitCadBtn');
-                const originalHtml = $btn.html();
-                $btn.html('<span class="spinner-border spinner-border-sm me-1"></span>Uploading...').prop(
-                    'disabled', true);
-
-                $.ajax({
-                    url: `/admin/orders/${currentOrderId}/submissions/cad`,
-                    method: 'POST',
-                    data: formData,
-                    processData: false,
-                    contentType: false,
-                    success: function(response) {
-                        if (response.success) {
-                            Swal.fire({
-                                icon: 'success',
-                                title: 'Success!',
-                                text: 'CAD files submitted successfully!',
-                                timer: 2000,
-                                showConfirmButton: false
-                            });
-                            $('#cadFilesInput').val('');
-                            $('#cadNotesInput').val('');
-                            loadCadSubmissions(currentOrderId);
-                        } else {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Failed',
-                                text: response.message || 'Failed to submit CAD files'
-                            });
-                        }
-                        $btn.html(originalHtml).prop('disabled', false);
-                    },
-                    error: function(xhr) {
-                        const response = xhr.responseJSON || {};
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: response.message ||
-                                'Failed to submit CAD files. Please try again.'
-                        });
-                        $btn.html(originalHtml).prop('disabled', false);
-                    }
-                });
-            });
-
-            // Content type toggle handlers
-            function setupContentTypeToggle(prefix) {
-                $(`#${prefix}ContentType`).on('change', function() {
-                    const contentType = $(this).val();
-                    if (contentType === 'text') {
-                        $(`#${prefix}TextContainer`).show();
-                        $(`#${prefix}FileContainer`).hide();
-                        $(`#${prefix}FileInput`).val('');
-                    } else {
-                        $(`#${prefix}TextContainer`).hide();
-                        $(`#${prefix}FileContainer`).show();
-                        $(`#${prefix}TextInput`).val('');
-                    }
-                });
-                // Trigger initial state
-                $(`#${prefix}ContentType`).trigger('change');
-            }
-
-            // Setup content type toggles
-            setupContentTypeToggle('diamondSourced');
-            setupContentTypeToggle('ringStatus');
-            setupContentTypeToggle('certification');
-
-            // Load submissions for a specific type (for admin history)
-            function loadSubmissions(orderId, type) {
-                $.get(`/admin/orders/${orderId}/submissions/${type}`, function(res) {
-                    const prefix = type === 'diamond_sourced' ? 'diamondSourced' :
-                        type === 'ring_status' ? 'ringStatus' : 'certification';
-
-                    if (res.success && res.submissions && res.submissions.length > 0) {
-                        $(`#${prefix}SubmissionsHistory`).show();
-                        let html = '';
-                        res.submissions.forEach(function(submission) {
-                            const statusBadge = submission.status === 'approved' ?
-                                '<span class="badge bg-success">Approved</span>' :
-                                submission.status === 'rejected' ?
-                                '<span class="badge bg-danger">Rejected</span>' :
-                                submission.status === 'under_review' ?
-                                '<span class="badge bg-info">Under Review</span>' :
-                                '<span class="badge bg-warning">Pending</span>';
-
-                            let contentHtml = '';
-
-                            // Check if it's text content
-                            if (submission.notes) {
-                                contentHtml =
-                                    `<p class="text-white mb-2"><strong>Text Content:</strong><br>${submission.notes}</p>`;
-                            }
-
-                            // Check if it's file content
-                            if (submission.files && Array.isArray(submission.files) && submission
-                                .files.length > 0) {
-                                const file = submission.files[0];
-                                const fileUrl = file.url || file.path;
-                                const extension = (file.extension || '').toLowerCase();
-                                const isVideo = ['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(
-                                    extension);
-                                const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(
-                                    extension);
-
-                                if (isVideo) {
-                                    contentHtml +=
-                                        `<div class="mb-2"><video controls style="max-width: 100%; max-height: 300px;"><source src="${fileUrl}" type="video/${extension || 'mp4'}"></video></div>`;
-                                } else if (isImage) {
-                                    contentHtml +=
-                                        `<div class="mb-2"><img src="${fileUrl}" alt="${file.name || 'Image'}" style="max-width: 100%; max-height: 300px; object-fit: contain;"></div>`;
-                                } else {
-                                    contentHtml +=
-                                        `<div class="mb-2"><a href="${fileUrl}" target="_blank" class="btn btn-sm btn-outline-light">${file.name || 'Download File'}</a></div>`;
-                                }
-                                contentHtml +=
-                                    `<p class="text-muted small"><a href="${fileUrl}" target="_blank">${file.name || 'Download File'}</a></p>`;
-                            }
-
-                            html += `
-                                <div class="card bg-dark border-secondary mb-3">
-                                    <div class="card-body">
-                                        <div class="d-flex justify-content-between align-items-start mb-2">
-                                            <h6 class="text-white mb-0">Version ${submission.version}</h6>
-                                            ${statusBadge}
-                                        </div>
-                                        <p class="text-muted small mb-2">Submitted: ${new Date(submission.submitted_at).toLocaleString()}</p>
-                                        ${contentHtml}
-                                    </div>
-                                </div>
-                            `;
-                        });
-                        $(`#${prefix}SubmissionsList`).html(html);
-                    } else {
-                        $(`#${prefix}SubmissionsHistory`).hide();
-                    }
-                }).fail(function() {
-                    $(`#${prefix}SubmissionsHistory`).hide();
-                });
-            }
-
-            // Submit content handler
-            function setupSubmitHandler(prefix, type, routeName) {
-                $(`#submit${prefix.charAt(0).toUpperCase() + prefix.slice(1)}Btn`).on('click', function() {
-                    const contentType = $(`#${prefix}ContentType`).val();
-                    const formData = new FormData();
-                    formData.append('_token', '{{ csrf_token() }}');
-
-                    if (contentType === 'text') {
-                        const textContent = $(`#${prefix}TextInput`).val();
-                        if (!textContent || textContent.trim() === '') {
-                            Swal.fire({
-                                icon: 'warning',
-                                title: 'No Content',
-                                text: 'Please enter text content.'
-                            });
-                            return;
-                        }
-                        formData.append('content', textContent);
-                    } else {
-                        const fileInput = $(`#${prefix}FileInput`)[0];
-                        if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
-                            Swal.fire({
-                                icon: 'warning',
-                                title: 'No File Selected',
-                                text: 'Please select a file to upload.'
-                            });
-                            return;
-                        }
-                        const file = fileInput.files[0];
-                        formData.append('file', file);
-                    }
-
-                    const btnId = `submit${prefix.charAt(0).toUpperCase() + prefix.slice(1)}Btn`;
-                    const $btn = $(`#${btnId}`);
-                    const originalHtml = $btn.html();
-                    $btn.html('<span class="spinner-border spinner-border-sm me-1"></span>Submitting...')
-                        .prop('disabled', true);
-
-                    $.ajax({
-                        url: `/admin/orders/${currentOrderId}/submissions/${routeName}`,
-                        method: 'POST',
-                        data: formData,
-                        processData: false,
-                        contentType: false,
-                        success: function(response) {
-                            if (response.success) {
-                                Swal.fire({
-                                    icon: 'success',
-                                    title: 'Success!',
-                                    text: response.message ||
-                                        'Content submitted successfully!',
-                                    timer: 2000,
-                                    showConfirmButton: false
-                                });
-                                // Clear inputs
-                                $(`#${prefix}TextInput`).val('');
-                                $(`#${prefix}FileInput`).val('');
-                                // Reload submissions
-                                loadSubmissions(currentOrderId, type);
-                            } else {
-                                Swal.fire({
-                                    icon: 'error',
-                                    title: 'Failed',
-                                    text: response.message || 'Failed to submit content'
-                                });
-                            }
-                            $btn.html(originalHtml).prop('disabled', false);
-                        },
-                        error: function(xhr) {
-                            const response = xhr.responseJSON || {};
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: response.message ||
-                                    'Failed to submit content. Please try again.'
-                            });
-                            $btn.html(originalHtml).prop('disabled', false);
-                        }
-                    });
-                });
-            }
-
-            // Setup submit handlers
-            setupSubmitHandler('diamondSourced', 'diamond_sourced', 'diamond-sourced');
-            setupSubmitHandler('ringStatus', 'ring_status', 'ring-status');
-            setupSubmitHandler('certification', 'certification', 'certification');
         });
     </script>
 @endsection

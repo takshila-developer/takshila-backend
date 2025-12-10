@@ -50,9 +50,7 @@ Route::middleware(['web', 'admin'])->group(function () {
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
-    // More specific routes must come before general routes
-    Route::get('/orders/{order}/manage', [OrderController::class, 'manage'])->name('orders.manage');
-    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('admin.orders.show');
 
     // Order Status Management Routes
     Route::post('/orders/{orderId}/status', [OrderStatusController::class, 'updateStatus'])->name('orders.status.update');
@@ -61,13 +59,6 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/orders/{orderId}/completed', [OrderStatusController::class, 'markAsCompleted'])->name('orders.mark.completed');
     Route::post('/orders/{orderId}/cancelled', [OrderStatusController::class, 'markAsCancelled'])->name('orders.mark.cancelled');
     Route::post('/orders/{orderId}/send-status-email', [OrderStatusController::class, 'sendStatusEmail'])->name('orders.send.status.email');
-
-    // Order Submission Routes
-    Route::post('/orders/{orderId}/submissions/cad', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCad'])->name('orders.submissions.cad');
-    Route::post('/orders/{orderId}/submissions/diamond-sourced', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDiamondSourced'])->name('orders.submissions.diamond-sourced');
-    Route::post('/orders/{orderId}/submissions/ring-status', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitRingStatus'])->name('orders.submissions.ring-status');
-    Route::post('/orders/{orderId}/submissions/certification', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCertification'])->name('orders.submissions.certification');
-    Route::get('/orders/{orderId}/submissions/{stageType?}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'getSubmissions'])->name('orders.submissions.get');
 
 });
 
