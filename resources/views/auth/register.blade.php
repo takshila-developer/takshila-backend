@@ -133,6 +133,14 @@
                             @enderror
                         </div>
                         <div class="col-sm-6 col-12 mb-3 d-block pl-sm-2">
+                            <!-- <label class="text-white mb-1"> Username </label> -->
+                            <input type="text" name="username" value="{{ old('username') }}" placeholder="Username"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('username') is-invalid @enderror">
+                            @error('username')
+                                <div class="text-danger mt-1">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="col-sm-6 col-12 mb-3 d-block pe-sm-2">
                             <!-- <label class="text-white mb-1"> Email </label> -->
                             <input type="text" name="email" value="{{ old('email') }}" placeholder="Email"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('email') is-invalid @enderror">
@@ -140,7 +148,23 @@
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror
                         </div>
+                        <div class="col-sm-6 col-12 mb-3 d-block pl-sm-2">
+                            <!-- <label class="text-white mb-1"> Phone </label> -->
+                            <input type="text" name="phone" value="{{ old('phone') }}" placeholder="Phone (Optional)"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('phone') is-invalid @enderror">
+                            @error('phone')
+                                <div class="text-danger mt-1">{{ $message }}</div>
+                            @enderror
+                        </div>
                         <div class="col-sm-6 col-12 mb-3 d-block pe-sm-2">
+                            <!-- <label class="text-white mb-1"> Date of Birth </label> -->
+                            <input type="date" name="dob" value="{{ old('dob') }}" placeholder="Date of Birth (Optional)"
+                                class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('dob') is-invalid @enderror">
+                            @error('dob')
+                                <div class="text-danger mt-1">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="col-sm-6 col-12 mb-3 d-block pl-sm-2">
                             <!-- <label class="text-white mb-1"> Password </label> -->
                             <input type="password" name="password" value="" placeholder="Password"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0 @error('password') is-invalid @enderror">
@@ -148,10 +172,13 @@
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror
                         </div>
-                        <div class="col-sm-6 col-12 mb-4 d-block pl-sm-2">
+                        <div class="col-sm-6 col-12 mb-3 d-block pe-sm-2">
                             <!-- <label class="text-white mb-1">Confirm Password</label> -->
                             <input type="password" name="password_confirmation" value="" placeholder="Confirm Password"
                                 class="w-100 px-3 pt-2 pb-2 log-field rounded-3 border-0">
+                        </div>
+                        <div class="col-sm-6 col-12 mb-4 d-block pl-sm-2">
+                            <!-- Empty div for spacing -->
                         </div>
 
                         <div class="terms-checkbox">

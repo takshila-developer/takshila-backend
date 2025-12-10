@@ -26,15 +26,36 @@ class GoogleController extends Controller
         try {
             $googleUser = Socialite::driver('google')->user();
 
-            $user = User::updateOrCreate([
-                'email' => $googleUser->getEmail(),
-            ], [
-                'name' => $googleUser->getName(),
-                'google_id' => $googleUser->getId(),
-                'avatar' => $googleUser->getAvatar(),
-                'password' => 'password', // Password will be automatically hashed by the model's 'hashed' cast
-                'email_verified_at' => now(), // Google users are pre-verified
-            ]);
+            // Check if user exists
+            $user = User::where('email', $googleUser->getEmail())->first();
+
+            if ($user) {
+                // Update existing user
+                $updateData = [
+                    'name' => $googleUser->getName(),
+                    'google_id' => $googleUser->getId(),
+                    'avatar' => $googleUser->getAvatar(),
+                    'email_verified_at' => now(), // Google users are pre-verified
+                ];
+                
+                // Generate username if not set
+                if (empty($user->username)) {
+                    $updateData['username'] = User::generateUsername($googleUser->getName());
+                }
+                
+                $user->update($updateData);
+            } else {
+                // Create new user
+                $user = User::create([
+                    'name' => $googleUser->getName(),
+                    'username' => User::generateUsername($googleUser->getName()),
+                    'email' => $googleUser->getEmail(),
+                    'google_id' => $googleUser->getId(),
+                    'avatar' => $googleUser->getAvatar(),
+                    'password' => 'password', // Password will be automatically hashed by the model's 'hashed' cast
+                    'email_verified_at' => now(), // Google users are pre-verified
+                ]);
+            }
 
             // Log in the user
             Auth::login($user);

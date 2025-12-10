@@ -26,6 +26,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'google_id',
         'avatar',
         'facebook_id',
+        'dob',
+        'phone',
     ];
 
     /**
@@ -48,6 +50,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'dob' => 'date',
         ];
     }
 
@@ -118,5 +121,45 @@ class User extends Authenticatable implements MustVerifyEmail
     public function likes()
     {
         return $this->hasMany(\App\Models\Like::class);
+    }
+
+    /**
+     * Generate a unique username from a name
+     * 
+     * @param string $name
+     * @return string
+     */
+    public static function generateUsername($name)
+    {
+        // Create base username from name (slug format)
+        $baseUsername = \Illuminate\Support\Str::slug($name);
+
+        // If name is empty or slug is empty, use 'user' as base
+        if (empty($baseUsername)) {
+            $baseUsername = 'user';
+        }
+
+        // Check if username exists, if so, append random string
+        $username = $baseUsername;
+        $counter = 0;
+
+        while (self::where('username', $username)->exists()) {
+            $counter++;
+            // Try with random string first
+            if ($counter === 1) {
+                $username = $baseUsername . '_' . \Illuminate\Support\Str::random(5);
+            } else {
+                // If still exists, try with counter
+                $username = $baseUsername . '_' . $counter;
+            }
+
+            // Safety check to prevent infinite loop
+            if ($counter > 100) {
+                $username = $baseUsername . '_' . time() . '_' . \Illuminate\Support\Str::random(5);
+                break;
+            }
+        }
+
+        return $username;
     }
 }

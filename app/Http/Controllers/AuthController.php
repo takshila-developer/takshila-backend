@@ -101,12 +101,17 @@ class AuthController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
+            'username' => 'required|string|max:255|unique:users',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
+            'phone' => 'nullable|string|max:20',
+            'dob' => 'nullable|date',
             'terms_accepted' => 'required|accepted',
         ], [
             'terms_accepted.required' => 'You must accept the Terms and Conditions to continue.',
             'terms_accepted.accepted' => 'You must accept the Terms and Conditions to continue.',
+            'username.required' => 'Username is required.',
+            'username.unique' => 'This username is already taken.',
         ]);
 
         if ($validator->fails()) {
@@ -117,8 +122,11 @@ class AuthController extends Controller
 
         $user = User::create([
             'name' => $request->name,
+            'username' => $request->username,
             'email' => $request->email,
             'password' => $request->password, // Password will be automatically hashed by the model's 'hashed' cast
+            'phone' => $request->phone,
+            'dob' => $request->dob,
         ]);
 
         // Log in the user first

@@ -291,7 +291,7 @@
                                 <li><a class="dropdown-item" href="{{ url('/orders') }}">My Orders</a></li>
                                 <li><a class="dropdown-item" href="{{ route('terms.and.conditions') }}">Terms &
                                         Conditions</a></li>
-                                <li><a class="dropdown-item" href="#">Profile Setting </a></li>
+                                <li><a class="dropdown-item" href="{{ route('profile.settings') }}">Profile Settings</a></li>
                                 <li>
                                     <form action="{{ route('logout') }}" method="POST" class="d-inline">
                                         @csrf

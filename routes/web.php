@@ -84,6 +84,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/my-activity', [MyActivityController::class, 'index']);
 
+    // Profile Settings
+    Route::get('/profile-settings', [App\Http\Controllers\ProfileController::class, 'index'])->name('profile.settings');
+    Route::put('/profile-settings', [App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+
     Route::get('/checkout', function (Request $request) {
         $user = Auth::user();
 

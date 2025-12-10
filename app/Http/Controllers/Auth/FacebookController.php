@@ -25,15 +25,36 @@ class FacebookController extends Controller
         try {
             $facebookUser = Socialite::driver('facebook')->user();
 
-            $user = User::updateOrCreate([
-                'email' => $facebookUser->getEmail(),
-            ], [
-                'name' => $facebookUser->getName(),
-                'facebook_id' => $facebookUser->getId(),
-                'avatar' => $facebookUser->getAvatar(),
-                'password' => 'password', // Password will be automatically hashed by the model's 'hashed' cast
-                'email_verified_at' => now(), // Facebook users are pre-verified
-            ]);
+            // Check if user exists
+            $user = User::where('email', $facebookUser->getEmail())->first();
+
+            if ($user) {
+                // Update existing user
+                $updateData = [
+                    'name' => $facebookUser->getName(),
+                    'facebook_id' => $facebookUser->getId(),
+                    'avatar' => $facebookUser->getAvatar(),
+                    'email_verified_at' => now(), // Facebook users are pre-verified
+                ];
+                
+                // Generate username if not set
+                if (empty($user->username)) {
+                    $updateData['username'] = User::generateUsername($facebookUser->getName());
+                }
+                
+                $user->update($updateData);
+            } else {
+                // Create new user
+                $user = User::create([
+                    'name' => $facebookUser->getName(),
+                    'username' => User::generateUsername($facebookUser->getName()),
+                    'email' => $facebookUser->getEmail(),
+                    'facebook_id' => $facebookUser->getId(),
+                    'avatar' => $facebookUser->getAvatar(),
+                    'password' => 'password', // Password will be automatically hashed by the model's 'hashed' cast
+                    'email_verified_at' => now(), // Facebook users are pre-verified
+                ]);
+            }
 
             // Log in the user
             Auth::login($user);
