@@ -1,10 +1,11 @@
-# Community Page API Documentation
+# API Documentation v1
 
 ## Overview
-This document describes the API endpoints for the Community Page functionality. These APIs allow clients to interact with the community features including viewing products, liking, reviewing, and managing community uploads.
+This document describes the API endpoints for the application. It includes endpoints for the Community Page functionality, allowing clients to interact with community features including viewing products, liking, reviewing, and managing community uploads. It also includes user profile endpoints for viewing user information and their products.
 
-## Base URL
-All endpoints are prefixed with `/api/community`
+## Base URLs
+- Community endpoints are prefixed with `/api/v1/product` or `/api/v1/product/{id}`
+- User profile endpoints are prefixed with `/api/v1/user/profile`
 
 ## Authentication
 Some endpoints require authentication using Laravel Sanctum. Include the Bearer token in the Authorization header:
@@ -387,6 +388,100 @@ const reviewResponse = await fetch('https://api.example.com/api/community/1/revi
 });
 const reviewData = await reviewResponse.json();
 ```
+
+---
+
+## User Profile API
+
+### 9. Get User Profile with Products
+**GET** `/api/v1/user/profile/{id}`
+
+Retrieve a user's profile information along with their products. This endpoint is useful for displaying a user's profile page with their product portfolio.
+
+**URL Parameters:**
+- `id` (required) - User ID
+
+**Query Parameters:**
+- `per_page` (optional, default: 12) - Number of products per page
+- `page` (optional, default: 1) - Page number
+- `filter` (optional, default: 'all') - Filter products by community status:
+  - `all` - Returns all active products (default)
+  - `community` - Returns only products with `is_community_uploaded = true`
+  - `private` - Returns only products with `is_community_uploaded = false`
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "profile": {
+      "id": 1,
+      "name": "John Doe",
+      "username": "johndoe",
+      "email": "john@example.com",
+      "avatar": "https://...",
+      "phone": "+1234567890",
+      "dob": "1990-01-01",
+      "email_verified_at": "2024-01-01 12:00:00",
+      "created_at": "2024-01-01 12:00:00",
+      "statistics": {
+        "products": 25,
+        "total_likes": 150,
+        "total_reviews": 45
+      }
+    },
+    "products": [
+      {
+        "id": 1,
+        "name": "Product Name",
+        "description": "Product description",
+        "image": "https://...",
+        "images": ["https://..."],
+        "price": 1500.00,
+        "meta_data": {...},
+        "details": "Additional product details",
+        "is_community_uploaded": true,
+        "likes_count": 10,
+        "reviews_count": 5,
+        "created_at": "2024-01-01 12:00:00"
+      }
+    ],
+    "pagination": {
+      "current_page": 1,
+      "last_page": 3,
+      "per_page": 12,
+      "total": 25,
+      "from": 1,
+      "to": 12
+    }
+  }
+}
+```
+
+**Error Responses:**
+- `404` - User not found or profile not available
+
+**Example Usage:**
+```javascript
+// Get user profile with all products
+const response = await fetch('https://api.example.com/api/v1/user/profile/123');
+const data = await response.json();
+
+// Get only community products (page 2, 20 per page)
+const filteredResponse = await fetch('https://api.example.com/api/v1/user/profile/123?filter=community&page=2&per_page=20');
+const filteredData = await filteredResponse.json();
+
+// Get only private products
+const privateResponse = await fetch('https://api.example.com/api/v1/user/profile/123?filter=private');
+const privateData = await privateResponse.json();
+```
+
+**Notes:**
+- This is a public endpoint (no authentication required)
+- Only active users and active products are returned
+- The `is_community_uploaded` boolean in each product indicates if it's in the community
+- Statistics show total counts regardless of the filter applied
+- Product prices are calculated dynamically using current rates
 
 ---
 

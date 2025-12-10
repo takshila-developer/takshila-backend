@@ -12,6 +12,14 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 
+// Product API Routes
+use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\ProductInteractionController;
+use App\Models\Product;
+use App\Models\Review;
+use App\Models\Like;
+use App\Services\ImageUrlService;
+
 // User Registration
 Route::post('/register', function (Request $request) {
     try {
@@ -523,13 +531,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
 });
 
-// Product API Routes
-use App\Http\Controllers\CommunityController;
-use App\Http\Controllers\ProductInteractionController;
-use App\Models\Product;
-use App\Models\Review;
-use App\Models\Like;
-use App\Services\ImageUrlService;
 
 // Public Product Routes
 Route::prefix('product')->group(function () {
@@ -1000,6 +1001,130 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to post design: ' . $e->getMessage()
+            ], 500);
+        }
+    });
+});
+
+// User Profile API Routes
+Route::prefix('user/profile')->group(function () {
+
+    // Get user profile with products
+    Route::get('/{id}', function (Request $request, $id) {
+        try {
+            // Find user by ID
+            $user = User::find($id);
+
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User not found'
+                ], 404);
+            }
+
+            // Check if user is active
+            if (!$user->active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User profile is not available'
+                ], 404);
+            }
+
+            // Get pagination parameters
+            $perPage = $request->get('per_page', 12);
+            $page = $request->get('page', 1);
+            $filter = $request->get('filter', 'all'); // 'all', 'community', 'private'
+
+            // Build products query
+            $productsQuery = Product::where('user_id', $user->id)
+                ->where('is_active', true);
+
+            // Apply filter
+            if ($filter === 'community') {
+                $productsQuery->where('is_community_uploaded', true);
+            } elseif ($filter === 'private') {
+                $productsQuery->where('is_community_uploaded', false);
+            }
+            // 'all' shows everything, no additional filter
+
+            // Get paginated products
+            $products = $productsQuery
+                ->latest()
+                ->paginate($perPage, ['*'], 'page', $page);
+
+            // Calculate statistics
+            $productIds = Product::where('user_id', $user->id)
+                ->where('is_active', true)
+                ->pluck('id');
+
+            $totalProducts = $productIds->count();
+            $totalLikes = Like::whereIn('product_id', $productIds)->count();
+            $totalReviews = Review::whereIn('product_id', $productIds)->count();
+
+            // Format products data
+            $imageUrlService = new ImageUrlService();
+            $productsData = $products->map(function ($product) use ($imageUrlService) {
+                $metaData = json_decode($product->meta_data, true) ?? [];
+                $images = json_decode($product->images, true) ?? [];
+
+                return [
+                    'id' => $product->id,
+                    'name' => $product->name ?? 'Untitled',
+                    'description' => $metaData['description'] ?? 'No description provided',
+                    'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
+                    'images' => collect($images)->map(function ($img) use ($imageUrlService) {
+                        return $imageUrlService->getImageUrl($img);
+                    })->values()->all(),
+                    'price' => $product->getDisplayPrice(),
+                    'meta_data' => $metaData,
+                    'details' => $product->details,
+                    'is_community_uploaded' => $product->is_community_uploaded,
+                    'likes_count' => Like::where('product_id', $product->id)->count(),
+                    'reviews_count' => Review::where('product_id', $product->id)->count(),
+                    'created_at' => $product->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            // Format user profile data
+            $profileData = [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'avatar' => $user->avatar,
+                'phone' => $user->phone,
+                'dob' => $user->dob ? $user->dob->format('Y-m-d') : null,
+                'email_verified_at' => $user->email_verified_at ? $user->email_verified_at->format('Y-m-d H:i:s') : null,
+                'created_at' => $user->created_at->format('Y-m-d H:i:s'),
+                'statistics' => [
+                    'products' => $totalProducts,
+                    'total_likes' => $totalLikes,
+                    'total_reviews' => $totalReviews,
+                ]
+            ];
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'profile' => $profileData,
+                    'products' => $productsData,
+                    'pagination' => [
+                        'current_page' => $products->currentPage(),
+                        'last_page' => $products->lastPage(),
+                        'per_page' => $products->perPage(),
+                        'total' => $products->total(),
+                        'from' => $products->firstItem(),
+                        'to' => $products->lastItem(),
+                    ]
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('User profile API error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch user profile',
+                'error' => $e->getMessage()
             ], 500);
         }
     });

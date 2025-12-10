@@ -978,6 +978,138 @@ meta_data: "array (optional)"</pre>
             </div>
         </div>
 
+        <!-- User Profile APIs -->
+        <div class="mb-12">
+            <h2 class="text-2xl font-semibold text-white mb-6">User Profile APIs</h2>
+
+            <!-- Get User Profile with Products -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6" onclick="toggleEndpoint('user-profile')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/user/profile/{id}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="user-profile-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </div>
+                <div id="user-profile-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get user profile information along with their products. Useful for displaying a user's profile page with their product portfolio.</p>
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id (required) - User ID</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Query Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">per_page (optional, default: 12) - Number of products per page
+page (optional, default: 1) - Page number
+filter (optional, default: 'all') - Filter products:
+  - 'all' - Returns all active products (default)
+  - 'community' - Returns only products with is_community_uploaded = true
+  - 'private' - Returns only products with is_community_uploaded = false</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "profile": {
+            "id": 1,
+            "name": "John Doe",
+            "username": "johndoe",
+            "email": "john@example.com",
+            "avatar": "https://...",
+            "phone": "+1234567890",
+            "dob": "1990-01-01",
+            "email_verified_at": "2024-01-01 12:00:00",
+            "created_at": "2024-01-01 12:00:00",
+            "statistics": {
+                "products": 25,
+                "total_likes": 150,
+                "total_reviews": 45
+            }
+        },
+        "products": [
+            {
+                "id": 1,
+                "name": "Product Name",
+                "description": "Product description",
+                "image": "https://...",
+                "images": ["https://..."],
+                "price": 1500.00,
+                "meta_data": {...},
+                "details": "Additional product details",
+                "is_community_uploaded": true,
+                "likes_count": 10,
+                "reviews_count": 5,
+                "created_at": "2024-01-01 12:00:00"
+            }
+        ],
+        "pagination": {
+            "current_page": 1,
+            "last_page": 3,
+            "per_page": 12,
+            "total": 25,
+            "from": 1,
+            "to": 12
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "User not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>Only active users and active products are returned</li>
+                            <li>The <code class="bg-gray-800 px-1 py-0.5 rounded">is_community_uploaded</code> boolean in each product indicates if it's in the community</li>
+                            <li>Statistics show total counts regardless of the filter applied</li>
+                            <li>Product prices are calculated dynamically using current rates</li>
+                        </ul>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
+                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
+                        <div class="bg-gray-900 rounded p-3 mt-2">
+                            <pre class="text-sm text-green-200">// Get user profile with all products
+fetch('/api/v1/user/profile/123')
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Get only community products (page 2, 20 per page)
+fetch('/api/v1/user/profile/123?filter=community&page=2&per_page=20')
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Get only private products
+fetch('/api/v1/user/profile/123?filter=private')
+  .then(res => res.json())
+  .then(data => console.log(data));</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Response Codes -->
         <div class="mb-12">
             <h2 class="text-2xl font-semibold text-white mb-6">Response Codes</h2>
