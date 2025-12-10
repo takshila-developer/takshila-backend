@@ -38,13 +38,25 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('GOOGLE_REDIRECT_URL'),
+        'redirect' => env('GOOGLE_REDIRECT_URL'), // Web redirect URL
+    ],
+
+    'api_google' => [
+        'client_id' => env('API_GOOGLE_CLIENT_ID', env('GOOGLE_CLIENT_ID')),
+        'client_secret' => env('API_GOOGLE_CLIENT_SECRET', env('GOOGLE_CLIENT_SECRET')),
+        'redirect' => env('API_GOOGLE_REDIRECT_URL', env('API_BASE_URL') . '/api/v1/auth/google/callback'), // API redirect URL
     ],
 
     'facebook' => [
         'client_id' => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
-        'redirect' => env('FACEBOOK_REDIRECT_URI'),
+        'redirect' => env('FACEBOOK_REDIRECT_URI'), // Web redirect URL
+    ],
+
+    'api_facebook' => [
+        'client_id' => env('API_FACEBOOK_CLIENT_ID', env('FACEBOOK_CLIENT_ID')),
+        'client_secret' => env('API_FACEBOOK_CLIENT_SECRET', env('FACEBOOK_CLIENT_SECRET')),
+        'redirect' => env('API_FACEBOOK_REDIRECT_URL', env('API_BASE_URL') . '/api/v1/auth/facebook/callback'), // API redirect URL
     ],
 
     'recaptcha' => [
@@ -52,6 +64,6 @@ return [
         'secret_key' => env('RECAPTCHA_SECRET_KEY', '6Lfiux4sAAAAAJts8D16VMgoKheRhxE6PFh1l2Oc'),
     ],
 
-
+    'api_base_url' => env('API_BASE_URL', env('APP_URL')),
 
 ];

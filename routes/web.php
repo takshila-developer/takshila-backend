@@ -27,6 +27,10 @@ Route::get('/community', [CommunityController::class, 'index'])->name('community
 Route::get('/product-data/{productId}', [ProductInteractionController::class, 'fetchProductData'])->name('product.data');
 Route::get('/community/{id}', [CommunityController::class, 'show'])->name('community.product.show');
 
+Route::get('/api-docs-v1', function () {
+    return view('pages.api-docs-v1');
+})->name('api.docs.v1');
+
 // Terms and Privacy pages
 Route::get('/terms', function () {
     return view('pages.terms');
@@ -662,6 +666,11 @@ Route::get('/order/confirmation', function () {
 use App\Http\Controllers\UserOrderController;
 Route::get('/orders', [UserOrderController::class, 'index'])->middleware('auth');
 Route::get('/orders/{order}', [UserOrderController::class, 'show'])->middleware('auth');
+
+// Order Submission Routes (Customer)
+Route::post('/orders/{orderId}/submissions/{submissionId}/approve', [App\Http\Controllers\OrderSubmissionController::class, 'approve'])->middleware('auth')->name('orders.submissions.approve');
+Route::post('/orders/{orderId}/submissions/{submissionId}/reject', [App\Http\Controllers\OrderSubmissionController::class, 'reject'])->middleware('auth')->name('orders.submissions.reject');
+Route::get('/orders/{orderId}/submissions/{stageType?}', [App\Http\Controllers\OrderSubmissionController::class, 'getSubmissions'])->middleware('auth')->name('orders.submissions.get');
 Route::get('/orders/{order}/details', [UserOrderController::class, 'viewDetails'])->middleware('auth')->name('orders.details');
 Route::get('/track-order/{orderNumber}', [UserOrderController::class, 'trackByOrderNumber'])->middleware('auth');
 
