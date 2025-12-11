@@ -481,13 +481,13 @@
                                 </div>
 
                                 <!-- Pricing Breakdown -->
-                                          <h6 class="text-lightgreen fw-bold mb-3 fs-5">Pricing Breakdown:</h6>
+                                          <h6 class="text-lightgreen fw-bold mb-3 fs-5 w-100 text-center">Pricing Breakdown:</h6>
 
                                     
                                 <div class="pricing-breakdown">
                                      <!-- Final Price -->
                                             <div class="d-flex justify-content-between mb-2">
-                                                <span class="text-white fw-bold fs-5">Total Price:</span>
+                                                <span class="text-white fw-bold fs-5"> Price:</span>
                                                 <span class="text-lightgreen fw-bold fs-5" id="totalPrice">$0.00</span>
                                             </div>
 
