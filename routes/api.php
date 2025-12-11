@@ -1129,3 +1129,210 @@ Route::prefix('user/profile')->group(function () {
         }
     });
 });
+
+// Calculation API Routes
+Route::prefix('calculate')->group(function () {
+
+    // Calculate jewelry price
+    Route::post('/price', function (Request $request) {
+        try {
+            // Validate request
+            $request->validate([
+                'ringSize' => 'required|numeric|min:3|max:13.5',
+                'goldKarat' => 'required|string|in:10K,14K,18K',
+                'goldType' => 'required|string|in:rose,yellow,white',
+                'totalCaratWeight' => 'required|numeric|min:0',
+                'quality' => 'sometimes|string|in:good,premium,excellent',
+                'royalties' => 'sometimes|numeric|min:0',
+            ]);
+
+            // Get calculation data
+            $data = [
+                'ringSize' => number_format((float) $request->ringSize, 1, '.', ''),
+                'goldKarat' => $request->goldKarat,
+                'goldType' => $request->goldType,
+                'totalCaratWeight' => $request->totalCaratWeight,
+                'quality' => $request->quality ?? 'good',
+            ];
+
+            // Perform calculation
+            $calculationService = new \App\Services\JewelryCalculationService();
+            $result = $calculationService->calculatePrice($data);
+
+            if (!$result['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Calculation failed',
+                    'error' => $result['error'] ?? 'Unknown error occurred'
+                ], 500);
+            }
+
+            // Get royalties if provided
+            $royalties = $request->has('royalties') ? floatval($request->royalties) : 0;
+
+            // Calculate total price including royalties
+            $totalPriceWithRoyalties = $result['totalPrice'] + $royalties;
+
+            return response()->json([
+                'success' => true,
+                'message' => 'success',
+                'data' => [
+                    'totalPrice' => $result['totalPrice'],
+                    'totalPriceWithRoyalties' => $totalPriceWithRoyalties,
+                    'royalties' => $royalties,
+                    'commission' => $result['commission'],
+                    'breakdown' => [
+                        'goldWeight' => $result['goldWeight'],
+                        'qualityCost' => $result['qualityCost'],
+                        'metalCost' => $result['metalCost'],
+                        'rodiumCost' => $result['rodiumCost'],
+                        'workingChargesCost' => $result['workingChargesCost'],
+                        'diamondSettingCost' => $result['diamondSettingCost'],
+                        'certificationCost' => $result['certificationCost'],
+                        'shipmentCost' => $result['shipmentCost'],
+                        'baseSubtotal' => $result['baseSubtotal'],
+                        'markupAmount' => $result['markupAmount'],
+                        'baseTotalPrice' => $result['baseTotalPrice'],
+                    ],
+                    'quality' => [
+                        'name' => $result['quality'],
+                        'price' => $result['qualityPrice'],
+                    ]
+                ]
+            ]);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Calculation API error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Calculation failed',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+});
+
+// Image Generation API Routes
+Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
+
+    // Generate jewelry image
+    Route::post('/image', function (Request $request) {
+        try {
+            // Validate required fields
+            $request->validate([
+                'goldType' => 'required|string|in:rose,yellow,white',
+                'goldKarat' => 'required|string|in:10K,14K,18K',
+                'diamondShape' => 'required|string',
+                'quality' => 'required|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
+                'centerStoneCarat' => 'required|numeric|min:0',
+                'totalCaratWeight' => 'required|numeric|min:0',
+                'ringDesign' => 'sometimes|string',
+                'ringSize' => 'sometimes|numeric',
+                'price' => 'sometimes|numeric|min:0',
+                'commission' => 'sometimes|numeric|min:0',
+            ]);
+
+            // Validate carat weights
+            if ($request->totalCaratWeight < $request->centerStoneCarat) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Total carat weight cannot be smaller than center stone carat weight',
+                    'errors' => [
+                        'totalCaratWeight' => ['Total carat weight must be greater than or equal to center stone carat weight']
+                    ]
+                ], 422);
+            }
+
+            // Prepare data array (same format as web route expects)
+            $data = [
+                'goldType' => $request->goldType,
+                'goldKarat' => $request->goldKarat,
+                'diamondShape' => $request->diamondShape,
+                'quality' => $request->quality,
+                'centerStoneCarat' => $request->centerStoneCarat,
+                'totalCaratWeight' => $request->totalCaratWeight,
+                'ringDesign' => $request->ringDesign ?? '',
+                'ringSize' => $request->ringSize ?? null,
+                'price' => $request->price ?? 0,
+                'commission' => $request->commission ?? 0,
+            ];
+
+            // Create a request with JSON content (as controller expects)
+            $jsonRequest = Request::create('/generate-image', 'POST', [], [], [], [], json_encode($data));
+            $jsonRequest->headers->set('Content-Type', 'application/json');
+
+            // Call the controller method
+            $controller = new \App\Http\Controllers\ImageGenerationController();
+            $response = $controller->generateImage($jsonRequest);
+            $responseData = json_decode($response->getContent(), true);
+
+            if ($response->getStatusCode() !== 200 || !($responseData['success'] ?? false)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $responseData['message'] ?? 'Image generation failed',
+                    'error' => $responseData['error'] ?? 'Unknown error'
+                ], $response->getStatusCode() !== 200 ? $response->getStatusCode() : 500);
+            }
+
+            // Get the created product
+            $product = Product::find($responseData['item_id'] ?? null);
+
+            if ($product) {
+                $imageUrlService = new ImageUrlService();
+                $images = json_decode($product->images, true) ?? [];
+                $metaData = json_decode($product->meta_data, true) ?? [];
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'success',
+                    'data' => [
+                        'product' => [
+                            'id' => $product->id,
+                            'name' => $product->name,
+                            'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
+                            'images' => collect($images)->map(function ($img) use ($imageUrlService) {
+                                return $imageUrlService->getImageUrl($img);
+                            })->values()->all(),
+                            'price' => $product->getDisplayPrice(),
+                            'meta_data' => $metaData,
+                            'is_community_uploaded' => $product->is_community_uploaded,
+                            'created_at' => $product->created_at->format('Y-m-d H:i:s'),
+                        ],
+                        'prompt' => $responseData['prompt'] ?? null,
+                        'image_url' => $responseData['image_path'] ?? null,
+                    ]
+                ], 201);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'success',
+                'data' => [
+                    'image_url' => $responseData['image_path'] ?? null,
+                    'product_id' => $responseData['item_id'] ?? null,
+                    'prompt' => $responseData['prompt'] ?? null,
+                ]
+            ], 201);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Image generation API error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Image generation failed',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+});
