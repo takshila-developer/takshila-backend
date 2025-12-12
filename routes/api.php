@@ -935,7 +935,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         $storageResult = $s3Service->storeFile($filePath, file_get_contents($image), 'public');
 
                         if ($storageResult['success']) {
-                            $images["image_" . ($index + 1)] = $storageResult['path'];
+                            // Store full URL (S3 or local) including base path
+                            $images["image_" . ($index + 1)] = $storageResult['url'];
                         } else {
                             Log::error('Failed to store product image', [
                                 'error' => $storageResult['error'],

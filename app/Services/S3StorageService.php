@@ -118,8 +118,9 @@ class S3StorageService
             // Store file locally
             $this->publicDisk->put($path, $content);
 
-            // Get URL
-            $url = asset('storage/' . $path);
+            // Get full URL with base path - use ASSET_URL if available, otherwise use APP_URL
+            $baseUrl = env('ASSET_URL') ?: config('app.url');
+            $url = rtrim($baseUrl, '/') . '/storage/' . $path;
 
             return [
                 'success' => true,
@@ -205,14 +206,17 @@ class S3StorageService
             if ($storageType === 's3' || ($storageType === null && $this->useS3)) {
                 return $this->getS3Url($path);
             } else {
-                return asset('storage/' . $path);
+                // Get full URL with base path - use ASSET_URL if available, otherwise use APP_URL
+                $baseUrl = env('ASSET_URL') ?: config('app.url');
+                return rtrim($baseUrl, '/') . '/storage/' . $path;
             }
         } catch (Exception $e) {
             Log::error('Failed to get file URL: ' . $e->getMessage(), [
                 'path' => $path,
                 'storage_type' => $storageType
             ]);
-            return asset('storage/default-image.jpg'); // Fallback image
+            $baseUrl = env('ASSET_URL') ?: config('app.url');
+            return rtrim($baseUrl, '/') . '/storage/default-image.jpg'; // Fallback image
         }
     }
 

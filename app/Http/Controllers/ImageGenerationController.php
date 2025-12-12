@@ -352,7 +352,7 @@ class ImageGenerationController extends Controller
             }
 
             $images = [
-                'image_1' => $storageResult['path'], // Store the path returned by storage service
+                'image_1' => $storageResult['url'], // Store full URL (S3 or local) including base path
             ];
 
             try {
