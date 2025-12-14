@@ -1007,60 +1007,23 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     });
 });
 
-// User Profile API Routes
-Route::prefix('user/profile')->group(function () {
+// My Activity API Routes (Authenticated)
+Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
 
-    // Get user profile with products
-    Route::get('/{id}', function (Request $request, $id) {
+    // Get all products for authenticated user
+    Route::get('/', function (Request $request) {
         try {
-            // Find user by ID
-            $user = User::find($id);
-
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User not found'
-                ], 404);
-            }
-
-            // Check if user is active
-            if (!$user->active) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'User profile is not available'
-                ], 404);
-            }
+            $user = $request->user();
 
             // Get pagination parameters
             $perPage = $request->get('per_page', 12);
             $page = $request->get('page', 1);
-            $filter = $request->get('filter', 'all'); // 'all', 'community', 'private'
 
-            // Build products query
-            $productsQuery = Product::where('user_id', $user->id)
-                ->where('is_active', true);
-
-            // Apply filter
-            if ($filter === 'community') {
-                $productsQuery->where('is_community_uploaded', true);
-            } elseif ($filter === 'private') {
-                $productsQuery->where('is_community_uploaded', false);
-            }
-            // 'all' shows everything, no additional filter
-
-            // Get paginated products
-            $products = $productsQuery
+            // Get all products for the authenticated user
+            $products = Product::where('user_id', $user->id)
+                ->where('is_active', true)
                 ->latest()
                 ->paginate($perPage, ['*'], 'page', $page);
-
-            // Calculate statistics
-            $productIds = Product::where('user_id', $user->id)
-                ->where('is_active', true)
-                ->pluck('id');
-
-            $totalProducts = $productIds->count();
-            $totalLikes = Like::whereIn('product_id', $productIds)->count();
-            $totalReviews = Review::whereIn('product_id', $productIds)->count();
 
             // Format products data
             $imageUrlService = new ImageUrlService();
@@ -1086,28 +1049,9 @@ Route::prefix('user/profile')->group(function () {
                 ];
             });
 
-            // Format user profile data
-            $profileData = [
-                'id' => $user->id,
-                'name' => $user->name,
-                'username' => $user->username,
-                'email' => $user->email,
-                'avatar' => $user->avatar,
-                'phone' => $user->phone,
-                'dob' => $user->dob ? $user->dob->format('Y-m-d') : null,
-                'email_verified_at' => $user->email_verified_at ? $user->email_verified_at->format('Y-m-d H:i:s') : null,
-                'created_at' => $user->created_at->format('Y-m-d H:i:s'),
-                'statistics' => [
-                    'products' => $totalProducts,
-                    'total_likes' => $totalLikes,
-                    'total_reviews' => $totalReviews,
-                ]
-            ];
-
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'profile' => $profileData,
                     'products' => $productsData,
                     'pagination' => [
                         'current_page' => $products->currentPage(),
@@ -1121,10 +1065,10 @@ Route::prefix('user/profile')->group(function () {
             ]);
 
         } catch (\Exception $e) {
-            Log::error('User profile API error: ' . $e->getMessage());
+            Log::error('My activity API error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to fetch user profile',
+                'message' => 'Failed to fetch my activity',
                 'error' => $e->getMessage()
             ], 500);
         }

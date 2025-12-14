@@ -1071,45 +1071,41 @@ meta_data: "array (optional)"</pre>
             </div>
         </div>
 
-        <!-- User Profile APIs -->
+        <!-- My Activity API -->
         <div class="mb-12">
-            <h2 class="text-2xl font-semibold text-white mb-6">User Profile APIs</h2>
+            <h2 class="text-2xl font-semibold text-white mb-6">My Activity API</h2>
 
-            <!-- Get User Profile with Products -->
+            <!-- Get My Activity (All Products) -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
-                    onclick="toggleEndpoint('user-profile')">
+                    onclick="toggleEndpoint('my-activity')">
                     <div class="flex items-center">
                         <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                        <h3 class="text-xl font-medium text-white">/api/v1/user/profile/{id}</h3>
+                        <h3 class="text-xl font-medium text-white">/api/my-activity</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="user-profile-icon" fill="none"
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="my-activity-icon" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
                 </div>
-                <div id="user-profile-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Get user profile information along with their products. Useful for
-                        displaying a user's profile page with their product portfolio.</p>
-                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
-
-                    <div class="mb-4">
-                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
-                        <div class="bg-gray-900 rounded p-4">
-                            <pre class="text-sm">id (required) - User ID</pre>
-                        </div>
-                    </div>
+                <div id="my-activity-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get all products belonging to the authenticated user. This endpoint
+                        returns a paginated list of all active products created by the logged-in user.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
 
                     <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">Query Parameters:</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">per_page (optional, default: 12) - Number of products per page
-page (optional, default: 1) - Page number
-filter (optional, default: 'all') - Filter products:
-  - 'all' - Returns all active products (default)
-  - 'community' - Returns only products with is_community_uploaded = true
-  - 'private' - Returns only products with is_community_uploaded = false</pre>
+page (optional, default: 1) - Page number</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Headers:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">Authorization: Bearer {access_token}</pre>
                         </div>
                     </div>
 
@@ -1119,22 +1115,6 @@ filter (optional, default: 'all') - Filter products:
                             <pre class="text-sm">{
     "success": true,
     "data": {
-        "profile": {
-            "id": 1,
-            "name": "John Doe",
-            "username": "johndoe",
-            "email": "john@example.com",
-            "avatar": "https://...",
-            "phone": "+1234567890",
-            "dob": "1990-01-01",
-            "email_verified_at": "2024-01-01 12:00:00",
-            "created_at": "2024-01-01 12:00:00",
-            "statistics": {
-                "products": 25,
-                "total_likes": 150,
-                "total_reviews": 45
-            }
-        },
         "products": [
             {
                 "id": 1,
@@ -1169,7 +1149,8 @@ filter (optional, default: 'all') - Filter products:
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "success": false,
-    "message": "User not found"
+    "message": "Failed to fetch my activity",
+    "error": "Error details"
 }</pre>
                         </div>
                     </div>
@@ -1177,29 +1158,34 @@ filter (optional, default: 'all') - Filter products:
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li>Only active users and active products are returned</li>
+                            <li>Only returns active products belonging to the authenticated user</li>
                             <li>The <code class="bg-gray-800 px-1 py-0.5 rounded">is_community_uploaded</code> boolean
                                 in each product indicates if it's in the community</li>
-                            <li>Statistics show total counts regardless of the filter applied</li>
                             <li>Product prices are calculated dynamically using current rates</li>
+                            <li>Image URLs are returned as full URLs (S3 or local with base path)</li>
                         </ul>
                     </div>
 
                     <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
                         <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
                         <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Get user profile with all products
-fetch('/api/v1/user/profile/123')
+                            <pre class="text-sm text-green-200">// Get all products for authenticated user
+fetch('/api/my-activity', {
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  }
+})
   .then(res => res.json())
   .then(data => console.log(data));
 
-// Get only community products (page 2, 20 per page)
-fetch('/api/v1/user/profile/123?filter=community&page=2&per_page=20')
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Get only private products
-fetch('/api/v1/user/profile/123?filter=private')
+// Get products with pagination (page 2, 20 per page)
+fetch('/api/my-activity?page=2&per_page=20', {
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  }
+})
   .then(res => res.json())
   .then(data => console.log(data));</pre>
                         </div>
