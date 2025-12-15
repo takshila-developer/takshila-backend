@@ -1007,6 +1007,305 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     });
 });
 
+// Cart API Routes (Authenticated)
+Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
+
+    // Add product to cart
+    Route::post('/add', function (Request $request) {
+        try {
+            $request->validate([
+                'product_id' => 'required|exists:products,id',
+                'goldType' => 'nullable|string|in:rose,yellow,white',
+                'goldKarat' => 'nullable|string|in:10K,14K,18K',
+                'ringSize' => 'nullable|numeric|min:3|max:13.5',
+                'quality' => 'nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
+                'diamondShape' => 'nullable|string',
+                'centerStoneCarat' => 'nullable|numeric|min:0',
+                'totalCaratWeight' => 'nullable|numeric|min:0',
+                'quantity' => 'sometimes|integer|min:1|max:10',
+            ]);
+
+            $product = Product::findOrFail($request->product_id);
+
+            // Validate that product is active
+            if (!$product->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product is not available'
+                ], 404);
+            }
+
+            // Validate that product name is set and not 'N/A'
+            if (empty($product->name) || trim($product->name) === '' || trim($product->name) === 'N/A') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Please assign a name to your product before purchasing.'
+                ], 422);
+            }
+
+            $user = Auth::user();
+
+            // Prepare product options from customer selections
+            $productOptions = [];
+            $calculatedPrice = $product->getDisplayPrice(); // Use dynamic pricing as default
+
+            // Get customer specifications if provided
+            $customerSpecs = $request->only([
+                'goldType',
+                'goldKarat',
+                'ringSize',
+                'quality',
+                'diamondShape',
+                'centerStoneCarat',
+                'totalCaratWeight'
+            ]);
+
+            // Filter out empty values
+            $customerSpecs = array_filter($customerSpecs, function ($value) {
+                return $value !== null && $value !== '';
+            });
+
+            if (!empty($customerSpecs)) {
+                // Customer provided selections, calculate price
+                $calculationService = new \App\Services\JewelryCalculationService();
+
+                // Ensure ring size is in decimal format (e.g., "3.0", "7.5")
+                $ringSize = isset($customerSpecs['ringSize'])
+                    ? number_format((float) $customerSpecs['ringSize'], 1, '.', '')
+                    : '1.0';
+
+                $calculationData = [
+                    'ringSize' => $ringSize,
+                    'goldKarat' => $customerSpecs['goldKarat'] ?? '14K',
+                    'goldType' => $customerSpecs['goldType'] ?? 'yellow',
+                    'totalCaratWeight' => floatval($customerSpecs['totalCaratWeight'] ?? 1.0),
+                    'quality' => $customerSpecs['quality'] ?? 'good'
+                ];
+
+                $calculationResult = $calculationService->calculatePrice($calculationData);
+
+                if ($calculationResult['success']) {
+                    $calculatedPrice = $calculationResult['totalPrice'];
+                    $productOptions = array_merge($customerSpecs, [
+                        'calculatedPrice' => $calculatedPrice,
+                        'commission' => $calculationResult['commission'],
+                        'qualityCost' => $calculationResult['qualityCost'],
+                        'metalCost' => $calculationResult['metalCost'],
+                        'workingChargesCost' => $calculationResult['workingChargesCost'],
+                        'diamondSettingCost' => $calculationResult['diamondSettingCost'],
+                        'certificationCost' => $calculationResult['certificationCost'],
+                        'shipmentCost' => $calculationResult['shipmentCost'],
+                    ]);
+                }
+            } else {
+                // No customer specs, use product's existing meta_data and calculate dynamically
+                $metaData = json_decode($product->meta_data, true) ?? [];
+
+                // Check if we have the required fields for calculation
+                $hasRequiredFields = isset($metaData['ringSize'])
+                    && isset($metaData['goldKarat'])
+                    && isset($metaData['goldType'])
+                    && isset($metaData['totalCaratWeight'])
+                    && isset($metaData['quality']);
+
+                if ($hasRequiredFields) {
+                    // Recalculate price to get fresh cost breakdown
+                    $calculationService = new \App\Services\JewelryCalculationService();
+
+                    // Ensure ring size is in decimal format (e.g., "3.0", "7.5")
+                    $ringSize = number_format((float) $metaData['ringSize'], 1, '.', '');
+
+                    $calculationData = [
+                        'ringSize' => $ringSize,
+                        'goldKarat' => $metaData['goldKarat'],
+                        'goldType' => $metaData['goldType'],
+                        'totalCaratWeight' => floatval($metaData['totalCaratWeight']),
+                        'quality' => $metaData['quality']
+                    ];
+
+                    $calculationResult = $calculationService->calculatePrice($calculationData);
+
+                    if ($calculationResult['success']) {
+                        $calculatedPrice = $calculationResult['totalPrice'];
+
+                        // Add royalties if present
+                        $royalties = $metaData['royalties'] ?? 0;
+                        $calculatedPrice += $royalties;
+
+                        // Build complete product options with all cost breakdown
+                        $productOptions = array_merge($metaData, [
+                            'calculatedPrice' => $calculatedPrice,
+                            'commission' => $calculationResult['commission'],
+                            'qualityCost' => $calculationResult['qualityCost'],
+                            'metalCost' => $calculationResult['metalCost'],
+                            'workingChargesCost' => $calculationResult['workingChargesCost'],
+                            'diamondSettingCost' => $calculationResult['diamondSettingCost'],
+                            'certificationCost' => $calculationResult['certificationCost'],
+                            'shipmentCost' => $calculationResult['shipmentCost'],
+                        ]);
+                    } else {
+                        // Calculation failed, use stored meta_data and price
+                        $productOptions = $metaData;
+                        $calculatedPrice = $product->price ?? 0;
+                    }
+                } else {
+                    // Missing required fields, use stored data
+                    $productOptions = $metaData;
+                    $calculatedPrice = $product->price ?? 0;
+                }
+            }
+
+            // Remove or update existing cart item for this product
+            \App\Models\Cart::where('user_id', $user->id)
+                ->where('product_id', $request->product_id)
+                ->where('status', 'active')
+                ->delete();
+
+            // Create new cart item
+            $cartItem = \App\Models\Cart::create([
+                'user_id' => $user->id,
+                'product_id' => $product->id,
+                'product_options' => $productOptions,
+                'quantity' => $request->quantity ?? 1,
+                'amount' => $calculatedPrice,
+                'status' => 'active',
+            ]);
+
+            $imageUrlService = new ImageUrlService();
+            $images = json_decode($product->images, true) ?? [];
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Product added to cart successfully',
+                'data' => [
+                    'cart_item' => [
+                        'id' => $cartItem->id,
+                        'product_id' => $cartItem->product_id,
+                        'quantity' => $cartItem->quantity,
+                        'amount' => $cartItem->amount,
+                        'status' => $cartItem->status,
+                        'product_options' => $cartItem->product_options,
+                        'created_at' => $cartItem->created_at->format('Y-m-d H:i:s'),
+                    ],
+                    'product' => [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
+                        'price' => $calculatedPrice,
+                    ]
+                ]
+            ], 201);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Add to cart API error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to add product to cart',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Get user's cart items
+    Route::get('/', function (Request $request) {
+        try {
+            $user = $request->user();
+
+            // Get all active cart items for the authenticated user
+            $cartItems = \App\Models\Cart::with('product')
+                ->where('user_id', $user->id)
+                ->where('status', 'active')
+                ->latest()
+                ->get();
+
+            $imageUrlService = new ImageUrlService();
+
+            // Format cart items data - filter out items with deleted products
+            $cartData = $cartItems->filter(function ($cartItem) {
+                return $cartItem->product !== null;
+            })->map(function ($cartItem) use ($imageUrlService) {
+                $product = $cartItem->product;
+
+                // Double check product exists
+                if (!$product) {
+                    return null;
+                }
+
+                $images = json_decode($product->images ?? '{}', true) ?? [];
+                $metaData = json_decode($product->meta_data ?? '{}', true) ?? [];
+
+                return [
+                    'id' => $cartItem->id,
+                    'product_id' => $cartItem->product_id,
+                    'quantity' => $cartItem->quantity,
+                    'amount' => $cartItem->amount,
+                    'status' => $cartItem->status,
+                    'product_options' => $cartItem->product_options ?? [],
+                    'created_at' => $cartItem->created_at->format('Y-m-d H:i:s'),
+                    'updated_at' => $cartItem->updated_at->format('Y-m-d H:i:s'),
+                    'product' => [
+                        'id' => $product->id,
+                        'name' => $product->name ?? 'Untitled',
+                        'description' => $metaData['description'] ?? 'No description provided',
+                        'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
+                        'images' => collect($images)->map(function ($img) use ($imageUrlService) {
+                            return $imageUrlService->getImageUrl($img);
+                        })->values()->all(),
+                        'price' => $product->getDisplayPrice(),
+                        'is_community_uploaded' => $product->is_community_uploaded ?? false,
+                    ]
+                ];
+            })->filter()->values(); // Remove null values and reindex
+
+            // Clean up cart items with deleted products
+            $deletedProductIds = $cartItems->filter(function ($cartItem) {
+                return $cartItem->product === null;
+            })->pluck('id');
+
+            if ($deletedProductIds->isNotEmpty()) {
+                \App\Models\Cart::whereIn('id', $deletedProductIds)->delete();
+            }
+
+            // Calculate totals from valid cart items
+            $totalItems = $cartData->count();
+            $totalAmount = $cartData->sum('amount');
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'cart_items' => $cartData,
+                    'summary' => [
+                        'total_items' => $totalItems,
+                        'total_amount' => round($totalAmount, 2),
+                        'currency' => 'USD'
+                    ]
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Get cart API error: ' . $e->getMessage(), [
+                'trace' => $e->getTraceAsString()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch cart items',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+});
+
 // My Activity API Routes (Authenticated)
 Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
 

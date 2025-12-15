@@ -1194,6 +1194,308 @@ fetch('/api/my-activity?page=2&per_page=20', {
             </div>
         </div>
 
+        <!-- Cart API -->
+        <div class="mb-12">
+            <h2 class="text-2xl font-semibold text-white mb-6">Cart API</h2>
+
+            <!-- Add Product to Cart -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('cart-add')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/cart/add</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="cart-add-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="cart-add-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Add a product to the authenticated user's cart. Supports optional
+                        customization parameters for price calculation. If a product already exists in the cart, it will be
+                        replaced with the new specifications.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Headers:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">Authorization: Bearer {access_token}
+Content-Type: application/json</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "product_id": "integer (required) - Product ID",
+    "quantity": "integer (optional, default:1, min:1, max:10)",
+    "goldType": "string (optional, in:rose,yellow,white)",
+    "goldKarat": "string (optional, in:10K,14K,18K)",
+    "ringSize": "numeric (optional, min:3, max:13.5)",
+    "quality": "string (optional, in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent)",
+    "diamondShape": "string (optional)",
+    "centerStoneCarat": "numeric (optional, min:0)",
+    "totalCaratWeight": "numeric (optional, min:0)"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (201):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Product added to cart successfully",
+    "data": {
+        "cart_item": {
+            "id": 456,
+            "product_id": 123,
+            "quantity": 1,
+            "amount": 2500.00,
+            "status": "active",
+            "product_options": {
+                "goldType": "rose",
+                "goldKarat": "18K",
+                "ringSize": "7.5",
+                "quality": "premium",
+                "calculatedPrice": 2500.00,
+                "commission": 250.00
+            },
+            "created_at": "2024-01-15 10:30:00"
+        },
+        "product": {
+            "id": 123,
+            "name": "Rose Gold Ring",
+            "image": "https://...",
+            "price": 2500.00
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">// Validation Error (422)
+{
+    "success": false,
+    "message": "Validation failed",
+    "errors": {
+        "product_id": ["The product id field is required."]
+    }
+}
+
+// Product Not Found (404)
+{
+    "success": false,
+    "message": "Product not found"
+}
+
+// Product Not Available (404)
+{
+    "success": false,
+    "message": "Product is not available"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All other
+                                fields are optional</li>
+                            <li>If customization parameters are provided, price is recalculated using
+                                <code class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
+                            <li>If no customization is provided, product's existing meta_data is used</li>
+                            <li>Only one active cart item per product per user (adding again replaces existing item)</li>
+                            <li>Product must be active and have a valid name (not 'N/A')</li>
+                        </ul>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
+                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
+                        <div class="bg-gray-900 rounded p-3 mt-2">
+                            <pre class="text-sm text-green-200">// Add product to cart (basic - uses product's existing specs)
+fetch('/api/cart/add', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    product_id: 123
+  })
+})
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Add product with custom specifications
+fetch('/api/cart/add', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    product_id: 123,
+    goldType: 'rose',
+    goldKarat: '18K',
+    ringSize: 7.5,
+    quality: 'premium',
+    diamondShape: 'Round',
+    centerStoneCarat: 1.5,
+    totalCaratWeight: 2.0,
+    quantity: 1
+  })
+})
+  .then(res => res.json())
+  .then(data => console.log(data));</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get Cart Items -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('cart-get')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/cart</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="cart-get-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="cart-get-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get all active cart items for the authenticated user. Returns a list of
+                        cart items with full product details and a summary with total items and total amount.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Headers:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">Authorization: Bearer {access_token}
+Content-Type: application/json</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "cart_items": [
+            {
+                "id": 456,
+                "product_id": 123,
+                "quantity": 1,
+                "amount": 2500.00,
+                "status": "active",
+                "product_options": {
+                    "goldType": "rose",
+                    "goldKarat": "18K",
+                    "ringSize": "7.5",
+                    "quality": "premium",
+                    "calculatedPrice": 2500.00
+                },
+                "created_at": "2024-01-15 10:30:00",
+                "updated_at": "2024-01-15 10:30:00",
+                "product": {
+                    "id": 123,
+                    "name": "Rose Gold Ring",
+                    "description": "Beautiful rose gold ring",
+                    "image": "https://...",
+                    "images": ["https://..."],
+                    "price": 2500.00,
+                    "is_community_uploaded": true
+                }
+            }
+        ],
+        "summary": {
+            "total_items": 2,
+            "total_amount": 4300.00,
+            "currency": "USD"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Empty Cart Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "cart_items": [],
+        "summary": {
+            "total_items": 0,
+            "total_amount": 0.00,
+            "currency": "USD"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">// Unauthorized (401)
+{
+    "message": "Unauthenticated."
+}
+
+// Server Error (500)
+{
+    "success": false,
+    "message": "Failed to fetch cart items",
+    "error": "Error details"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>Only returns active cart items (status = 'active')</li>
+                            <li>Cart items are sorted by most recent first</li>
+                            <li>Cart items with deleted products are automatically filtered out and removed</li>
+                            <li>Product images are returned as full URLs (S3 or local with base path)</li>
+                            <li>Summary includes total count of items and total amount in USD</li>
+                        </ul>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
+                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
+                        <div class="bg-gray-900 rounded p-3 mt-2">
+                            <pre class="text-sm text-green-200">// Get all cart items
+fetch('/api/cart', {
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  }
+})
+  .then(res => res.json())
+  .then(data => {
+    console.log('Cart items:', data.data.cart_items);
+    console.log('Total amount:', data.data.summary.total_amount);
+  })
+  .catch(error => console.error('Error:', error));</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Calculation API -->
         <div class="mb-12">
             <h2 class="text-2xl font-semibold text-white mb-6">Calculation API</h2>
