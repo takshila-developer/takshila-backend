@@ -95,11 +95,11 @@
 
     @if (!$isCompleted)
         <div class="mt-4 pt-3 border-top border-secondary">
-            <button type="button" class="btn btn-primary" onclick="updateOrderStatus('diamond_sourced')">
-                <i class="bx bx-check me-1"></i> Mark as Ready for Next Step
+            <button type="button" class="btn btn-primary" onclick="updateOrderStatus('order_placed')">
+                <i class="bx bx-check me-1"></i> Confirm Order
             </button>
             <small class="text-white-50 d-block mt-2">
-                This will mark the order as placed and allow you to proceed to CAD submission or Diamond Sourcing.
+                This will confirm the order and allow you to proceed to CAD submission.
             </small>
         </div>
     @endif

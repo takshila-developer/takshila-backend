@@ -279,27 +279,33 @@ class OrderController extends Controller
             } elseif ($stageKey === 'cad_approved') {
                 $canAccess = in_array('order_placed', $completedStages);
             } elseif ($stageKey === 'diamond_sourced') {
-                // Can access if order_placed is completed
-                // Also check if CAD exists and is approved
-                $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
-                if ($cadStage) {
-                    $cadApproved = $order->submissions()
-                        ->where('type', 'cad')
-                        ->where('status', 'approved')
-                        ->exists();
-                    $canAccess = in_array('order_placed', $completedStages) && $cadApproved;
+                // Can access only if CAD is completed (approved)
+                // First check if order_placed is completed
+                if (!in_array('order_placed', $completedStages)) {
+                    $canAccess = false;
                 } else {
-                    $canAccess = in_array('order_placed', $completedStages);
+                    // Check if CAD exists and is approved
+                    $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
+                    if ($cadStage) {
+                        $cadApproved = $order->submissions()
+                            ->where('type', 'cad')
+                            ->where('status', 'approved')
+                            ->exists();
+                        $canAccess = $cadApproved;
+                    } else {
+                        // CAD stage doesn't exist yet, so diamond_sourced should be locked
+                        $canAccess = false;
+                    }
                 }
             } elseif ($stageKey === 'ring_in_production') {
-                // Can access if diamond_sourced is completed OR has submission
-                $canAccess = in_array('diamond_sourced', $completedStages) || $diamondSourcedSubmission;
+                // Can access only if diamond_sourced is completed
+                $canAccess = in_array('diamond_sourced', $completedStages);
             } elseif ($stageKey === 'certification') {
-                // Can access if ring_in_production is completed OR has submission
-                $canAccess = in_array('ring_in_production', $completedStages) || $ringStatusSubmission;
+                // Can access only if ring_in_production is completed
+                $canAccess = in_array('ring_in_production', $completedStages);
             } elseif ($stageKey === 'shipping') {
-                // Can access if certification is completed OR has submission
-                $canAccess = in_array('certification', $completedStages) || $certificationSubmission;
+                // Can access only if certification is completed
+                $canAccess = in_array('certification', $completedStages);
             } elseif ($stageKey === 'delivered') {
                 // Can access if shipping is completed OR is currently active
                 $canAccess = in_array('shipping', $completedStages) || $currentStageName === 'shipping';

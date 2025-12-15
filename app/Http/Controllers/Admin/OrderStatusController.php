@@ -109,6 +109,29 @@ class OrderStatusController extends Controller
         try {
             $order = Order::findOrFail($orderId);
 
+            // Special handling for order_placed: if there's already an active order_placed stage, just complete it
+            if ($request->status === 'order_placed') {
+                $existingOrderPlaced = $order->orderStages()
+                    ->where('stage', 'order_placed')
+                    ->where('is_active', true)
+                    ->first();
+                
+                if ($existingOrderPlaced) {
+                    // Just complete the existing order_placed stage
+                    $existingOrderPlaced->update([
+                        'is_active' => false,
+                        'completed_at' => now(),
+                        'status' => 'completed',
+                    ]);
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Order confirmed successfully',
+                        'order' => $order->fresh('orderStages')
+                    ]);
+                }
+            }
+
             // Validate status transition
             if (!$this->isValidStatusTransition($order, $request->status)) {
                 $requiredStages = [
