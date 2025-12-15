@@ -25,6 +25,12 @@
                     </div>
                     <div class="col-md-3">
                         <h6 class="text-white-50 mb-1">Product</h6>
+                        @if (!empty($images) && isset($images['image_1']))
+                            <div class="mb-2">
+                                <img src="{{ $images['image_1'] }}" alt="{{ $order->product->name ?? 'Product' }}" 
+                                     class="img-thumbnail" style="max-width: 120px; max-height: 120px; object-fit: cover; border: 1px solid #495057;">
+                            </div>
+                        @endif
                         <p class="mb-0 text-white">{{ $order->product->name ?? 'N/A' }}</p>
                         <small class="text-white-50">Amount: ${{ number_format($order->amount, 2) }}</small>
                     </div>

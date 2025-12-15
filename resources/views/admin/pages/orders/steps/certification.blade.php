@@ -70,21 +70,15 @@
 
             <div class="mb-3">
                 <label class="form-label">Upload Files (Optional)</label>
-                <input type="file" id="certificationFilesInput" class="form-control" accept="video/*,image/*"
+                <input type="file" id="certificationFilesInput" class="form-control" accept="video/*,image/*,.pdf"
                     multiple onchange="previewFiles(this, 'certificationPreviewContainer')">
                 <small class="text-white-50">You can upload multiple files. Max 100MB per file. Supported: MP4, MOV,
-                    AVI, MKV, WebM (video) or JPG, PNG, GIF, WebP (image)</small>
+                    AVI, MKV, WebM (video), JPG, PNG, GIF, WebP (image), or PDF</small>
             </div>
             <div id="certificationPreviewContainer" class="file-preview-container"></div>
             <button type="button" id="submitCertificationBtn" class="btn btn-success mt-3"
                 onclick="submitContentMultiple('certification')">
                 <i class="bx bx-upload me-1"></i> Submit Certification
-            </button>
-        </div>
-    @else
-        <div class="mt-3">
-            <button type="button" class="btn btn-primary" onclick="updateOrderStatus('shipping')">
-                <i class="bx bx-check me-1"></i> Proceed to Shipping
             </button>
         </div>
     @endif

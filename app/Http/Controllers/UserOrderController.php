@@ -87,6 +87,11 @@ class UserOrderController extends Controller
                     }
                 }
 
+                // Check if diamond_sourced has submissions (for customer view access)
+                $hasDiamondSourcedSubmission = $order->submissions()
+                    ->where('type', 'diamond_sourced')
+                    ->exists();
+
                 return [
                     'id' => $order->id, // Actual order ID for fetching details
                     'order_number' => $order->order_number ?? $order->id,
@@ -105,6 +110,7 @@ class UserOrderController extends Controller
                     'status_history' => $orderStages,
                     'has_pending_cad' => $hasPendingCadSubmission,
                     'has_approved_cad' => $hasApprovedCad,
+                    'has_diamond_sourced_submission' => $hasDiamondSourcedSubmission,
                 ];
             });
         return view('pages.user-orders', ['orders' => $orders]);

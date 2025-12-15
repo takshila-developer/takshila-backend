@@ -179,12 +179,20 @@ class OrderSubmissionController extends Controller
             'files.*' => [
                 'file',
                 'max:102400', // 100MB max per file
-                function ($attribute, $value, $fail) {
-                    $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
+                function ($attribute, $value, $fail) use ($type) {
                     $extension = strtolower($value->getClientOriginalExtension());
-
-                    if (!in_array($extension, $allowedExtensions)) {
-                        $fail('The file must be a video (mp4, mov, avi, mkv, webm) or image (jpg, jpeg, png, gif, webp) file.');
+                    
+                    // Certification allows PDF in addition to video/image
+                    if ($type === 'certification') {
+                        $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
+                        if (!in_array($extension, $allowedExtensions)) {
+                            $fail('The file must be a video (mp4, mov, avi, mkv, webm), image (jpg, jpeg, png, gif, webp), or PDF file.');
+                        }
+                    } else {
+                        $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
+                        if (!in_array($extension, $allowedExtensions)) {
+                            $fail('The file must be a video (mp4, mov, avi, mkv, webm) or image (jpg, jpeg, png, gif, webp) file.');
+                        }
                     }
                 },
             ],
@@ -245,7 +253,14 @@ class OrderSubmissionController extends Controller
                 foreach ($request->file('files') as $file) {
                     try {
                         $extension = strtolower($file->getClientOriginalExtension());
-                        $fileType = in_array($extension, ['mp4', 'mov', 'avi', 'mkv', 'webm']) ? 'video' : 'image';
+                        // Determine file type: video, image, or document (PDF)
+                        if (in_array($extension, ['mp4', 'mov', 'avi', 'mkv', 'webm'])) {
+                            $fileType = 'video';
+                        } elseif (in_array($extension, ['pdf'])) {
+                            $fileType = 'document';
+                        } else {
+                            $fileType = 'image';
+                        }
                         $fileName = 'orders/' . $orderId . '/' . $type . '/v' . $nextVersion . '/' . uniqid() . '.' . $extension;
                         $fileContent = file_get_contents($file->getRealPath());
 

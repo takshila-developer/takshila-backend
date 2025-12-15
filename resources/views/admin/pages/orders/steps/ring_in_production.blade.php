@@ -81,11 +81,5 @@
                 <i class="bx bx-upload me-1"></i> Submit Status Update
             </button>
         </div>
-    @else
-        <div class="mt-3">
-            <button type="button" class="btn btn-primary" onclick="updateOrderStatus('certification')">
-                <i class="bx bx-check me-1"></i> Proceed to Certification
-            </button>
-        </div>
     @endif
 </div>

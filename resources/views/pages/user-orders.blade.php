@@ -711,23 +711,34 @@ $statusText =
                                     <td>{{ $statusText }}</td>
                                     <td>
                                         @if ($statusInfo['modal'] && ($isCompleted || $isCurrent))
-                                            <button class="" data-bs-toggle="modal"
-                                                data-bs-target="#{{ $statusInfo['modal'] }}"
-                                                data-order-id="{{ $order['id'] }}">
-                                                @if ($statusKey == 'order_placed')
-                                                    View Details
-                                                @elseif ($statusKey == 'cad_approved')
-                                                    View CAD
-                                                @elseif ($statusKey == 'diamond_sourced')
-                                                    View Diamond
-                                                @elseif ($statusKey == 'ring_in_production')
-                                                    View Info
-                                                @elseif ($statusKey == 'certification')
-                                                    View Cert
-                                                @else
-                                                    View
-                                                @endif
-                                            </button>
+                                            @php
+                                                // Special check for diamond_sourced: only show button if admin has uploaded submission
+                                                $canViewDiamond = true;
+                                                if ($statusKey == 'diamond_sourced') {
+                                                    $canViewDiamond = $order['has_diamond_sourced_submission'] ?? false;
+                                                }
+                                            @endphp
+                                            @if ($statusKey == 'diamond_sourced' && !$canViewDiamond)
+                                                <span class="text-muted">Not available yet</span>
+                                            @else
+                                                <button class="" data-bs-toggle="modal"
+                                                    data-bs-target="#{{ $statusInfo['modal'] }}"
+                                                    data-order-id="{{ $order['id'] }}">
+                                                    @if ($statusKey == 'order_placed')
+                                                        View Details
+                                                    @elseif ($statusKey == 'cad_approved')
+                                                        View CAD
+                                                    @elseif ($statusKey == 'diamond_sourced')
+                                                        View Diamond
+                                                    @elseif ($statusKey == 'ring_in_production')
+                                                        View Info
+                                                    @elseif ($statusKey == 'certification')
+                                                        View Cert
+                                                    @else
+                                                        View
+                                                    @endif
+                                                </button>
+                                            @endif
                                         @elseif ($statusKey == 'shipping' || $statusKey == 'delivered')
                                             <button class="" data-bs-toggle="modal"
                                                 data-bs-target="#shippingDetailsModal" data-order-id="{{ $order['id'] }}"
@@ -1632,6 +1643,7 @@ $statusText =
                                     extension);
                                     const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(
                                         extension);
+                                    const isPdf = extension === 'pdf';
 
                                     let mediaHtml = '';
                                     if (isVideo) {
@@ -1640,6 +1652,9 @@ $statusText =
                                     } else if (isImage) {
                                         mediaHtml =
                                             `<img src="${fileUrl}" alt="${file.name || 'Image'}" style="max-width: 100%; max-height: 400px; object-fit: contain; cursor: pointer;" onclick="window.open('${fileUrl}', '_blank')">`;
+                                    } else if (isPdf) {
+                                        mediaHtml =
+                                            `<iframe src="${fileUrl}" style="width: 100%; height: 500px; border: none;" type="application/pdf"></iframe><br><a href="${fileUrl}" target="_blank" class="btn btn-outline-light mt-2">Download PDF</a>`;
                                     } else {
                                         mediaHtml =
                                             `<a href="${fileUrl}" target="_blank" class="btn btn-outline-light">${file.name || 'Download File'}</a>`;

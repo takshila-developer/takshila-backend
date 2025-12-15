@@ -81,11 +81,5 @@
                 <i class="bx bx-upload me-1"></i> Submit Content
             </button>
         </div>
-    @else
-        <div class="mt-3">
-            <button type="button" class="btn btn-primary" onclick="updateOrderStatus('ring_in_production')">
-                <i class="bx bx-check me-1"></i> Proceed to Ring Production
-            </button>
-        </div>
     @endif
 </div>

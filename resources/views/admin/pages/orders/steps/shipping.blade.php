@@ -1,7 +1,7 @@
 <div class="step-body">
     @if ($isCompleted)
         <div class="alert alert-success">
-            <i class="bx bx-check-circle me-2"></i> Order has been marked as shipped.
+            <i class="bx bx-check-circle me-2"></i> Order has been marked as shipped and delivered.
         </div>
     @endif
 
@@ -35,13 +35,7 @@
                 <textarea id="trackingDetailsInput" class="form-control" rows="3" placeholder="Enter tracking details (e.g., carrier info, estimated delivery, etc.)">{{ $trackingDetails }}</textarea>
             </div>
             <button type="button" class="btn btn-primary" onclick="markAsShipped()">
-                <i class="bx bx-check me-1"></i> Mark as Shipped
-            </button>
-        </div>
-    @else
-        <div class="mt-3">
-            <button type="button" class="btn btn-primary" onclick="updateOrderStatus('delivered')">
-                <i class="bx bx-check me-1"></i> Mark as Delivered
+                <i class="bx bx-check me-1"></i> Mark as Shipped & Delivered
             </button>
         </div>
     @endif

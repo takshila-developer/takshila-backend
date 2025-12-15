@@ -206,9 +206,12 @@ class OrderStatusController extends Controller
                 $order->update(['tracking_info' => $trackingInfo]);
             }
 
+            // Automatically proceed to delivered after marking as shipped
+            $order->updateOrderStatus('delivered');
+
             return response()->json([
                 'success' => true,
-                'message' => 'Order marked as shipping',
+                'message' => 'Order marked as shipped and delivered',
                 'order' => $order->fresh('orderStages')
             ]);
         } catch (\Exception $e) {

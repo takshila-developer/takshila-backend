@@ -301,7 +301,8 @@ class OrderController extends Controller
                 // Can access if certification is completed OR has submission
                 $canAccess = in_array('certification', $completedStages) || $certificationSubmission;
             } elseif ($stageKey === 'delivered') {
-                $canAccess = in_array('shipping', $completedStages);
+                // Can access if shipping is completed OR is currently active
+                $canAccess = in_array('shipping', $completedStages) || $currentStageName === 'shipping';
             }
 
             $availableSteps[$stageKey] = [
