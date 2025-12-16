@@ -1,0 +1,126 @@
+@extends('admin.layouts.app')
+
+@section('content')
+    <div class="container-xxl flex-grow-1 container-p-y">
+        <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light"></span>Edit Blog</h4>
+
+        <!-- Basic Layout & Basic with Icons -->
+        <div class="row">
+            <!-- Basic Layout -->
+            <div class="col-xxl">
+                @if (session('success'))
+                    <div class="alert alert-success" role="alert">
+                        {{ session('success') }}
+                    </div>
+                @endif
+                @if (session('error'))
+                    <div class="alert alert-danger" role="alert">
+                        {{ session('error') }}
+                    </div>
+                @endif
+
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <form action="{{ route('admin.blogs.update', $blog->id) }}" method="POST" enctype="multipart/form-data">
+                            @csrf
+                            @method('PUT')
+
+                            <div class="mb-3">
+                                <label class="form-label">Title <span class="text-danger">*</span></label>
+                                <input type="text" name="title" class="form-control" value="{{ old('title', $blog->title) }}" required>
+                                @error('title')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Slug</label>
+                                <input type="text" class="form-control" value="{{ $blog->slug }}" disabled>
+                                <small class="text-muted">Slug is auto-generated from title</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Content <span class="text-danger">*</span></label>
+                                <textarea name="content" class="form-control" rows="10" required>{{ old('content', $blog->content) }}</textarea>
+                                @error('content')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Current Thumbnail</label>
+                                @if($thumbnailUrl)
+                                    <div class="mb-2">
+                                        <img src="{{ $thumbnailUrl }}" alt="Current Thumbnail" class="img-thumbnail" style="max-width: 200px;">
+                                    </div>
+                                @else
+                                    <p class="text-muted">No thumbnail uploaded</p>
+                                @endif
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Change Thumbnail</label>
+                                <input type="file" name="thumbnail" class="form-control" accept="image/*">
+                                @error('thumbnail')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                                <small class="text-muted">Leave empty to keep current thumbnail. Max size: 2MB. Allowed formats: JPEG, PNG, JPG, GIF</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input type="checkbox" name="is_published" value="1" class="form-check-input" id="is_published" {{ old('is_published', $blog->is_published) ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="is_published">
+                                        Publish Blog
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="mb-3" id="published_at_container">
+                                <label class="form-label">Published At</label>
+                                <input type="datetime-local" name="published_at" class="form-control" value="{{ old('published_at', $blog->published_at ? $blog->published_at->format('Y-m-d\TH:i') : '') }}">
+                                @error('published_at')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="row mt-4">
+                                <div class="col-sm-12">
+                                    <button type="submit" class="btn btn-success">
+                                        <i class="bx bx-save"></i> Update Blog
+                                    </button>
+                                    <a href="{{ route('admin.blogs.index') }}" class="btn btn-secondary">
+                                        <i class="bx bx-arrow-back"></i> Cancel
+                                    </a>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection
+
+@section('script')
+    <script>
+        $(document).ready(function() {
+            // Show/hide published_at field based on is_published checkbox
+            $('#is_published').on('change', function() {
+                if ($(this).is(':checked')) {
+                    $('#published_at_container').show();
+                } else {
+                    $('#published_at_container').hide();
+                }
+            });
+
+            // Trigger on page load if checkbox is already checked
+            if ($('#is_published').is(':checked')) {
+                $('#published_at_container').show();
+            } else {
+                $('#published_at_container').hide();
+            }
+        });
+    </script>
+@endsection
+

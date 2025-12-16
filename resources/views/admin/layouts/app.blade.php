@@ -173,6 +173,12 @@
                 <div data-i18n="Analytics">Order</div>
               </a>
             </li>
+            <li class="menu-item ">
+              <a href="{{ url('admin/blogs') }}" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-news"></i>
+                <div data-i18n="Analytics">Blogs</div>
+              </a>
+            </li>
                              <li class="menu-item ">
               <a href="{{ url('admin/jewelry-settings/edit-all') }}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-home-circle"></i>

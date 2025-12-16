@@ -1580,3 +1580,95 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
         }
     });
 });
+
+// Blog API Routes (Public)
+Route::prefix('blog')->group(function () {
+    
+    // Get all published blogs (paginated)
+    Route::get('/', function (Request $request) {
+        try {
+            $perPage = $request->get('per_page', 10);
+            $page = $request->get('page', 1);
+
+            $blogs = \App\Models\Blog::where('is_published', true)
+                ->latest('published_at')
+                ->paginate($perPage, ['*'], 'page', $page);
+
+            $imageUrlService = new ImageUrlService();
+            $data = $blogs->map(function ($blog) use ($imageUrlService) {
+                return [
+                    'id' => $blog->id,
+                    'title' => $blog->title,
+                    'slug' => $blog->slug,
+                    'content' => $blog->content,
+                    'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
+                    'published_at' => $blog->published_at ? $blog->published_at->format('Y-m-d H:i:s') : null,
+                    'created_at' => $blog->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'blogs' => $data,
+                    'pagination' => [
+                        'current_page' => $blogs->currentPage(),
+                        'last_page' => $blogs->lastPage(),
+                        'per_page' => $blogs->perPage(),
+                        'total' => $blogs->total(),
+                        'from' => $blogs->firstItem(),
+                        'to' => $blogs->lastItem(),
+                    ]
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Blog API error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch blogs',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Get single blog by slug
+    Route::get('/{slug}', function ($slug) {
+        try {
+            $blog = \App\Models\Blog::where('slug', $slug)
+                ->where('is_published', true)
+                ->firstOrFail();
+
+            $imageUrlService = new ImageUrlService();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'blog' => [
+                        'id' => $blog->id,
+                        'title' => $blog->title,
+                        'slug' => $blog->slug,
+                        'content' => $blog->content,
+                        'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
+                        'published_at' => $blog->published_at ? $blog->published_at->format('Y-m-d H:i:s') : null,
+                        'created_at' => $blog->created_at->format('Y-m-d H:i:s'),
+                        'updated_at' => $blog->updated_at->format('Y-m-d H:i:s'),
+                    ]
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Blog not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Blog API error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch blog',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+});
