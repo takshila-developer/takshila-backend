@@ -1201,11 +1201,11 @@ $statusText =
                                             ${modelsHtml ? `<div class="mt-4">${modelsHtml}</div>` : ''}
                                             ${files.length === 0 ? '<div class="cad-empty-state mt-4"><p class="mb-0 text-white-50">No files attached.</p></div>' : ''}
                                             ${(submission.status === 'pending' || submission.status === 'under_review') ? `
-                                                                <div class="cad-action-buttons mt-4">
-                                                                    <button class="btn btn-success px-4 approve-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">Approve CAD</button>
-                                                                    <button class="btn btn-danger px-4 reject-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">Request Revision</button>
-                                                                </div>
-                                                            ` : ''}
+                                                                                <div class="cad-action-buttons mt-4">
+                                                                                    <button class="btn btn-success px-4 approve-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">Approve CAD</button>
+                                                                                    <button class="btn btn-danger px-4 reject-cad" data-order-id="${orderId}" data-submission-id="${submission.id}">Request Revision</button>
+                                                                                </div>
+                                                                            ` : ''}
                                         </div>
                                     </div>
                                 `;
@@ -1748,12 +1748,32 @@ $statusText =
                                 const trackingNumber = trackingInfo.tracking_number || order
                                     .tracking_number || order.tracking_no || order.tracking ||
                                     (order.order_number ? `${order.order_number}` : null);
-                                trackingEl.textContent =
-                                    `Tracking: ${trackingNumber || 'Pending assignment'}`;
 
-                                // Display tracking details if available
+                                // Check if tracking number is a URL, if so make it a link
+                                if (trackingNumber && (trackingNumber.startsWith('http://') ||
+                                        trackingNumber.startsWith('https://'))) {
+                                    trackingEl.innerHTML =
+                                        `Tracking: <a href="${trackingNumber}" target="_blank" rel="noopener noreferrer" class="text-white text-decoration-underline">${trackingNumber}</a>`;
+                                } else {
+                                    trackingEl.textContent =
+                                        `Tracking: ${trackingNumber || 'Pending assignment'}`;
+                                }
+
+                                // Display tracking details if available - convert URLs to links
                                 if (trackingInfo.tracking_details) {
-                                    trackingDetailsEl.textContent = trackingInfo.tracking_details;
+                                    const trackingDetails = trackingInfo.tracking_details;
+                                    // Check if it contains a URL
+                                    const urlRegex = /(https?:\/\/[^\s]+)/g;
+                                    if (urlRegex.test(trackingDetails)) {
+                                        // Convert URLs to clickable links
+                                        const htmlContent = trackingDetails.replace(urlRegex, function(
+                                            url) {
+                                            return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-white text-decoration-underline">${url}</a>`;
+                                        });
+                                        trackingDetailsEl.innerHTML = htmlContent;
+                                    } else {
+                                        trackingDetailsEl.textContent = trackingDetails;
+                                    }
                                 } else {
                                     trackingDetailsEl.textContent = 'No tracking details available';
                                 }
