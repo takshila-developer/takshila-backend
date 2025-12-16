@@ -1680,6 +1680,156 @@ fetch('/api/cart', {
             </div>
         </div>
 
+        <!-- Blog API -->
+        <div class="mb-12">
+            <h2 class="text-2xl font-semibold text-white mb-6">Blog API</h2>
+
+            <!-- Get All Blogs -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('blog-list')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/blog</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="blog-list-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="blog-list-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get paginated list of all published blogs</p>
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Query Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">per_page (optional, default: 10) - Number of blogs per page
+page (optional, default: 1) - Page number</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "blogs": [
+            {
+                "id": 1,
+                "title": "Blog Title",
+                "slug": "blog-title",
+                "content": "Blog content here...",
+                "thumbnail": "https://...",
+                "published_at": "2024-01-01 12:00:00",
+                "created_at": "2024-01-01 10:00:00"
+            }
+        ],
+        "pagination": {
+            "current_page": 1,
+            "last_page": 5,
+            "per_page": 10,
+            "total": 50,
+            "from": 1,
+            "to": 10
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                        <p class="text-blue-200 text-sm">Only returns published blogs (is_published = true). Blogs are
+                            sorted by published_at date (latest first). Thumbnail URLs are automatically resolved to S3
+                            or local storage URLs.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get Single Blog by Slug -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('blog-get')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/blog/{slug}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="blog-get-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="blog-get-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get single blog post by slug</p>
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">slug (required) - Blog slug (e.g., "blog-title")</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "blog": {
+            "id": 1,
+            "title": "Blog Title",
+            "slug": "blog-title",
+            "content": "Full blog content here...",
+            "thumbnail": "https://...",
+            "published_at": "2024-01-01 12:00:00",
+            "created_at": "2024-01-01 10:00:00",
+            "updated_at": "2024-01-02 14:00:00"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Blog not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                        <p class="text-blue-200 text-sm">Only returns published blogs. If the blog exists but is not
+                            published, it will return a 404 error. Thumbnail URLs are automatically resolved to S3 or
+                            local storage URLs.</p>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
+                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
+                        <div class="bg-gray-900 rounded p-3 mt-2">
+                            <pre class="text-sm text-green-200">// Get a blog by slug
+fetch('/api/v1/blog/my-blog-post-slug')
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      console.log('Blog:', data.data.blog);
+    }
+  })
+  .catch(error => console.error('Error:', error));</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Response Codes -->
         <div class="mb-12">
             <h2 class="text-2xl font-semibold text-white mb-6">Response Codes</h2>
