@@ -965,7 +965,7 @@ page (optional, default: 1) - Page number</pre>
                     <div class="mt-4 p-4 bg-red-900/30 rounded border border-red-700">
                         <p class="text-red-300 text-sm font-medium mb-2">⚠️ Note:</p>
                         <p class="text-red-200 text-sm">You can only upload products that you own. The product must
-                            have a valid name (not empty or 'N/A').</p>
+                            have a valid name (not empty).</p>
                     </div>
                 </div>
             </div>
@@ -1038,7 +1038,8 @@ page (optional, default: 1) - Page number</pre>
 description: "string (required)"
 price: "numeric (required, min:0)"
 images[]: "file (optional, image files, max:2048KB each)"
-meta_data: "array (optional)"</pre>
+meta_data: "array (optional)"
+is_community_uploaded: "boolean (optional, default: false)"</pre>
                         </div>
                     </div>
 
@@ -1054,7 +1055,7 @@ meta_data: "array (optional)"</pre>
             "name": "Product Name",
             "image": "https://...",
             "price": 1500.00,
-            "is_community_uploaded": true,
+            "is_community_uploaded": false,
             "created_at": "2024-01-01 12:00:00"
         }
     }
@@ -1065,7 +1066,129 @@ meta_data: "array (optional)"</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
                         <p class="text-blue-200 text-sm">Use multipart/form-data for file uploads. Images are stored
-                            using S3 with local fallback. Supported formats: jpeg, png, jpg, gif (max 2MB each).</p>
+                            using S3 with local fallback. Supported formats: jpeg, png, jpg, gif (max 2MB each). The
+                            <code class="bg-gray-800 px-1 py-0.5 rounded">is_community_uploaded</code> parameter determines
+                            if the product should be immediately visible in the community. Defaults to false if not provided.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Update Product Name and Description -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('product-update')">
+                    <div class="flex items-center">
+                        <span class="bg-yellow-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">PUT</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}/update</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-update-icon"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="product-update-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Update product name and description (must own the product)</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id (required) - Product ID</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "name": "string (required, max:255)",
+    "description": "string (optional, max:1000)"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Product updated successfully",
+    "data": {
+        "product": {
+            "id": 1,
+            "name": "Updated Product Name",
+            "description": "Updated product description"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">// Validation Error (422)
+{
+    "success": false,
+    "message": "Validation failed",
+    "errors": {
+        "name": ["The name field is required."]
+    }
+}
+
+// Permission Denied (403)
+{
+    "success": false,
+    "message": "You do not have permission to update this product"
+}
+
+// Product Not Found (404)
+{
+    "success": false,
+    "message": "Product not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
+                        <p class="text-blue-200 text-sm">You can only update products that you own. The name field is
+                            required, while description is optional. If description is not provided, it will not be updated.</p>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
+                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
+                        <div class="bg-gray-900 rounded p-3 mt-2">
+                            <pre class="text-sm text-green-200">// Update product name and description
+fetch('/api/product/123/update', {
+  method: 'PUT',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'My Beautiful Ring Design',
+    description: 'This is a stunning engagement ring with a diamond center stone.'
+  })
+})
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Update only name (description optional)
+fetch('/api/product/123/update', {
+  method: 'PUT',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'Updated Ring Name'
+  })
+})
+  .then(res => res.json())
+  .then(data => console.log(data));</pre>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1194,27 +1317,27 @@ fetch('/api/my-activity?page=2&per_page=20', {
             </div>
         </div>
 
-        <!-- Cart API -->
+        <!-- Wishlist API -->
         <div class="mb-12">
-            <h2 class="text-2xl font-semibold text-white mb-6">Cart API</h2>
+            <h2 class="text-2xl font-semibold text-white mb-6">Wishlist API</h2>
 
-            <!-- Add Product to Cart -->
+            <!-- Add Product to Wishlist -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
-                    onclick="toggleEndpoint('cart-add')">
+                    onclick="toggleEndpoint('wishlist-add')">
                     <div class="flex items-center">
                         <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                        <h3 class="text-xl font-medium text-white">/api/cart/add</h3>
+                        <h3 class="text-xl font-medium text-white">/api/wishlist/add</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="cart-add-icon" fill="none"
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="wishlist-add-icon" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
                 </div>
-                <div id="cart-add-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Add a product to the authenticated user's cart. Supports optional
-                        customization parameters for price calculation. If a product already exists in the cart, it will be
+                <div id="wishlist-add-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Add a product to the authenticated user's wishlist. Supports optional
+                        customization parameters for price calculation. If a product already exists in the wishlist, it will be
                         replaced with the new specifications.</p>
                     <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
 
@@ -1248,7 +1371,7 @@ Content-Type: application/json</pre>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "success": true,
-    "message": "Product added to cart successfully",
+    "message": "Product added to wishlist successfully",
     "data": {
         "cart_item": {
             "id": 456,
@@ -1311,16 +1434,16 @@ Content-Type: application/json</pre>
                             <li>If customization parameters are provided, price is recalculated using
                                 <code class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
                             <li>If no customization is provided, product's existing meta_data is used</li>
-                            <li>Only one active cart item per product per user (adding again replaces existing item)</li>
-                            <li>Product must be active and have a valid name (not 'N/A')</li>
+                            <li>Only one active wishlist item per product per user (adding again replaces existing item)</li>
+                            <li>Product must be active and have a valid name</li>
                         </ul>
                     </div>
 
                     <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
                         <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
                         <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Add product to cart (basic - uses product's existing specs)
-fetch('/api/cart/add', {
+                            <pre class="text-sm text-green-200">// Add product to wishlist (basic - uses product's existing specs)
+fetch('/api/wishlist/add', {
   method: 'POST',
   headers: {
     'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
@@ -1334,7 +1457,7 @@ fetch('/api/cart/add', {
   .then(data => console.log(data));
 
 // Add product with custom specifications
-fetch('/api/cart/add', {
+fetch('/api/wishlist/add', {
   method: 'POST',
   headers: {
     'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
@@ -1359,23 +1482,23 @@ fetch('/api/cart/add', {
                 </div>
             </div>
 
-            <!-- Get Cart Items -->
+            <!-- Get Wishlist Items -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
-                    onclick="toggleEndpoint('cart-get')">
+                    onclick="toggleEndpoint('wishlist-get')">
                     <div class="flex items-center">
                         <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
-                        <h3 class="text-xl font-medium text-white">/api/cart</h3>
+                        <h3 class="text-xl font-medium text-white">/api/wishlist</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="cart-get-icon" fill="none"
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="wishlist-get-icon" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
                 </div>
-                <div id="cart-get-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Get all active cart items for the authenticated user. Returns a list of
-                        cart items with full product details and a summary with total items and total amount.</p>
+                <div id="wishlist-get-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get all active wishlist items for the authenticated user. Returns a list of
+                        wishlist items with full product details and a summary with total items and total amount.</p>
                     <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
 
                     <div class="mb-4">
@@ -1392,7 +1515,7 @@ Content-Type: application/json</pre>
                             <pre class="text-sm">{
     "success": true,
     "data": {
-        "cart_items": [
+        "wishlist_items": [
             {
                 "id": 456,
                 "product_id": 123,
@@ -1430,12 +1553,12 @@ Content-Type: application/json</pre>
                     </div>
 
                     <div class="mb-4">
-                        <h4 class="text-white font-medium mb-2">Empty Cart Response:</h4>
+                        <h4 class="text-white font-medium mb-2">Empty Wishlist Response:</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "success": true,
     "data": {
-        "cart_items": [],
+        "wishlist_items": [],
         "summary": {
             "total_items": 0,
             "total_amount": 0.00,
@@ -1457,7 +1580,7 @@ Content-Type: application/json</pre>
 // Server Error (500)
 {
     "success": false,
-    "message": "Failed to fetch cart items",
+    "message": "Failed to fetch wishlist items",
     "error": "Error details"
 }</pre>
                         </div>
@@ -1466,9 +1589,9 @@ Content-Type: application/json</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li>Only returns active cart items (status = 'active')</li>
-                            <li>Cart items are sorted by most recent first</li>
-                            <li>Cart items with deleted products are automatically filtered out and removed</li>
+                            <li>Only returns active wishlist items (status = 'active')</li>
+                            <li>Wishlist items are sorted by most recent first</li>
+                            <li>Wishlist items with deleted products are automatically filtered out and removed</li>
                             <li>Product images are returned as full URLs (S3 or local with base path)</li>
                             <li>Summary includes total count of items and total amount in USD</li>
                         </ul>
@@ -1477,8 +1600,8 @@ Content-Type: application/json</pre>
                     <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
                         <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
                         <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Get all cart items
-fetch('/api/cart', {
+                            <pre class="text-sm text-green-200">// Get all wishlist items
+fetch('/api/wishlist', {
   headers: {
     'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
     'Content-Type': 'application/json'
@@ -1486,7 +1609,7 @@ fetch('/api/cart', {
 })
   .then(res => res.json())
   .then(data => {
-    console.log('Cart items:', data.data.cart_items);
+    console.log('Wishlist items:', data.data.wishlist_items);
     console.log('Total amount:', data.data.summary.total_amount);
   })
   .catch(error => console.error('Error:', error));</pre>
