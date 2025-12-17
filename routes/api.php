@@ -602,12 +602,12 @@ Route::prefix('product')->group(function () {
         try {
             $product = Product::with('user')->findOrFail($id);
 
-            if (!$product->is_community_uploaded || !$product->is_active) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Product not found or not available'
-                ], 404);
-            }
+            // if (!$product->is_community_uploaded || !$product->is_active) {
+            //     return response()->json([
+            //         'success' => false,
+            //         'message' => 'Product not found or not available'
+            //     ], 404);
+            // }
 
             // Fetch reviews with user relationship
             $reviews = Review::with('user')
@@ -826,7 +826,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
             $productName = $request->name ?? $product->name;
 
-            if (empty($productName) || trim($productName) === '' || trim($productName) === 'N/A') {
+            if (empty($productName) || trim($productName) === '') {
                 return response()->json([
                     'success' => false,
                     'message' => 'Please assign a name to your product before posting.'
@@ -1006,6 +1006,74 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             ], 500);
         }
     });
+
+    // Update product name and description
+    Route::put('/{id}/update', function (Request $request, $id) {
+        try {
+            $request->validate([
+                'name' => 'required|string|max:255',
+                'description' => 'nullable|string|max:1000',
+            ], [
+                'name.required' => 'Product name is required.',
+                'name.string' => 'Product name must be text.',
+                'name.max' => 'Product name cannot exceed 255 characters.',
+                'description.string' => 'Description must be text.',
+                'description.max' => 'Description cannot exceed 1000 characters.',
+            ]);
+
+            $product = Product::findOrFail($id);
+
+            // Check if user owns the product
+            if ($product->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have permission to update this product'
+                ], 403);
+            }
+
+            // Update product name and description
+            $product->name = $request->name;
+            if ($request->has('description')) {
+                $product->details = $request->description;
+            }
+            $product->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Product updated successfully',
+                'data' => [
+                    'product' => [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'description' => $product->details,
+                    ]
+                ]
+            ]);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to update product', [
+                'error' => $e->getMessage(),
+                'product_id' => $id,
+                'user_id' => Auth::id()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update product: ' . $e->getMessage()
+            ], 500);
+        }
+    });
 });
 
 // Wishlist API Routes (Authenticated)
@@ -1036,8 +1104,8 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 ], 404);
             }
 
-            // Validate that product name is set and not 'N/A'
-            if (empty($product->name) || trim($product->name) === '' || trim($product->name) === 'N/A') {
+            // Validate that product name is set
+            if (empty($product->name) || trim($product->name) === '') {
                 return response()->json([
                     'success' => false,
                     'message' => 'Please assign a name to your product before purchasing.'
