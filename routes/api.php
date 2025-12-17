@@ -922,6 +922,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'price' => 'required|numeric|min:0',
                 'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
                 'meta_data' => 'sometimes|array',
+                'is_community_uploaded' => 'sometimes|boolean',
             ]);
 
             $images = [];
@@ -966,7 +967,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'meta_data' => json_encode($metaData),
                 'images' => json_encode($images),
                 'price' => $request->price,
-                'is_community_uploaded' => true,
+                'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
             ]);
 
             $imageUrlService = new ImageUrlService();
@@ -1285,6 +1286,7 @@ Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
                 'success' => true,
                 'data' => [
                     'cart_items' => $cartData,
+                    'wishlist_items' => $cartData,
                     'summary' => [
                         'total_items' => $totalItems,
                         'total_amount' => round($totalAmount, 2),
