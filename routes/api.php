@@ -1008,10 +1008,10 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     });
 });
 
-// Cart API Routes (Authenticated)
-Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
+// Wishlist API Routes (Authenticated)
+Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
 
-    // Add product to cart
+    // Add product to wishlist
     Route::post('/add', function (Request $request) {
         try {
             $request->validate([
@@ -1177,7 +1177,7 @@ Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
 
             return response()->json([
                 'success' => true,
-                'message' => 'Product added to cart successfully',
+                'message' => 'Product added to wishlist successfully',
                 'data' => [
                     'cart_item' => [
                         'id' => $cartItem->id,
@@ -1209,16 +1209,16 @@ Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
                 'message' => 'Product not found'
             ], 404);
         } catch (\Exception $e) {
-            Log::error('Add to cart API error: ' . $e->getMessage());
+            Log::error('Add to wishlist API error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to add product to cart',
+                'message' => 'Failed to add product to wishlist',
                 'error' => $e->getMessage()
             ], 500);
         }
     });
 
-    // Get user's cart items
+    // Get user's wishlist items
     Route::get('/', function (Request $request) {
         try {
             $user = $request->user();
@@ -1285,7 +1285,6 @@ Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'cart_items' => $cartData,
                     'wishlist_items' => $cartData,
                     'summary' => [
                         'total_items' => $totalItems,
@@ -1296,12 +1295,12 @@ Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Get cart API error: ' . $e->getMessage(), [
+            Log::error('Get wishlist API error: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to fetch cart items',
+                'message' => 'Failed to fetch wishlist items',
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -1585,7 +1584,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
 // Blog API Routes (Public)
 Route::prefix('blog')->group(function () {
-    
+
     // Get all published blogs (paginated)
     Route::get('/', function (Request $request) {
         try {
