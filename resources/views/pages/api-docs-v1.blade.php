@@ -844,12 +844,21 @@ page (optional, default: 1) - Page number</pre>
                     </svg>
                 </div>
                 <div id="product-like-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Toggle like on a product (like if not liked, unlike if already liked)
+                    <p class="text-gray-400 mb-4">Toggle like on a product (like if not liked, unlike if already
+                        liked). This endpoint allows users to like or unlike a product. If the product is already liked,
+                        it will be unliked, and vice versa.
                     </p>
-                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
 
                     <div class="mb-4">
-                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Product ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (Liked):</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "success": true,
@@ -860,6 +869,35 @@ page (optional, default: 1) - Page number</pre>
     }
 }</pre>
                         </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (Unliked):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Product unliked successfully",
+    "data": {
+        "liked": false,
+        "likes_count": 10
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Product not found or not available"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Note:</strong> The product must be community uploaded and active to
+                            be liked. The endpoint automatically toggles between like and unlike states.</p>
                     </div>
                 </div>
             </div>
@@ -1067,8 +1105,11 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
                         <p class="text-blue-200 text-sm">Use multipart/form-data for file uploads. Images are stored
                             using S3 with local fallback. Supported formats: jpeg, png, jpg, gif (max 2MB each). The
-                            <code class="bg-gray-800 px-1 py-0.5 rounded">is_community_uploaded</code> parameter determines
-                            if the product should be immediately visible in the community. Defaults to false if not provided.</p>
+                            <code class="bg-gray-800 px-1 py-0.5 rounded">is_community_uploaded</code> parameter
+                            determines
+                            if the product should be immediately visible in the community. Defaults to false if not
+                            provided.
+                        </p>
                     </div>
                 </div>
             </div>
@@ -1081,8 +1122,8 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                         <span class="bg-yellow-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">PUT</span>
                         <h3 class="text-xl font-medium text-white">/api/product/{id}/update</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-update-icon"
-                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-update-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -1154,7 +1195,8 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
                         <p class="text-blue-200 text-sm">You can only update products that you own. The name field is
-                            required, while description is optional. If description is not provided, it will not be updated.</p>
+                            required, while description is optional. If description is not provided, it will not be
+                            updated.</p>
                     </div>
 
                     <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
@@ -1337,7 +1379,8 @@ fetch('/api/my-activity?page=2&per_page=20', {
                 </div>
                 <div id="wishlist-add-content" class="api-endpoint-content px-6 pb-6">
                     <p class="text-gray-400 mb-4">Add a product to the authenticated user's wishlist. Supports optional
-                        customization parameters for price calculation. If a product already exists in the wishlist, it will be
+                        customization parameters for price calculation. If a product already exists in the wishlist, it
+                        will be
                         replaced with the new specifications.</p>
                     <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
 
@@ -1429,12 +1472,15 @@ Content-Type: application/json</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All other
+                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All
+                                other
                                 fields are optional</li>
                             <li>If customization parameters are provided, price is recalculated using
-                                <code class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
+                                <code class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code>
+                            </li>
                             <li>If no customization is provided, product's existing meta_data is used</li>
-                            <li>Only one active wishlist item per product per user (adding again replaces existing item)</li>
+                            <li>Only one active wishlist item per product per user (adding again replaces existing item)
+                            </li>
                             <li>Product must be active and have a valid name</li>
                         </ul>
                     </div>
@@ -1497,7 +1543,8 @@ fetch('/api/wishlist/add', {
                     </svg>
                 </div>
                 <div id="wishlist-get-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Get all active wishlist items for the authenticated user. Returns a list of
+                    <p class="text-gray-400 mb-4">Get all active wishlist items for the authenticated user. Returns a
+                        list of
                         wishlist items with full product details and a summary with total items and total amount.</p>
                     <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
 
@@ -1953,6 +2000,148 @@ fetch('/api/v1/blog/my-blog-post-slug')
             </div>
         </div>
 
+        <!-- Order API Section -->
+        <div class="mb-12">
+            <h2 class="text-2xl font-semibold text-white mb-6">Order Management</h2>
+
+            <!-- Place Order -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('order-place')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/order/place</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-place-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="order-place-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Place a new order. Supports both cart-based orders (using cart_id)
+                        and direct product orders (using product_id). Optionally creates a Stripe payment session for
+                        checkout.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "cart_id": 123,  // OR "product_id": 456 (one required)
+    "customer": {
+        "firstName": "John",
+        "lastName": "Doe",
+        "email": "john@example.com"
+    },
+    "shipping": {
+        "address": "123 Main St",
+        "address2": "Apt 4",  // optional
+        "city": "New York",
+        "state": "NY",
+        "country": "USA",
+        "zip": "10001"
+    },
+    "same_address": true,  // boolean (required)
+    "billing": {  // Required if same_address is false
+        "address": "456 Oak Ave",
+        "address2": "",  // optional
+        "city": "Boston",
+        "state": "MA",
+        "country": "USA",
+        "zip": "02101"
+    },
+    "additional_details": "Special instructions",  // optional
+    "terms_accepted": true,  // required (must be true)
+    "create_payment_session": true,  // optional: creates Stripe session
+    "attachments": []  // optional: array of file uploads
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (201 Created):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Order placed successfully",
+    "data": {
+        "order": {
+            "id": 1,
+            "order_number": "ORD20250127ABC123",
+            "product": {
+                "id": 10,
+                "name": "Diamond Ring"
+            },
+            "amount": 1500.00,
+            "commission": 150.00,
+            "royalties": 75.00,
+            "payment_status": "pending",
+            "customer_info": {
+                "firstName": "John",
+                "lastName": "Doe",
+                "email": "john@example.com"
+            },
+            "shipping_address": {
+                "address": "123 Main St",
+                "city": "New York",
+                "state": "NY",
+                "country": "USA",
+                "zip": "10001"
+            },
+            "billing_address": { ... },
+            "created_at": "2025-01-27 10:30:00"
+        },
+        "payment_session": {  // Only if create_payment_session is true
+            "session_id": "cs_test_...",
+            "url": "https://checkout.stripe.com/..."
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (422 Validation Error):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Validation failed",
+    "errors": {
+        "customer.email": ["The customer.email must be a valid email address."],
+        "shipping.address": ["The shipping.address field is required."]
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Product or cart item not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li>Either <code>cart_id</code> or <code>product_id</code> must be provided (not both)</li>
+                            <li>If using <code>cart_id</code>, the cart item must belong to the authenticated user and
+                                be active</li>
+                            <li>If <code>create_payment_session</code> is true, a Stripe checkout session will be
+                                created</li>
+                            <li>Attachments are optional and support: jpeg, png, jpg, gif, pdf, doc, docx (max 5MB each)
+                            </li>
+                            <li>Order number is automatically generated in format: ORD{YYYYMMDD}{UNIQUEID}</li>
+                            <li>Cart items are automatically marked as "ordered" when order is placed</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
         <!-- Response Codes -->
         <div class="mb-12">
             <h2 class="text-2xl font-semibold text-white mb-6">Response Codes</h2>
