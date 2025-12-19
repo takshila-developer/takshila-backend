@@ -691,7 +691,7 @@ Route::prefix('product')->group(function () {
 // Protected Product Routes
 Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
-    // Toggle like on a product
+    // Toggle like on a product (Like/Unlike)
     Route::post('/{id}/like', function ($id) {
         try {
             $product = Product::findOrFail($id);
@@ -704,28 +704,35 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             }
 
             $userId = Auth::id();
-            $like = Like::where('product_id', $id)->where('user_id', $userId)->first();
+
+            // Check if user already liked the product
+            $like = Like::where('product_id', $id)
+                ->where('user_id', $userId)
+                ->first();
 
             if ($like) {
+                // Unlike: Remove the like
                 $like->delete();
                 $liked = false;
+                $message = 'Product unliked successfully';
             } else {
+                // Like: Create new like
                 Like::create([
                     'user_id' => $userId,
                     'product_id' => $id
                 ]);
                 $liked = true;
+                $message = 'Product liked successfully';
             }
 
+            // Get updated likes count
             $likesCount = Like::where('product_id', $id)->count();
 
             return response()->json([
                 'success' => true,
-                'message' => $liked ? 'Product liked successfully' : 'Product unliked successfully',
-                'data' => [
-                    'liked' => $liked,
-                    'likes_count' => $likesCount
-                ]
+                'message' => $message,
+                'liked' => $liked,
+                'likes_count' => $likesCount
             ]);
 
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
@@ -736,8 +743,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to toggle like',
-                'error' => $e->getMessage()
+                'message' => 'Failed to toggle like: ' . $e->getMessage()
             ], 500);
         }
     });

@@ -83,34 +83,73 @@ class ProductInteractionController extends Controller
 
     public function toggleLike(Request $request)
     {
-        $request->validate([
-            'product_id' => 'required',
-        ]);
-
-        $productId = $request->product_id;
-        $userId = Auth::id();
-
-        $like = Like::where('product_id', $productId)->where('user_id', $userId)->first();
-
-        if ($like) {
-            $like->delete();
-            $liked = false;
-        } else {
-            Like::create([
-                'user_id' => $userId,
-                'product_id' => $productId
+        try {
+            // Validate request
+            $request->validate([
+                'product_id' => 'required|integer|exists:products,id',
             ]);
-            $liked = true;
+
+            // Check if user is authenticated
+            if (!Auth::check()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You must be logged in to like products'
+                ], 401);
+            }
+
+            $productId = $request->product_id;
+            $userId = Auth::id();
+
+            // Verify product exists
+            $product = Product::find($productId);
+            if (!$product) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product not found'
+                ], 404);
+            }
+
+            // Check if user already liked the product
+            $like = Like::where('product_id', $productId)
+                ->where('user_id', $userId)
+                ->first();
+
+            if ($like) {
+                // Unlike: Remove the like
+                $like->delete();
+                $liked = false;
+                $message = 'Product unliked successfully';
+            } else {
+                // Like: Create new like
+                Like::create([
+                    'user_id' => $userId,
+                    'product_id' => $productId
+                ]);
+                $liked = true;
+                $message = 'Product liked successfully';
+            }
+
+            // Get updated likes count
+            $likesCount = Like::where('product_id', $productId)->count();
+
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'liked' => $liked,
+                'likes_count' => $likesCount
+            ]);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->validator->errors()->first()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to toggle like: ' . $e->getMessage()
+            ], 500);
         }
-
-        // Get updated count
-        $likesCount = Like::where('product_id', $productId)->count();
-
-        return response()->json([
-            'success' => true,
-            'liked' => $liked,
-            'likes_count' => $likesCount
-        ]);
     }
 
 }
