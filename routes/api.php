@@ -1335,7 +1335,231 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
         }
     });
 
+    // Get order details
+    Route::get('/{id}', function ($id) {
+        try {
+            $order = Order::with('product', 'user')
+                ->where('id', $id)
+                ->where('user_id', Auth::id())
+                ->firstOrFail();
+
+            $imageUrlService = new ImageUrlService();
+            $productImage = $imageUrlService->getProductImageUrl($order->product);
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'order' => [
+                        'id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'product' => [
+                            'id' => $order->product->id,
+                            'name' => $order->product->name,
+                            'image' => $productImage,
+                        ],
+                        'amount' => $order->amount,
+                        'commission' => $order->commission,
+                        'royalties' => $order->royalties,
+                        'payment_status' => $order->payment_status,
+                        'customer_info' => $order->customer_info,
+                        'order_info' => $order->order_info,
+                        'shipping_address' => $order->shipping_address,
+                        'billing_address' => $order->billing_address,
+                        'attachments' => $order->attachments,
+                        'additional_details' => $order->additional_details,
+                        'tracking_number' => $order->tracking_number,
+                        'tracking_info' => $order->tracking_info,
+                        'created_at' => $order->created_at->format('Y-m-d H:i:s'),
+                        'updated_at' => $order->updated_at->format('Y-m-d H:i:s'),
+                    ]
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch order',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Get all orders for authenticated user
+    Route::get('/', function (Request $request) {
+        try {
+            $orders = Order::with('product')
+                ->where('user_id', Auth::id())
+                ->orderBy('created_at', 'desc')
+                ->paginate($request->input('per_page', 15));
+
+            $imageUrlService = new ImageUrlService();
+
+            $ordersData = $orders->map(function ($order) use ($imageUrlService) {
+                $productImage = $imageUrlService->getProductImageUrl($order->product);
+
+                return [
+                    'id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'product' => [
+                        'id' => $order->product->id,
+                        'name' => $order->product->name,
+                        'image' => $productImage,
+                    ],
+                    'amount' => $order->amount,
+                    'payment_status' => $order->payment_status,
+                    'created_at' => $order->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'orders' => $ordersData,
+                    'pagination' => [
+                        'current_page' => $orders->currentPage(),
+                        'last_page' => $orders->lastPage(),
+                        'per_page' => $orders->perPage(),
+                        'total' => $orders->total(),
+                    ]
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch orders',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
 });
+
+// Order Payment Callback Routes (Authenticated)
+Route::middleware('auth:sanctum')->prefix('order')->group(function () {
+
+    // Payment success callback
+    Route::get('/{id}/payment/success', function ($id) {
+        try {
+            $order = Order::with('product')->findOrFail($id);
+
+            // Verify order belongs to authenticated user
+            if ($order->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized access to order'
+                ], 403);
+            }
+
+            // Update payment status
+            $order->update([
+                'payment_status' => 'paid',
+            ]);
+
+            // Create order_placed status history
+            try {
+                $order->updateOrderStatus('order_placed');
+            } catch (\Exception $e) {
+                Log::error('Failed to create order status history', [
+                    'order_id' => $order->id,
+                    'error' => $e->getMessage()
+                ]);
+            }
+
+            // Send order confirmation email
+            try {
+                $customerInfo = $order->customer_info ?? [];
+                if (is_string($customerInfo)) {
+                    $customerInfo = json_decode($customerInfo, true);
+                }
+                $customerEmail = $customerInfo['email'] ?? null;
+
+                if ($customerEmail) {
+                    \Illuminate\Support\Facades\Mail::to($customerEmail)
+                        ->send(new \App\Mail\OrderMail($order, 'confirmation', $customerInfo));
+                }
+            } catch (\Exception $e) {
+                Log::error('Failed to send order confirmation email', [
+                    'order_id' => $order->id,
+                    'error' => $e->getMessage()
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payment successful',
+                'data' => [
+                    'order' => [
+                        'id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'payment_status' => $order->payment_status,
+                    ]
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to process payment success',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Payment cancel callback
+    Route::get('/{id}/payment/cancel', function ($id) {
+        try {
+            $order = Order::findOrFail($id);
+
+            // Verify order belongs to authenticated user
+            if ($order->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized access to order'
+                ], 403);
+            }
+
+            // Update payment status
+            $order->update([
+                'payment_status' => 'cancelled',
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payment cancelled',
+                'data' => [
+                    'order' => [
+                        'id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'payment_status' => $order->payment_status,
+                    ]
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to process payment cancellation',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+});
+
 // Wishlist API Routes (Authenticated)
 Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
 

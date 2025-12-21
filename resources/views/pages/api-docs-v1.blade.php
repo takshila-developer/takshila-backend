@@ -2142,6 +2142,132 @@ fetch('/api/v1/blog/my-blog-post-slug')
                     </div>
                 </div>
             </div>
+
+            <!-- Get Order Details -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('order-details')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/order/{id}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-details-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="order-details-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get detailed information about a specific order. Users can only
+                        access their own orders.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Order ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "order": {
+            "id": 1,
+            "order_number": "ORD20250127ABC123",
+            "product": {
+                "id": 10,
+                "name": "Diamond Ring",
+                "image": "https://..."
+            },
+            "amount": 1500.00,
+            "commission": 150.00,
+            "royalties": 75.00,
+            "payment_status": "paid",
+            "customer_info": { ... },
+            "order_info": { ... },
+            "shipping_address": { ... },
+            "billing_address": { ... },
+            "attachments": [],
+            "additional_details": "Special instructions",
+            "tracking_number": "TRACK123456",
+            "tracking_info": { ... },
+            "created_at": "2025-01-27 10:30:00",
+            "updated_at": "2025-01-27 10:30:00"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get All Orders -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('order-list')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/order</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-list-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="order-list-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get a paginated list of all orders for the authenticated user,
+                        ordered by most recent first.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Query Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">per_page - Number of items per page (default: 15, optional)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "orders": [
+            {
+                "id": 1,
+                "order_number": "ORD20250127ABC123",
+                "product": {
+                    "id": 10,
+                    "name": "Diamond Ring",
+                    "image": "https://..."
+                },
+                "amount": 1500.00,
+                "payment_status": "paid",
+                "created_at": "2025-01-27 10:30:00"
+            },
+            ...
+        ],
+        "pagination": {
+            "current_page": 1,
+            "last_page": 5,
+            "per_page": 15,
+            "total": 67
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Response Codes -->
         <div class="mb-12">
             <h2 class="text-2xl font-semibold text-white mb-6">Response Codes</h2>
