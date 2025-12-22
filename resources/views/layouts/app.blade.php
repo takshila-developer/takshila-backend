@@ -325,6 +325,22 @@
             </div>
         </div>
     </section>
+
+
+    <div class="modal fade" id="myModal" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content p-0">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+  
+              <div class="modal-body p-0">
+                    <img src="{{ env('ASSET_URL') }}/assets/images/cristmis-banner2.png" class="w-100">
+              </div>
+          
+            </div>
+          </div>
+      </div>
+
+
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 
@@ -337,6 +353,13 @@
                 }
             };
         };
+    </script>
+
+    <script>
+          document.addEventListener('DOMContentLoaded', (event) => {
+            var myModal = new bootstrap.Modal(document.getElementById('myModal'));
+            myModal.show();
+          });
     </script>
 
     <!-- Meta Pixel Code -->
