@@ -45,8 +45,8 @@
   --bs-body-font-size: 0.9375rem;
   --bs-body-font-weight: 400;
   --bs-body-line-height: 1.53;
-  --bs-body-color: #697a8d;
-  --bs-body-bg: #09090a;
+  --bs-body-color: #fbf9fa;
+  --bs-body-bg: #cfcbc6;
 }
 
 *,
@@ -2182,8 +2182,8 @@ progress {
 .form-control {
   display: block;
   width: 100%;
-  padding: 0.4375rem 0.875rem;
-  font-size: 0.9375rem;
+  padding: 0.6375rem 0.875rem;
+  font-size: 1rem;
   font-weight: 400;
   line-height: 1.53;
   color: #697a8d;
@@ -6383,9 +6383,10 @@ label.btn {
 
 .btn-success {
   color: #fff;
-  background-color: #71dd37;
-  border-color: #71dd37;
-  box-shadow: 0 0.125rem 0.25rem 0 rgba(113, 221, 55, 0.4);
+  background: linear-gradient(90deg, rgb(24 51 55) 16%, rgb(83 125 127) 80%);
+  border-color: rgb(24 51 55);
+  border-radius: 25px 25px;
+  /*box-shadow: 0 0.125rem 0.25rem 0 rgba(113, 221, 55, 0.4);*/
 }
 .btn-success:hover {
   color: #fff;
@@ -7612,6 +7613,7 @@ button:focus {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: inherit;
+  color: #fff;
 }
 
 .form-label-lg {
@@ -15306,8 +15308,11 @@ html:not(.layout-menu-fixed) .menu-inner-shadow {
   width: calc(100% - calc(1.625rem * 2) - 16.25rem);
 }
 .authentication-inner .card {
-    background-color: rgb(255 255 255 / 39%);
+    background-color: rgb(255 255 255 / 0%);
+    box-shadow: 0px 0px;
 }
+
+
 
 
 
@@ -15660,6 +15665,7 @@ html:not(.layout-footer-fixed) .content-wrapper {
 .app-brand-link {
   display: flex;
   align-items: center;
+  margin: 0px auto 25px;
 }
 
 .app-brand-logo {
@@ -16531,9 +16537,10 @@ html:not(.layout-footer-fixed) .content-wrapper {
 .navbar.bg-white hr {
   border-color: rgba(105, 122, 141, 0.075);
 }
-.authentication-inner .card label.form-label { color: #fff; }
+.authentication-inner .card label.form-label { color: #181717; }
 .layout-content-navbar .layout-page .card {
-    background-color: rgb(78 78 78 / 61%);
+    background-color: rgb(146 142 136);
+    height: 100%;
 }
 .navbar.bg-light {
   background-color: #eceef1 !important;

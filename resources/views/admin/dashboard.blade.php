@@ -2,10 +2,10 @@
 
 @section('content')
 <div class="container-xxl flex-grow-1 container-p-y">
-    <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light">Dashboard /</span> Platform Statistics</h4>
+    <h4 class="fw-bold py-3 mb-4 border-bottom" style="color: #324a4e;"><span class="text-dark fw-light">Dashboard /</span> Platform Statistics</h4>
 
     <!-- User Statistics -->
-    <div class="row mb-4">
+    <div class="row mb-2 boxes-card-equal">
         <div class="col-12">
             <h5 class="mb-3">User Statistics</h5>
         </div>
@@ -14,7 +14,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-user-circle bx-lg text-primary"></i>
+                            <i class="bx bx-user-circle bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Total Users</span>
@@ -29,7 +29,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-user-check bx-lg text-success"></i>
+                            <i class="bx bx-user-check bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Active Users</span>
@@ -44,7 +44,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-user-plus bx-lg text-info"></i>
+                            <i class="bx bx-user-plus bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">New This Month</span>
@@ -60,7 +60,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-check-circle bx-lg text-warning"></i>
+                            <i class="bx bx-check-circle bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Verified Users</span>
@@ -74,7 +74,7 @@
     </div>
 
     <!-- Product Statistics -->
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-12">
             <h5 class="mb-3">Product Statistics</h5>
         </div>
@@ -83,7 +83,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-box bx-lg text-success"></i>
+                            <i class="bx bx-box bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Total Products</span>
@@ -98,7 +98,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-check-square bx-lg text-primary"></i>
+                            <i class="bx bx-check-square bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Active Products</span>
@@ -113,7 +113,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-share-alt bx-lg text-info"></i>
+                            <i class="bx bx-share-alt bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Community Products</span>
@@ -128,7 +128,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-plus-circle bx-lg text-warning"></i>
+                            <i class="bx bx-plus-circle bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">New This Month</span>
@@ -142,7 +142,7 @@
     </div>
 
     <!-- Order Statistics -->
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-12">
             <h5 class="mb-3">Order Statistics</h5>
         </div>
@@ -151,7 +151,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-shopping-bag bx-lg text-primary"></i>
+                            <i class="bx bx-shopping-bag bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Total Orders</span>
@@ -166,7 +166,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-time bx-lg text-warning"></i>
+                            <i class="bx bx-time bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Pending</span>
@@ -181,7 +181,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-cog bx-lg text-info"></i>
+                            <i class="bx bx-cog bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Processing</span>
@@ -196,7 +196,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-check-circle bx-lg text-success"></i>
+                            <i class="bx bx-check-circle bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Completed</span>
@@ -210,7 +210,7 @@
     </div>
 
     <!-- User Traffic & Activity Statistics -->
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-12">
             <h5 class="mb-3">User Traffic & Activity</h5>
         </div>
@@ -219,7 +219,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-user-voice bx-lg text-primary"></i>
+                            <i class="bx bx-user-voice bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Users with Products</span>
@@ -235,7 +235,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-shopping-bag bx-lg text-success"></i>
+                            <i class="bx bx-shopping-bag bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Users with Orders</span>
@@ -250,7 +250,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-chat bx-lg text-info"></i>
+                            <i class="bx bx-chat bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Users with Reviews</span>
@@ -265,7 +265,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-heart-circle bx-lg text-danger"></i>
+                            <i class="bx bx-heart-circle bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Users with Likes</span>
@@ -280,7 +280,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-trending-up bx-lg text-warning"></i>
+                            <i class="bx bx-trending-up bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Active This Week</span>
@@ -295,7 +295,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-bar-chart-alt-2 bx-lg text-primary"></i>
+                            <i class="bx bx-bar-chart-alt-2 bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Engagement Rate</span>
@@ -311,7 +311,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-group bx-lg text-success"></i>
+                            <i class="bx bx-group bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Community Users</span>
@@ -327,7 +327,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-plus-circle bx-lg text-info"></i>
+                            <i class="bx bx-plus-circle bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Product Creators Today</span>
@@ -340,7 +340,7 @@
     </div>
 
     <!-- Engagement Statistics -->
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-12">
             <h5 class="mb-3">Engagement Statistics</h5>
         </div>
@@ -349,7 +349,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-star bx-lg text-warning"></i>
+                            <i class="bx bx-star bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Total Reviews</span>
@@ -365,7 +365,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-heart bx-lg text-danger"></i>
+                            <i class="bx bx-heart bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Total Likes</span>
@@ -380,7 +380,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-cart bx-lg text-primary"></i>
+                            <i class="bx bx-cart bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Active Carts</span>
@@ -395,7 +395,7 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="avatar flex-shrink-0 me-3">
-                            <i class="bx bx-x-circle bx-lg text-secondary"></i>
+                            <i class="bx bx-x-circle bx-lg"></i>
                         </div>
                         <div>
                             <span class="fw-semibold d-block mb-1">Abandoned Carts</span>
@@ -409,7 +409,7 @@
     </div>
 
     <!-- Charts Row -->
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-lg-6 col-12 mb-4">
             <div class="card">
                 <div class="card-header">
@@ -432,7 +432,7 @@
         </div>
     </div>
 
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-lg-6 col-12 mb-4">
             <div class="card">
                 <div class="card-header">
@@ -455,7 +455,7 @@
         </div>
     </div>
 
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-lg-6 col-12 mb-4">
             <div class="card">
                 <div class="card-header">
@@ -502,7 +502,7 @@
     </div>
 
     <!-- Top Users and Products -->
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-lg-6 col-12 mb-4">
             <div class="card">
                 <div class="card-header">
@@ -576,7 +576,7 @@
         </div>
     </div>
 
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-lg-12 col-12 mb-4">
             <div class="card">
                 <div class="card-header">
@@ -617,7 +617,7 @@
     </div>
 
     <!-- Recent Activity -->
-    <div class="row mb-4">
+    <div class="row mb-2">
         <div class="col-lg-4 col-12 mb-4">
             <div class="card">
                 <div class="card-header">

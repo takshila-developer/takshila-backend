@@ -2,7 +2,7 @@
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
-        <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light"></span> All Blogs</h4>
+        <h4 class="fw-bold py-3 mb-4 border-bottom"><span class="text-muted fw-light"></span> All Blogs</h4>
         <!-- Action Buttons -->
         <div class="mb-3 d-flex justify-content-between align-items-center">
             <div>
@@ -11,10 +11,10 @@
                 </a>
             </div>
         </div>
-        <div class="card">
-            <h5 class="card-header">Blogs</h5>
+        <div class="">
+            <!-- <h5 class="card-header">Blogs</h5> -->
             <div class="table-responsive text-nowrap p-3">
-                <table id="blogsTable" class="table table-striped table-bordered">
+                <table id="blogsTable" class="table table-users table-bordered">
                     <thead>
                         <tr>
                             <th>#</th>

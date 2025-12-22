@@ -4,8 +4,9 @@
 ******************************************************************************/
 
 .menu .app-brand.demo {
-  height: 64px;
+  height: auto;
   margin-top: 12px;
+  text-align: center;
 }
 
 .app-brand-logo.demo svg {
@@ -33,7 +34,11 @@
 .content-wrapper .navbar {
   z-index: auto;
 }
-
+.layout-content-navbar .layout-page .card table.table thead th, .layout-content-navbar .layout-page .card table.table {
+    color: #fff; }
+.table-users thead tr th {  background-color: #928e88; }
+.table-users tbody tr td {  color: #333 !important; }
+.table-users {  border: 1px solid #928e88; }
 /*
 * Content
 ******************************************************************************/

@@ -1,17 +1,5 @@
 <!DOCTYPE html>
-
-<!-- =========================================================
-* Sneat - Bootstrap 5 HTML Admin Template - Pro | v1.0.0
-==============================================================
-
-* Product Page: https://themeselection.com/products/sneat-bootstrap-html-admin-template/
-* Created by: ThemeSelection
-* License: You must have a valid license purchased in order to legally use the theme for your project.
-* Copyright ThemeSelection (https://themeselection.com)
-
-=========================================================
- -->
-<!-- beautify ignore:start -->
+ 
 <html
   lang="en"
   class="light-style layout-menu-fixed"
@@ -27,7 +15,7 @@
       content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0"
     />
 
-    <title>Dashboard - Analytics | Sneat - Pro</title>
+    <title> Admin Dashboard | Takshila </title>
 
     <meta name="description" content="" />
 
@@ -56,15 +44,13 @@
     <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/apex-charts/apex-charts.css" />
 
     <!-- DataTables Bootstrap 5 CSS -->
-<link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css">
 
     <!-- Page CSS -->
 
     <!-- Helpers -->
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/helpers.js"></script>
 
-    <!--! Template customizer & Theme config files MUST be included after core stylesheets and helpers.js in the <head> section -->
-    <!--? Config:  Mandatory theme config file contain global vars & default theme options, Set your preferred theme option in this file.  -->
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/js/config.js"></script>
   </head>
 
@@ -76,9 +62,9 @@
 
         <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
           <div class="app-brand demo">
-            <a href="index.html" class="app-brand-link">
+            <a href="#" class="app-brand-link">
               <span class="app-brand-logo demo">
-                <svg
+               <!--  <svg
                   width="25"
                   viewBox="0 0 25 42"
                   version="1.1"
@@ -130,9 +116,10 @@
                       </g>
                     </g>
                   </g>
-                </svg>
+                </svg> -->
+                <img src="{{ env('ASSET_URL') }}/dashboard/assets/img/3d-logo-tak.png" width="80">
               </span>
-              <span class="app-brand-text demo menu-text fw-bolder ms-2">Admin </span>
+             
             </a>
             
 

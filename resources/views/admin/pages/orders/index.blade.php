@@ -2,12 +2,12 @@
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
-        <h4 class="fw-bold py-3 mb-4">All Orders</h4>
+        <h4 class="fw-bold py-3 mb-4 border-bottom">All Orders</h4>
 
-        <div class="card">
-            <h5 class="card-header">Orders</h5>
+        <div class="">
+            <!-- <h5 class="card-header">Orders</h5> -->
             <div class="table-responsive text-nowrap p-3">
-                <table id="ordersTable" class="table table-striped table-bordered">
+                <table id="ordersTable" class="table table-users table-bordered">
                     <thead>
                         <tr>
                             <th>#</th>
