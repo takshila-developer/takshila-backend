@@ -923,6 +923,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         }
     });
 
+
+    
     // Post new design (with image upload)
     Route::post('/post-design', function (Request $request) {
         try {
