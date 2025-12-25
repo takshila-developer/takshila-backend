@@ -328,12 +328,14 @@
 
 
     <div class="modal fade" id="myModal" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true">
-          <div class="modal-dialog">
-            <div class="modal-content p-0">
+          <div class="modal-dialog h-100 d-flex m-auto">
+            <div class="modal-content p-0 m-auto">
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
   
               <div class="modal-body p-0">
-                    <img src="{{ env('ASSET_URL') }}/assets/images/cristmis-banner2.png" class="w-100">
+                    <img src="{{ env('ASSET_URL') }}/assets/images/cristmis-banner.jpg" class="w-100 d-sm-block d-none">
+
+                    <img src="{{ env('ASSET_URL') }}/assets/images/mob-cristmis.jpg" class="w-100 d-block d-sm-none">
               </div>
           
             </div>
