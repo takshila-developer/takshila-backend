@@ -634,12 +634,14 @@ Route::prefix('product')->group(function () {
 
             // Get likes count and user liked status
             $likeCount = Like::where('product_id', $id)->count();
-            $userLiked = false;
+            $user = auth('sanctum')->user();
 
-            if (Auth::check()) {
+            if ($user) {
                 $userLiked = Like::where('product_id', $id)
-                    ->where('user_id', Auth::id())
+                    ->where('user_id', $user->id)
                     ->exists();
+            } else {
+                $userLiked = false;
             }
 
             $imageUrlService = new ImageUrlService();
@@ -923,8 +925,6 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         }
     });
 
-
-    
     // Post new design (with image upload)
     Route::post('/post-design', function (Request $request) {
         try {
