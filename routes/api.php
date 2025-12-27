@@ -1267,8 +1267,8 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                             ]
                         ],
                         'mode' => 'payment',
-                        'success_url' => url('/api/order/' . $order->id . '/payment/success'),
-                        'cancel_url' => url('/api/order/' . $order->id . '/payment/cancel'),
+                        'success_url' => env('API_BASE_URL') . '/order-success?order_id=' . $order->id . '&session_id={CHECKOUT_SESSION_ID}',
+                        'cancel_url' => env('API_BASE_URL') . '/order-cancel?order_id=' . $order->id . '&session_id={CHECKOUT_SESSION_ID}',
                         'metadata' => [
                             'order_id' => $order->id,
                         ],
