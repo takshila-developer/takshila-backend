@@ -1267,8 +1267,8 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                             ]
                         ],
                         'mode' => 'payment',
-                        'success_url' => env('API_FRONTEND_URL') . '/order-success?order_id=' . $order->id . '&session_id={CHECKOUT_SESSION_ID}',
-                        'cancel_url' => env('API_FRONTEND_URL') . '/order-cancel?order_id=' . $order->id . '&session_id={CHECKOUT_SESSION_ID}',
+                        'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
+                        'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
                         'metadata' => [
                             'order_id' => $order->id,
                         ],
@@ -1437,6 +1437,174 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                 'message' => 'Failed to fetch orders',
                 'error' => $e->getMessage()
             ], 500);
+        }
+    });
+});
+
+// Stripe Payment Callback Routes (Public - called by Stripe)
+Route::prefix('stripe/callback')->group(function () {
+    
+    // Payment success callback
+    Route::get('/success', function (Request $request) {
+        try {
+            $sessionId = $request->query('session_id');
+            
+            if (!$sessionId) {
+                Log::error('Stripe callback: Missing session_id');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=missing_session');
+            }
+
+            // Verify Stripe session
+            Stripe::setApiKey(env('STRIPE_SECRET'));
+            $session = StripeSession::retrieve($sessionId);
+
+            if (!$session || $session->mode !== 'payment') {
+                Log::error('Stripe callback: Invalid session', ['session_id' => $sessionId]);
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=invalid_session');
+            }
+
+            // Get order ID from metadata
+            $orderId = $session->metadata->order_id ?? null;
+            
+            if (!$orderId) {
+                Log::error('Stripe callback: Missing order_id in metadata', ['session_id' => $sessionId]);
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=missing_order');
+            }
+
+            // Find and update order
+            $order = Order::with('product')->find($orderId);
+            
+            if (!$order) {
+                Log::error('Stripe callback: Order not found', ['order_id' => $orderId, 'session_id' => $sessionId]);
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=order_not_found');
+            }
+
+            // Check if payment was successful
+            if ($session->payment_status === 'paid' && $order->payment_status !== 'paid') {
+                // Update payment status
+                $order->update([
+                    'payment_status' => 'paid',
+                ]);
+
+                // Create order_placed status history
+                try {
+                    $order->updateOrderStatus('order_placed');
+                } catch (\Exception $e) {
+                    Log::error('Failed to create order status history', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage()
+                    ]);
+                }
+
+                // Send order confirmation email
+                try {
+                    $customerInfo = $order->customer_info ?? [];
+                    if (is_string($customerInfo)) {
+                        $customerInfo = json_decode($customerInfo, true);
+                    }
+                    $customerEmail = $customerInfo['email'] ?? null;
+
+                    if ($customerEmail) {
+                        \Illuminate\Support\Facades\Mail::to($customerEmail)
+                            ->send(new \App\Mail\OrderMail($order, 'confirmation', $customerInfo));
+                    }
+                } catch (\Exception $e) {
+                    Log::error('Failed to send order confirmation email', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage()
+                    ]);
+                }
+
+                Log::info('Stripe payment successful', [
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'session_id' => $sessionId
+                ]);
+            }
+
+            // Redirect to frontend success page
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-success?order_id=' . $order->id . '&session_id=' . $sessionId);
+
+        } catch (\Stripe\Exception\InvalidRequestException $e) {
+            Log::error('Stripe callback error: Invalid request', [
+                'error' => $e->getMessage(),
+                'session_id' => $request->query('session_id')
+            ]);
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=stripe_error');
+        } catch (\Exception $e) {
+            Log::error('Stripe callback error', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'session_id' => $request->query('session_id')
+            ]);
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=processing_error');
+        }
+    });
+
+    // Payment cancel callback
+    Route::get('/cancel', function (Request $request) {
+        try {
+            $sessionId = $request->query('session_id');
+            
+            if (!$sessionId) {
+                Log::error('Stripe cancel callback: Missing session_id');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=missing_session');
+            }
+
+            // Verify Stripe session
+            Stripe::setApiKey(env('STRIPE_SECRET'));
+            $session = StripeSession::retrieve($sessionId);
+
+            if (!$session) {
+                Log::error('Stripe cancel callback: Invalid session', ['session_id' => $sessionId]);
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=invalid_session');
+            }
+
+            // Get order ID from metadata
+            $orderId = $session->metadata->order_id ?? null;
+            
+            if ($orderId) {
+                // Find and update order
+                $order = Order::find($orderId);
+                
+                if ($order && $order->payment_status === 'pending') {
+                    // Update payment status to cancelled
+                    $order->update([
+                        'payment_status' => 'cancelled',
+                    ]);
+
+                    Log::info('Stripe payment cancelled', [
+                        'order_id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'session_id' => $sessionId
+                    ]);
+                }
+            }
+
+            // Redirect to frontend cancel page
+            $redirectUrl = env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel';
+            if ($orderId) {
+                $redirectUrl .= '?order_id=' . $orderId;
+            }
+            if ($sessionId) {
+                $redirectUrl .= ($orderId ? '&' : '?') . 'session_id=' . $sessionId;
+            }
+            
+            return redirect()->away($redirectUrl);
+
+        } catch (\Stripe\Exception\InvalidRequestException $e) {
+            Log::error('Stripe cancel callback error: Invalid request', [
+                'error' => $e->getMessage(),
+                'session_id' => $request->query('session_id')
+            ]);
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=stripe_error');
+        } catch (\Exception $e) {
+            Log::error('Stripe cancel callback error', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'session_id' => $request->query('session_id')
+            ]);
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=processing_error');
         }
     });
 });
