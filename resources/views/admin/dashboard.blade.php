@@ -2,7 +2,7 @@
 
 @section('content')
 <div class="container-xxl flex-grow-1 container-p-y">
-    <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light">Dashboard /</span> Platform Statistics</h4>
+    <h4 class="fw-bold py-3 mb-4"><span class="text-dark fw-semibold h5">Dashboard </span>  </h4>
 
     <!-- User Statistics -->
     <div class="row mb-4">
@@ -13,11 +13,11 @@
             <div class="card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
-                        <div class="avatar flex-shrink-0 me-3">
+                       <!--  <div class="avatar flex-shrink-0 me-3">
                             <i class="bx bx-user-circle bx-lg text-primary"></i>
-                        </div>
+                        </div> -->
                         <div>
-                            <span class="fw-semibold d-block mb-1">Total Users</span>
+                            <span class="fw-semibold d-block mb-1 text-dark">Total Users</span>
                             <h3 class="card-title mb-0">{{ number_format($totalUsers) }}</h3>
                         </div>
                     </div>
@@ -28,11 +28,11 @@
             <div class="card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
-                        <div class="avatar flex-shrink-0 me-3">
+                        <!-- <div class="avatar flex-shrink-0 me-3">
                             <i class="bx bx-user-check bx-lg text-success"></i>
-                        </div>
+                        </div> -->
                         <div>
-                            <span class="fw-semibold d-block mb-1">Active Users</span>
+                            <span class="fw-semibold d-block mb-1 text-dark">Active Users</span>
                             <h3 class="card-title mb-0">{{ number_format($activeUsers) }}</h3>
                         </div>
                     </div>
@@ -43,11 +43,11 @@
             <div class="card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
-                        <div class="avatar flex-shrink-0 me-3">
+                        <!-- <div class="avatar flex-shrink-0 me-3">
                             <i class="bx bx-user-plus bx-lg text-info"></i>
-                        </div>
+                        </div> -->
                         <div>
-                            <span class="fw-semibold d-block mb-1">New This Month</span>
+                            <span class="fw-semibold d-block mb-1 text-dark">New This Month</span>
                             <h3 class="card-title mb-0">{{ number_format($newUsersThisMonth) }}</h3>
                             <small class="text-muted">This Week: {{ $newUsersThisWeek }} | Today: {{ $newUsersToday }}</small>
                         </div>
@@ -59,11 +59,11 @@
             <div class="card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
-                        <div class="avatar flex-shrink-0 me-3">
+                        <!-- <div class="avatar flex-shrink-0 me-3">
                             <i class="bx bx-check-circle bx-lg text-warning"></i>
-                        </div>
+                        </div> -->
                         <div>
-                            <span class="fw-semibold d-block mb-1">Verified Users</span>
+                            <span class="fw-semibold d-block mb-1 text-dark">Verified Users</span>
                             <h3 class="card-title mb-0">{{ number_format($verifiedUsers) }}</h3>
                             <small class="text-muted">Google: {{ $googleUsers }} | Facebook: {{ $facebookUsers }}</small>
                         </div>

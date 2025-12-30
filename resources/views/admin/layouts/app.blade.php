@@ -1,17 +1,4 @@
 <!DOCTYPE html>
-
-<!-- =========================================================
-* Sneat - Bootstrap 5 HTML Admin Template - Pro | v1.0.0
-==============================================================
-
-* Product Page: https://themeselection.com/products/sneat-bootstrap-html-admin-template/
-* Created by: ThemeSelection
-* License: You must have a valid license purchased in order to legally use the theme for your project.
-* Copyright ThemeSelection (https://themeselection.com)
-
-=========================================================
- -->
-<!-- beautify ignore:start -->
 <html
   lang="en"
   class="light-style layout-menu-fixed"
@@ -27,16 +14,13 @@
       content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0"
     />
 
-    <title>Dashboard - Analytics | Sneat - Pro</title>
+    <title>Dashboard - Takshila </title>
 
     <meta name="description" content="" />
 
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="{{ env('ASSET_URL') }}/dashboard/assets/img/favicon/favicon.ico" />
+    <!-- <link rel="icon" type="image/x-icon" href="{{ env('ASSET_URL') }}/dashboard/assets/img/favicon/favicon.ico" /> -->
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap"
       rel="stylesheet"
@@ -56,15 +40,13 @@
     <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/apex-charts/apex-charts.css" />
 
     <!-- DataTables Bootstrap 5 CSS -->
-<link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css">
 
     <!-- Page CSS -->
 
     <!-- Helpers -->
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/helpers.js"></script>
 
-    <!--! Template customizer & Theme config files MUST be included after core stylesheets and helpers.js in the <head> section -->
-    <!--? Config:  Mandatory theme config file contain global vars & default theme options, Set your preferred theme option in this file.  -->
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/js/config.js"></script>
   </head>
 
@@ -75,10 +57,10 @@
         <!-- Menu -->
 
         <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
-          <div class="app-brand demo">
-            <a href="index.html" class="app-brand-link">
+          <div class="app-brand demo pb-3">
+            <a href="3" class="app-brand-link">
               <span class="app-brand-logo demo">
-                <svg
+              <!--   <svg
                   width="25"
                   viewBox="0 0 25 42"
                   version="1.1"
@@ -130,9 +112,10 @@
                       </g>
                     </g>
                   </g>
-                </svg>
+                </svg> -->
+                <img src="{{ env('ASSET_URL') }}/dashboard/assets/img/3d-logo-tak.png" width="60" />
               </span>
-              <span class="app-brand-text demo menu-text fw-bolder ms-2">Admin </span>
+              <span class="app-brand-text demo text-dark menu-text fw-bolder ms-2"> Takshila </span>
             </a>
             
 
@@ -223,7 +206,7 @@
                 <li class="nav-item lh-1 me-3">
                   <a
                     class="github-button"
-                    href="https://github.com/themeselection/sneat-html-admin-template-free"
+                    href="#"
                     data-icon="octicon-star"
                     data-size="large"
                     data-show-count="true"

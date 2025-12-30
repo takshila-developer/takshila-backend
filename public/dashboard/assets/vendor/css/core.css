@@ -46,7 +46,7 @@
   --bs-body-font-weight: 400;
   --bs-body-line-height: 1.53;
   --bs-body-color: #697a8d;
-  --bs-body-bg: #09090a;
+  --bs-body-bg: #cfcbc6;
 }
 
 *,
@@ -3844,7 +3844,7 @@ textarea.form-control-lg {
   background-color: #fff;
   background-clip: border-box;
   border: 0 solid #d9dee3;
-  border-radius: 0.5rem;
+  border-radius: 2px;
 }
 .card > hr {
   margin-right: 0;
@@ -7609,8 +7609,8 @@ button:focus {
 
 .form-label,
 .col-form-label {
-  font-size: 0.75rem;
-  text-transform: uppercase;
+  font-size: 16px;
+  /*text-transform: uppercase;*/
   letter-spacing: inherit;
 }
 
@@ -16533,7 +16533,8 @@ html:not(.layout-footer-fixed) .content-wrapper {
 }
 .authentication-inner .card label.form-label { color: #fff; }
 .layout-content-navbar .layout-page .card {
-    background-color: rgb(78 78 78 / 61%);
+    background-color: rgb(250 250 250);
+    height: 100%;
 }
 .navbar.bg-light {
   background-color: #eceef1 !important;

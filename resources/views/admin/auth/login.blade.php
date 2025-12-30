@@ -1,18 +1,7 @@
 
 <!DOCTYPE html>
 
-<!-- =========================================================
-* Sneat - Bootstrap 5 HTML Admin Template - Pro | v1.0.0
-==============================================================
-
-* Product Page: https://themeselection.com/products/sneat-bootstrap-html-admin-template/
-* Created by: ThemeSelection
-* License: You must have a valid license purchased in order to legally use the theme for your project.
-* Copyright ThemeSelection (https://themeselection.com)
-
-=========================================================
- -->
-<!-- beautify ignore:start -->
+ 
 <html
   lang="en"
   class="light-style customizer-hide"
@@ -28,16 +17,14 @@
       content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0"
     />
 
-    <title>Login Basic - Pages | Sneat - Bootstrap 5 HTML Admin Template - Pro</title>
+    <title> Takshila - Admin Login </title>
 
     <meta name="description" content="" />
 
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="{{ env('ASSET_URL') }}/dashboard/assets/img/favicon/favicon.ico" />
+    <!-- <link rel="icon" type="image/x-icon" href="{{ env('ASSET_URL') }}/dashboard/assets/img/favicon/favicon.ico" /> -->
 
     <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap"
       rel="stylesheet"
@@ -60,8 +47,6 @@
     <!-- Helpers -->
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/helpers.js"></script>
 
-    <!--! Template customizer & Theme config files MUST be included after core stylesheets and helpers.js in the <head> section -->
-    <!--? Config:  Mandatory theme config file contain global vars & default theme options, Set your preferred theme option in this file.  -->
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/js/config.js"></script>
   </head>
 
@@ -72,13 +57,18 @@
       <div class="authentication-wrapper authentication-basic container-p-y">
         <div class="authentication-inner">
           <!-- Register -->
-          <div class="card">
-            <div class="card-body">
+          <div class="row">
+            <div class="col-sm-6">
+              <img src="{{ asset('/dashboard/assets/img/freedom-mob-banner.jpg'); }}" class="w-100">
+            </div>
+
+
+            <div class="card-body col-sm-6 px-sm-5">
               <!-- Logo -->
               <div class="app-brand justify-content-center">
-                <a href="index.html" class="app-brand-link gap-2">
+                <a href="#" class="app-brand-link gap-2">
                   <span class="app-brand-logo demo">
-                    <svg
+                    <!-- <svg
                       width="25"
                       viewBox="0 0 25 42"
                       version="1.1"
@@ -130,21 +120,22 @@
                           </g>
                         </g>
                       </g>
-                    </svg>
+                    </svg> -->
+                    <img src="{{ asset('/dashboard/assets/img/3d-logo-tak.png'); }}" width="70">
                   </span>
-                  <span class="app-brand-text demo text-body fw-bolder">Super Admin</span>
+                  <span class="app-brand-text demo text-dark fw-bolder">Takshila</span>
                 </a>
               </div>
               <!-- /Logo -->
-              <h4 class="mb-2">Welcome to Super Admin! 👋</h4>
+              <!-- <h4 class="mb-2">Welcome to Super Admin! 👋</h4> -->
 
-              <form  class="mb-3" action="{{ route('admin.login') }}" method="POST">
+              <form  class="mb-3 mt-4 pt-3" action="{{ route('admin.login') }}" method="POST">
                  @csrf
                 <div class="mb-3">
                   <label for="email" class="form-label">Email or Username</label>
                   <input
                     type="text"
-                    class="form-control"
+                    class="form-control py-2"
                     id="email"
                     name="email"
                     placeholder="Enter your email or username"
@@ -162,7 +153,7 @@
                     <input
                       type="password"
                       id="password"
-                      class="form-control"
+                      class="form-control py-2"
                       name="password"
                       placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;"
                       aria-describedby="password"
@@ -170,8 +161,8 @@
                     <span class="input-group-text cursor-pointer"><i class="bx bx-hide"></i></span>
                   </div>
                 </div>
-                <div class="mb-3">
-                  <button class="btn btn-primary d-grid w-100" type="submit">Sign in</button>
+                <div class="mb-3 pt-3">
+                  <button class="btn btn-primary d-grid w-100 py-3 lh-1 " type="submit">Sign in</button>
                 </div>
               </form>
 
@@ -185,14 +176,7 @@
 
     <!-- / Content -->
 
-    <div class="buy-now">
-      <a
-        href="https://themeselection.com/products/sneat-bootstrap-html-admin-template/"
-        target="_blank"
-        class="btn btn-danger btn-buy-now"
-        >Upgrade to Pro</a
-      >
-    </div>
+ 
 
     <!-- Core JS -->
     <!-- build:js assets/vendor/js/core.js -->

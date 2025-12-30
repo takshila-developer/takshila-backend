@@ -20,10 +20,11 @@
   height: 100vh;
 }
 .authentication-wrapper.authentication-basic .authentication-inner {
-  max-width: 400px;
+  max-width: 1190px;
   position: relative;
+  background-color: #fff;
 }
-.authentication-wrapper.authentication-basic .authentication-inner:before {
+/*.authentication-wrapper.authentication-basic .authentication-inner:before {
   width: 148px;
   height: 148px;
   content: " ";
@@ -39,7 +40,7 @@
   position: absolute;
   bottom: -68px;
   left: -46px;
-}
+}*/
 .authentication-wrapper.authentication-basic .authentication-inner .card {
   z-index: 1;
 }
