@@ -1973,7 +1973,8 @@ progress {
   border-top: 2px solid #d9dee3;
 }
 .dataTables_wrapper .dataTable tr td {
-    color: #fff;
+    color: #232323;
+     font-size: 14px;
 }
 
 .caption-top {
@@ -3896,6 +3897,7 @@ textarea.form-control-lg {
   margin-bottom: 0;
   background-color: transparent;
   border-bottom: 0 solid #d9dee3;
+  color: #333;
 }
 .card-header:first-child {
   border-radius: 0.5rem 0.5rem 0 0;
@@ -6226,9 +6228,7 @@ a.invert-bg-dark:hover, a.invert-bg-dark:focus {
   }
 }
 .table th {
-  text-transform: uppercase;
-  font-size: 0.75rem;
-  letter-spacing: 1px;
+  font-size: 15px;
 }
 .table:not(.table-dark) th {
   color: #566a7f;
@@ -16600,9 +16600,7 @@ html:not(.layout-footer-fixed) .content-wrapper {
 .navbar.bg-light hr {
   border-color: rgba(105, 122, 141, 0.0783835294);
 }
-.dataTables_wrapper .dataTable tr th {
-    color: #fff;
-}
+.dataTables_wrapper .dataTable tr th { color: #090909; }
 .footer.bg-white {
   background-color: #fff !important;
   color: #a1acb8;

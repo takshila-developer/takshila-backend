@@ -8,7 +8,7 @@
         <div class="card">
             <h5 class="card-header">Users</h5>
             <div class="table-responsive text-nowrap p-3">
-                <table id="usersTable" class="table table-striped table-bordered p-1">
+                <table id="usersTable" class="table p-1">
                     <thead>
                         <tr>
                             <th>#</th>

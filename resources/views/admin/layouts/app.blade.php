@@ -51,6 +51,7 @@
   </head>
 
   <body>
+
     <!-- Layout wrapper -->
     <div class="layout-wrapper layout-content-navbar">
       <div class="layout-container">
@@ -58,7 +59,7 @@
 
         <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
           <div class="app-brand demo pb-3">
-            <a href="3" class="app-brand-link">
+            <a href="#" class="app-brand-link">
               <span class="app-brand-logo demo">
               <!--   <svg
                   width="25"
@@ -113,7 +114,7 @@
                     </g>
                   </g>
                 </svg> -->
-                <img src="{{ env('ASSET_URL') }}/dashboard/assets/img/3d-logo-tak.png" width="60" />
+                <img src="{{ env('ASSET_URL') }}/dashboard/assets/img/3d-logo-tak.png" width="48" />
               </span>
               <span class="app-brand-text demo text-dark menu-text fw-bolder ms-2"> Takshila </span>
             </a>
