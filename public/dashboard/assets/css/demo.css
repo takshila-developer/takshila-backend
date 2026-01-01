@@ -109,6 +109,44 @@
     color: #333;
     font-size: 31px;
 }
+#page-topbar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1002;
+}
+.navbar-header {
+    display: -webkit-box;
+    display: -ms-flexbox;
+    display: flex;
+    -ms-flex-pack: justify;
+    -webkit-box-pack: justify;
+    justify-content: space-between;
+    -webkit-box-align: center;
+    -ms-flex-align: center;
+    align-items: center;
+    margin: 0 auto;
+    height: 70px;
+    background-color: #ada59c;
+    -webkit-box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.15);
+    padding: 0 20px;
+}
+.navbar-brand-box {
+    padding-left: 1.5rem;
+    text-align: center;
+}
+.header-item:hover {  color: #fff; }
+.noti-icon i {
+    font-size: 24px;
+    color: #fff;
+}
+.bg-menu-theme.menu-vertical {  margin-top: 72px; }
+
+
+
+
 
 
 
