@@ -1486,6 +1486,524 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
         }
     });
 
+    // Get order stages with detailed information
+    Route::get('/{id}/stages', function ($id) {
+        try {
+            $order = Order::with(['orderStages', 'submissions'])
+                ->where('id', $id)
+                ->where('user_id', Auth::id())
+                ->firstOrFail();
+
+            $imageUrlService = new ImageUrlService();
+
+            // Define all possible stages with their labels
+            $stageDefinitions = [
+                'order_placed' => 'Order Status',
+                'cad_approved' => 'CAD Approved',
+                'diamond_sourced' => 'Diamond Sourced',
+                'ring_in_production' => 'Ring Status',
+                'certification' => 'Certification',
+                'shipping' => 'Shipping',
+                'delivered' => 'Delivered',
+            ];
+
+            // Get existing order stages
+            $existingStages = $order->orderStages->keyBy('stage');
+            $currentStage = $order->orderStages()->where('is_active', true)->first();
+
+            // Helper function to format submission files
+            $formatSubmissionFiles = function ($files, $imageUrlService) {
+                if (empty($files) || !is_array($files)) {
+                    return [];
+                }
+
+                return array_map(function ($file) use ($imageUrlService) {
+                    // Handle different file structures
+                    if (is_string($file)) {
+                        $file = ['path' => $file];
+                    }
+
+                    if (!is_array($file)) {
+                        return $file;
+                    }
+
+                    // Ensure file has URL
+                    if (isset($file['path']) && !isset($file['url'])) {
+                        $file['url'] = $imageUrlService->getImageUrl($file['path']);
+                    }
+
+                    // Extract name and extension if missing
+                    if (!isset($file['name']) && isset($file['path'])) {
+                        $file['name'] = basename($file['path']);
+                    }
+
+                    if (!isset($file['extension']) && isset($file['path'])) {
+                        $pathInfo = pathinfo($file['path']);
+                        $file['extension'] = $pathInfo['extension'] ?? '';
+                    }
+
+                    return $file;
+                }, $files);
+            };
+
+            // Build stages array
+            $stages = [];
+            foreach ($stageDefinitions as $stageKey => $stageLabel) {
+                $stageRecord = $existingStages->get($stageKey);
+
+                // Determine status
+                $status = 'pending';
+                $isCurrent = false;
+                $startedAt = null;
+                $completedAt = null;
+
+                if ($stageRecord) {
+                    if ($stageRecord->is_active) {
+                        $status = 'in_progress';
+                        $isCurrent = true;
+                        $startedAt = $stageRecord->started_at ? $stageRecord->started_at->toIso8601String() : null;
+                    } else {
+                        $status = 'completed';
+                        $startedAt = $stageRecord->started_at ? $stageRecord->started_at->toIso8601String() : null;
+                        $completedAt = $stageRecord->completed_at ? $stageRecord->completed_at->toIso8601String() : null;
+                    }
+                } elseif ($currentStage && $currentStage->stage === $stageKey) {
+                    $isCurrent = true;
+                    $status = 'in_progress';
+                }
+
+                $stageData = [
+                    'stage' => $stageKey,
+                    'label' => $stageLabel,
+                    'status' => $status,
+                    'is_current' => $isCurrent,
+                    'started_at' => $startedAt,
+                    'completed_at' => $completedAt,
+                ];
+
+                // Stage-specific details
+                switch ($stageKey) {
+                    case 'order_placed':
+                        // Order details modal data
+                        $stageData['details'] = [
+                            'order_amount' => (float) $order->amount,
+                            'order_number' => $order->order_number,
+                            'order_details_link' => url("/orders/{$order->id}/details"),
+                        ];
+                        break;
+
+                    case 'cad_approved':
+                        // Get all CAD submissions (for history)
+                        $cadSubmissions = $order->submissions()
+                            ->where('type', 'cad')
+                            ->orderBy('version', 'desc')
+                            ->get();
+
+                        if ($stageRecord) {
+                            $cadSubmissions = $cadSubmissions->where('order_stage_id', $stageRecord->id);
+                        }
+
+                        $formattedCadSubmissions = $cadSubmissions->map(function ($submission) use ($formatSubmissionFiles, $imageUrlService) {
+                            $files = $submission->files ?? [];
+                            if (is_string($files)) {
+                                $files = json_decode($files, true) ?? [];
+                            }
+
+                            return [
+                                'id' => $submission->id,
+                                'version' => $submission->version,
+                                'status' => $submission->status,
+                                'notes' => $submission->notes,
+                                'feedback' => $submission->feedback,
+                                'files' => $formatSubmissionFiles($files, $imageUrlService),
+                                'submitted_at' => $submission->submitted_at ? $submission->submitted_at->toIso8601String() : null,
+                                'reviewed_at' => $submission->reviewed_at ? $submission->reviewed_at->toIso8601String() : null,
+                                'can_approve' => in_array($submission->status, ['pending', 'under_review']),
+                            ];
+                        })->values();
+
+                        $stageData['submissions'] = $formattedCadSubmissions;
+                        $stageData['submissions_count'] = $formattedCadSubmissions->count();
+                        $stageData['pending_submissions'] = $formattedCadSubmissions->whereIn('status', ['pending', 'under_review'])->count();
+                        $stageData['approved_submissions'] = $formattedCadSubmissions->where('status', 'approved')->count();
+
+                        // Special handling: show as available if there are pending submissions even if stage is not active
+                        if (!$stageRecord && $stageData['pending_submissions'] > 0) {
+                            $stageData['status'] = 'in_progress';
+                            $stageData['is_current'] = true;
+                        }
+                        break;
+
+                    case 'diamond_sourced':
+                    case 'ring_in_production':
+                    case 'certification':
+                        // Get latest submission only
+                        $submissionType = $stageKey === 'ring_in_production' ? 'ring_status' : $stageKey;
+                        $latestSubmission = $order->submissions()
+                            ->where('type', $submissionType)
+                            ->orderBy('version', 'desc')
+                            ->first();
+
+                        if ($latestSubmission) {
+                            $files = $latestSubmission->files ?? [];
+                            if (is_string($files)) {
+                                $files = json_decode($files, true) ?? [];
+                            }
+
+                            $stageData['submission'] = [
+                                'id' => $latestSubmission->id,
+                                'version' => $latestSubmission->version,
+                                'notes' => $latestSubmission->notes,
+                                'files' => $formatSubmissionFiles($files, $imageUrlService),
+                                'submitted_at' => $latestSubmission->submitted_at ? $latestSubmission->submitted_at->toIso8601String() : null,
+                            ];
+                            $stageData['has_submission'] = true;
+                        } else {
+                            $stageData['has_submission'] = false;
+                        }
+                        break;
+
+                    case 'shipping':
+                    case 'delivered':
+                        // Shipping/Delivery details
+                        $trackingInfo = [];
+                        if (is_array($order->tracking_info)) {
+                            $trackingInfo = $order->tracking_info;
+                        } elseif (is_string($order->tracking_info)) {
+                            $decoded = json_decode($order->tracking_info, true);
+                            $trackingInfo = is_array($decoded) ? $decoded : [];
+                        }
+
+                        // Handle shipping address
+                        $shippingAddress = [];
+                        if (is_array($order->shipping_address)) {
+                            $shippingAddress = $order->shipping_address;
+                        } elseif (is_string($order->shipping_address)) {
+                            $decoded = json_decode($order->shipping_address, true);
+                            $shippingAddress = is_array($decoded) ? $decoded : [];
+                        }
+
+                        // Handle order info for delivery notes
+                        $orderInfo = $order->order_info ?? [];
+                        if (is_string($orderInfo)) {
+                            $orderInfo = json_decode($orderInfo, true) ?? [];
+                        }
+
+                        $trackingNumber = $trackingInfo['tracking_number'] ?? $order->tracking_number ?? null;
+                        $estimatedDelivery = $order->estimated_delivery ?? $order->delivery_eta ?? $orderInfo['deliveryDate'] ?? null;
+
+                        $stageData['details'] = [
+                            'tracking_number' => $trackingNumber,
+                            'tracking_details' => $trackingInfo['tracking_details'] ?? null,
+                            'shipping_status' => $order->shipping_status ?? ($stageKey === 'delivered' ? 'Delivered to customer' : 'Preparing for shipment'),
+                            'estimated_delivery' => $estimatedDelivery ? (is_string($estimatedDelivery) ? $estimatedDelivery : date('Y-m-d', strtotime($estimatedDelivery))) : null,
+                            'shipping_address' => $shippingAddress,
+                            'delivery_notes' => $orderInfo['deliveryNotes'] ?? $order->shipping_notes ?? null,
+                        ];
+                        break;
+                }
+
+                $stages[] = $stageData;
+            }
+
+            // Get current stage info
+            $currentStageInfo = null;
+            if ($currentStage) {
+                $currentStageInfo = [
+                    'stage' => $currentStage->stage,
+                    'label' => $stageDefinitions[$currentStage->stage] ?? ucfirst(str_replace('_', ' ', $currentStage->stage)),
+                    'status' => 'in_progress',
+                ];
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'stages' => $stages,
+                    'current_stage' => $currentStageInfo,
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to fetch order stages', [
+                'order_id' => $id,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch order stages',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Get single stage data with detailed information
+    Route::get('/{id}/stages/{stage}', function ($id, $stage) {
+        try {
+            // Validate stage name
+            $validStages = [
+                'order_placed',
+                'cad_approved',
+                'diamond_sourced',
+                'ring_in_production',
+                'certification',
+                'shipping',
+                'delivered',
+            ];
+
+            if (!in_array($stage, $validStages)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid stage name. Valid stages: ' . implode(', ', $validStages)
+                ], 422);
+            }
+
+            $order = Order::with(['orderStages', 'submissions'])
+                ->where('id', $id)
+                ->where('user_id', Auth::id())
+                ->firstOrFail();
+
+            $imageUrlService = new ImageUrlService();
+
+            // Define stage labels
+            $stageDefinitions = [
+                'order_placed' => 'Order Status',
+                'cad_approved' => 'CAD Approved',
+                'diamond_sourced' => 'Diamond Sourced',
+                'ring_in_production' => 'Ring Status',
+                'certification' => 'Certification',
+                'shipping' => 'Shipping',
+                'delivered' => 'Delivered',
+            ];
+
+            // Get existing order stages
+            $existingStages = $order->orderStages->keyBy('stage');
+            $currentStage = $order->orderStages()->where('is_active', true)->first();
+            $stageRecord = $existingStages->get($stage);
+
+            // Determine status
+            $status = 'pending';
+            $isCurrent = false;
+            $startedAt = null;
+            $completedAt = null;
+
+            if ($stageRecord) {
+                if ($stageRecord->is_active) {
+                    $status = 'in_progress';
+                    $isCurrent = true;
+                    $startedAt = $stageRecord->started_at ? $stageRecord->started_at->toIso8601String() : null;
+                } else {
+                    $status = 'completed';
+                    $startedAt = $stageRecord->started_at ? $stageRecord->started_at->toIso8601String() : null;
+                    $completedAt = $stageRecord->completed_at ? $stageRecord->completed_at->toIso8601String() : null;
+                }
+            } elseif ($currentStage && $currentStage->stage === $stage) {
+                $isCurrent = true;
+                $status = 'in_progress';
+            }
+
+            $stageData = [
+                'stage' => $stage,
+                'label' => $stageDefinitions[$stage] ?? ucfirst(str_replace('_', ' ', $stage)),
+                'status' => $status,
+                'is_current' => $isCurrent,
+                'started_at' => $startedAt,
+                'completed_at' => $completedAt,
+            ];
+
+            // Helper function to format submission files
+            $formatSubmissionFiles = function ($files, $imageUrlService) {
+                if (empty($files) || !is_array($files)) {
+                    return [];
+                }
+
+                return array_map(function ($file) use ($imageUrlService) {
+                    if (is_string($file)) {
+                        $file = ['path' => $file];
+                    }
+
+                    if (!is_array($file)) {
+                        return $file;
+                    }
+
+                    if (isset($file['path']) && !isset($file['url'])) {
+                        $file['url'] = $imageUrlService->getImageUrl($file['path']);
+                    }
+
+                    if (!isset($file['name']) && isset($file['path'])) {
+                        $file['name'] = basename($file['path']);
+                    }
+
+                    if (!isset($file['extension']) && isset($file['path'])) {
+                        $pathInfo = pathinfo($file['path']);
+                        $file['extension'] = $pathInfo['extension'] ?? '';
+                    }
+
+                    return $file;
+                }, $files);
+            };
+
+            // Stage-specific details
+            switch ($stage) {
+                case 'order_placed':
+                    $stageData['details'] = [
+                        'order_amount' => (float) $order->amount,
+                        'order_number' => $order->order_number,
+                        'order_details_link' => url("/orders/{$order->id}/details"),
+                    ];
+                    break;
+
+                case 'cad_approved':
+                    // Get all CAD submissions (for history)
+                    $cadSubmissions = $order->submissions()
+                        ->where('type', 'cad')
+                        ->orderBy('version', 'desc')
+                        ->get();
+
+                    if ($stageRecord) {
+                        $cadSubmissions = $cadSubmissions->where('order_stage_id', $stageRecord->id);
+                    }
+
+                    $formattedCadSubmissions = $cadSubmissions->map(function ($submission) use ($formatSubmissionFiles, $imageUrlService) {
+                        $files = $submission->files ?? [];
+                        if (is_string($files)) {
+                            $files = json_decode($files, true) ?? [];
+                        }
+
+                        return [
+                            'id' => $submission->id,
+                            'version' => $submission->version,
+                            'status' => $submission->status,
+                            'notes' => $submission->notes,
+                            'feedback' => $submission->feedback,
+                            'files' => $formatSubmissionFiles($files, $imageUrlService),
+                            'submitted_at' => $submission->submitted_at ? $submission->submitted_at->toIso8601String() : null,
+                            'reviewed_at' => $submission->reviewed_at ? $submission->reviewed_at->toIso8601String() : null,
+                            'can_approve' => in_array($submission->status, ['pending', 'under_review']),
+                        ];
+                    })->values();
+
+                    $stageData['submissions'] = $formattedCadSubmissions;
+                    $stageData['submissions_count'] = $formattedCadSubmissions->count();
+                    $stageData['pending_submissions'] = $formattedCadSubmissions->whereIn('status', ['pending', 'under_review'])->count();
+                    $stageData['approved_submissions'] = $formattedCadSubmissions->where('status', 'approved')->count();
+
+                    // Special handling: show as available if there are pending submissions even if stage is not active
+                    if (!$stageRecord && $stageData['pending_submissions'] > 0) {
+                        $stageData['status'] = 'in_progress';
+                        $stageData['is_current'] = true;
+                    }
+                    break;
+
+                case 'diamond_sourced':
+                case 'ring_in_production':
+                case 'certification':
+                    // Get latest submission only
+                    $submissionType = $stage === 'ring_in_production' ? 'ring_status' : $stage;
+                    $latestSubmission = $order->submissions()
+                        ->where('type', $submissionType)
+                        ->orderBy('version', 'desc')
+                        ->first();
+
+                    if ($latestSubmission) {
+                        $files = $latestSubmission->files ?? [];
+                        if (is_string($files)) {
+                            $files = json_decode($files, true) ?? [];
+                        }
+
+                        $stageData['submission'] = [
+                            'id' => $latestSubmission->id,
+                            'version' => $latestSubmission->version,
+                            'notes' => $latestSubmission->notes,
+                            'files' => $formatSubmissionFiles($files, $imageUrlService),
+                            'submitted_at' => $latestSubmission->submitted_at ? $latestSubmission->submitted_at->toIso8601String() : null,
+                        ];
+                        $stageData['has_submission'] = true;
+                    } else {
+                        $stageData['has_submission'] = false;
+                    }
+                    break;
+
+                case 'shipping':
+                case 'delivered':
+                    // Shipping/Delivery details
+                    $trackingInfo = [];
+                    if (is_array($order->tracking_info)) {
+                        $trackingInfo = $order->tracking_info;
+                    } elseif (is_string($order->tracking_info)) {
+                        $decoded = json_decode($order->tracking_info, true);
+                        $trackingInfo = is_array($decoded) ? $decoded : [];
+                    }
+
+                    // Handle shipping address
+                    $shippingAddress = [];
+                    if (is_array($order->shipping_address)) {
+                        $shippingAddress = $order->shipping_address;
+                    } elseif (is_string($order->shipping_address)) {
+                        $decoded = json_decode($order->shipping_address, true);
+                        $shippingAddress = is_array($decoded) ? $decoded : [];
+                    }
+
+                    // Handle order info for delivery notes
+                    $orderInfo = [];
+                    if (is_array($order->order_info)) {
+                        $orderInfo = $order->order_info;
+                    } elseif (is_string($order->order_info)) {
+                        $decoded = json_decode($order->order_info, true);
+                        $orderInfo = is_array($decoded) ? $decoded : [];
+                    }
+
+                    $trackingNumber = $trackingInfo['tracking_number'] ?? $order->tracking_number ?? null;
+                    $estimatedDelivery = $order->estimated_delivery ?? $order->delivery_eta ?? $orderInfo['deliveryDate'] ?? null;
+
+                    $stageData['details'] = [
+                        'tracking_number' => $trackingNumber,
+                        'tracking_details' => $trackingInfo['tracking_details'] ?? null,
+                        'shipping_status' => $order->shipping_status ?? ($stage === 'delivered' ? 'Delivered to customer' : 'Preparing for shipment'),
+                        'estimated_delivery' => $estimatedDelivery ? (is_string($estimatedDelivery) ? $estimatedDelivery : date('Y-m-d', strtotime($estimatedDelivery))) : null,
+                        'shipping_address' => $shippingAddress,
+                        'delivery_notes' => $orderInfo['deliveryNotes'] ?? $order->shipping_notes ?? null,
+                    ];
+                    break;
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'stage' => $stageData,
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to fetch order stage', [
+                'order_id' => $id,
+                'stage' => $stage,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch order stage',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
     // Get order details
     Route::get('/{id}', function ($id) {
         try {

@@ -2409,6 +2409,336 @@ fetch('/api/v1/blog/my-blog-post-slug')
                     </div>
                 </div>
             </div>
+
+            <!-- Get Order Stages -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('order-stages')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/order/{id}/stages</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-stages-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="order-stages-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get all order stages with detailed information for a specific order.
+                        Returns comprehensive data for each stage including submissions, tracking info, and status
+                        details. Users can only access their own orders.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Order ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "order_id": 123,
+        "order_number": "ORD20250106ABC123",
+        "stages": [
+            {
+                "stage": "order_placed",
+                "label": "Order Status",
+                "status": "completed",
+                "is_current": false,
+                "started_at": "2025-01-06T10:30:00Z",
+                "completed_at": "2025-01-06T10:35:00Z",
+                "details": {
+                    "order_amount": 1500.00,
+                    "order_number": "ORD20250106ABC123",
+                    "order_details_link": "https://domain.com/orders/123/details"
+                }
+            },
+            {
+                "stage": "cad_approved",
+                "label": "CAD Approved",
+                "status": "in_progress",
+                "is_current": true,
+                "started_at": "2025-01-06T10:35:00Z",
+                "completed_at": null,
+                "submissions": [
+                    {
+                        "id": 1,
+                        "version": 1,
+                        "status": "pending",
+                        "notes": "Initial CAD design",
+                        "feedback": null,
+                        "files": [
+                            {
+                                "name": "design.glb",
+                                "path": "orders/cad/design.glb",
+                                "url": "https://s3.../design.glb",
+                                "extension": "glb"
+                            }
+                        ],
+                        "submitted_at": "2025-01-06T11:00:00Z",
+                        "reviewed_at": null,
+                        "can_approve": true
+                    }
+                ],
+                "submissions_count": 1,
+                "pending_submissions": 1,
+                "approved_submissions": 0
+            },
+            {
+                "stage": "diamond_sourced",
+                "label": "Diamond Sourced",
+                "status": "completed",
+                "is_current": false,
+                "started_at": "2025-01-07T09:00:00Z",
+                "completed_at": "2025-01-07T10:00:00Z",
+                "submission": {
+                    "id": 2,
+                    "version": 1,
+                    "notes": "Diamond specifications",
+                    "files": [
+                        {
+                            "name": "diamond-cert.pdf",
+                            "path": "orders/diamonds/cert.pdf",
+                            "url": "https://s3.../cert.pdf",
+                            "extension": "pdf"
+                        }
+                    ],
+                    "submitted_at": "2025-01-07T09:30:00Z"
+                },
+                "has_submission": true
+            },
+            {
+                "stage": "ring_in_production",
+                "label": "Ring Status",
+                "status": "in_progress",
+                "is_current": true,
+                "started_at": "2025-01-08T08:00:00Z",
+                "completed_at": null,
+                "submission": {
+                    "id": 3,
+                    "version": 1,
+                    "notes": "Production progress update",
+                    "files": [
+                        {
+                            "name": "production-video.mp4",
+                            "path": "orders/production/video.mp4",
+                            "url": "https://s3.../video.mp4",
+                            "extension": "mp4"
+                        }
+                    ],
+                    "submitted_at": "2025-01-08T10:00:00Z"
+                },
+                "has_submission": true
+            },
+            {
+                "stage": "certification",
+                "label": "Certification",
+                "status": "pending",
+                "is_current": false,
+                "started_at": null,
+                "completed_at": null,
+                "has_submission": false
+            },
+            {
+                "stage": "shipping",
+                "label": "Shipping",
+                "status": "pending",
+                "is_current": false,
+                "started_at": null,
+                "completed_at": null,
+                "details": {
+                    "tracking_number": "TRACK123456",
+                    "tracking_details": "Package in transit",
+                    "shipping_status": "Preparing for shipment",
+                    "estimated_delivery": "2025-01-15",
+                    "shipping_address": {
+                        "address": "123 Main St",
+                        "city": "New York",
+                        "state": "NY",
+                        "zip": "10001",
+                        "country": "USA"
+                    },
+                    "delivery_notes": null
+                }
+            },
+            {
+                "stage": "delivered",
+                "label": "Delivered",
+                "status": "pending",
+                "is_current": false,
+                "started_at": null,
+                "completed_at": null,
+                "details": {
+                    "tracking_number": "TRACK123456",
+                    "tracking_details": "Delivered successfully",
+                    "shipping_status": "Delivered to customer",
+                    "estimated_delivery": "2025-01-15",
+                    "shipping_address": { ... },
+                    "delivery_notes": "Left at front door"
+                }
+            }
+        ],
+        "current_stage": {
+            "stage": "ring_in_production",
+            "label": "Ring Status",
+            "status": "in_progress"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Order not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li>Returns all 7 order stages: order_placed, cad_approved, diamond_sourced,
+                                ring_in_production, certification, shipping, delivered</li>
+                            <li>Each stage includes status (pending, in_progress, completed), dates, and stage-specific
+                                details</li>
+                            <li>CAD stage returns ALL submissions for history, other stages return only latest
+                                submission</li>
+                            <li>All file paths are automatically converted to full URLs</li>
+                            <li>Files support images, videos, PDFs, and 3D models (GLB, STL)</li>
+                            <li>Shipping/Delivery stages include complete tracking and address information</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get Single Order Stage -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('order-stage-single')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/order/{id}/stages/{stage}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-stage-single-icon"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="order-stage-single-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get detailed information for a specific order stage. Returns the
+                        same
+                        comprehensive data as the all-stages endpoint, but for just one stage. Useful for fetching
+                        specific stage details when needed. Users can only access their own orders.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Order ID (required)
+stage - Stage name (required)
+
+Valid stage names:
+- order_placed
+- cad_approved
+- diamond_sourced
+- ring_in_production
+- certification
+- shipping
+- delivered</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "order_id": 123,
+        "order_number": "ORD20250106ABC123",
+        "stage": {
+            "stage": "cad_approved",
+            "label": "CAD Approved",
+            "status": "in_progress",
+            "is_current": true,
+            "started_at": "2025-01-06T10:35:00Z",
+            "completed_at": null,
+            "submissions": [
+                {
+                    "id": 1,
+                    "version": 1,
+                    "status": "pending",
+                    "notes": "Initial CAD design",
+                    "feedback": null,
+                    "files": [
+                        {
+                            "name": "design.glb",
+                            "path": "orders/cad/design.glb",
+                            "url": "https://s3.../design.glb",
+                            "extension": "glb"
+                        }
+                    ],
+                    "submitted_at": "2025-01-06T11:00:00Z",
+                    "reviewed_at": null,
+                    "can_approve": true
+                }
+            ],
+            "submissions_count": 1,
+            "pending_submissions": 1,
+            "approved_submissions": 0
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (422 Validation Error):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Invalid stage name. Valid stages: order_placed, cad_approved, diamond_sourced, ring_in_production, certification, shipping, delivered"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Order not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li>Returns the same detailed structure as the all-stages endpoint, but for just one stage
+                            </li>
+                            <li>Useful for fetching specific stage details when a user opens a modal or needs to refresh
+                                a single stage</li>
+                            <li>Reduces payload size when only one stage's data is needed</li>
+                            <li>Stage name must match one of the valid stage names exactly (case-sensitive)</li>
+                            <li>All file paths are automatically converted to full URLs</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Response Codes -->
