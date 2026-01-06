@@ -233,14 +233,27 @@
                             <div class="w-100 d-flex flex-wrap mt-5">
                                 @auth
 
-                                    <!--<label class="fw-bold d-block text-white">Rate this product:</label>-->
-                                    <div id="rating-stars" class="d-flex align-items-center mb-3 col-sm-6 col-8">
-                                        <i class="fa fa-star rating-star text-secondary " data-value="1"></i>
-                                        <i class="fa fa-star rating-star text-secondary " data-value="2"></i>
-                                        <i class="fa fa-star rating-star text-secondary " data-value="3"></i>
-                                        <i class="fa fa-star rating-star text-secondary " data-value="4"></i>
-                                        <i class="fa fa-star rating-star text-secondary " data-value="5"></i>
-                                        <span id="selected-rating" class="ms-2 text-white">0/5</span>
+                                    <!-- Rating Section -->
+                                    <div class="w-100 mb-3">
+                                        <label class="fw-bold d-block text-white text-start border-bottom pb-2 mb-2">Rate this product (1-5):</label>
+                                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                                            <div id="rating-stars" class="d-flex align-items-center">
+                                                <i class="fa fa-star rating-star text-secondary" data-value="1"></i>
+                                                <i class="fa fa-star rating-star text-secondary" data-value="2"></i>
+                                                <i class="fa fa-star rating-star text-secondary" data-value="3"></i>
+                                                <i class="fa fa-star rating-star text-secondary" data-value="4"></i>
+                                                <i class="fa fa-star rating-star text-secondary" data-value="5"></i>
+                                                <span id="selected-rating" class="ms-2 text-white">0/5</span>
+                                            </div>
+                                            <button class="btn buy-btn" id="submit-rating">Submit Rating</button>
+                                        </div>
+                                    </div>
+
+                                    <!-- Comment Section -->
+                                    <div class="w-100 mb-3">
+                                        <label class="fw-bold d-block text-white text-start border-bottom pb-2 mb-2">Add a Comment:</label>
+                                        <textarea id="comment-input" class="form-control review-textarea" placeholder="Write your comment here..." rows="3"></textarea>
+                                        <button class="btn buy-btn mt-2 ms-auto" id="submit-comment">Submit Comment</button>
                                     </div>
 
                                     <div class="col-sm-2 col-4 my-auto">
@@ -263,13 +276,6 @@
                                             </button>
                                         </h6>
                                     </div>
-
-
-                                    <label class="fw-bold d-block text-white text-start border-bottom pb-3 w-100 mb-3">Add a
-                                        Comment:</label>
-                                    <textarea id="review" class="form-control review-textarea" placeholder="Write your comment here..."
-                                        rows="3"></textarea>
-                                    <button class="btn buy-btn mt-2 ms-auto" id="submit-review">Publish</button>
                                 @else
                                     <p class="text-white">Please <a href="{{ route('login') }}"
                                             class="text-lightgreen">login</a> to leave a comment.</p>
@@ -735,7 +741,8 @@
                     success: function(response) {
                         const {
                             product,
-                            reviews,
+                            ratings,
+                            comments,
                             likes,
                             user_liked,
                             slug
@@ -939,25 +946,51 @@
                                 '<tr><td colspan="2">Failed to load attributes</td></tr>');
                         }
 
-                        // Update reviews
+                        // Update ratings and comments separately
                         const reviewList = $(".review-list").empty();
-                        if (reviews.length == 0) {
-                            reviewList.append(
-                                '<li class="text-muted text-start p-3">No comments yet.</li>');
-                        } else {
-                            reviews.forEach(review => {
+                        const hasRatings = ratings && ratings.length > 0;
+                        const hasComments = comments && comments.length > 0;
+                        
+                        // Display ratings
+                        if (hasRatings) {
+                            ratings.forEach(rating => {
+                                // Convert 1-10 rating back to 1-5 stars for display
+                                const starRating = rating.rating ? Math.round(parseFloat(rating.rating) / 2) : 0;
+                                const ratingDisplay = rating.rating ? `<span class="badge bg-warning text-dark ms-2">${parseFloat(rating.rating).toFixed(1)}/10</span>` : '';
+                                const starsDisplay = '<div class="me-2">' + '<i class="fa fa-star text-warning"></i>'.repeat(starRating) + '</div>';
                                 reviewList.append(`
                                     <li class="mb-3 p-3 border-bottom">
                                         <div class="d-flex align-items-center mb-2 justify-content-start">
-                                            <strong class="me-2 text-white">${review.user.name}</strong>
-                                            <div class="me-2">
-                                                ${'<i class="fa fa-star text-warning"></i>'.repeat(review.rating)}
-                                            </div>
+                                            <strong class="me-2 text-white">${rating.user.name}</strong>
+                                            ${starsDisplay}
+                                            ${ratingDisplay}
                                         </div>
-                                        <p class="text-white mb-0 text-start">${review.review || 'No comment provided'}</p>
+                                        ${rating.comment ? `<p class="text-white mb-0 text-start">${rating.comment}</p>` : ''}
+                                        <small class="text-muted">${rating.created_at}</small>
                                     </li>
                                 `);
                             });
+                        }
+                        
+                        // Display comments
+                        if (hasComments) {
+                            comments.forEach(comment => {
+                                reviewList.append(`
+                                    <li class="mb-3 p-3 border-bottom">
+                                        <div class="d-flex align-items-center mb-2 justify-content-start">
+                                            <strong class="me-2 text-white">${comment.user.name}</strong>
+                                            <small class="text-muted ms-2">Comment</small>
+                                        </div>
+                                        <p class="text-white mb-0 text-start">${comment.comment}</p>
+                                        <small class="text-muted">${comment.created_at}</small>
+                                    </li>
+                                `);
+                            });
+                        }
+                        
+                        if (!hasRatings && !hasComments) {
+                            reviewList.append(
+                                '<li class="text-muted text-start p-3">No ratings or comments yet.</li>');
                         }
 
                         // Likes UI
@@ -1058,10 +1091,9 @@
             });
 
 
-            // Submit Review
-            $("#submit-review").click(function() {
+            // Submit Rating (1-5 stars converted to 1-10, no comment required)
+            $("#submit-rating").click(function() {
                 var productId = $("#modalProductId").val();
-                var reviewText = $("#review").val();
                 var selectedRating = $(".rating-star.text-warning").length;
 
                 if (selectedRating == 0) {
@@ -1069,33 +1101,77 @@
                     return;
                 }
 
+                // Convert 1-5 star rating to 1-10 scale (multiply by 2)
+                var ratingValue = selectedRating * 2;
+
                 $.ajax({
-                    url: "/review",
+                    url: `/product/${productId}/engage`,
                     method: "POST",
                     data: {
                         _token: "{{ csrf_token() }}",
-                        product_id: productId,
-                        review: reviewText,
-                        rating: selectedRating
+                        type: "rating",
+                        rating: ratingValue
                     },
                     success: function(response) {
-                        $("#review").val("");
-                        $(".rating-star").removeClass("text-warning");
-                        $("#selected-rating").text("0/5");
-                        $(".review-list").append(`
-                            <li class="mb-3 p-3 border-bottom">
-                                <div class="d-flex align-items-center mb-2 justify-content-start">
-                                    <strong class="me-2 text-white">{{ auth()->user()->name ?? '' }}</strong>
-                                    <div class="me-2">
-                                        ${'<i class="fa fa-star text-warning"></i>'.repeat(selectedRating)}
-                                    </div>
-                                </div>
-                                <p class="text-white mb-0 text-start">${reviewText}</p>
-                            </li>
-                        `);
+                        if (response.success) {
+                            $(".rating-star").removeClass("text-warning");
+                            $("#selected-rating").text("0/5");
+                            
+                            // Reload product data to show updated ratings
+                            loadProductAndOpenModal(productId, false);
+                            
+                            alert("Rating submitted successfully!");
+                        } else {
+                            alert("Error submitting rating: " + (response.message || "Unknown error"));
+                        }
                     },
-                    error: function() {
-                        alert("Error submitting review.");
+                    error: function(xhr) {
+                        const errorMsg = xhr.responseJSON?.message || "Error submitting rating.";
+                        alert(errorMsg);
+                    }
+                });
+            });
+
+            // Submit Comment (no rating required)
+            $("#submit-comment").click(function() {
+                var productId = $("#modalProductId").val();
+                var commentText = $("#comment-input").val().trim();
+
+                if (!commentText) {
+                    alert("Please enter a comment before submitting.");
+                    return;
+                }
+
+                $.ajax({
+                    url: `/product/${productId}/engage`,
+                    method: "POST",
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        type: "comment",
+                        comment: commentText
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            $("#comment-input").val("");
+                            
+                            // Add the new comment to the list
+                            const comment = response.data.comment;
+                            $(".review-list").prepend(`
+                                <li class="mb-3 p-3 border-bottom">
+                                    <div class="d-flex align-items-center mb-2 justify-content-start">
+                                        <strong class="me-2 text-white">${comment.user.name}</strong>
+                                        <small class="text-muted ms-2">Comment</small>
+                                    </div>
+                                    <p class="text-white mb-0 text-start">${comment.comment}</p>
+                                </li>
+                            `);
+                        } else {
+                            alert("Error submitting comment: " + (response.message || "Unknown error"));
+                        }
+                    },
+                    error: function(xhr) {
+                        const errorMsg = xhr.responseJSON?.message || "Error submitting comment.";
+                        alert(errorMsg);
                     }
                 });
             });
@@ -1106,30 +1182,34 @@
                 const $btn = $(this);
                 const $icon = $btn.find("i");
                 const $likeCount = $("#like-count");
-                let count = parseInt($likeCount.text());
 
                 $.ajax({
-                    url: "/like",
+                    url: `/product/${productId}/engage`,
                     method: "POST",
                     data: {
                         _token: "{{ csrf_token() }}",
-                        product_id: productId
+                        type: "like"
                     },
                     success: function(response) {
-                        if (response.liked) {
-                            $icon.removeClass("fa-heart-o").addClass("fa-heart");
-                            $btn.removeClass("btn-outline-danger").addClass("btn-danger");
+                        if (response.success) {
+                            const liked = response.data.liked;
+                            
+                            if (liked) {
+                                $icon.removeClass("fa-heart-o").addClass("fa-heart");
+                                $btn.removeClass("btn-outline-danger").addClass("btn-danger");
+                            } else {
+                                $icon.removeClass("fa-heart").addClass("fa-heart-o");
+                                $btn.removeClass("btn-danger").addClass("btn-outline-danger");
+                            }
+
+                            $likeCount.text(response.data.likes_count);
                         } else {
-                            $icon.removeClass("fa-heart").addClass("fa-heart-o");
-                            $btn.removeClass("btn-danger").addClass("btn-outline-danger");
+                            alert("Error toggling like: " + (response.message || "Unknown error"));
                         }
-
-                        $likeCount.text(response.likes_count);
                     },
-
-
-                    error: function() {
-                        alert("Error toggling like.");
+                    error: function(xhr) {
+                        const errorMsg = xhr.responseJSON?.message || "Error toggling like.";
+                        alert(errorMsg);
                     }
                 });
             });

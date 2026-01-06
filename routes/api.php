@@ -14,10 +14,8 @@ use Illuminate\Support\Facades\Password;
 
 // Product API Routes
 use App\Http\Controllers\CommunityController;
-use App\Http\Controllers\ProductInteractionController;
 use App\Models\Product;
-use App\Models\Review;
-use App\Models\Like;
+use App\Models\ProductEngagement;
 use App\Models\Order;
 use App\Models\Cart;
 use App\Services\ImageUrlService;
@@ -571,8 +569,8 @@ Route::prefix('product')->group(function () {
                     })->values()->all(),
                     'price' => $item->getDisplayPrice(),
                     'meta_data' => $metaData,
-                    'likes_count' => Like::where('product_id', $item->id)->count(),
-                    'reviews_count' => Review::where('product_id', $item->id)->count(),
+                    'likes_count' => ProductEngagement::where('product_id', $item->id)->where('type', 'like')->count(),
+                    'reviews_count' => ProductEngagement::where('product_id', $item->id)->where('type', 'rating')->count(),
                     'created_at' => $item->created_at->format('Y-m-d H:i:s'),
                 ];
             });
@@ -613,32 +611,34 @@ Route::prefix('product')->group(function () {
             //     ], 404);
             // }
 
-            // Fetch reviews with user relationship
-            $reviews = Review::with('user')
+            // Fetch reviews (ratings) with user relationship using ProductEngagement
+            $reviews = ProductEngagement::with('user')
                 ->where('product_id', $id)
+                ->where('type', 'rating')
                 ->latest()
                 ->get()
-                ->map(function ($review) {
+                ->map(function ($engagement) {
                     return [
-                        'id' => $review->id,
+                        'id' => $engagement->id,
                         'user' => [
-                            'id' => $review->user->id ?? null,
-                            'name' => $review->user->name ?? 'Unknown User',
-                            'avatar' => $review->user->avatar ?? null,
+                            'id' => $engagement->user->id ?? null,
+                            'name' => $engagement->user->name ?? 'Unknown User',
+                            'avatar' => $engagement->user->avatar ?? null,
                         ],
-                        'review' => $review->review,
-                        'rating' => $review->rating,
-                        'created_at' => $review->created_at->format('Y-m-d H:i:s'),
+                        'review' => $engagement->comment,
+                        'rating' => $engagement->rating,
+                        'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
                     ];
                 });
 
-            // Get likes count and user liked status
-            $likeCount = Like::where('product_id', $id)->count();
+            // Get likes count and user liked status using ProductEngagement
+            $likeCount = ProductEngagement::where('product_id', $id)->where('type', 'like')->count();
             $user = auth('sanctum')->user();
 
             if ($user) {
-                $userLiked = Like::where('product_id', $id)
+                $userLiked = ProductEngagement::where('product_id', $id)
                     ->where('user_id', $user->id)
+                    ->where('type', 'like')
                     ->exists();
             } else {
                 $userLiked = false;
@@ -666,7 +666,7 @@ Route::prefix('product')->group(function () {
                 'attributes' => $metaData,
                 'details' => $product->details,
                 'likes_count' => $likeCount,
-                'reviews_count' => Review::where('product_id', $product->id)->count(),
+                'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
                 'user_liked' => $userLiked,
                 'reviews' => $reviews,
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
@@ -697,73 +697,37 @@ Route::prefix('product')->group(function () {
 // Protected Product Routes
 Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
-    // Toggle like on a product (Like/Unlike)
-    Route::post('/{id}/like', function ($id) {
+    // Unified engagement endpoint (like, comment, rating)
+    Route::post('/{id}/engage', function (Request $request, $id) {
         try {
-            $product = Product::findOrFail($id);
+            // Validate request
+            $request->validate([
+                'type' => 'required|string|in:like,comment,rating',
+                'comment' => 'required_if:type,comment|nullable|string|max:1000',
+                'rating' => 'required_if:type,rating|nullable|numeric|min:1|max:10',
+            ], [
+                'type.required' => 'Engagement type is required',
+                'type.in' => 'Engagement type must be one of: like, comment, rating',
+                'comment.required_if' => 'Comment is required for comment type',
+                'rating.required_if' => 'Rating is required for rating type',
+                'rating.numeric' => 'Rating must be a number',
+                'rating.min' => 'Rating must be at least 1',
+                'rating.max' => 'Rating must be at most 10',
+            ]);
 
-            if (!$product->is_community_uploaded || !$product->is_active) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Product not found or not available'
-                ], 404);
-            }
-
+            $type = $request->type;
             $userId = Auth::id();
 
-            // Check if user already liked the product
-            $like = Like::where('product_id', $id)
-                ->where('user_id', $userId)
-                ->first();
-
-            if ($like) {
-                // Unlike: Remove the like
-                $like->delete();
-                $liked = false;
-                $message = 'Product unliked successfully';
-            } else {
-                // Like: Create new like
-                Like::create([
-                    'user_id' => $userId,
-                    'product_id' => $id
-                ]);
-                $liked = true;
-                $message = 'Product liked successfully';
+            // Verify product exists
+            $product = Product::find($id);
+            if (!$product) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product not found'
+                ], 404);
             }
 
-            // Get updated likes count
-            $likesCount = Like::where('product_id', $id)->count();
-
-            return response()->json([
-                'success' => true,
-                'message' => $message,
-                'liked' => $liked,
-                'likes_count' => $likesCount
-            ]);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to toggle like: ' . $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Add review to a product
-    Route::post('/{id}/review', function (Request $request, $id) {
-        try {
-            $request->validate([
-                'review' => 'required|string|max:500',
-                'rating' => 'required|integer|min:1|max:5',
-            ]);
-
-            $product = Product::findOrFail($id);
-
+            // Check if product is available for engagement
             if (!$product->is_community_uploaded || !$product->is_active) {
                 return response()->json([
                     'success' => false,
@@ -771,32 +735,132 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 ], 404);
             }
 
-            $review = Review::create([
-                'user_id' => Auth::id(),
-                'product_id' => $id,
-                'review' => $request->review,
-                'rating' => $request->rating
-            ]);
+            $response = [];
+            $statusCode = 201; // Default status code
 
-            $review->load('user');
+            // Handle different engagement types
+            switch ($type) {
+                case 'like':
+                    // Toggle like/unlike
+                    $engagement = ProductEngagement::where('product_id', $id)
+                        ->where('user_id', $userId)
+                        ->where('type', 'like')
+                        ->first();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Review submitted successfully',
-                'data' => [
-                    'review' => [
-                        'id' => $review->id,
-                        'user' => [
-                            'id' => $review->user->id ?? null,
-                            'name' => $review->user->name ?? 'Unknown User',
-                            'avatar' => $review->user->avatar ?? null,
+                    if ($engagement) {
+                        // Unlike: Remove the like
+                        $engagement->delete();
+                        $liked = false;
+                        $message = 'Product unliked successfully';
+                        $statusCode = 200; // Delete operation
+                    } else {
+                        // Like: Create new like
+                        ProductEngagement::create([
+                            'user_id' => $userId,
+                            'product_id' => $id,
+                            'type' => 'like',
+                        ]);
+                        $liked = true;
+                        $message = 'Product liked successfully';
+                        $statusCode = 201; // Create operation
+                    }
+
+                    // Get updated likes count
+                    $likesCount = ProductEngagement::where('product_id', $id)
+                        ->where('type', 'like')
+                        ->count();
+
+                    $response = [
+                        'success' => true,
+                        'message' => $message,
+                        'data' => [
+                            'type' => 'like',
+                            'liked' => $liked,
+                            'likes_count' => $likesCount,
+                        ]
+                    ];
+                    break;
+
+                case 'comment':
+                    // Add comment
+                    $engagement = ProductEngagement::create([
+                        'user_id' => $userId,
+                        'product_id' => $id,
+                        'type' => 'comment',
+                        'comment' => $request->comment,
+                    ]);
+
+                    $engagement->load('user');
+
+                    $response = [
+                        'success' => true,
+                        'message' => 'Comment added successfully',
+                        'data' => [
+                            'type' => 'comment',
+                            'comment' => [
+                                'id' => $engagement->id,
+                                'user' => [
+                                    'id' => $engagement->user->id ?? null,
+                                    'name' => $engagement->user->name ?? 'Unknown User',
+                                    'avatar' => $engagement->user->avatar ?? null,
+                                ],
+                                'comment' => $engagement->comment,
+                                'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                            ],
+                            'comments_count' => ProductEngagement::where('product_id', $id)
+                                ->where('type', 'comment')
+                                ->count(),
+                        ]
+                    ];
+                    break;
+
+                case 'rating':
+                    // Add or update rating (one rating per user per product)
+                    $engagement = ProductEngagement::updateOrCreate(
+                        [
+                            'user_id' => $userId,
+                            'product_id' => $id,
+                            'type' => 'rating',
                         ],
-                        'review' => $review->review,
-                        'rating' => $review->rating,
-                        'created_at' => $review->created_at->format('Y-m-d H:i:s'),
-                    ]
-                ]
-            ], 201);
+                        [
+                            'comment' => $request->comment,
+                            'rating' => $request->rating,
+                        ]
+                    );
+
+                    $engagement->load('user');
+
+                    // Calculate average rating
+                    $averageRating = ProductEngagement::where('product_id', $id)
+                        ->where('type', 'rating')
+                        ->avg('rating') ?? 0;
+
+                    $response = [
+                        'success' => true,
+                        'message' => 'Rating submitted successfully',
+                        'data' => [
+                            'type' => 'rating',
+                            'review' => [
+                                'id' => $engagement->id,
+                                'user' => [
+                                    'id' => $engagement->user->id ?? null,
+                                    'name' => $engagement->user->name ?? 'Unknown User',
+                                    'avatar' => $engagement->user->avatar ?? null,
+                                ],
+                                'comment' => $engagement->comment,
+                                'rating' => $engagement->rating,
+                                'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                            ],
+                            'ratings_count' => ProductEngagement::where('product_id', $id)
+                                ->where('type', 'rating')
+                                ->count(),
+                            'average_rating' => round($averageRating, 2),
+                        ]
+                    ];
+                    break;
+            }
+
+            return response()->json($response, $statusCode);
 
         } catch (ValidationException $e) {
             return response()->json([
@@ -804,6 +868,91 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'message' => 'Validation failed',
                 'errors' => $e->errors()
             ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to process engagement: ' . $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Get all engagements (likes, comments, ratings) for a product
+    Route::get('/{id}/engagements', function ($id) {
+        try {
+            $product = Product::findOrFail($id);
+
+            // Get all engagements with user relationship
+            $engagements = ProductEngagement::with('user')
+                ->where('product_id', $id)
+                ->latest()
+                ->get();
+
+            // Separate by type
+            $likes = $engagements->where('type', 'like')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            $comments = $engagements->where('type', 'comment')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'comment' => $engagement->comment,
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            $ratings = $engagements->where('type', 'rating')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'comment' => $engagement->comment,
+                    'rating' => $engagement->rating,
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            // Check if authenticated user has liked
+            $user = auth('sanctum')->user();
+            $userLiked = $user && $engagements->where('type', 'like')
+                ->where('user_id', $user->id)
+                ->isNotEmpty();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'likes' => [
+                        'count' => $likes->count(),
+                        'user_liked' => $userLiked,
+                        'list' => $likes->values(),
+                    ],
+                    'comments' => [
+                        'count' => $comments->count(),
+                        'list' => $comments->values(),
+                    ],
+                    'ratings' => [
+                        'count' => $ratings->count(),
+                        'average' => $ratings->count() > 0 ? round($ratings->avg('rating'), 2) : 0,
+                        'list' => $ratings->values(),
+                    ],
+                ]
+            ]);
+
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
@@ -812,7 +961,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to submit review',
+                'message' => 'Failed to fetch engagements',
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -1443,12 +1592,12 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
 
 // Stripe Payment Callback Routes (Public - called by Stripe)
 Route::prefix('stripe/callback')->group(function () {
-    
+
     // Payment success callback
     Route::get('/success', function (Request $request) {
         try {
             $sessionId = $request->query('session_id');
-            
+
             if (!$sessionId) {
                 Log::error('Stripe callback: Missing session_id');
                 return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=missing_session');
@@ -1465,7 +1614,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             // Get order ID from metadata
             $orderId = $session->metadata->order_id ?? null;
-            
+
             if (!$orderId) {
                 Log::error('Stripe callback: Missing order_id in metadata', ['session_id' => $sessionId]);
                 return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=missing_order');
@@ -1473,7 +1622,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             // Find and update order
             $order = Order::with('product')->find($orderId);
-            
+
             if (!$order) {
                 Log::error('Stripe callback: Order not found', ['order_id' => $orderId, 'session_id' => $sessionId]);
                 return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=order_not_found');
@@ -1545,7 +1694,7 @@ Route::prefix('stripe/callback')->group(function () {
     Route::get('/cancel', function (Request $request) {
         try {
             $sessionId = $request->query('session_id');
-            
+
             if (!$sessionId) {
                 Log::error('Stripe cancel callback: Missing session_id');
                 return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=missing_session');
@@ -1562,11 +1711,11 @@ Route::prefix('stripe/callback')->group(function () {
 
             // Get order ID from metadata
             $orderId = $session->metadata->order_id ?? null;
-            
+
             if ($orderId) {
                 // Find and update order
                 $order = Order::find($orderId);
-                
+
                 if ($order && $order->payment_status === 'pending') {
                     // Update payment status to cancelled
                     $order->update([
@@ -1589,7 +1738,7 @@ Route::prefix('stripe/callback')->group(function () {
             if ($sessionId) {
                 $redirectUrl .= ($orderId ? '&' : '?') . 'session_id=' . $sessionId;
             }
-            
+
             return redirect()->away($redirectUrl);
 
         } catch (\Stripe\Exception\InvalidRequestException $e) {
@@ -2065,8 +2214,8 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                     'meta_data' => $metaData,
                     'details' => $product->details,
                     'is_community_uploaded' => $product->is_community_uploaded,
-                    'likes_count' => Like::where('product_id', $product->id)->count(),
-                    'reviews_count' => Review::where('product_id', $product->id)->count(),
+                    'likes_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'like')->count(),
+                    'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
                     'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                 ];
             });

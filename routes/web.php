@@ -259,8 +259,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/order-store', [OrderController::class, 'checkout'])->name('order.store');
     Route::post('/send-email', [ImageGenerationController::class, 'sendEmail'])->name('send.email');
 
-    Route::post('/review', [ProductInteractionController::class, 'submitReview']);
-    Route::post('/like', [ProductInteractionController::class, 'toggleLike']);
+    // Unified engagement endpoint
+    Route::post('/product/{productId}/engage', [ProductInteractionController::class, 'engage']);
+    Route::get('/engagements/{productId}', [ProductInteractionController::class, 'getEngagements']);
 
     Route::get('/my-activity-product/{id}', [MyActivityController::class, 'fetchProductData']);
 

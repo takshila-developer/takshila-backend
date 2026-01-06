@@ -33,11 +33,11 @@ class Product extends Model
     }
 
     /**
-     * Get the reviews for the product.
+     * Get the reviews (ratings) for the product.
      */
     public function reviews()
     {
-        return $this->hasMany(Review::class);
+        return $this->hasMany(ProductEngagement::class)->where('type', 'rating');
     }
 
     /**
@@ -45,7 +45,23 @@ class Product extends Model
      */
     public function likes()
     {
-        return $this->hasMany(Like::class);
+        return $this->hasMany(ProductEngagement::class)->where('type', 'like');
+    }
+
+    /**
+     * Get all engagements (likes, comments, ratings) for the product.
+     */
+    public function engagements()
+    {
+        return $this->hasMany(ProductEngagement::class);
+    }
+
+    /**
+     * Get comments for the product.
+     */
+    public function comments()
+    {
+        return $this->hasMany(ProductEngagement::class)->where('type', 'comment');
     }
 
     /**

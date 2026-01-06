@@ -8,8 +8,7 @@ use App\Models\User;
 use App\Models\Product;
 use App\Models\Order;
 use App\Models\Cart;
-use App\Models\Review;
-use App\Models\Like;
+use App\Models\ProductEngagement;
 use App\Models\OrderStage;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -94,9 +93,10 @@ class DashboardController extends Controller
         $mostReviewedProduct = Product::withCount('reviews')->orderBy('reviews_count', 'desc')->first();
 
         // Engagement Statistics
-        $totalReviews = Review::count();
-        $totalLikes = Like::count();
-        $averageRating = Review::avg('rating') ?? 0;
+        $totalReviews = ProductEngagement::where('type', 'rating')->count();
+        $totalLikes = ProductEngagement::where('type', 'like')->count();
+        $totalComments = ProductEngagement::where('type', 'comment')->count();
+        $averageRating = ProductEngagement::where('type', 'rating')->avg('rating') ?? 0;
         $activeCartItems = Cart::where('status', 'active')->count();
         $abandonedCarts = Cart::where('status', 'abandoned')->count();
         $orderedCarts = Cart::where('status', 'ordered')->count();

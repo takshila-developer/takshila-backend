@@ -745,7 +745,6 @@ page (optional, default: 1) - Page number</pre>
                 "price": 1500.00,
                 "meta_data": {...},
                 "likes_count": 10,
-                "reviews_count": 5,
                 "created_at": "2024-01-01 12:00:00"
             }
         ],
@@ -779,7 +778,8 @@ page (optional, default: 1) - Page number</pre>
                     </svg>
                 </div>
                 <div id="product-get-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Get single product details with reviews and likes</p>
+                    <p class="text-gray-400 mb-4">Get single product details with ratings, comments, and likes. Ratings
+                        and comments are returned as separate arrays.</p>
                     <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required (user_liked
                         will be false if not authenticated)</p>
 
@@ -805,9 +805,8 @@ page (optional, default: 1) - Page number</pre>
             "attributes": {...},
             "details": "Additional product details",
             "likes_count": 10,
-            "reviews_count": 5,
             "user_liked": false,
-            "reviews": [
+            "ratings": [
                 {
                     "id": 1,
                     "user": {
@@ -815,9 +814,21 @@ page (optional, default: 1) - Page number</pre>
                         "name": "Reviewer Name",
                         "avatar": "https://..."
                     },
-                    "review": "Great product!",
-                    "rating": 5,
+                    "comment": "Great product!",
+                    "rating": 8.5,
                     "created_at": "2024-01-02 10:00:00"
+                }
+            ],
+            "comments": [
+                {
+                    "id": 2,
+                    "user": {
+                        "id": 3,
+                        "name": "Commenter Name",
+                        "avatar": "https://..."
+                    },
+                    "comment": "This is a comment without rating",
+                    "created_at": "2024-01-02 11:00:00"
                 }
             ],
             "created_at": "2024-01-01 12:00:00"
@@ -829,24 +840,24 @@ page (optional, default: 1) - Page number</pre>
                 </div>
             </div>
 
-            <!-- Like Product -->
+            <!-- Product Engagement (Like, Comment, Rating) -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
-                    onclick="toggleEndpoint('product-like')">
+                    onclick="toggleEndpoint('product-engage')">
                     <div class="flex items-center">
                         <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                        <h3 class="text-xl font-medium text-white">/api/product/{id}/like</h3>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}/engage</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-like-icon" fill="none"
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-engage-icon" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
                 </div>
-                <div id="product-like-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Toggle like on a product (like if not liked, unlike if already
-                        liked). This endpoint allows users to like or unlike a product. If the product is already liked,
-                        it will be unliked, and vice versa.
+                <div id="product-engage-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Unified endpoint for product engagement. Supports three types:
+                        <strong>like</strong>, <strong>comment</strong>, and <strong>rating</strong>.
+                        Like, comment, and rating are separate entities - customers can submit them independently.
                     </p>
                     <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
 
@@ -858,28 +869,114 @@ page (optional, default: 1) - Page number</pre>
                     </div>
 
                     <div class="mb-4">
-                        <h4 class="text-white font-medium mb-2">Success Response (Liked):</h4>
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
+    "type": "like|comment|rating (required)",
+    "comment": "string (required if type is 'comment', optional if type is 'rating', max:1000)",
+    "rating": "numeric (required if type is 'rating', min:1, max:10, decimal allowed)"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">1. Like Product (type: "like"):</h4>
+                        <div class="bg-gray-900 rounded p-4 mb-4">
+                            <pre class="text-sm">Request:
+{
+    "type": "like"
+}
+
+Success Response (Liked):
+{
     "success": true,
     "message": "Product liked successfully",
     "data": {
+        "type": "like",
         "liked": true,
         "likes_count": 11
+    }
+}
+
+Success Response (Unliked):
+{
+    "success": true,
+    "message": "Product unliked successfully",
+    "data": {
+        "type": "like",
+        "liked": false,
+        "likes_count": 10
     }
 }</pre>
                         </div>
                     </div>
 
                     <div class="mb-4">
-                        <h4 class="text-white font-medium mb-2">Success Response (Unliked):</h4>
-                        <div class="bg-gray-900 rounded p-4">
-                            <pre class="text-sm">{
+                        <h4 class="text-white font-medium mb-2">2. Add Comment (type: "comment"):</h4>
+                        <div class="bg-gray-900 rounded p-4 mb-4">
+                            <pre class="text-sm">Request:
+{
+    "type": "comment",
+    "comment": "This is a great product!"
+}
+
+Success Response:
+{
     "success": true,
-    "message": "Product unliked successfully",
+    "message": "Comment added successfully",
     "data": {
-        "liked": false,
-        "likes_count": 10
+        "type": "comment",
+        "comment": {
+            "id": 1,
+            "user": {
+                "id": 2,
+                "name": "User Name",
+                "avatar": "https://..."
+            },
+            "comment": "This is a great product!",
+            "created_at": "2024-01-02 10:00:00"
+        },
+        "comments_count": 5
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">3. Add Rating (type: "rating"):</h4>
+                        <div class="bg-gray-900 rounded p-4 mb-4">
+                            <pre class="text-sm">Request (rating only):
+{
+    "type": "rating",
+    "rating": 8.5
+}
+
+Request (rating with optional comment):
+{
+    "type": "rating",
+    "rating": 9.0,
+    "comment": "Excellent quality!"
+}
+
+Success Response:
+{
+    "success": true,
+    "message": "Rating submitted successfully",
+    "data": {
+        "type": "rating",
+        "review": {
+            "id": 1,
+            "user": {
+                "id": 2,
+                "name": "User Name",
+                "avatar": "https://..."
+            },
+            "comment": "Excellent quality!",
+            "rating": 9.0,
+            "created_at": "2024-01-02 10:00:00"
+        },
+        "ratings_count": 10,
+        "average_rating": 8.75
     }
 }</pre>
                         </div>
@@ -890,43 +987,55 @@ page (optional, default: 1) - Page number</pre>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "success": false,
-    "message": "Product not found or not available"
+    "message": "Validation failed",
+    "errors": {
+        "type": ["Engagement type is required"],
+        "rating": ["Rating must be at least 1"]
+    }
 }</pre>
                         </div>
                     </div>
 
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
-                        <p class="text-sm"><strong>Note:</strong> The product must be community uploaded and active to
-                            be liked. The endpoint automatically toggles between like and unlike states.</p>
+                        <p class="text-sm"><strong>Important Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li>Rating scale is <strong>1.0 to 10.0</strong> (decimal values allowed, e.g., 8.5, 9.0)
+                            </li>
+                            <li>Comment and rating are <strong>separate entities</strong> - you can submit them
+                                independently</li>
+                            <li>Rating can be submitted with or without a comment</li>
+                            <li>Comment can be submitted without a rating</li>
+                            <li>One rating per user per product (updates existing if resubmitted)</li>
+                            <li>Multiple comments per user per product are allowed</li>
+                            <li>Like automatically toggles (like if not liked, unlike if already liked)</li>
+                        </ul>
                     </div>
                 </div>
             </div>
 
-            <!-- Add Review -->
+            <!-- Get Product Engagements -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
-                    onclick="toggleEndpoint('product-review')">
+                    onclick="toggleEndpoint('product-engagements')">
                     <div class="flex items-center">
-                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                        <h3 class="text-xl font-medium text-white">/api/product/{id}/review</h3>
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}/engagements</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-review-icon" fill="none"
-                        stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-engagements-icon"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
                 </div>
-                <div id="product-review-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Add a review and rating to a product</p>
-                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+                <div id="product-engagements-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get all engagements (likes, comments, ratings) for a product</p>
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required (user_liked
+                        will be false if not authenticated)</p>
 
                     <div class="mb-4">
-                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
                         <div class="bg-gray-900 rounded p-4">
-                            <pre class="text-sm">{
-    "review": "string (required, max:500)",
-    "rating": "integer (required, min:1, max:5)"
-}</pre>
+                            <pre class="text-sm">id - Product ID (required)</pre>
                         </div>
                     </div>
 
@@ -935,18 +1044,53 @@ page (optional, default: 1) - Page number</pre>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "success": true,
-    "message": "Review submitted successfully",
     "data": {
-        "review": {
-            "id": 1,
-            "user": {
-                "id": 2,
-                "name": "Reviewer Name",
-                "avatar": "https://..."
-            },
-            "review": "This is a great product!",
-            "rating": 5,
-            "created_at": "2024-01-02 10:00:00"
+        "likes": {
+            "count": 10,
+            "user_liked": false,
+            "list": [
+                {
+                    "id": 1,
+                    "user": {
+                        "id": 2,
+                        "name": "User Name",
+                        "avatar": "https://..."
+                    },
+                    "created_at": "2024-01-02 10:00:00"
+                }
+            ]
+        },
+        "comments": {
+            "count": 5,
+            "list": [
+                {
+                    "id": 2,
+                    "user": {
+                        "id": 3,
+                        "name": "Commenter Name",
+                        "avatar": "https://..."
+                    },
+                    "comment": "This is a comment",
+                    "created_at": "2024-01-02 11:00:00"
+                }
+            ]
+        },
+        "ratings": {
+            "count": 8,
+            "average": 8.75,
+            "list": [
+                {
+                    "id": 3,
+                    "user": {
+                        "id": 4,
+                        "name": "Reviewer Name",
+                        "avatar": "https://..."
+                    },
+                    "comment": "Great product!",
+                    "rating": 9.0,
+                    "created_at": "2024-01-02 12:00:00"
+                }
+            ]
         }
     }
 }</pre>
@@ -1292,7 +1436,6 @@ page (optional, default: 1) - Page number</pre>
                 "details": "Additional product details",
                 "is_community_uploaded": true,
                 "likes_count": 10,
-                "reviews_count": 5,
                 "created_at": "2024-01-01 12:00:00"
             }
         ],

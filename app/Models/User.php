@@ -109,11 +109,11 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Get the reviews written by the user.
+     * Get the reviews (ratings) written by the user.
      */
     public function reviews()
     {
-        return $this->hasMany(\App\Models\Review::class);
+        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'rating');
     }
 
     /**
@@ -121,7 +121,23 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function likes()
     {
-        return $this->hasMany(\App\Models\Like::class);
+        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'like');
+    }
+
+    /**
+     * Get all engagements (likes, comments, ratings) by the user.
+     */
+    public function engagements()
+    {
+        return $this->hasMany(\App\Models\ProductEngagement::class);
+    }
+
+    /**
+     * Get comments written by the user.
+     */
+    public function comments()
+    {
+        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'comment');
     }
 
     /**
