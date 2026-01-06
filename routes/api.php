@@ -552,7 +552,18 @@ Route::prefix('product')->group(function () {
                 ->paginate($perPage, ['*'], 'page', $page);
 
             $imageUrlService = new ImageUrlService();
-            $data = $generatedImages->map(function ($item) use ($imageUrlService) {
+            
+            // Get authenticated user and their liked products (optimize to avoid N+1 queries)
+            $user = auth('sanctum')->user();
+            $userLikedProductIds = [];
+            if ($user) {
+                $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'like')
+                    ->pluck('product_id')
+                    ->toArray();
+            }
+            
+            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds) {
                 $metaData = json_decode($item->meta_data, true) ?? [];
                 $images = json_decode($item->images, true) ?? [];
 
@@ -573,6 +584,7 @@ Route::prefix('product')->group(function () {
                     'meta_data' => $metaData,
                     'likes_count' => ProductEngagement::where('product_id', $item->id)->where('type', 'like')->count(),
                     'reviews_count' => ProductEngagement::where('product_id', $item->id)->where('type', 'rating')->count(),
+                    'is_liked' => in_array($item->id, $userLikedProductIds),
                     'created_at' => $item->created_at->format('Y-m-d H:i:s'),
                 ];
             });
@@ -670,10 +682,10 @@ Route::prefix('product')->group(function () {
                 'meta_data' => $metaData,
                 'attributes' => $metaData,
                 'details' => $description,
-                'likes_count' => $likeCount,
-                'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
-                'user_liked' => $userLiked,
-                'reviews' => $reviews,
+                    'likes_count' => $likeCount,
+                    'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
+                    'is_liked' => $userLiked,
+                    'reviews' => $reviews,
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
             ];
 
@@ -943,7 +955,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'data' => [
                     'likes' => [
                         'count' => $likes->count(),
-                        'user_liked' => $userLiked,
+                        'is_liked' => $userLiked,
                         'list' => $likes->values(),
                     ],
                     'comments' => [
@@ -3039,7 +3051,14 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
 
             // Format products data
             $imageUrlService = new ImageUrlService();
-            $productsData = $products->map(function ($product) use ($imageUrlService) {
+            
+            // Get user's liked products (optimize to avoid N+1 queries)
+            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
+                ->where('type', 'like')
+                ->pluck('product_id')
+                ->toArray();
+            
+            $productsData = $products->map(function ($product) use ($imageUrlService, $userLikedProductIds) {
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $images = json_decode($product->images, true) ?? [];
 
@@ -3060,6 +3079,7 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                     'is_community_uploaded' => $product->is_community_uploaded,
                     'likes_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'like')->count(),
                     'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
+                    'is_liked' => in_array($product->id, $userLikedProductIds),
                     'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                 ];
             });

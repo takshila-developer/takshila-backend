@@ -780,7 +780,7 @@ page (optional, default: 1) - Page number</pre>
                 <div id="product-get-content" class="api-endpoint-content px-6 pb-6">
                     <p class="text-gray-400 mb-4">Get single product details with ratings, comments, and likes. Ratings
                         and comments are returned as separate arrays.</p>
-                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required (user_liked
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required (is_liked
                         will be false if not authenticated)</p>
 
                     <div class="mb-4">
@@ -805,7 +805,7 @@ page (optional, default: 1) - Page number</pre>
             "attributes": {...},
             "details": "Additional product details",
             "likes_count": 10,
-            "user_liked": false,
+            "is_liked": false,
             "ratings": [
                 {
                     "id": 1,
@@ -1029,7 +1029,7 @@ Success Response:
                 </div>
                 <div id="product-engagements-content" class="api-endpoint-content px-6 pb-6">
                     <p class="text-gray-400 mb-4">Get all engagements (likes, comments, ratings) for a product</p>
-                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required (user_liked
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required (is_liked
                         will be false if not authenticated)</p>
 
                     <div class="mb-4">
@@ -1047,7 +1047,7 @@ Success Response:
     "data": {
         "likes": {
             "count": 10,
-            "user_liked": false,
+            "is_liked": false,
             "list": [
                 {
                     "id": 1,
