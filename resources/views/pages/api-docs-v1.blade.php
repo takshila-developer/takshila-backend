@@ -2932,6 +2932,155 @@ submissionId - Submission ID (required)</pre>
                     </div>
                 </div>
             </div>
+
+            <!-- Get Customer Checkout Info -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('checkout-customer-info')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/order/checkout/customer-info</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="checkout-customer-info-icon"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="checkout-customer-info-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get customer's previous checkout information to pre-fill checkout
+                        forms. Returns customer details, shipping address, and billing address from the most recent
+                        saved information. Uses a priority system: saved customer info > latest order > user profile.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "customer": {
+            "firstName": "John",
+            "lastName": "Doe",
+            "email": "john@example.com"
+        },
+        "shipping": {
+            "address": "123 Main St",
+            "address2": "Apt 4",
+            "city": "New York",
+            "country": "USA",
+            "state": "NY",
+            "zip": "10001"
+        },
+        "billing": {
+            "address": "123 Main St",
+            "address2": "Apt 4",
+            "city": "New York",
+            "country": "USA",
+            "state": "NY",
+            "zip": "10001"
+        },
+        "same_address": true,
+        "source": "saved_customer_info"
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Response Sources:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">The "source" field indicates where the data came from:
+
+1. "saved_customer_info" - From CustomerInfo table (is_default = true)
+2. "latest_order" - From most recent order's customer_info, shipping_address, billing_address
+3. "user_profile" - Fallback to user's basic info (name, email) with empty addresses</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Example Response (from latest order):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "customer": {
+            "firstName": "Jane",
+            "lastName": "Smith",
+            "email": "jane@example.com"
+        },
+        "shipping": {
+            "address": "456 Oak Ave",
+            "address2": "",
+            "city": "Los Angeles",
+            "country": "USA",
+            "state": "CA",
+            "zip": "90001"
+        },
+        "billing": {
+            "address": "789 Pine St",
+            "address2": "Suite 100",
+            "city": "San Francisco",
+            "country": "USA",
+            "state": "CA",
+            "zip": "94102"
+        },
+        "same_address": false,
+        "source": "latest_order"
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Example Response (fallback to user profile):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "customer": {
+            "firstName": "Bob",
+            "lastName": "Johnson",
+            "email": "bob@example.com"
+        },
+        "shipping": {
+            "address": "",
+            "address2": "",
+            "city": "",
+            "country": "",
+            "state": "",
+            "zip": ""
+        },
+        "billing": {
+            "address": "",
+            "address2": "",
+            "city": "",
+            "country": "",
+            "state": "",
+            "zip": ""
+        },
+        "same_address": true,
+        "source": "user_profile"
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li>Returns customer information in the exact format needed for checkout forms</li>
+                            <li>Priority order: Saved CustomerInfo (is_default) > Latest Order > User Profile</li>
+                            <li>All address fields are returned even if empty (for consistent API structure)</li>
+                            <li>The "source" field helps identify where the data originated</li>
+                            <li>Useful for pre-filling checkout forms in mobile apps or frontend applications</li>
+                            <li>If user has no previous orders or saved info, returns user's basic profile info with
+                                empty addresses</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Response Codes -->

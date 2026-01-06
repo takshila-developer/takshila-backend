@@ -19,6 +19,7 @@ use App\Models\ProductEngagement;
 use App\Models\Order;
 use App\Models\OrderSubmission;
 use App\Models\Cart;
+use App\Models\CustomerInfo;
 use App\Services\ImageUrlService;
 use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
@@ -2268,6 +2269,163 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to reject submission: ' . $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Get customer previous checkout information
+    Route::get('/checkout/customer-info', function () {
+        try {
+            $user = Auth::user();
+
+            // Priority 1: Get saved customer info (is_default = true)
+            $savedCustomerInfo = CustomerInfo::where('user_id', $user->id)
+                ->where('is_default', true)
+                ->first();
+
+            if ($savedCustomerInfo) {
+                return response()->json([
+                    'success' => true,
+                    'data' => [
+                        'customer' => [
+                            'firstName' => $savedCustomerInfo->first_name,
+                            'lastName' => $savedCustomerInfo->last_name,
+                            'email' => $savedCustomerInfo->email,
+                        ],
+                        'shipping' => [
+                            'address' => $savedCustomerInfo->shipping_address ?? '',
+                            'address2' => $savedCustomerInfo->shipping_address2 ?? '',
+                            'city' => $savedCustomerInfo->shipping_city ?? '',
+                            'country' => $savedCustomerInfo->shipping_country ?? '',
+                            'state' => $savedCustomerInfo->shipping_state ?? '',
+                            'zip' => $savedCustomerInfo->shipping_zip ?? '',
+                        ],
+                        'billing' => [
+                            'address' => $savedCustomerInfo->billing_address ?? '',
+                            'address2' => $savedCustomerInfo->billing_address2 ?? '',
+                            'city' => $savedCustomerInfo->billing_city ?? '',
+                            'country' => $savedCustomerInfo->billing_country ?? '',
+                            'state' => $savedCustomerInfo->billing_state ?? '',
+                            'zip' => $savedCustomerInfo->billing_zip ?? '',
+                        ],
+                        'same_address' => $savedCustomerInfo->same_address ?? true,
+                        'source' => 'saved_customer_info',
+                    ]
+                ]);
+            }
+
+            // Priority 2: Get from most recent order
+            $latestOrder = Order::where('user_id', $user->id)
+                ->whereNotNull('customer_info')
+                ->orderBy('created_at', 'desc')
+                ->first();
+
+            if ($latestOrder) {
+                // Handle customer_info - can be array or JSON string
+                $customerInfo = [];
+                if (is_array($latestOrder->customer_info)) {
+                    $customerInfo = $latestOrder->customer_info;
+                } elseif (is_string($latestOrder->customer_info)) {
+                    $customerInfo = json_decode($latestOrder->customer_info, true) ?? [];
+                }
+
+                // Handle shipping_address - can be array or JSON string
+                $shippingAddress = [];
+                if (is_array($latestOrder->shipping_address)) {
+                    $shippingAddress = $latestOrder->shipping_address;
+                } elseif (is_string($latestOrder->shipping_address)) {
+                    $shippingAddress = json_decode($latestOrder->shipping_address, true) ?? [];
+                }
+
+                // Handle billing_address - can be array or JSON string
+                $billingAddress = [];
+                if (is_array($latestOrder->billing_address)) {
+                    $billingAddress = $latestOrder->billing_address;
+                } elseif (is_string($latestOrder->billing_address)) {
+                    $billingAddress = json_decode($latestOrder->billing_address, true) ?? [];
+                }
+
+                // Determine if addresses are the same
+                $sameAddress = (
+                    ($shippingAddress['address'] ?? '') === ($billingAddress['address'] ?? '') &&
+                    ($shippingAddress['city'] ?? '') === ($billingAddress['city'] ?? '') &&
+                    ($shippingAddress['zip'] ?? '') === ($billingAddress['zip'] ?? '')
+                );
+
+                return response()->json([
+                    'success' => true,
+                    'data' => [
+                        'customer' => [
+                            'firstName' => $customerInfo['firstName'] ?? '',
+                            'lastName' => $customerInfo['lastName'] ?? '',
+                            'email' => $customerInfo['email'] ?? $user->email ?? '',
+                        ],
+                        'shipping' => [
+                            'address' => $shippingAddress['address'] ?? '',
+                            'address2' => $shippingAddress['address2'] ?? '',
+                            'city' => $shippingAddress['city'] ?? '',
+                            'country' => $shippingAddress['country'] ?? '',
+                            'state' => $shippingAddress['state'] ?? '',
+                            'zip' => $shippingAddress['zip'] ?? '',
+                        ],
+                        'billing' => [
+                            'address' => $billingAddress['address'] ?? '',
+                            'address2' => $billingAddress['address2'] ?? '',
+                            'city' => $billingAddress['city'] ?? '',
+                            'country' => $billingAddress['country'] ?? '',
+                            'state' => $billingAddress['state'] ?? '',
+                            'zip' => $billingAddress['zip'] ?? '',
+                        ],
+                        'same_address' => $sameAddress,
+                        'source' => 'latest_order',
+                    ]
+                ]);
+            }
+
+            // Priority 3: Fallback to user's basic info
+            $nameParts = explode(' ', $user->name ?? '', 2);
+            $firstName = $nameParts[0] ?? '';
+            $lastName = $nameParts[1] ?? '';
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'customer' => [
+                        'firstName' => $firstName,
+                        'lastName' => $lastName,
+                        'email' => $user->email ?? '',
+                    ],
+                    'shipping' => [
+                        'address' => '',
+                        'address2' => '',
+                        'city' => '',
+                        'country' => '',
+                        'state' => '',
+                        'zip' => '',
+                    ],
+                    'billing' => [
+                        'address' => '',
+                        'address2' => '',
+                        'city' => '',
+                        'country' => '',
+                        'state' => '',
+                        'zip' => '',
+                    ],
+                    'same_address' => true,
+                    'source' => 'user_profile',
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Failed to fetch customer checkout info', [
+                'user_id' => Auth::id(),
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch customer information',
+                'error' => $e->getMessage()
             ], 500);
         }
     });
