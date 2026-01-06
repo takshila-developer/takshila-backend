@@ -210,8 +210,10 @@ Route::middleware('auth')->group(function () {
 
             $product = Product::findOrFail($request->id);
 
-            // Update details column directly
-            $product->details = $request->details;
+            // Update description in meta_data instead of details column
+            $metaData = json_decode($product->meta_data, true) ?? [];
+            $metaData['description'] = $request->details;
+            $product->meta_data = $metaData;
             $product->save();
 
             return response()->json(['status' => 'success']);
@@ -228,20 +230,25 @@ Route::middleware('auth')->group(function () {
         }
     })->name('product.update.details');
 
-    // Test route to manually add details to a product
+    // Test route to manually add details to a product (updates meta_data description)
     Route::get('/test-add-details/{productId}', function ($productId) {
         try {
             $product = App\Models\Product::findOrFail($productId);
 
-            // Add test details to details column
-            $product->details = 'This is a test details field added manually for testing purposes.';
+            // Update description in meta_data instead of details column
+            $metaData = json_decode($product->meta_data, true) ?? [];
+            $metaData['description'] = 'This is a test description field added manually for testing purposes.';
+            $product->meta_data = $metaData;
             $product->save();
+
+            $updatedMetaData = json_decode($product->meta_data, true) ?? [];
+            $updatedDescription = $updatedMetaData['description'] ?? null;
 
             return response()->json([
                 'success' => true,
-                'message' => 'Test details added successfully',
+                'message' => 'Test description added successfully to meta_data',
                 'product_id' => $productId,
-                'details' => $product->details
+                'details' => $updatedDescription
             ]);
         } catch (\Exception $e) {
             return response()->json([

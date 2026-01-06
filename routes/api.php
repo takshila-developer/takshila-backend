@@ -17,6 +17,7 @@ use App\Http\Controllers\CommunityController;
 use App\Models\Product;
 use App\Models\ProductEngagement;
 use App\Models\Order;
+use App\Models\OrderSubmission;
 use App\Models\Cart;
 use App\Services\ImageUrlService;
 use Stripe\Stripe;
@@ -648,6 +649,9 @@ Route::prefix('product')->group(function () {
             $metaData = json_decode($product->meta_data, true) ?? [];
             $images = json_decode($product->images, true) ?? [];
 
+            // Extract description from meta_data
+            $description = $metaData['description'] ?? 'No description provided';
+
             $productData = [
                 'id' => $product->id,
                 'name' => $product->name ?? 'Untitled',
@@ -656,7 +660,7 @@ Route::prefix('product')->group(function () {
                     'name' => $product->user->name ?? 'Unknown User',
                     'avatar' => $product->user->avatar ?? null,
                 ],
-                'description' => $metaData['description'] ?? 'No description provided',
+                'description' => $description,
                 'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
                 'images' => collect($images)->map(function ($img) use ($imageUrlService) {
                     return $imageUrlService->getImageUrl($img);
@@ -664,7 +668,7 @@ Route::prefix('product')->group(function () {
                 'price' => $product->getDisplayPrice(),
                 'meta_data' => $metaData,
                 'attributes' => $metaData,
-                'details' => $product->details,
+                'details' => $description,
                 'likes_count' => $likeCount,
                 'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
                 'user_liked' => $userLiked,
@@ -1195,9 +1199,16 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             // Update product name and description
             $product->name = $request->name;
             if ($request->has('description')) {
-                $product->details = $request->description;
+                // Update description in meta_data instead of details column
+                $metaData = json_decode($product->meta_data, true) ?? [];
+                $metaData['description'] = $request->description;
+                $product->meta_data = $metaData;
             }
             $product->save();
+
+            // Get updated description from meta_data
+            $updatedMetaData = json_decode($product->meta_data, true) ?? [];
+            $updatedDescription = $updatedMetaData['description'] ?? null;
 
             return response()->json([
                 'success' => true,
@@ -1206,7 +1217,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     'product' => [
                         'id' => $product->id,
                         'name' => $product->name,
-                        'description' => $product->details,
+                        'description' => $updatedDescription,
                     ]
                 ]
             ]);
@@ -2106,6 +2117,160 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
             ], 500);
         }
     });
+
+    // Approve CAD submission
+    Route::post('/{id}/submissions/{submissionId}/approve', function ($id, $submissionId) {
+        try {
+            $order = Order::findOrFail($id);
+
+            // Ensure the order belongs to the authenticated user
+            if ($order->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized access'
+                ], 403);
+            }
+
+            $submission = OrderSubmission::where('id', $submissionId)
+                ->where('order_id', $id)
+                ->where('type', 'cad')
+                ->whereIn('status', ['pending', 'under_review'])
+                ->firstOrFail();
+
+            // Update submission status
+            $submission->update([
+                'status' => 'approved',
+                'reviewed_at' => now(),
+            ]);
+
+            // Activate the CAD approved stage
+            $cadStage = $order->orderStages()
+                ->where('stage', 'cad_approved')
+                ->where('id', $submission->order_stage_id)
+                ->first();
+
+            if ($cadStage) {
+                // Mark CAD stage as completed (no longer active once customer approves)
+                $cadStage->update([
+                    'status' => 'approved',
+                    'is_active' => false,
+                    'started_at' => $cadStage->started_at ?? now(),
+                    'completed_at' => now(),
+                ]);
+            }
+
+            // Mark all other pending/under_review submissions for this stage as rejected
+            OrderSubmission::where('order_id', $id)
+                ->where('order_stage_id', $submission->order_stage_id)
+                ->where('type', 'cad')
+                ->where('id', '!=', $submissionId)
+                ->whereIn('status', ['pending', 'under_review'])
+                ->update(['status' => 'rejected']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'CAD submission approved successfully',
+                'data' => [
+                    'submission' => [
+                        'id' => $submission->id,
+                        'version' => $submission->version,
+                        'status' => $submission->status,
+                        'reviewed_at' => $submission->reviewed_at ? $submission->reviewed_at->toIso8601String() : null,
+                    ],
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order or submission not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to approve CAD submission', [
+                'order_id' => $id,
+                'submission_id' => $submissionId,
+                'error' => $e->getMessage()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to approve submission: ' . $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Reject CAD submission
+    Route::post('/{id}/submissions/{submissionId}/reject', function (Request $request, $id, $submissionId) {
+        $request->validate([
+            'feedback' => 'required|string|max:1000',
+        ]);
+
+        try {
+            $order = Order::findOrFail($id);
+
+            // Ensure the order belongs to the authenticated user
+            if ($order->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized access'
+                ], 403);
+            }
+
+            $submission = OrderSubmission::where('id', $submissionId)
+                ->where('order_id', $id)
+                ->where('type', 'cad')
+                ->whereIn('status', ['pending', 'under_review'])
+                ->firstOrFail();
+
+            // Update submission status
+            $submission->update([
+                'status' => 'rejected',
+                'feedback' => $request->feedback,
+                'reviewed_at' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'CAD submission rejected. Admin can upload a new version.',
+                'data' => [
+                    'submission' => [
+                        'id' => $submission->id,
+                        'version' => $submission->version,
+                        'status' => $submission->status,
+                        'feedback' => $submission->feedback,
+                        'reviewed_at' => $submission->reviewed_at ? $submission->reviewed_at->toIso8601String() : null,
+                    ],
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                ]
+            ]);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order or submission not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to reject CAD submission', [
+                'order_id' => $id,
+                'submission_id' => $submissionId,
+                'error' => $e->getMessage()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to reject submission: ' . $e->getMessage()
+            ], 500);
+        }
+    });
 });
 
 // Stripe Payment Callback Routes (Public - called by Stripe)
@@ -2720,17 +2885,20 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $images = json_decode($product->images, true) ?? [];
 
+                // Extract description from meta_data
+                $description = $metaData['description'] ?? 'No description provided';
+
                 return [
                     'id' => $product->id,
                     'name' => $product->name ?? 'Untitled',
-                    'description' => $metaData['description'] ?? 'No description provided',
+                    'description' => $description,
                     'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
                     'images' => collect($images)->map(function ($img) use ($imageUrlService) {
                         return $imageUrlService->getImageUrl($img);
                     })->values()->all(),
                     'price' => $product->getDisplayPrice(),
                     'meta_data' => $metaData,
-                    'details' => $product->details,
+                    'details' => $description,
                     'is_community_uploaded' => $product->is_community_uploaded,
                     'likes_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'like')->count(),
                     'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),

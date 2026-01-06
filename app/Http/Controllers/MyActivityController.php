@@ -53,8 +53,8 @@ class MyActivityController extends Controller
         // Decode meta_data JSON
         $metaData = json_decode($product->meta_data, true) ?? [];
 
-        // Extract description safely
-        $description = $metaData['customPrompt'] ?? 'Description not available';
+        // Extract description safely (check both description and customPrompt)
+        $description = $metaData['description'] ?? $metaData['customPrompt'] ?? 'Description not available';
 
         // Remove 'prompt' from attributes if it exists
         unset($metaData['prompt']);
@@ -67,7 +67,7 @@ class MyActivityController extends Controller
             'product' => [
                 'id' => $product->id,
                 'name' => $product->name ?? 'Untitled',
-                'details' => $product->details ?? 'Not provided',
+                'details' => $description,
                 'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'no-image.jpeg'),
                 'price' => $product->getDisplayPrice(), // Use dynamic pricing
                 'user' => $product->user,

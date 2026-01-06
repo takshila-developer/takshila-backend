@@ -2739,6 +2739,199 @@ Valid stage names:
                     </div>
                 </div>
             </div>
+
+            <!-- Approve CAD Submission -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('cad-approve')">
+                    <div class="flex items-center">
+                        <span
+                            class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/order/{id}/submissions/{submissionId}/approve
+                        </h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="cad-approve-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="cad-approve-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Approve a CAD submission. When a CAD submission is approved, the CAD
+                        approved stage is marked as completed, and all other pending/under_review submissions for the
+                        same stage are automatically marked as rejected. Users can only approve submissions for their
+                        own orders.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Order ID (required)
+submissionId - Submission ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (200 OK):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "CAD submission approved successfully",
+    "data": {
+        "submission": {
+            "id": 1,
+            "version": 1,
+            "status": "approved",
+            "reviewed_at": "2025-01-06T12:00:00Z"
+        },
+        "order_id": 123,
+        "order_number": "ORD20250106ABC123"
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (403 Forbidden):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Unauthorized access"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Order or submission not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li>Only submissions with status "pending" or "under_review" can be approved</li>
+                            <li>When a submission is approved, the CAD approved stage is automatically marked as
+                                completed</li>
+                            <li>All other pending/under_review submissions for the same stage are automatically
+                                rejected</li>
+                            <li>Once approved, the submission cannot be changed back</li>
+                            <li>Admin will be notified and can upload a new CAD version if needed</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reject CAD Submission -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('cad-reject')">
+                    <div class="flex items-center">
+                        <span class="bg-red-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/order/{id}/submissions/{submissionId}/reject
+                        </h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="cad-reject-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="cad-reject-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Reject a CAD submission with feedback. When a CAD submission is
+                        rejected, the admin is notified and can upload a new version. Users can only reject
+                        submissions for their own orders.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Order ID (required)
+submissionId - Submission ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "feedback": "string (required, max:1000)"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (200 OK):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "CAD submission rejected. Admin can upload a new version.",
+    "data": {
+        "submission": {
+            "id": 1,
+            "version": 1,
+            "status": "rejected",
+            "feedback": "The design needs more detail on the prongs",
+            "reviewed_at": "2025-01-06T12:00:00Z"
+        },
+        "order_id": 123,
+        "order_number": "ORD20250106ABC123"
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (422 Validation Error):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Validation failed",
+    "errors": {
+        "feedback": ["The feedback field is required."]
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (403 Forbidden):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Unauthorized access"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Order or submission not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li>Only submissions with status "pending" or "under_review" can be rejected</li>
+                            <li>Feedback is required and must be provided (max 1000 characters)</li>
+                            <li>Feedback helps the admin understand what needs to be changed</li>
+                            <li>Admin will be notified and can upload a new CAD version based on the feedback</li>
+                            <li>The rejected submission remains in the history for reference</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Response Codes -->

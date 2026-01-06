@@ -78,7 +78,7 @@ class ProductInteractionController extends Controller
                 'user' => $product->user,
                 'description' => $description,
                 'attributes' => $metaData, // Cleaned attributes without 'prompt'
-                'details' => $product->details, // Details from details column
+                'details' => $description, // Details from meta_data description
                 'slug' => Str::slug($product->name),
                 'is_community_uploaded' => $product->is_community_uploaded, // For home page modal
             ],
