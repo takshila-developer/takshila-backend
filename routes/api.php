@@ -552,7 +552,7 @@ Route::prefix('product')->group(function () {
                 ->paginate($perPage, ['*'], 'page', $page);
 
             $imageUrlService = new ImageUrlService();
-            
+
             // Get authenticated user and their liked products (optimize to avoid N+1 queries)
             $user = auth('sanctum')->user();
             $userLikedProductIds = [];
@@ -562,7 +562,7 @@ Route::prefix('product')->group(function () {
                     ->pluck('product_id')
                     ->toArray();
             }
-            
+
             $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds) {
                 $metaData = json_decode($item->meta_data, true) ?? [];
                 $images = json_decode($item->images, true) ?? [];
@@ -682,10 +682,10 @@ Route::prefix('product')->group(function () {
                 'meta_data' => $metaData,
                 'attributes' => $metaData,
                 'details' => $description,
-                    'likes_count' => $likeCount,
-                    'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
-                    'is_liked' => $userLiked,
-                    'reviews' => $reviews,
+                'likes_count' => $likeCount,
+                'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
+                'is_liked' => $userLiked,
+                'reviews' => $reviews,
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
             ];
 
@@ -1213,14 +1213,26 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $product->name = $request->name;
             if ($request->has('description')) {
                 // Update description in meta_data instead of details column
-                $metaData = json_decode($product->meta_data, true) ?? [];
+                // Handle both array and JSON string formats
+                $metaData = [];
+                if (is_array($product->meta_data)) {
+                    $metaData = $product->meta_data;
+                } elseif (is_string($product->meta_data)) {
+                    $metaData = json_decode($product->meta_data, true) ?? [];
+                }
                 $metaData['description'] = $request->description;
                 $product->meta_data = $metaData;
             }
             $product->save();
 
             // Get updated description from meta_data
-            $updatedMetaData = json_decode($product->meta_data, true) ?? [];
+            // Handle both array and JSON string formats
+            $updatedMetaData = [];
+            if (is_array($product->meta_data)) {
+                $updatedMetaData = $product->meta_data;
+            } elseif (is_string($product->meta_data)) {
+                $updatedMetaData = json_decode($product->meta_data, true) ?? [];
+            }
             $updatedDescription = $updatedMetaData['description'] ?? null;
 
             return response()->json([
@@ -3051,13 +3063,13 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
 
             // Format products data
             $imageUrlService = new ImageUrlService();
-            
+
             // Get user's liked products (optimize to avoid N+1 queries)
             $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
                 ->where('type', 'like')
                 ->pluck('product_id')
                 ->toArray();
-            
+
             $productsData = $products->map(function ($product) use ($imageUrlService, $userLikedProductIds) {
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $images = json_decode($product->images, true) ?? [];
