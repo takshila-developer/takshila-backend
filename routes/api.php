@@ -2078,13 +2078,46 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     // Get order details
     Route::get('/{id}', function ($id) {
         try {
-            $order = Order::with('product', 'user')
+            $order = Order::with('product', 'user', 'orderStages')
                 ->where('id', $id)
                 ->where('user_id', Auth::id())
                 ->firstOrFail();
 
             $imageUrlService = new ImageUrlService();
             $productImage = $imageUrlService->getProductImageUrl($order->product);
+
+            // Define all order stages in sequence
+            $allStages = [
+                'order_placed',
+                'cad_approved',
+                'diamond_sourced',
+                'ring_in_production',
+                'certification',
+                'shipping',
+                'delivered',
+            ];
+
+            // Get order stages
+            $orderStages = $order->orderStages->keyBy('stage');
+            $currentStage = $order->orderStages()->where('is_active', true)->first();
+            $currentStageName = $currentStage ? $currentStage->stage : null;
+
+            // Build progress array
+            $progress = [];
+            foreach ($allStages as $stage) {
+                $stageData = $orderStages->get($stage);
+                $isCompleted = $stageData && $stageData->completed_at !== null;
+                $isCurrent = $currentStageName === $stage;
+
+                $progress[] = [
+                    'stage' => $stage,
+                    'label' => ucfirst(str_replace('_', ' ', $stage)),
+                    'is_completed' => $isCompleted,
+                    'is_current' => $isCurrent,
+                    'started_at' => $stageData ? ($stageData->started_at ? $stageData->started_at->format('Y-m-d H:i:s') : null) : null,
+                    'completed_at' => $stageData && $stageData->completed_at ? $stageData->completed_at->format('Y-m-d H:i:s') : null,
+                ];
+            }
 
             return response()->json([
                 'success' => true,
@@ -2109,6 +2142,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                         'additional_details' => $order->additional_details,
                         'tracking_number' => $order->tracking_number,
                         'tracking_info' => $order->tracking_info,
+                        'progress' => $progress,
                         'created_at' => $order->created_at->format('Y-m-d H:i:s'),
                         'updated_at' => $order->updated_at->format('Y-m-d H:i:s'),
                     ]
@@ -2132,15 +2166,48 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     // Get all orders for authenticated user
     Route::get('/', function (Request $request) {
         try {
-            $orders = Order::with('product')
+            $orders = Order::with('product', 'orderStages')
                 ->where('user_id', Auth::id())
                 ->orderBy('created_at', 'desc')
                 ->paginate($request->input('per_page', 15));
 
             $imageUrlService = new ImageUrlService();
 
-            $ordersData = $orders->map(function ($order) use ($imageUrlService) {
+            // Define all order stages in sequence
+            $allStages = [
+                'order_placed',
+                'cad_approved',
+                'diamond_sourced',
+                'ring_in_production',
+                'certification',
+                'shipping',
+                'delivered',
+            ];
+
+            $ordersData = $orders->map(function ($order) use ($imageUrlService, $allStages) {
                 $productImage = $imageUrlService->getProductImageUrl($order->product);
+
+                // Get order stages
+                $orderStages = $order->orderStages->keyBy('stage');
+                $currentStage = $order->orderStages()->where('is_active', true)->first();
+                $currentStageName = $currentStage ? $currentStage->stage : null;
+
+                // Build progress array
+                $progress = [];
+                foreach ($allStages as $stage) {
+                    $stageData = $orderStages->get($stage);
+                    $isCompleted = $stageData && $stageData->completed_at !== null;
+                    $isCurrent = $currentStageName === $stage;
+
+                    $progress[] = [
+                        'stage' => $stage,
+                        'label' => ucfirst(str_replace('_', ' ', $stage)),
+                        'is_completed' => $isCompleted,
+                        'is_current' => $isCurrent,
+                        'started_at' => $stageData ? ($stageData->started_at ? $stageData->started_at->format('Y-m-d H:i:s') : null) : null,
+                        'completed_at' => $stageData && $stageData->completed_at ? $stageData->completed_at->format('Y-m-d H:i:s') : null,
+                    ];
+                }
 
                 return [
                     'id' => $order->id,
@@ -2152,6 +2219,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                     ],
                     'amount' => $order->amount,
                     'payment_status' => $order->payment_status,
+                    'progress' => $progress,
                     'created_at' => $order->created_at->format('Y-m-d H:i:s'),
                 ];
             });
