@@ -1305,6 +1305,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                 'additional_details' => 'nullable|string|max:1000',
                 'terms_accepted' => 'required|accepted',
                 'create_payment_session' => 'nullable|boolean', // Optional: create Stripe session
+                'save_customer_info' => 'nullable|boolean', // Optional: save customer info for future use
                 'attachments' => 'nullable|array',
                 'attachments.*' => 'file|mimes:jpeg,png,jpg,gif,pdf,doc,docx|max:5120',
             ]);
@@ -1429,6 +1430,40 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
             // Mark cart item as ordered if it exists
             if ($cartItem) {
                 $cartItem->update(['status' => 'ordered']);
+            }
+
+            // Save customer info if user opted in
+            if ($request->has('save_customer_info') && $request->input('save_customer_info') == true) {
+                // Remove old default if exists
+                CustomerInfo::where('user_id', $userId)
+                    ->where('is_default', true)
+                    ->update(['is_default' => false]);
+
+                // Create or update customer info
+                CustomerInfo::updateOrCreate(
+                    [
+                        'user_id' => $userId,
+                        'first_name' => $request->input('customer.firstName'),
+                        'last_name' => $request->input('customer.lastName'),
+                        'email' => $request->input('customer.email'),
+                    ],
+                    [
+                        'shipping_address' => $request->input('shipping.address'),
+                        'shipping_address2' => $request->input('shipping.address2'),
+                        'shipping_city' => $request->input('shipping.city'),
+                        'shipping_country' => $request->input('shipping.country'),
+                        'shipping_state' => $request->input('shipping.state'),
+                        'shipping_zip' => $request->input('shipping.zip'),
+                        'billing_address' => $request->input('same_address') ? $request->input('shipping.address') : $request->input('billing.address'),
+                        'billing_address2' => $request->input('same_address') ? $request->input('shipping.address2') : $request->input('billing.address2'),
+                        'billing_city' => $request->input('same_address') ? $request->input('shipping.city') : $request->input('billing.city'),
+                        'billing_country' => $request->input('same_address') ? $request->input('shipping.country') : $request->input('billing.country'),
+                        'billing_state' => $request->input('same_address') ? $request->input('shipping.state') : $request->input('billing.state'),
+                        'billing_zip' => $request->input('same_address') ? $request->input('shipping.zip') : $request->input('billing.zip'),
+                        'same_address' => $request->input('same_address', true),
+                        'is_default' => true,
+                    ]
+                );
             }
 
             // Create Stripe payment session if requested

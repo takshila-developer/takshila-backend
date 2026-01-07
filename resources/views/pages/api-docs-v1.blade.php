@@ -2198,6 +2198,7 @@ fetch('/api/v1/blog/my-blog-post-slug')
     "additional_details": "Special instructions",  // optional
     "terms_accepted": true,  // required (must be true)
     "create_payment_session": true,  // optional: creates Stripe session
+    "save_customer_info": true,  // optional: save customer info for future use
     "attachments": []  // optional: array of file uploads
 }</pre>
                         </div>
@@ -2277,6 +2278,9 @@ fetch('/api/v1/blog/my-blog-post-slug')
                                 be active</li>
                             <li>If <code>create_payment_session</code> is true, a Stripe checkout session will be
                                 created</li>
+                            <li>If <code>save_customer_info</code> is true, customer information (name, email, shipping
+                                and billing addresses) will be saved for future use. This saved info can be retrieved
+                                using the <code>/api/order/checkout/customer-info</code> endpoint</li>
                             <li>Attachments are optional and support: jpeg, png, jpg, gif, pdf, doc, docx (max 5MB each)
                             </li>
                             <li>Order number is automatically generated in format: ORD{YYYYMMDD}{UNIQUEID}</li>
