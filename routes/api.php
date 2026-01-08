@@ -331,6 +331,7 @@ Route::prefix('auth/facebook')->group(function () {
 });
 
 // Email Verification Routes
+
 Route::prefix('email')->group(function () {
     // Verify email
     Route::get('/verify/{id}/{hash}', function (Request $request, $id, $hash) {
