@@ -555,17 +555,24 @@ Route::prefix('product')->group(function () {
 
             $imageUrlService = new ImageUrlService();
 
-            // Get authenticated user and their liked products (optimize to avoid N+1 queries)
+            // Get authenticated user and their liked/rated products (optimize to avoid N+1 queries)
             $user = auth('sanctum')->user();
             $userLikedProductIds = [];
+            $userRatedProductIds = [];
+            $userRatings = [];
             if ($user) {
                 $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
                     ->where('type', 'like')
                     ->pluck('product_id')
                     ->toArray();
+                $userRatings = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'rating')
+                    ->pluck('rating', 'product_id')
+                    ->toArray();
+                $userRatedProductIds = array_keys($userRatings);
             }
 
-            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds) {
+            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
                 $metaData = json_decode($item->meta_data, true) ?? [];
                 $images = json_decode($item->images, true) ?? [];
 
@@ -586,8 +593,11 @@ Route::prefix('product')->group(function () {
                     'meta_data' => $metaData,
                     'likes_count' => $item->getLikesCount(),
                     'comments_count' => $item->getCommentsCount(),
+                    'ratings_count' => $item->getRatingsCount(),
                     'average_rating' => $item->getAverageRating(),
                     'is_liked' => in_array($item->id, $userLikedProductIds),
+                    'is_rated' => in_array($item->id, $userRatedProductIds),
+                    'user_rating' => $userRatings[$item->id] ?? null,
                     'created_at' => $item->created_at->format('Y-m-d H:i:s'),
                 ];
             });
@@ -652,6 +662,8 @@ Route::prefix('product')->group(function () {
 
             $user = auth('sanctum')->user();
             $userLiked = $user ? $product->isLikedBy($user->id) : false;
+            $userRated = $user ? $product->isRatedBy($user->id) : false;
+            $userRating = $user ? $product->getUserRating($user->id) : null;
 
             $imageUrlService = new ImageUrlService();
             $metaData = json_decode($product->meta_data, true) ?? [];
@@ -679,8 +691,11 @@ Route::prefix('product')->group(function () {
                 'details' => $description,
                 'likes_count' => $product->getLikesCount(),
                 'comments_count' => $product->getCommentsCount(),
+                'ratings_count' => $product->getRatingsCount(),
                 'average_rating' => $product->getAverageRating(),
                 'is_liked' => $userLiked,
+                'is_rated' => $userRated,
+                'user_rating' => $userRating,
                 'comments' => $comments,
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
             ];
@@ -3164,13 +3179,18 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             // Format products data
             $imageUrlService = new ImageUrlService();
 
-            // Get user's liked products (optimize to avoid N+1 queries)
+            // Get user's liked and rated products (optimize to avoid N+1 queries)
             $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
                 ->where('type', 'like')
                 ->pluck('product_id')
                 ->toArray();
+            $userRatings = ProductEngagement::where('user_id', $user->id)
+                ->where('type', 'rating')
+                ->pluck('rating', 'product_id')
+                ->toArray();
+            $userRatedProductIds = array_keys($userRatings);
 
-            $productsData = $products->map(function ($product) use ($imageUrlService, $userLikedProductIds) {
+            $productsData = $products->map(function ($product) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $images = json_decode($product->images, true) ?? [];
 
@@ -3191,8 +3211,11 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                     'is_community_uploaded' => $product->is_community_uploaded,
                     'likes_count' => $product->getLikesCount(),
                     'comments_count' => $product->getCommentsCount(),
+                    'ratings_count' => $product->getRatingsCount(),
                     'average_rating' => $product->getAverageRating(),
                     'is_liked' => in_array($product->id, $userLikedProductIds),
+                    'is_rated' => in_array($product->id, $userRatedProductIds),
+                    'user_rating' => $userRatings[$product->id] ?? null,
                     'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                 ];
             });

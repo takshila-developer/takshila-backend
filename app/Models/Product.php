@@ -198,6 +198,50 @@ class Product extends Model
     }
 
     /**
+     * Get the count of ratings (only 'rating' type) for this product
+     * Uses eager loaded count if available, otherwise queries
+     * 
+     * @return int
+     */
+    public function getRatingsCount()
+    {
+        // withCount sets this as a dynamic property
+        if (isset($this->ratings_count)) {
+            return (int)$this->ratings_count;
+        }
+        return $this->reviews()->count();
+    }
+
+    /**
+     * Check if a user has rated this product
+     * 
+     * @param int|null $userId
+     * @return bool
+     */
+    public function isRatedBy($userId = null)
+    {
+        if (!$userId) {
+            return false;
+        }
+        return $this->reviews()->where('user_id', $userId)->exists();
+    }
+
+    /**
+     * Get the rating value given by a user for this product
+     * 
+     * @param int|null $userId
+     * @return float|null Returns the rating value or null if user hasn't rated
+     */
+    public function getUserRating($userId = null)
+    {
+        if (!$userId) {
+            return null;
+        }
+        $engagement = $this->reviews()->where('user_id', $userId)->first();
+        return $engagement ? (float)$engagement->rating : null;
+    }
+
+    /**
      * Get engagement statistics for this product
      * Returns an array with likes_count, comments_count, and average_rating
      * 
@@ -223,7 +267,8 @@ class Product extends Model
     public function scopeWithEngagementStats($query)
     {
         return $query->withCount([
-            'likes as likes_count'
+            'likes as likes_count',
+            'reviews as ratings_count'
         ])->addSelect([
             DB::raw('(SELECT COUNT(*) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type IN ("comment", "rating")) as comments_count'),
             DB::raw('(SELECT AVG(rating) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type = "rating" AND product_engagements.rating IS NOT NULL) as average_rating')

@@ -746,8 +746,11 @@ page (optional, default: 1) - Page number</pre>
                 "meta_data": {...},
                 "likes_count": 10,
                 "comments_count": 13,
+                "ratings_count": 8,
                 "average_rating": 8.5,
                 "is_liked": false,
+                "is_rated": false,
+                "user_rating": null,
                 "created_at": "2024-01-01 12:00:00"
             }
         ],
@@ -809,8 +812,11 @@ page (optional, default: 1) - Page number</pre>
             "details": "Additional product details",
             "likes_count": 10,
             "comments_count": 13,
+            "ratings_count": 8,
             "average_rating": 8.5,
             "is_liked": false,
+            "is_rated": true,
+            "user_rating": 8.5,
             "comments": [
                 {
                     "id": 1,
@@ -1441,8 +1447,11 @@ page (optional, default: 1) - Page number</pre>
                 "is_community_uploaded": true,
                 "likes_count": 10,
                 "comments_count": 13,
+                "ratings_count": 8,
                 "average_rating": 8.5,
                 "is_liked": false,
+                "is_rated": false,
+                "user_rating": null,
                 "created_at": "2024-01-01 12:00:00"
             }
         ],
