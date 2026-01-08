@@ -549,6 +549,7 @@ Route::prefix('product')->group(function () {
             $generatedImages = Product::where('is_community_uploaded', true)
                 ->where('is_active', true)
                 ->with('user')
+                ->withEngagementStats()
                 ->latest()
                 ->paginate($perPage, ['*'], 'page', $page);
 
@@ -583,8 +584,9 @@ Route::prefix('product')->group(function () {
                     })->values()->all(),
                     'price' => $item->getDisplayPrice(),
                     'meta_data' => $metaData,
-                    'likes_count' => ProductEngagement::where('product_id', $item->id)->where('type', 'like')->count(),
-                    'reviews_count' => ProductEngagement::where('product_id', $item->id)->where('type', 'rating')->count(),
+                    'likes_count' => $item->getLikesCount(),
+                    'comments_count' => $item->getCommentsCount(),
+                    'average_rating' => $item->getAverageRating(),
                     'is_liked' => in_array($item->id, $userLikedProductIds),
                     'created_at' => $item->created_at->format('Y-m-d H:i:s'),
                 ];
@@ -617,7 +619,9 @@ Route::prefix('product')->group(function () {
     // Get single product details with reviews and likes
     Route::get('/{id}', function ($id) {
         try {
-            $product = Product::with('user')->findOrFail($id);
+            $product = Product::with('user')
+                ->withEngagementStats()
+                ->findOrFail($id);
 
             // if (!$product->is_community_uploaded || !$product->is_active) {
             //     return response()->json([
@@ -626,10 +630,10 @@ Route::prefix('product')->group(function () {
             //     ], 404);
             // }
 
-            // Fetch reviews (ratings) with user relationship using ProductEngagement
-            $reviews = ProductEngagement::with('user')
+            // Fetch all comments (both 'comment' and 'rating' types) with user relationship
+            $comments = ProductEngagement::with('user')
                 ->where('product_id', $id)
-                ->where('type', 'rating')
+                ->whereIn('type', ['comment', 'rating'])
                 ->latest()
                 ->get()
                 ->map(function ($engagement) {
@@ -640,24 +644,14 @@ Route::prefix('product')->group(function () {
                             'name' => $engagement->user->name ?? 'Unknown User',
                             'avatar' => $engagement->user->avatar ?? null,
                         ],
-                        'review' => $engagement->comment,
-                        'rating' => $engagement->rating,
+                        'comment' => $engagement->comment,
+                        'rating' => $engagement->rating, // Will be null for 'comment' type
                         'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
                     ];
                 });
 
-            // Get likes count and user liked status using ProductEngagement
-            $likeCount = ProductEngagement::where('product_id', $id)->where('type', 'like')->count();
             $user = auth('sanctum')->user();
-
-            if ($user) {
-                $userLiked = ProductEngagement::where('product_id', $id)
-                    ->where('user_id', $user->id)
-                    ->where('type', 'like')
-                    ->exists();
-            } else {
-                $userLiked = false;
-            }
+            $userLiked = $user ? $product->isLikedBy($user->id) : false;
 
             $imageUrlService = new ImageUrlService();
             $metaData = json_decode($product->meta_data, true) ?? [];
@@ -683,10 +677,11 @@ Route::prefix('product')->group(function () {
                 'meta_data' => $metaData,
                 'attributes' => $metaData,
                 'details' => $description,
-                'likes_count' => $likeCount,
-                'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
+                'likes_count' => $product->getLikesCount(),
+                'comments_count' => $product->getCommentsCount(),
+                'average_rating' => $product->getAverageRating(),
                 'is_liked' => $userLiked,
-                'reviews' => $reviews,
+                'comments' => $comments,
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
             ];
 
@@ -3162,6 +3157,7 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             // Get all products for the authenticated user
             $products = Product::where('user_id', $user->id)
                 ->where('is_active', true)
+                ->withEngagementStats()
                 ->latest()
                 ->paginate($perPage, ['*'], 'page', $page);
 
@@ -3193,8 +3189,9 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                     'meta_data' => $metaData,
                     'details' => $description,
                     'is_community_uploaded' => $product->is_community_uploaded,
-                    'likes_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'like')->count(),
-                    'reviews_count' => ProductEngagement::where('product_id', $product->id)->where('type', 'rating')->count(),
+                    'likes_count' => $product->getLikesCount(),
+                    'comments_count' => $product->getCommentsCount(),
+                    'average_rating' => $product->getAverageRating(),
                     'is_liked' => in_array($product->id, $userLikedProductIds),
                     'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                 ];

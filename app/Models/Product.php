@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use App\Services\JewelryCalculationService;
 
 class Product extends Model
@@ -130,5 +131,102 @@ class Product extends Model
     public function getDisplayPrice()
     {
         return $this->calculateDynamicPrice();
+    }
+
+    /**
+     * Get the count of likes for this product
+     * Uses eager loaded count if available, otherwise queries
+     * 
+     * @return int
+     */
+    public function getLikesCount()
+    {
+        // withCount sets this as a dynamic property
+        if (isset($this->likes_count)) {
+            return (int)$this->likes_count;
+        }
+        return $this->likes()->count();
+    }
+
+    /**
+     * Get the count of comments for this product
+     * Includes both 'comment' and 'rating' type engagements
+     * Uses eager loaded count if available, otherwise queries
+     * 
+     * @return int
+     */
+    public function getCommentsCount()
+    {
+        // withCount sets this as a dynamic property
+        if (isset($this->comments_count)) {
+            return (int)$this->comments_count;
+        }
+        // Count both 'comment' and 'rating' types as comments
+        return $this->engagements()
+            ->whereIn('type', ['comment', 'rating'])
+            ->count();
+    }
+
+    /**
+     * Get the average rating for this product
+     * Uses eager loaded average if available, otherwise queries
+     * 
+     * @return float
+     */
+    public function getAverageRating()
+    {
+        // withAvg sets this as a dynamic property
+        if (isset($this->average_rating)) {
+            return $this->average_rating ? round((float)$this->average_rating, 2) : 0;
+        }
+        $avgRating = $this->reviews()->whereNotNull('rating')->avg('rating');
+        return $avgRating ? round((float)$avgRating, 2) : 0;
+    }
+
+    /**
+     * Check if a user has liked this product
+     * 
+     * @param int|null $userId
+     * @return bool
+     */
+    public function isLikedBy($userId = null)
+    {
+        if (!$userId) {
+            return false;
+        }
+        return $this->likes()->where('user_id', $userId)->exists();
+    }
+
+    /**
+     * Get engagement statistics for this product
+     * Returns an array with likes_count, comments_count, and average_rating
+     * 
+     * @return array
+     */
+    public function getEngagementStats()
+    {
+        return [
+            'likes_count' => $this->getLikesCount(),
+            'comments_count' => $this->getCommentsCount(),
+            'average_rating' => $this->getAverageRating(),
+        ];
+    }
+
+    /**
+     * Scope to eager load engagement counts and average rating
+     * Use this when querying multiple products to avoid N+1 queries
+     * Comments count includes both 'comment' and 'rating' type engagements
+     * 
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeWithEngagementStats($query)
+    {
+        return $query->withCount([
+            'likes as likes_count'
+        ])->addSelect([
+            DB::raw('(SELECT COUNT(*) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type IN ("comment", "rating")) as comments_count'),
+            DB::raw('(SELECT AVG(rating) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type = "rating" AND product_engagements.rating IS NOT NULL) as average_rating')
+        ]);
     }
 }

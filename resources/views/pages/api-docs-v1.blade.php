@@ -745,6 +745,9 @@ page (optional, default: 1) - Page number</pre>
                 "price": 1500.00,
                 "meta_data": {...},
                 "likes_count": 10,
+                "comments_count": 13,
+                "average_rating": 8.5,
+                "is_liked": false,
                 "created_at": "2024-01-01 12:00:00"
             }
         ],
@@ -778,8 +781,8 @@ page (optional, default: 1) - Page number</pre>
                     </svg>
                 </div>
                 <div id="product-get-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Get single product details with ratings, comments, and likes. Ratings
-                        and comments are returned as separate arrays.</p>
+                    <p class="text-gray-400 mb-4">Get single product details with comments and likes. Comments include
+                        both regular comments and reviews (comments with ratings).</p>
                     <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required (is_liked
                         will be false if not authenticated)</p>
 
@@ -805,29 +808,30 @@ page (optional, default: 1) - Page number</pre>
             "attributes": {...},
             "details": "Additional product details",
             "likes_count": 10,
+            "comments_count": 13,
+            "average_rating": 8.5,
             "is_liked": false,
-            "ratings": [
+            "comments": [
                 {
                     "id": 1,
                     "user": {
                         "id": 2,
-                        "name": "Reviewer Name",
+                        "name": "User Name",
                         "avatar": "https://..."
                     },
                     "comment": "Great product!",
                     "rating": 8.5,
                     "created_at": "2024-01-02 10:00:00"
-                }
-            ],
-            "comments": [
+                },
                 {
                     "id": 2,
                     "user": {
                         "id": 3,
-                        "name": "Commenter Name",
+                        "name": "Another User",
                         "avatar": "https://..."
                     },
-                    "comment": "This is a comment without rating",
+                    "comment": "Nice design!",
+                    "rating": null,
                     "created_at": "2024-01-02 11:00:00"
                 }
             ],
@@ -1436,6 +1440,9 @@ page (optional, default: 1) - Page number</pre>
                 "details": "Additional product details",
                 "is_community_uploaded": true,
                 "likes_count": 10,
+                "comments_count": 13,
+                "average_rating": 8.5,
+                "is_liked": false,
                 "created_at": "2024-01-01 12:00:00"
             }
         ],
