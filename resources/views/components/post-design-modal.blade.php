@@ -9,6 +9,61 @@
     color: #f5e6d7;
 }
     .form-control::-webkit-input-placeholder{  color: #f5e6d7 !important; }
+    
+    /* Image Preview Styles */
+    .image-preview-container {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 15px;
+        margin-bottom: 15px;
+        min-height: 80px;
+    }
+
+    .image-preview-container img {
+        width: 120px;
+        height: 120px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 2px solid #f5e6d7;
+        padding: 3px;
+        background: rgba(245, 230, 215, 0.1);
+        cursor: pointer;
+        transition: transform 0.2s ease;
+    }
+
+    .image-preview-container img:hover {
+        transform: scale(1.05);
+        border-color: #f5e6d7;
+    }
+
+    .image-preview-container .preview-item {
+        position: relative;
+    }
+
+    .image-preview-container .remove-preview {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        background: #dc3545;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: bold;
+        z-index: 10;
+        transition: background 0.2s ease;
+    }
+
+    .image-preview-container .remove-preview:hover {
+        background: #c82333;
+    }
 </style>
 
 <!-- Post Design Modal -->
@@ -208,6 +263,8 @@
                                 <label class="form-label">Upload Images</label>
                                 <input type="file" class="form-control" id="designImages" name="images[]"
                                     multiple accept="image/*" required>
+                                <!-- Image Preview Container -->
+                                <div id="imagePreviewContainer" class="image-preview-container"></div>
                             </div>
 
 
@@ -282,3 +339,88 @@
         </div>
     </div>
 </div>
+
+<script>
+    // Image preview functionality for post design modal
+    document.addEventListener('DOMContentLoaded', function() {
+        const designImagesInput = document.getElementById('designImages');
+        const previewContainer = document.getElementById('imagePreviewContainer');
+        let filePreviews = []; // Store file objects with preview data
+
+        function renderPreviews() {
+            previewContainer.innerHTML = '';
+            
+            if (filePreviews.length > 0) {
+                filePreviews.forEach((fileData, index) => {
+                    const previewItem = document.createElement('div');
+                    previewItem.className = 'preview-item';
+                    previewItem.innerHTML = `
+                        <img src="${fileData.preview}" alt="${fileData.file.name}" title="${fileData.file.name}">
+                        <button type="button" class="remove-preview" data-index="${index}" title="Remove">×</button>
+                    `;
+                    previewContainer.appendChild(previewItem);
+                });
+                
+                // Update file input
+                const dataTransfer = new DataTransfer();
+                filePreviews.forEach(fileData => {
+                    dataTransfer.items.add(fileData.file);
+                });
+                designImagesInput.files = dataTransfer.files;
+            }
+        }
+
+        if (designImagesInput && previewContainer) {
+            designImagesInput.addEventListener('change', function(event) {
+                const files = event.target.files;
+                filePreviews = []; // Clear previous previews
+
+                if (files.length > 0) {
+                    Array.from(files).forEach((file) => {
+                        if (file.type.startsWith('image/')) {
+                            const reader = new FileReader();
+                            reader.onload = function(e) {
+                                filePreviews.push({
+                                    file: file,
+                                    preview: e.target.result
+                                });
+                                
+                                // If all files are loaded, render previews
+                                if (filePreviews.length === Array.from(files).filter(f => f.type.startsWith('image/')).length) {
+                                    renderPreviews();
+                                }
+                            };
+                            reader.readAsDataURL(file);
+                        }
+                    });
+                } else {
+                    renderPreviews();
+                }
+            });
+
+            // Handle remove preview button clicks
+            previewContainer.addEventListener('click', function(e) {
+                if (e.target.classList.contains('remove-preview')) {
+                    const index = parseInt(e.target.getAttribute('data-index'));
+                    
+                    if (index >= 0 && index < filePreviews.length) {
+                        filePreviews.splice(index, 1);
+                        renderPreviews();
+                    }
+                }
+            });
+
+            // Clear previews when modal is closed
+            const modal = document.getElementById('postDesignModal');
+            if (modal) {
+                modal.addEventListener('hidden.bs.modal', function() {
+                    previewContainer.innerHTML = '';
+                    filePreviews = [];
+                    if (designImagesInput) {
+                        designImagesInput.value = '';
+                    }
+                });
+            }
+        }
+    });
+</script>
