@@ -793,10 +793,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         $statusCode = 201; // Create operation
                     }
 
-                    // Get updated likes count
-                    $likesCount = ProductEngagement::where('product_id', $id)
-                        ->where('type', 'like')
-                        ->count();
+                    // Reload product to get accurate engagement stats
+                    $product = Product::withEngagementStats()->findOrFail($id);
 
                     $response = [
                         'success' => true,
@@ -804,7 +802,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'data' => [
                             'type' => 'like',
                             'liked' => $liked,
-                            'likes_count' => $likesCount,
+                            'comments_count' => $product->getCommentsCount(),
+                            'ratings_count' => $product->getRatingsCount(),
+                            'likes_count' => $product->getLikesCount(),
                         ]
                     ];
                     break;
@@ -819,6 +819,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     ]);
 
                     $engagement->load('user');
+
+                    // Reload product to get accurate engagement stats
+                    $product = Product::withEngagementStats()->findOrFail($id);
 
                     $response = [
                         'success' => true,
@@ -835,9 +838,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                                 'comment' => $engagement->comment,
                                 'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
                             ],
-                            'comments_count' => ProductEngagement::where('product_id', $id)
-                                ->where('type', 'comment')
-                                ->count(),
+                            'comments_count' => $product->getCommentsCount(),
+                            'ratings_count' => $product->getRatingsCount(),
+                            'likes_count' => $product->getLikesCount(),
                         ]
                     ];
                     break;
@@ -858,10 +861,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
                     $engagement->load('user');
 
-                    // Calculate average rating
-                    $averageRating = ProductEngagement::where('product_id', $id)
-                        ->where('type', 'rating')
-                        ->avg('rating') ?? 0;
+                    // Reload product to get accurate engagement stats
+                    $product = Product::withEngagementStats()->findOrFail($id);
 
                     $response = [
                         'success' => true,
@@ -879,10 +880,10 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                                 'rating' => $engagement->rating,
                                 'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
                             ],
-                            'ratings_count' => ProductEngagement::where('product_id', $id)
-                                ->where('type', 'rating')
-                                ->count(),
-                            'average_rating' => round($averageRating, 2),
+                            'comments_count' => $product->getCommentsCount(),
+                            'ratings_count' => $product->getRatingsCount(),
+                            'likes_count' => $product->getLikesCount(),
+                            'average_rating' => $product->getAverageRating(),
                         ]
                     ];
                     break;
