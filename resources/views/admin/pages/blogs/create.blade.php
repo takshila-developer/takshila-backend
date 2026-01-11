@@ -38,6 +38,13 @@
                                 @error('content')
                                     <div class="text-danger">{{ $message }}</div>
                                 @enderror
+
+                                  <!--   <div id="snow-editor" style="height: 300px;">
+                                        <h3><span class="ql-size-large">Hello World!</span></h3>
+                                        <p><br></p>
+                                        <h3>This is an simple editable area.</h3>
+                                  </div> -->
+
                             </div>
 
                             <div class="mb-3">

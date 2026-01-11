@@ -2,7 +2,10 @@
 * demo.css
 * File include item demo only specific css only
 ******************************************************************************/
+@import url('https://fonts.googleapis.com/css2?family=Exo:ital,wght@0,100..900;1,100..900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
 
+body{   font-family: "Roboto", sans-serif;  }
+h1,h2,h3,h4,h5,h6{   font-family: "Roboto", sans-serif;  }
 .menu .app-brand.demo {
   /*height: 64px;*/
   margin-top: 12px;
@@ -106,9 +109,9 @@
   margin-top: 1rem;
 }
 .content-wrapper .card .card-body .card-title {
-    color: #333;
-    font-size: 31px;
+    color: #333; font-size: 18px; 
 }
+.card-header .card-title, .card-body .list-group h6{ color: #3c3a3a; }
 #page-topbar {
     position: fixed;
     top: 0;
@@ -143,9 +146,11 @@
     color: #fff;
 }
 .bg-menu-theme.menu-vertical {  margin-top: 72px; }
-
-
-
+.card-title {  margin-bottom: .75rem; }
+.table-responsive .table-centered tr td h5 {
+    color: #262626;
+    font-weight: 400;
+}
 
 
 

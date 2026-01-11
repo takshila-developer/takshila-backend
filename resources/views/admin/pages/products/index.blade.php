@@ -18,7 +18,7 @@
         <div class="card">
             <h5 class="card-header">Products</h5>
             <div class="table-responsive text-nowrap p-3">
-                <table id="productsTable" class="table table-striped table-bordered">
+                <table id="productsTable" class="table table-striped table-bordered dt-responsive nowrap">
                     <thead>
                         <tr>
                             <th>

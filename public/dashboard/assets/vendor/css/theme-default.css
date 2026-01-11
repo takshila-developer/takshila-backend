@@ -22,7 +22,7 @@
 }
 .layout-wrapper:not(.layout-horizontal) .bg-menu-theme .menu-inner .menu-item .menu-link {
   border-radius: 0.375rem;
-  color: #fff;
+  color: #484747;
 }
 .layout-horizontal .bg-menu-theme .menu-inner > .menu-item > .menu-link {
   border-radius: 0.375rem;
@@ -651,7 +651,7 @@ a:hover {
 }
 
 .bg-menu-theme {
-  background-color: rgb(173 165 156) !important;
+  background-color: rgb(255 255 255) !important;
   color: #697a8d;
 }
 .bg-menu-theme .menu-link,
@@ -701,7 +701,7 @@ a:hover {
   color: #fff;
 }
 .bg-menu-theme .menu-header {
-  color: #8f9baa;
+  color: #101010;
 }
 .bg-menu-theme hr,
 .bg-menu-theme .menu-divider,
@@ -730,7 +730,7 @@ a:hover {
 }
 
 .bg-menu-theme .menu-header {
-  color: #fff;
+  color: #101010;
 }
 .bg-menu-theme .menu-header:before {
   background-color: #a1acb8 !important;
@@ -750,7 +750,7 @@ html:not(.layout-menu-collapsed) .bg-menu-theme .menu-inner .menu-item .menu-lin
   color: #696cff;
 }
 .bg-menu-theme .menu-inner > .menu-item.active > .menu-link {
-  color: #f7f1e3 !important;
+  color: #3281f2 !important;
   background-color: transparent !important;
 }
 .bg-menu-theme .menu-inner > .menu-item.active:before {

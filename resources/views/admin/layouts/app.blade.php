@@ -33,6 +33,8 @@
     <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/css/core.css" class="template-customizer-core-css" />
     <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/css/theme-default.css" class="template-customizer-theme-css" />
     <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/css/demo.css" />
+     <link href="{{ env('ASSET_URL') }}/dashboard/assets/css/icons.min.css" rel="stylesheet" type="text/css" />
+    <link href="{{ env('ASSET_URL') }}/dashboard/assets/css/theme.min.css" rel="stylesheet" type="text/css" />
 
     <!-- Vendors CSS -->
     <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css" />
@@ -43,6 +45,14 @@
     <link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css">
 
     <!-- Page CSS -->
+
+
+     <!-- Plugins css -->
+    <link href="{{ env('ASSET_URL') }}/dashboard/plugins/quill/quill.core.css" rel="stylesheet" type="text/css" />
+    <link href="{{ env('ASSET_URL') }}/dashboard/plugins/quill/quill.bubble.css" rel="stylesheet" type="text/css" />
+    <link href="{{ env('ASSET_URL') }}/dashboard/plugins/quill/quill.snow.css" rel="stylesheet" type="text/css" />
+
+
 
     <!-- Helpers -->
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/helpers.js"></script>
@@ -497,6 +507,29 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.11.5/js/dataTables.bootstrap5.min.js"></script>
+
+        <!-- jQuery  -->
+        <script src="{{ env('ASSET_URL') }}/dashboard/js/metismenu.min.js"></script>
+        <script src="{{ env('ASSET_URL') }}/dashboard/js/waves.js"></script>
+        <script src="{{ env('ASSET_URL') }}/dashboard/js/simplebar.min.js"></script>
+
+        <!-- Morris Js-->
+        <script src="{{ env('ASSET_URL') }}/dashboard/plugins/morris-js/morris.min.js"></script>
+        <!-- Raphael Js-->
+        <script src="{{ env('ASSET_URL') }}/dashboard/plugins/raphael/raphael.min.js"></script>
+
+        <!-- Morris Custom Js-->
+        <script src="{{ env('ASSET_URL') }}/dashboard/js/dashboard-demo.js"></script>
+
+        <!-- App js -->
+        <script src="{{ env('ASSET_URL') }}/dashboard/js/theme.js"></script>
+
+          <!-- Plugins js -->
+            <script src="{{ env('ASSET_URL') }}/dashboard/plugins/katex/katex.min.js"></script>
+            <script src="{{ env('ASSET_URL') }}/dashboard/plugins/quill/quill.min.js"></script>
+
+            <!-- Init js-->
+            <script src="{{ env('ASSET_URL') }}/dashboard/assets/js/quilljs-demo.js"></script>
 
     @yield('script')
   </body>
