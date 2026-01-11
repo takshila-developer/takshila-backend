@@ -8,22 +8,51 @@
         <div class="card">
             <h5 class="card-header">Users</h5>
             <div class="table-responsive text-nowrap p-3">
-                <table id="usersTable" class="table table-striped table-bordered p-1">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Name</th>
-                            <th>Email</th>
-                            <th>Total Products</th>
-                            <th>Email Verified</th>
-                            <th>Avatar</th>
-                            <th>Google ID</th>
-                            <th>Facebook ID</th>
-                            <th>Status</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                </table>
+                 <table id="usersTable" class="table dt-responsive nowrap">
+                                        <thead>
+                                            <tr>
+                                                <th>#</th>
+                                                <th>Name</th>
+                                                <th>Email</th>
+                                                <th>Total Products</th>
+                                                <th>Email Verified</th>
+                                                <th>Avatar</th>
+                                                <th>Google ID</th>
+                                                <th>Facebook ID</th>
+                                                <th>Status</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+
+
+                                        <tbody>
+                                           <!--  <tr>
+                                                <td>Tiger Nixon</td>
+                                                <td>System Architect</td>
+                                                <td>Edinburgh</td>
+                                                <td>61</td>
+                                                <td>2011/04/25</td>
+                                                <td>$320,800</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Garrett Winters</td>
+                                                <td>Accountant</td>
+                                                <td>Tokyo</td>
+                                                <td>63</td>
+                                                <td>2011/07/25</td>
+                                                <td>$170,750</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Ashton Cox</td>
+                                                <td>Junior Technical Author</td>
+                                                <td>San Francisco</td>
+                                                <td>66</td>
+                                                <td>2009/01/12</td>
+                                                <td>$86,000</td>
+                                            </tr> -->
+                                    </tbody>
+                                </table>
+
 
 
             </div>

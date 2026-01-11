@@ -46,7 +46,7 @@
   --bs-body-font-weight: 400;
   --bs-body-line-height: 1.53;
   --bs-body-color: #697a8d;
-  --bs-body-bg: #09090a;
+  --bs-body-bg: #f3f3f3;
 }
 
 *,
@@ -1946,7 +1946,7 @@ progress {
   --bs-table-bg: transparent;
   --bs-table-accent-bg: transparent;
   --bs-table-striped-color: #697a8d;
-  --bs-table-striped-bg: rgb(34 34 34 / 36%);
+  --bs-table-striped-bg: rgb(228 228 228 / 36%);
   --bs-table-active-color: #697a8d;
   --bs-table-active-bg: rgba(67, 89, 113, 0.1);
   --bs-table-hover-color: #697a8d;
@@ -1973,7 +1973,8 @@ progress {
   border-top: 2px solid #d9dee3;
 }
 .dataTables_wrapper .dataTable tr td {
-    color: #fff;
+    color: #232323;
+     font-size: 14px;
 }
 
 .caption-top {
@@ -3844,7 +3845,7 @@ textarea.form-control-lg {
   background-color: #fff;
   background-clip: border-box;
   border: 0 solid #d9dee3;
-  border-radius: 0.5rem;
+  border-radius: 2px;
 }
 .card > hr {
   margin-right: 0;
@@ -3871,7 +3872,7 @@ textarea.form-control-lg {
 
 .card-body {
   flex: 1 1 auto;
-  padding: 1.5rem 1.5rem;
+  padding: 1.5rem 1rem;
 }
 
 .card-title {
@@ -3896,6 +3897,7 @@ textarea.form-control-lg {
   margin-bottom: 0;
   background-color: transparent;
   border-bottom: 0 solid #d9dee3;
+  color: #333;
 }
 .card-header:first-child {
   border-radius: 0.5rem 0.5rem 0 0;
@@ -6226,9 +6228,7 @@ a.invert-bg-dark:hover, a.invert-bg-dark:focus {
   }
 }
 .table th {
-  text-transform: uppercase;
-  font-size: 0.75rem;
-  letter-spacing: 1px;
+  font-size: 15px;
 }
 .table:not(.table-dark) th {
   color: #566a7f;
@@ -7609,8 +7609,8 @@ button:focus {
 
 .form-label,
 .col-form-label {
-  font-size: 0.75rem;
-  text-transform: uppercase;
+  font-size: 16px;
+  /*text-transform: uppercase;*/
   letter-spacing: inherit;
 }
 
@@ -16533,7 +16533,8 @@ html:not(.layout-footer-fixed) .content-wrapper {
 }
 .authentication-inner .card label.form-label { color: #fff; }
 .layout-content-navbar .layout-page .card {
-    background-color: rgb(78 78 78 / 61%);
+    background-color: rgb(250 250 250);
+    height: 100%;
 }
 .navbar.bg-light {
   background-color: #eceef1 !important;
@@ -16599,9 +16600,7 @@ html:not(.layout-footer-fixed) .content-wrapper {
 .navbar.bg-light hr {
   border-color: rgba(105, 122, 141, 0.0783835294);
 }
-.dataTables_wrapper .dataTable tr th {
-    color: #fff;
-}
+.dataTables_wrapper .dataTable tr th { color: #090909; }
 .footer.bg-white {
   background-color: #fff !important;
   color: #a1acb8;
