@@ -1,5 +1,9 @@
 @extends('layouts.app')
 
+    <title> My Activity – Your Designs, Orders & Earnings | Takshila </title>
+     <meta name="description" content="Track your designs (rings, pendants, necklaces, and more), orders, and earnings on your Takshila dashboard – view saved pieces, monitor orders, and manage your jewelry brand all in one place.">
+     <meta name="keywords" content="Takshila dashboard, my jewelry designs, order tracking, commission earnings, jewelry design portfolio, account management">
+
 @section('content')
     <style>
         .modal-overlay {

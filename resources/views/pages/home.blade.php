@@ -1,5 +1,11 @@
 @extends('layouts.app')
 
+<title> AI Designer – Create Custom Jewelry (Rings, Pendants & Earrings) | Takshila </title>
+     <meta name="description" content="Takshila’s AI Designer turns your ideas into custom jewelry designs – enter a text or image prompt and watch your dream piece (whether a ring, pendant, earring, or any other jewelry) come to life with AI. Enjoy transparent price breakdowns and even witness the crafting process as your design becomes reality.">
+     <meta name="keywords" content="AI jewelry designer, AI jewelry generator, text-to-jewelry design, custom ring design AI, Custom pendant design AI, custom necklace design AI, custom earring design AI, generative AI jewelry, personalized jewelry design online, AI jewelry design tool, transparent pricing jewelry
+">
+
+
 @section('content')
     <style>
         .modal-overlay {

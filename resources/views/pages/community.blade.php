@@ -9,6 +9,7 @@
         @endphp
         @if ($product)
             <!-- Open Graph Meta Tags for Facebook Sharing -->
+            <title> Community Jewelry Marketplace – Share Designs & Earn | Takshila </title>
             <meta property="og:title" content="{{ $product['name'] ?? 'Product Details' }}">
             <meta property="og:description" content="{{ $product['description'] ?? 'Check out this amazing product!' }}">
             <meta property="og:image" content="{{ $product['image'] ?? asset('images/default-product.jpg') }}">
@@ -23,8 +24,10 @@
             <meta name="twitter:image" content="{{ $product['image'] ?? asset('images/default-product.jpg') }}">
 
             <!-- Additional Meta Tags -->
-            <meta name="description" content="{{ $product['description'] ?? 'Check out this amazing product!' }}">
-            <meta name="keywords" content="jewelry, design, {{ $product['name'] ?? 'product' }}">
+            <!-- <meta name="description" content="{{ $product['description'] ?? 'Check out this amazing product!' }}"> -->
+            <meta name="description" content="Launch your jewelry brand with no upfront cost. Design pieces like rings, pendants, earrings, bracelets, or even cufflinks to sell and earn commissions on every sale, while our artisans handle production and delivery with transparent price breakdowns.">
+            <!-- <meta name="keywords" content="jewelry, design, {{ $product['name'] ?? 'product' }}"> -->
+             <meta name="keywords" content="jewelry community marketplace, sell jewelry designs online, launch jewelry brand, earn commission on jewelry, user-designed jewelry, social commerce jewelry, sell ring designs online, sell necklace designs online, sell earring designs online, sell bracelet designs online, sell cufflink designs online, design and sell jewelry, transparent pricing jewelry">
         @endif
     @endif
 @endsection
