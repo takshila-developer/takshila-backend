@@ -30,14 +30,14 @@
 
 
                             <div class="mb-3">
-                                <label>Name</label>
+                                <label class="mb-1">Name</label>
                                 <input type="text" name="name" class="form-control" required>
                             </div>
 
                             <!-- Meta Data Fields -->
                             <div class="row mb-2">
                                 <div class="col">
-                                    <label>Gold Type</label>
+                                    <label class="mb-1">Gold Type</label>
                                     <select name="meta_data[goldType]" id="" class="form-control">
                                         <option value="Rose">Rose</option>
                                         <option value="Yellow">Yellow</option>
@@ -45,7 +45,7 @@
                                     </select>
                                 </div>
                                 <div class="col">
-                                    <label>Gold Karat</label>
+                                    <label class="mb-1">Gold Karat</label>
                                     <select name="meta_data[goldKarat]" id="" class="form-control">
                                         <option value="10K">10K</option>
                                         <option value="14K">14K</option>
@@ -56,7 +56,7 @@
 
                             <div class="row mb-2">
                                 <div class="col">
-                                    <label>Ring Size</label>
+                                    <label class="mb-1">Ring Size</label>
                                     <select name="meta_data[ringSize]" id="" class="form-control">
                                         <script>
                                             for (let i = 3; i <= 13.5; i += 0.5) {
@@ -67,7 +67,7 @@
                                     </select>
                                 </div>
                                 <div class="col">
-                                    <label>Diamond Shape</label>
+                                    <label class="mb-1">Diamond Shape</label>
                                     <select name="meta_data[diamondShape]" id="" class="form-control">
                                         <option value="Round">
                                             Round
@@ -105,7 +105,7 @@
 
                             <div class="row mb-2">
                                 <div class="col">
-                                    <label>Clarity</label>
+                                    <label class="mb-1">Clarity</label>
                                     <select name="meta_data[goldKarat]" id="" class="form-control">
                                         <option value="Fair">Fair</option>
                                         <option value="Good">Good</option>
@@ -114,14 +114,14 @@
                                     </select>
                                 </div>
                                 <div class="col">
-                                    <label>Center Stone Carat</label>
+                                    <label class="mb-1">Center Stone Carat</label>
                                     <input type="number" step="0.01" name="meta_data[centerStoneCarat]"
                                         class="form-control">
                                 </div>
                             </div>
                             <div class="row mb-2">
                                 <div class="col">
-                                    <label>Total Carat Weight</label>
+                                    <label class="mb-1">Total Carat Weight</label>
                                     <input type="number" step="0.01" name="meta_data[totalCaratWeight]"
                                         class="form-control">
                                 </div>
@@ -134,30 +134,39 @@
 
                             <!-- Multiple Images Upload -->
                             <div class="mb-3">
-                                <label>Product Images</label>
+                                <label class="mb-1">Product Images</label>
                                 <input type="file" name="images[]" class="form-control" multiple>
+                                 
                             </div>
 
                             <div class="mb-3">
-                                <label>Price</label>
+                                <label class="mb-1">Price</label>
                                 <input type="number" step="0.01" name="price" class="form-control">
                             </div>
 
                             <div class="mb-3">
-                                <label>Is Active</label>
-                                <input type="checkbox" name="is_active" value="1" checked>
+                                <div class="custom-control custom-checkbox custom-control-inline">
+                                            <input type="checkbox" class="custom-control-input" name="is_active" value="1" id="customCheck3" checked>
+                                            <label class="custom-control-label" for="customCheck3">Is Active </label>
+                                        </div>
+                                        <div class="custom-control custom-checkbox custom-control-inline">
+                                            <input type="checkbox" class="custom-control-input" name="is_community_uploaded" value="1" id="customCheck4">
+                                            <label class="custom-control-label" for="customCheck4"> Is Community Uploaded </label>
+                                        </div>
+                               <!--  <label>Is Active</label>
+                                <input type="checkbox" name="is_active" value="1" checked> -->
                             </div>
 
-                            <div class="mb-3">
+                            <!-- <div class="mb-3">
                                 <label>Is Community Uploaded</label>
                                 <input type="checkbox" name="is_community_uploaded" value="1">
-                            </div>
+                            </div> -->
 
 
 
                             <div class="row mt-4">
                                 <div class="col-sm-12">
-                                    <button type="submit" class="btn btn-success">saved</button>
+                                    <button type="submit" class="btn btn-success"> Submit </button>
                                 </div>
                             </div>
                         </form>
