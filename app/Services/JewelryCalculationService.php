@@ -102,32 +102,57 @@ class JewelryCalculationService
         try {
             // Extract input data
             $ringSize = $data['ringSize'] ?? 0;
+            $metalType = $data['metalType'] ?? 'gold';
+            $stoneType = $data['stoneType'] ?? 'diamond';
             $goldKarat = $data['goldKarat'] ?? '';
             $goldType = $data['goldType'] ?? '';
             $totalCaratWeight = $data['totalCaratWeight'] ?? 0;
             $quality = $data['quality'] ?? 'good';
 
-
             // Get weight of the ring based on the ring size
             $ringSizeWeight = $this->ringSizeWeights[$ringSize] ?? 0;
 
-            // Get gold purity percentage
-            $goldPurityPercentage = ($this->goldPurity[$goldKarat][$goldType] ?? 0) / 100;
+            // Initialize costs
+            $metalCost = 0;
+            $rodiumCost = 0;
+            $workingChargesCost = 0;
+            $settingCost = 0;
+            $certificationCost = 0;
+            $shipmentCost = 0;
+            $qualityCost = 0;
+            $goldWeight = 0;
 
-            // Calculate gold weight
-            $goldWeight = $ringSizeWeight * $goldPurityPercentage;
+            // Calculate stone/quality cost based on stone type
+            if ($stoneType === 'monsinite') {
+                // Monsinite stone pricing
+                $qualityPrice = $this->jewelryCosts['monsonite'] ?? 24.00;
+                $qualityCost = $totalCaratWeight * $qualityPrice;
+                $settingCost = $this->jewelryCosts['stoneSettingMonsinite'] ?? 20.00;
+                $certificationCost = $this->jewelryCosts['certificationMonsinite'] ?? 0.00;
+                $shipmentCost = $this->jewelryCosts['shipmentSilverMonsonite'] ?? 50.00;
+            } else {
+                // Diamond pricing (existing logic)
+                $qualityPrice = $this->qualityPrices[$quality] ?? $this->qualityPrices['good'] ?? 500.00;
+                $qualityCost = $totalCaratWeight * $qualityPrice;
+                $settingCost = $this->jewelryCosts['diamondSetting'] ?? 150.00;
+                $certificationCost = $this->jewelryCosts['certification'] ?? 200.00;
+                $shipmentCost = $this->jewelryCosts['shipmentInsurance'] ?? 400.00;
+            }
 
-            // Calculate quality cost (NEW SYSTEM)
-            $qualityPrice = $this->qualityPrices[$quality] ?? $this->qualityPrices['moissanites'];
-            $qualityCost = $totalCaratWeight * $qualityPrice;
-
-            // Calculate other costs
-            $metalCost = $this->jewelryCosts['metal'] * $goldWeight;
-            $rodiumCost = $this->jewelryCosts['rodium'];
-            $workingChargesCost = $ringSizeWeight * $this->jewelryCosts['workingCharges'];
-            $diamondSettingCost = $this->jewelryCosts['diamondSetting'];
-            $certificationCost = $this->jewelryCosts['certification'];
-            $shipmentCost = $this->jewelryCosts['shipmentInsurance'];
+            // Calculate metal costs based on metal type
+            if ($metalType === 'gold') {
+                // Gold calculation
+                $goldPurityPercentage = ($this->goldPurity[$goldKarat][$goldType] ?? 0) / 100;
+                $goldWeight = $ringSizeWeight * $goldPurityPercentage;
+                $metalCost = ($this->jewelryCosts['metal'] ?? 108.00) * $goldWeight;
+                $rodiumCost = $this->jewelryCosts['rodium'] ?? 150.00;
+                $workingChargesCost = $ringSizeWeight * ($this->jewelryCosts['workingCharges'] ?? 15.00);
+            } elseif ($metalType === 'silver') {
+                // Silver calculation
+                $workingChargesCost = $ringSizeWeight * ($this->jewelryCosts['workingChargesSilver'] ?? 5.00);
+                $rodiumCost = $this->jewelryCosts['rodiumSilver'] ?? 40.00;
+                // No metal cost for silver (silver is the base metal, no separate cost)
+            }
 
             // Calculate base subtotal (before markup)
             $baseSubtotal = (
@@ -135,7 +160,7 @@ class JewelryCalculationService
                 $metalCost +
                 $rodiumCost +
                 $workingChargesCost +
-                $diamondSettingCost
+                $settingCost
             );
             
             // Calculate markup (30%)
@@ -146,8 +171,10 @@ class JewelryCalculationService
 
             // Add certification and shipment costs separately
             $totalPrice = $baseTotalPrice + $certificationCost + $shipmentCost;
+            
             // Calculate commission (3.5%)
             $commission = $totalPrice * 0.035;
+            
             return [
                 'success' => true,
                 'goldWeight' => round($goldWeight, 2),
@@ -155,7 +182,7 @@ class JewelryCalculationService
                 'metalCost' => round($metalCost, 2),
                 'rodiumCost' => round($rodiumCost, 2),
                 'workingChargesCost' => round($workingChargesCost, 2),
-                'diamondSettingCost' => round($diamondSettingCost, 2),
+                'diamondSettingCost' => round($settingCost, 2),
                 'certificationCost' => round($certificationCost, 2),
                 'shipmentCost' => round($shipmentCost, 2),
                 'baseSubtotal' => round($baseSubtotal, 2),
@@ -164,7 +191,7 @@ class JewelryCalculationService
                 'totalPrice' => round($totalPrice, 2),
                 'commission' => round($commission, 2),
                 'quality' => $quality,
-                'qualityPrice' => $qualityPrice
+                'qualityPrice' => $qualityPrice ?? 0
             ];
 
         } catch (\Exception $e) {

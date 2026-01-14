@@ -3254,23 +3254,37 @@ Route::prefix('calculate')->group(function () {
     Route::post('/price', function (Request $request) {
         try {
             // Validate request
-            $request->validate([
+            $rules = [
                 'ringSize' => 'required|numeric|min:3|max:13.5',
-                'goldKarat' => 'required|string|in:10K,14K,18K',
-                'goldType' => 'required|string|in:rose,yellow,white',
+                'metalType' => 'required|string|in:gold,silver',
+                'stoneType' => 'required|string|in:diamond,monsinite',
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'quality' => 'sometimes|string|in:good,premium,excellent',
                 'royalties' => 'sometimes|numeric|min:0',
-            ]);
+            ];
+            
+            // Gold-specific validation
+            if ($request->metalType === 'gold') {
+                $rules['goldKarat'] = 'required|string|in:10K,14K,18K';
+                $rules['goldType'] = 'required|string|in:rose,yellow,white';
+            }
+            
+            $request->validate($rules);
 
             // Get calculation data
             $data = [
                 'ringSize' => number_format((float) $request->ringSize, 1, '.', ''),
-                'goldKarat' => $request->goldKarat,
-                'goldType' => $request->goldType,
+                'metalType' => $request->metalType ?? 'gold',
+                'stoneType' => $request->stoneType ?? 'diamond',
                 'totalCaratWeight' => $request->totalCaratWeight,
                 'quality' => $request->quality ?? 'good',
             ];
+            
+            // Add gold-specific data if metal type is gold
+            if ($data['metalType'] === 'gold') {
+                $data['goldKarat'] = $request->goldKarat;
+                $data['goldType'] = $request->goldType;
+            }
 
             // Perform calculation
             $calculationService = new \App\Services\JewelryCalculationService();

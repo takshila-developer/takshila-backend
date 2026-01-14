@@ -88,46 +88,62 @@
                         <div for="goldType" class="form-label text-white d-block">
                             <input type="hidden" id="mainTotalPriceValue" name="mainTotalPriceValue" value="">
                             <input type="hidden" id="mainCommissionValue" name="mainCommissionValue" value="">
-                            <!-- Gold Options -->
+                            <!-- Metal Options -->
                             <div class="form-section mt-2">
 
-                                <h2 class="fw-bold text-white h5 mb-2 text-left text-gradiant font-montserrat-alt">Gold
+                                <h2 class="fw-bold text-white h5 mb-2 text-left text-gradiant font-montserrat-alt">Metal
                                     Options
                                 </h2>
                                 <div class="row">
-                                    <div class="col-sm-12 col-6 pe-sm-2 pe-0">
+                                    <div class="col-sm-12">
                                         <div class="mb-2 field-design">
-                                            <label for="goldKarat" class="form-label text-white d-block"> Type </label>
-                                            <label class="radio-container">Rose
-                                                <input type="radio" name="goldType" value="rose" checked>
+                                            <label for="metalType" class="form-label text-white d-block">Metal Type</label>
+                                            <label class="radio-container">Gold
+                                                <input type="radio" name="metalType" value="gold" checked>
                                                 <span class="checkmark"></span>
                                             </label>
-                                            <label class="radio-container">Yellow
-                                                <input type="radio" name="goldType" value="yellow">
-                                                <span class="checkmark"></span>
-                                            </label>
-                                            <label class="radio-container">White
-                                                <input type="radio" name="goldType" value="white">
+                                            <label class="radio-container">Silver
+                                                <input type="radio" name="metalType" value="silver">
                                                 <span class="checkmark"></span>
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="col-sm-12 col-6 ps-sm-3 ps-0">
-                                        <div class="mb-2 field-design">
-                                            <label for="goldKarat" class="form-label text-white d-block">Karat</label>
-
-                                            <label class="radio-container">10K
-                                                <input type="radio" name="goldKarat" value="10K" checked>
-                                                <span class="checkmark"></span>
-                                            </label>
-                                            <label class="radio-container">14K
-                                                <input type="radio" name="goldKarat" value="14K">
-                                                <span class="checkmark"></span>
-                                            </label>
-                                            <label class="radio-container">18K
-                                                <input type="radio" name="goldKarat" value="18K">
-                                                <span class="checkmark"></span>
-                                            </label>
+                                    <div id="goldOptionsSection" class="col-sm-12">
+                                        <div class="row">
+                                            <div class="col-sm-12 col-6 pe-sm-2 pe-0">
+                                                <div class="mb-2 field-design">
+                                                    <label for="goldType" class="form-label text-white d-block">Type</label>
+                                                    <label class="radio-container">Rose
+                                                        <input type="radio" name="goldType" value="rose" checked>
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                    <label class="radio-container">Yellow
+                                                        <input type="radio" name="goldType" value="yellow">
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                    <label class="radio-container">White
+                                                        <input type="radio" name="goldType" value="white">
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-12 col-6 ps-sm-3 ps-0">
+                                                <div class="mb-2 field-design">
+                                                    <label for="goldKarat" class="form-label text-white d-block">Karat</label>
+                                                    <label class="radio-container">10K
+                                                        <input type="radio" name="goldKarat" value="10K" checked>
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                    <label class="radio-container">14K
+                                                        <input type="radio" name="goldKarat" value="14K">
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                    <label class="radio-container">18K
+                                                        <input type="radio" name="goldKarat" value="18K">
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="col-sm-12">
@@ -148,11 +164,24 @@
                                 </div>
                             </div>
 
-                            <!-- Diamond Options -->
+                            <!-- Stone Options -->
                             <div class="form-section mt-2">
-                                <h2 class="fw-bold text-white h5 mb-2 text-gradiant font-montserrat-alt text-left">Diamond
+                                <h2 class="fw-bold text-white h5 mb-2 text-gradiant font-montserrat-alt text-left">Stone
                                     Options</h2>
                                 <div class="row">
+                                    <div class="col-sm-12">
+                                        <div class="mb-2 field-design">
+                                            <label for="stoneType" class="form-label text-white d-block">Stone Type</label>
+                                            <label class="radio-container">Diamond
+                                                <input type="radio" name="stoneType" value="diamond" checked>
+                                                <span class="checkmark"></span>
+                                            </label>
+                                            <label class="radio-container">Monsinite
+                                                <input type="radio" name="stoneType" value="monsinite">
+                                                <span class="checkmark"></span>
+                                            </label>
+                                        </div>
+                                    </div>
                                     <div class="col-sm-12 pe-2">
                                         <div class="mb-2">
 
@@ -817,6 +846,8 @@
 
                 // Collect selected values from selection panel
                 const ringSize = $("#homePageRingSize").val();
+                const metalType = $('input[name="homePageMetalType"]:checked').val() || 'gold';
+                const stoneType = $('input[name="homePageStoneType"]:checked').val() || 'diamond';
                 const goldKarat = $('input[name="homePageGoldKarat"]:checked').val();
                 const goldType = $('input[name="homePageGoldType"]:checked').val();
                 const quality = $("#homePageQualityValue").val();
@@ -828,6 +859,8 @@
                 console.log("Product ID:", productId);
                 console.log("Selected values:", {
                     ringSize,
+                    metalType,
+                    stoneType,
                     goldKarat,
                     goldType,
                     quality,
@@ -843,20 +876,28 @@
                     .prop('disabled', true);
 
                 // Add to cart with selected values from selection panel
+                const cartData = {
+                    product_id: productId,
+                    metalType: metalType,
+                    stoneType: stoneType,
+                    ringSize: ringSize,
+                    quality: quality,
+                    diamondShape: diamondShape,
+                    centerStoneCarat: centerStoneCarat,
+                    totalCaratWeight: totalCaratWeight,
+                    _token: "{{ csrf_token() }}"
+                };
+                
+                // Add gold-specific fields only if metal type is gold
+                if (metalType === 'gold') {
+                    cartData.goldType = goldType;
+                    cartData.goldKarat = goldKarat;
+                }
+
                 $.ajax({
                     url: "/cart/add",
                     method: "POST",
-                    data: {
-                        product_id: productId,
-                        goldType: goldType,
-                        goldKarat: goldKarat,
-                        ringSize: ringSize,
-                        quality: quality,
-                        diamondShape: diamondShape,
-                        centerStoneCarat: centerStoneCarat,
-                        totalCaratWeight: totalCaratWeight,
-                        _token: "{{ csrf_token() }}"
-                    },
+                    data: cartData,
                     success: function(response) {
                         console.log("Cart add response:", response);
                         if (response.success) {
@@ -988,6 +1029,8 @@
             // Dynamic Pricing Calculation for Home Page Modal
             function calculateHomePageModalPricing() {
                 const ringSize = $("#homePageRingSize").val();
+                const metalType = $('input[name="homePageMetalType"]:checked').val() || 'gold';
+                const stoneType = $('input[name="homePageStoneType"]:checked').val() || 'diamond';
                 const goldKarat = $('input[name="homePageGoldKarat"]:checked').val();
                 const goldType = $('input[name="homePageGoldType"]:checked').val();
                 const quality = $("#homePageQualityValue").val();
@@ -997,6 +1040,8 @@
 
                 console.log("Home Page Calculation inputs:", {
                     ringSize,
+                    metalType,
+                    stoneType,
                     goldKarat,
                     goldType,
                     quality,
@@ -1006,8 +1051,22 @@
                 });
 
                 // Check if all required fields are filled
-                if (!ringSize || !goldKarat || !goldType || !quality) {
+                if (!ringSize || !stoneType) {
                     console.log("Missing required fields, hiding pricing details");
+                    $("#homePagePricingDetails").hide();
+                    return;
+                }
+                
+                // For diamond stone type, check quality
+                if (stoneType === 'diamond' && !quality) {
+                    console.log("Missing quality field, hiding pricing details");
+                    $("#homePagePricingDetails").hide();
+                    return;
+                }
+                
+                // For gold, check gold-specific fields
+                if (metalType === 'gold' && (!goldKarat || !goldType)) {
+                    console.log("Missing gold fields, hiding pricing details");
                     $("#homePagePricingDetails").hide();
                     return;
                 }
@@ -1017,11 +1076,17 @@
                 // Prepare calculation data
                 const calculationData = {
                     ringSize: ringSize,
-                    goldKarat: goldKarat,
-                    goldType: goldType,
+                    metalType: metalType,
+                    stoneType: stoneType,
                     totalCaratWeight: totalCaratWeight,
                     quality: quality
                 };
+                
+                // Add gold-specific fields only if metal type is gold
+                if (metalType === 'gold') {
+                    calculationData.goldKarat = goldKarat;
+                    calculationData.goldType = goldType;
+                }
 
                 console.log("Sending calculation data:", calculationData);
 
@@ -1091,6 +1156,22 @@
                 });
             }
 
+            // Handle metal type selection in modal - show/hide gold options
+            function toggleModalGoldOptions() {
+                const metalType = $('input[name="homePageMetalType"]:checked').val();
+                if (metalType === 'gold') {
+                    $('#homePageGoldOptionsSection').show();
+                } else {
+                    $('#homePageGoldOptionsSection').hide();
+                }
+            }
+            
+            // Initial state for modal
+            $(document).on('change', 'input[name="homePageMetalType"]', function() {
+                toggleModalGoldOptions();
+                calculateHomePageModalPricing();
+            });
+            
             // Bind change events to all home page modal form fields
             $(document).on('change input',
                 "#homePageRingSize, #homePageDiamondShape, #homePageCenterStoneCarat, #homePageTotalCaratWeight",
@@ -1099,7 +1180,7 @@
                 });
 
             // Bind change events to radio buttons
-            $(document).on('change', 'input[name="homePageGoldKarat"], input[name="homePageGoldType"]', function() {
+            $(document).on('change', 'input[name="homePageGoldKarat"], input[name="homePageGoldType"], input[name="homePageStoneType"]', function() {
                 calculateHomePageModalPricing(); // Update pricing breakdown
             });
         });
@@ -1360,6 +1441,25 @@
             
             jQuery(document).ready(function($) {
                 $('body').addClass('aipage');
+                
+                // Handle metal type selection - show/hide gold options
+                function toggleGoldOptions() {
+                    const metalType = $('input[name="metalType"]:checked').val();
+                    if (metalType === 'gold') {
+                        $('#goldOptionsSection').show();
+                    } else {
+                        $('#goldOptionsSection').hide();
+                    }
+                }
+                
+                // Initial state
+                toggleGoldOptions();
+                
+                // Bind change event to metal type radio buttons
+                $(document).on('change', 'input[name="metalType"]', function() {
+                    toggleGoldOptions();
+                });
+                
               $(window).on('resize', function() {
                 var windowWidth = $(window).width();
 
