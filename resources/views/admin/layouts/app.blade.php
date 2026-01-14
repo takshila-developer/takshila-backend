@@ -84,7 +84,7 @@
                 <div class="d-flex align-items-center">
 
                     <div class="dropdown d-none d-sm-inline-block ml-2">
-                        <button type="button" class="btn header-item noti-icon waves-effect waves-light px-2" id="page-header-search-dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <button type="button" class="btn header-item noti-icon waves-effect waves-light px-2" id="page-header-search-dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <i class="bx bx-search"></i>
                         </button>
                         <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right p-0" aria-labelledby="page-header-search-dropdown">
@@ -105,7 +105,7 @@
                     
 
                     <div class="dropdown d-inline-block">
-                        <button type="button" class="btn header-item noti-icon waves-effect waves-light" id="page-header-notifications-dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <button type="button" class="btn header-item noti-icon waves-effect waves-light" id="page-header-notifications-dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <i class="bx bx-bell"></i>
                             <span class="badge badge-danger badge-pill">3</span>
                         </button>
@@ -156,7 +156,10 @@
                                         </div>
                                     </div>
                                 </a>
-                            </div></div></div></div><div class="simplebar-placeholder" style="width: 0px; height: 0px;"></div></div><div class="simplebar-track simplebar-horizontal" style="visibility: hidden;"><div class="simplebar-scrollbar" style="transform: translate3d(0px, 0px, 0px); display: none;"></div></div><div class="simplebar-track simplebar-vertical" style="visibility: hidden;"><div class="simplebar-scrollbar" style="transform: translate3d(0px, 0px, 0px); display: none;"></div></div></div>
+                            </div>
+                        </div>
+                        </div>
+                        </div><div class="simplebar-placeholder" style="width: 0px; height: 0px;"></div></div><div class="simplebar-track simplebar-horizontal" style="visibility: hidden;"><div class="simplebar-scrollbar" style="transform: translate3d(0px, 0px, 0px); display: none;"></div></div><div class="simplebar-track simplebar-vertical" style="visibility: hidden;"><div class="simplebar-scrollbar" style="transform: translate3d(0px, 0px, 0px); display: none;"></div></div></div>
                             <div class="p-2 border-top">
                                 <a class="btn btn-sm btn-light btn-block text-center" href="javascript:void(0)">
                                     <i class="mdi mdi-arrow-down-circle mr-1"></i> Load More..
@@ -166,7 +169,7 @@
                     </div>
 
                     <div class="dropdown d-inline-block ml-2">
-                        <button type="button" class="btn header-item waves-effect waves-light ps-0" id="page-header-user-dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <button type="button" class="btn header-item waves-effect waves-light ps-0" id="page-header-user-dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <img class="rounded-circle header-profile-user" src="{{ env('ASSET_URL') }}/dashboard/assets/img/avatar-1.jpg" alt="Header Avatar" width="40">
                             <span class="d-none d-sm-inline-block ml-1 text-white">Henry</span>
                             <i class="mdi mdi-chevron-down d-none d-sm-inline-block"></i>
@@ -484,9 +487,10 @@
 
     <!-- Core JS -->
     <!-- build:js assets/vendor/js/core.js -->
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/jquery/jquery.js"></script>
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/popper/popper.js"></script>
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/bootstrap.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <!-- <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/jquery/jquery.js"></script>
+    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/popper/popper.js"></script> -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.js"></script>
 
     <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/menu.js"></script>

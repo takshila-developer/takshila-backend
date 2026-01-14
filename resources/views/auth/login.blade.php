@@ -4,6 +4,9 @@
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+     <title> Login – Takshila Jewelry Design Platform </title>
+     <meta name="description" content="Log in to your Takshila account to design jewelry (rings, pendants, necklaces & more) and join the community marketplace, or sign up now to start creating with AI and launch your own jewelry line.">
+     <meta name="keywords" content="Takshila login, jewelry platform account, create Takshila account, AI jewelry design signup, design rings online, design necklaces online, design earrings online, design bracelets online">
     <link href="{{ env('ASSET_URL') }}/assets/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" type="text/css" href="{{ env('ASSET_URL') }}/assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">

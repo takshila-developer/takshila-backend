@@ -44,20 +44,20 @@
     <!-- Product Details Modal -->
     <div class="modal fade" id="productModal" tabindex="-1" aria-labelledby="productModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg">
-            <div class="modal-content bg-dark text-white">
+            <div class="modal-content bg-white text-dark">
                 <div class="modal-header border-secondary">
-                    <h5 class="modal-title text-white" id="productModalLabel">Product Details</h5>
+                    <h5 class="modal-title text-dark" id="productModalLabel">Product Details</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
                         aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="text-white"><strong>Name:</strong> <span id="productName"></span></p>
-                    <p class="text-white"><strong>Price:</strong> <span id="productPrice"></span></p>
+                    <p class="text-dark mb-1"><strong>Name:</strong> <span id="productName"></span></p>
+                    <p class="text-dark"><strong>Price:</strong> <span id="productPrice"></span></p>
                     <hr class="border-secondary">
-                    <p class="text-white"><strong>Meta Data:</strong></p>
-                    <div id="productMetaData" class="text-white"></div>
+                    <p class="text-dark"><strong>Meta Data:</strong></p>
+                    <div id="productMetaData" class="text-dark text-capitalize"></div>
                     <hr class="border-secondary">
-                    <p class="text-white"><strong>Images:</strong></p>
+                    <p class="text-dark"><strong>Images:</strong></p>
                     <div id="productImages"></div>
                 </div>
             </div>

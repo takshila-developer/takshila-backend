@@ -151,9 +151,96 @@ h1,h2,h3,h4,h5,h6{   font-family: "Roboto", sans-serif;  }
     color: #262626;
     font-weight: 400;
 }
-
-
-
-
-
+.custom-control {
+    position: relative;
+    display: block;
+    min-height: 1.3125rem;
+    padding-left: 1.5rem;
+}
+.custom-control-input {
+    position: absolute;
+    z-index: -1;
+    opacity: 0;
+}
+.custom-control-label::before, .custom-file-label, .custom-select {
+    -webkit-transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, -webkit-box-shadow 0.15s ease-in-out;
+    transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, -webkit-box-shadow 0.15s ease-in-out;
+    transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+    transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out, -webkit-box-shadow 0.15s ease-in-out;
+}
+.custom-control-label::after {
+    position: absolute;
+    top: .15625rem;
+    left: 0.2rem;
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    content: "";
+    background: no-repeat 50% / 50% 50%;
+        filter: invert(1);
+}
+.custom-checkbox .custom-control-label::before {
+    border-radius: .125rem;
+}
+.custom-control-label::before {
+    position: absolute;
+    top: .15625rem;
+    left: 0.2rem;
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    pointer-events: none;
+    content: "";
+    background-color: #fff;
+    border: #ced4da solid 1px;
+}
+.custom-control label { padding-left: 7px; }
+.custom-checkbox .custom-control-input:checked ~ .custom-control-label::after
+ {
+    background-image: url('https://www.pngkey.com/png/full/1005-10058321_free-png-check-mark-png-png-image-with.png');
+}
+.custom-control-input:checked ~ .custom-control-label::before {
+    color: #fff;
+    border-color: #3281f2;
+    background-color: #3281f2;
+}
+.custom-file {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+    height: calc(1.5em + .75rem + 2px);
+    margin-bottom: 0;
+}
+.custom-file-input {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: calc(1.5em + .75rem + 2px);
+    margin: 0;
+    opacity: 0;
+}
+.custom-file-input:focus ~ .custom-file-label {
+    border-color: #c7ced5;
+    -webkit-box-shadow: 0 3px 5px rgba(33, 37, 41, 0.1);
+    box-shadow: 0 3px 5px rgba(33, 37, 41, 0.1);
+}
+.custom-file-input:lang(en) ~ .custom-file-label::after {
+    content: "Browse";
+}
+.custom-file-label::after {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    display: block;
+    height: calc(1.5em + .75rem);
+    padding: .375rem .75rem;
+    line-height: 1.5;
+    color: #495057;
+    content: "Browse";
+    background-color: #e9ecef;
+    border-left: inherit;
+    border-radius: 0 3px 3px 0;
+}
 
