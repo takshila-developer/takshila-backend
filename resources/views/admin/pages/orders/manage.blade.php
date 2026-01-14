@@ -1,47 +1,49 @@
 @extends('admin.layouts.app')
 
 @section('content')
-    <div class="container-xxl flex-grow-1 container-p-y">
+    <div class="container-xxl flex-grow-1 container-p-y mt-3">
         <!-- Header -->
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h4 class="fw-bold py-3 mb-2 text-white">Order Management</h4>
-                <p class="text-white-50 mb-0">Order #{{ $order->order_number }}</p>
+            <div class="col-sm-6">
+                <h4 class="fw-bold py-2 mb-0 text-dark">Order Management</h4>
+                <p class="text-dark mb-0">Order #{{ $order->order_number }}</p>
             </div>
-            <a href="{{ route('admin.orders.index') }}" class="btn btn-secondary">
-                <i class="bx bx-arrow-back me-1"></i> Back to Orders
-            </a>
+            <div class="col-sm-6 text-end my-auto">
+                <a href="{{ route('admin.orders.index') }}" class="btn btn-primary">
+                    <i class="bx bx-arrow-back me-1"></i> Back to Orders
+                </a>
+                 </div>
         </div>
 
         <!-- Order Summary Card -->
-        <div class="card mb-4 bg-dark text-white">
+        <div class="card mb-4 text-dark">
             <div class="card-body">
                 <div class="row">
                     <div class="col-md-3">
-                        <h6 class="text-white-50 mb-1">Customer</h6>
-                        <p class="mb-0 text-white">
+                        <h6 class="text-dark mb-1">Customer</h6>
+                        <p class="mb-0 text-dark">
                             {{ ($customer['firstName'] ?? '') . ' ' . ($customer['lastName'] ?? '') }}</p>
-                        <small class="text-white-50">{{ $customer['email'] ?? 'N/A' }}</small>
+                        <small class="text-dark">{{ $customer['email'] ?? 'N/A' }}</small>
                     </div>
                     <div class="col-md-3">
-                        <h6 class="text-white-50 mb-1">Product</h6>
+                        <h6 class="text-dark mb-1">Product</h6>
                         @if (!empty($images) && isset($images['image_1']))
                             <div class="mb-2">
                                 <img src="{{ $images['image_1'] }}" alt="{{ $order->product->name ?? 'Product' }}" 
                                      class="img-thumbnail" style="max-width: 120px; max-height: 120px; object-fit: cover; border: 1px solid #495057;">
                             </div>
                         @endif
-                        <p class="mb-0 text-white">{{ $order->product->name ?? 'N/A' }}</p>
-                        <small class="text-white-50">Amount: ${{ number_format($order->amount, 2) }}</small>
+                        <p class="mb-0 text-dark">{{ $order->product->name ?? 'N/A' }}</p>
+                        <small class="text-dark">Amount: ${{ number_format($order->amount, 2) }}</small>
                     </div>
                     <div class="col-md-3">
-                        <h6 class="text-white-50 mb-1">Payment Status</h6>
+                        <h6 class="text-dark mb-1">Payment Status</h6>
                         <span class="badge bg-{{ strtolower($order->payment_status) === 'paid' ? 'success' : 'warning' }}">
                             {{ ucfirst($order->payment_status) }}
                         </span>
                     </div>
                     <div class="col-md-3">
-                        <h6 class="text-white-50 mb-1">Current Stage</h6>
+                        <h6 class="text-dark mb-1">Current Stage</h6>
                         <p class="mb-0">
                             @if ($currentStageName)
                                 <span
@@ -56,7 +58,7 @@
         </div>
 
         <!-- Order Steps -->
-        <div class="card bg-dark text-white">
+        <div class="card text-dark">
             <div class="card-body">
                 <div class="order-steps-container">
                     @php
@@ -103,14 +105,14 @@
                                     @endif
                                 </div>
                                 <div class="flex-grow-1">
-                                    <h5 class="mb-1 text-white">{{ $step['label'] }}</h5>
+                                    <h5 class="mb-1 text-dark">{{ $step['label'] }}</h5>
                                     @if ($step['stage_data'] && $step['stage_data']->started_at)
-                                        <small class="text-white-50">
+                                        <small class="text-dark">
                                             Started: {{ $step['stage_data']->started_at->format('M d, Y h:i A') }}
                                         </small>
                                     @endif
                                     @if ($isCompleted && $step['stage_data'] && $step['stage_data']->completed_at)
-                                        <small class="text-white-50 d-block">
+                                        <small class="text-dark d-block">
                                             Completed: {{ $step['stage_data']->completed_at->format('M d, Y h:i A') }}
                                         </small>
                                     @endif
@@ -154,30 +156,30 @@
 
     <style>
         .order-step-card {
-            border: 2px solid #495057;
+            /*border: 2px solid #495057;*/
             border-radius: 8px;
             padding: 20px;
-            background: #212529;
+            /*background: #212529;*/
             transition: all 0.3s ease;
-            color: #fff;
+            color: #000;
         }
 
         .order-step-card.step-completed {
-            border-color: #28a745;
-            background: #1e3a1e;
+           /* border-color: #28a745;
+            background: #1e3a1e;*/
         }
 
-        .order-step-card.step-current {
+        /*.order-step-card.step-current {
             border-color: #0d6efd;
             background: #1a2332;
             box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
-        }
+        }*/
 
         .order-step-card.step-disabled {
-            opacity: 0.5;
-            background: #1a1a1a;
+            opacity: 0.6;
+            background: #c7c9cb;
             pointer-events: none;
-            border-color: #343a40;
+            border-color: #c7c9cb;
         }
 
         .step-icon {
@@ -284,7 +286,7 @@
         }
 
         .form-label {
-            color: #fff;
+            color: #333;
         }
 
         .form-control,
@@ -311,7 +313,8 @@
 
         .table td,
         .table th {
-            border-color: #495057;
+            border-color: #cccdce;
+            padding: 8px 0px;
         }
 
         .text-muted {

@@ -11,7 +11,7 @@
         <div class="submission-item">
             <div class="submission-header">
                 <span class="badge bg-success">Submitted</span>
-                <small class="text-white-50">
+                <small class="text-dark">
                     Submitted: {{ \Carbon\Carbon::parse($submission['submitted_at'])->format('M d, Y h:i A') }}
                 </small>
             </div>
@@ -59,8 +59,8 @@
     <!-- Submit Certification -->
     @if (!$isCompleted)
         <div class="mt-4 pt-3 border-top border-secondary">
-            <h6 class="mb-3 text-white">Submit Certification Information</h6>
-            <p class="text-white-50 mb-3">You can provide text content, upload files (images/videos), or both.</p>
+            <h6 class="mb-3 text-dark">Submit Certification Information</h6>
+            <p class="text-dark mb-3">You can provide text content, upload files (images/videos), or both.</p>
 
             <div class="mb-3">
                 <label class="form-label">Text Content (Optional)</label>
@@ -72,11 +72,11 @@
                 <label class="form-label">Upload Files (Optional)</label>
                 <input type="file" id="certificationFilesInput" class="form-control" accept="video/*,image/*,.pdf"
                     multiple onchange="previewFiles(this, 'certificationPreviewContainer')">
-                <small class="text-white-50">You can upload multiple files. Max 100MB per file. Supported: MP4, MOV,
+                <small class="text-dark">You can upload multiple files. Max 100MB per file. Supported: MP4, MOV,
                     AVI, MKV, WebM (video), JPG, PNG, GIF, WebP (image), or PDF</small>
             </div>
             <div id="certificationPreviewContainer" class="file-preview-container"></div>
-            <button type="button" id="submitCertificationBtn" class="btn btn-success mt-3"
+            <button type="button" id="submitCertificationBtn" class="btn btn-primary mt-3"
                 onclick="submitContentMultiple('certification')">
                 <i class="bx bx-upload me-1"></i> Submit Certification
             </button>

@@ -11,7 +11,7 @@
 
     <!-- Existing Submissions -->
     @if ($submissions['cad']->count() > 0)
-        <h6 class="mb-3 text-white">CAD Submission History</h6>
+        <h6 class="mb-3 text-dark">CAD Submission History</h6>
         @foreach ($submissions['cad'] as $submission)
             <div class="submission-item">
                 <div class="submission-header">
@@ -22,7 +22,7 @@
                             {{ ucfirst(str_replace('_', ' ', $submission['status'])) }}
                         </span>
                     </div>
-                    <small class="text-white-50">
+                    <small class="text-dark">
                         Submitted: {{ \Carbon\Carbon::parse($submission['submitted_at'])->format('M d, Y h:i A') }}
                     </small>
                 </div>
@@ -84,7 +84,7 @@
     <!-- Submit New CAD Files -->
     @if (!$isCompleted || ($submissions['cad']->count() > 0 && $submissions['cad']->first()['status'] === 'rejected'))
         <div class="mt-4 pt-3 border-top border-secondary">
-            <h6 class="mb-3 text-white">Submit CAD Files</h6>
+            <h6 class="mb-3 text-dark">Submit CAD Files</h6>
             <div class="mb-3">
                 <label class="form-label">Upload CAD Files</label>
                 <input type="file" id="cadFilesInput" class="form-control" multiple
@@ -98,10 +98,10 @@
                 <textarea id="cadNotesInput" class="form-control" rows="3"
                     placeholder="Add any notes about this CAD submission..."></textarea>
             </div>
-            <button type="button" id="submitCadBtn" class="btn btn-success" onclick="submitCadFiles()">
+            <button type="button" id="submitCadBtn" class="btn btn-primary" onclick="submitCadFiles()">
                 <i class="bx bx-upload me-1"></i> Submit CAD Files
             </button>
-            <small class="text-white-50 d-block mt-2">
+            <small class="text-dark d-block mt-2">
                 Files will be submitted for customer review. Customer must approve before proceeding to next step.
             </small>
         </div>

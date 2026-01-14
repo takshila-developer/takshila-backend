@@ -2,7 +2,7 @@
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
-        <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light"></span>Create Blog</h4>
+        <h4 class="fw-bold py-3 mb-4 text-dark"><span class="text-muted fw-light"></span>Create Blog</h4>
 
         <!-- Basic Layout & Basic with Icons -->
         <div class="row">
@@ -75,10 +75,10 @@
 
                             <div class="row mt-4">
                                 <div class="col-sm-12">
-                                    <button type="submit" class="btn btn-success">
+                                    <button type="submit" class="btn btn-primary">
                                         <i class="bx bx-save"></i> Save Blog
                                     </button>
-                                    <a href="{{ route('admin.blogs.index') }}" class="btn btn-secondary">
+                                    <a href="{{ route('admin.blogs.index') }}" class="btn btn-danger rounded-pill px-4 py-2 ms-2">
                                         <i class="bx bx-arrow-back"></i> Cancel
                                     </a>
                                 </div>

@@ -3,7 +3,7 @@
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
-        <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light"></span>Jewelry Settings</h4>
+        <h4 class="fw-bold py-3 mb-4 text-dark"><span class="text-muted fw-light"></span>Jewelry Settings</h4>
 
 
         <!-- Basic Layout & Basic with Icons -->
@@ -63,7 +63,7 @@
 
                             <div class="row mt-4">
                                 <div class="col-sm-12">
-                                    <button type="submit" class="btn btn-success">Update All</button>
+                                    <button type="submit" class="btn btn-primary">Update All</button>
                                 </div>
                             </div>
                         </form>
