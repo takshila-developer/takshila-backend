@@ -2,7 +2,7 @@
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
-        <h4 class="fw-bold py-3 mb-4">All Orders</h4>
+        <h4 class="fw-bold py-3 mb-4 text-dark">All Orders</h4>
 
         <div class="card">
             <h5 class="card-header">Orders</h5>
@@ -31,53 +31,53 @@
     <!-- Order Details Modal -->
     <div class="modal fade" id="orderModal" tabindex="-1" aria-labelledby="orderModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl">
-            <div class="modal-content bg-dark text-white">
+            <div class="modal-content text-dark">
                 <div class="modal-header border-secondary">
-                    <h5 class="modal-title text-white">Order & Product Details</h5>
+                    <h5 class="modal-title text-dark">Order & Product Details</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <h5 class="text-white">Product Owner</h5>
+                    <h5 class="text-dark">Product Owner</h5>
                     <p><strong>Name:</strong> <span id="productOwnerName"></span></p>
                     <p><strong>Email:</strong> <span id="productOwnerEmail"></span></p>
                     <hr class="border-secondary">
 
-                    <h5 class="text-white">Customer</h5>
+                    <h5 class="text-dark">Customer</h5>
                     <p id="orderCustomer"></p>
                     <p><strong>Email:</strong> <span id="orderEmail"></span></p>
 
-                    <h5 class="text-white mt-4">Shipping Address</h5>
-                    <ul id="orderShipping" class="text-white"></ul>
+                    <h5 class="text-dark mt-4">Shipping Address</h5>
+                    <ul id="orderShipping" class="text-dark"></ul>
 
-                    <h5 class="text-white mt-4">Billing Address</h5>
-                    <ul id="orderBilling" class="text-white"></ul>
+                    <h5 class="text-dark mt-4">Billing Address</h5>
+                    <ul id="orderBilling" class="text-dark"></ul>
 
                     <hr class="border-secondary">
 
-                    <h5 class="text-white">Attachments</h5>
+                    <h5 class="text-dark">Attachments</h5>
                     <div id="orderAttachments" class="d-flex gap-2 flex-wrap mb-3"></div>
 
                     <hr class="border-secondary">
 
-                    <h5 class="text-white">Additional Details</h5>
+                    <h5 class="text-dark">Additional Details</h5>
                     <div id="orderAdditionalDetails" class="mb-3">
-                        <p class="text-white-50">No additional details provided</p>
+                        <p class="text-dark">No additional details provided</p>
                     </div>
 
                     <hr class="border-secondary">
 
-                    <h5 class="text-white">Product</h5>
+                    <h5 class="text-dark">Product</h5>
                     <p><strong>Name:</strong> <span id="productName"></span></p>
                     <p><strong>Price:</strong> <span id="productPrice"></span></p>
 
-                    <h6 class="text-white mt-4">Product Owner</h6>
+                    <h6 class="text-dark mt-4">Product Owner</h6>
                     <p><strong>Name:</strong> <span id="productOwnerName"></span></p>
                     <p><strong>Email:</strong> <span id="productOwnerEmail"></span></p>
 
-                    <h6 class="text-white">Customization Details</h6>
-                    <ul id="productMetaData" class="text-white"></ul>
+                    <h6 class="text-dark">Customization Details</h6>
+                    <ul id="productMetaData" class="text-dark"></ul>
 
-                    <h6 class="text-white">Product Images</h6>
+                    <h6 class="text-dark">Product Images</h6>
                     <div id="productImages" class="d-flex gap-2 flex-wrap"></div>
                 </div>
             </div>
@@ -88,26 +88,26 @@
     <div class="modal fade" id="orderTrackingModal" tabindex="-1" aria-labelledby="orderTrackingModalLabel"
         aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-scrollable">
-            <div class="modal-content bg-dark text-white">
+            <div class="modal-contenttext-dark">
                 <div class="modal-header border-secondary">
-                    <h5 class="modal-title text-white">Order Tracking & Status Management</h5>
+                    <h5 class="modal-title text-dark">Order Tracking & Status Management</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
                         aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-4">
-                        <h6 class="text-white mb-3">
-                            <strong>Order Number:</strong> <span id="trackingOrderNumber" class="text-white"></span>
+                        <h6 class="text-dark mb-3">
+                            <strong>Order Number:</strong> <span id="trackingOrderNumber" class="text-dark"></span>
                         </h6>
                     </div>
 
-                    <h5 class="text-white mb-3">Update Order Status</h5>
+                    <h5 class="text-dark mb-3">Update Order Status</h5>
                     <hr class="border-secondary">
                     <div class="mb-4">
-                        <label class="form-label text-white mb-2">Select Status to Update:</label>
+                        <label class="form-label text-dark mb-2">Select Status to Update:</label>
                         <div class="d-flex gap-2">
                             <div class="flex-grow-1">
-                                <select id="statusSelect" class="form-select bg-dark text-white border-secondary" required>
+                                <select id="statusSelect" class="form-select text-dark border-secondary" required>
                                     <option value="">-- Select Next Status --</option>
                                     <option value="order_placed">Order Placed</option>
                                     <option value="diamond_sourced">Diamond Sourced</option>
@@ -124,7 +124,7 @@
                                 </button>
                             </div>
                         </div>
-                        <small class="text-muted mt-1 d-block">Select the next status to mark this order stage as
+                        <small class="text-dark mt-1 d-block">Select the next status to mark this order stage as
                             complete.</small>
                     </div>
 
@@ -132,51 +132,51 @@
 
                     <!-- CAD Submission Section -->
                     <div id="cadSubmissionSection" style="display: none;" class="mb-4">
-                        <h5 class="text-white mb-3">Submit CAD Files</h5>
+                        <h5 class="text-dark mb-3">Submit CAD Files</h5>
                         <div class="mb-3">
-                            <label class="form-label text-white mb-2">Upload CAD Files:</label>
+                            <label class="form-label text-dark mb-2">Upload CAD Files:</label>
                             <input type="file" id="cadFilesInput"
-                                class="form-control bg-dark text-white border-secondary" multiple
+                                class="form-control text-dark border-secondary" multiple
                                 accept="image/*,.pdf,.zip,.glb,.stl">
                             <small class="text-muted d-block mt-1">You can upload multiple files (Images, PDF, ZIP, GLB,
                                 STL). Max
                                 10MB per file.</small>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label text-white mb-2">Notes (Optional):</label>
-                            <textarea id="cadNotesInput" class="form-control bg-dark text-white border-secondary" rows="3"
+                            <label class="form-label text-dark mb-2">Notes (Optional):</label>
+                            <textarea id="cadNotesInput" class="form-control bg-dark text-dark border-secondary" rows="3"
                                 placeholder="Add any notes about this CAD submission..."></textarea>
                         </div>
-                        <button type="button" id="submitCadBtn" class="btn btn-success">
+                        <button type="button" id="submitCadBtn" class="btn btn-primary">
                             <i class="bx bx-upload me-1"></i> Submit CAD Files
                         </button>
 
                         <!-- Previous Submissions -->
                         <div id="cadSubmissionsHistory" class="mt-4" style="display: none;">
-                            <h6 class="text-white mb-3">Submission History</h6>
+                            <h6 class="text-dark mb-3">Submission History</h6>
                             <div id="cadSubmissionsList"></div>
                         </div>
                     </div>
 
                     <!-- Diamond Sourced Submission Section -->
                     <div id="diamondSourcedSubmissionSection" style="display: none;" class="mb-4">
-                        <h5 class="text-white mb-3">Submit Diamond Sourced Content</h5>
+                        <h5 class="text-dark mb-3">Submit Diamond Sourced Content</h5>
                         <div class="mb-3">
-                            <label class="form-label text-white mb-2">Content Type:</label>
+                            <label class="form-label text-dark mb-2">Content Type:</label>
                             <select id="diamondSourcedContentType"
-                                class="form-select bg-dark text-white border-secondary">
+                                class="form-select bg-dark text-dark border-secondary">
                                 <option value="text">Text</option>
                                 <option value="video">Video</option>
                                 <option value="image">Image</option>
                             </select>
                         </div>
                         <div class="mb-3" id="diamondSourcedTextContainer">
-                            <label class="form-label text-white mb-2">Text Content:</label>
+                            <label class="form-label text-dark mb-2">Text Content:</label>
                             <textarea id="diamondSourcedTextInput" class="form-control bg-dark text-white border-secondary" rows="5"
                                 placeholder="Enter text content..."></textarea>
                         </div>
                         <div class="mb-3" id="diamondSourcedFileContainer" style="display: none;">
-                            <label class="form-label text-white mb-2">Upload File:</label>
+                            <label class="form-label text-dark mb-2">Upload File:</label>
                             <input type="file" id="diamondSourcedFileInput"
                                 class="form-control bg-dark text-white border-secondary" accept="video/*,image/*">
                             <small class="text-muted d-block mt-1">Max 100MB. Supported: MP4, MOV, AVI, MKV, WebM (video)
@@ -188,31 +188,31 @@
 
                         <!-- Previous Submissions -->
                         <div id="diamondSourcedSubmissionsHistory" class="mt-4" style="display: none;">
-                            <h6 class="text-white mb-3">Submission History</h6>
+                            <h6 class="text-dark mb-3">Submission History</h6>
                             <div id="diamondSourcedSubmissionsList"></div>
                         </div>
                     </div>
 
                     <!-- Ring Status Submission Section -->
                     <div id="ringStatusSubmissionSection" style="display: none;" class="mb-4">
-                        <h5 class="text-white mb-3">Submit Ring Status Content</h5>
+                        <h5 class="text-dark mb-3">Submit Ring Status Content</h5>
                         <div class="mb-3">
                             <label class="form-label text-white mb-2">Content Type:</label>
-                            <select id="ringStatusContentType" class="form-select bg-dark text-white border-secondary">
+                            <select id="ringStatusContentType" class="form-select bg-dark text-dark border-secondary">
                                 <option value="text">Text</option>
                                 <option value="video">Video</option>
                                 <option value="image">Image</option>
                             </select>
                         </div>
                         <div class="mb-3" id="ringStatusTextContainer">
-                            <label class="form-label text-white mb-2">Text Content:</label>
-                            <textarea id="ringStatusTextInput" class="form-control bg-dark text-white border-secondary" rows="5"
+                            <label class="form-label text-dark mb-2">Text Content:</label>
+                            <textarea id="ringStatusTextInput" class="form-control bg-dark text-dark border-secondary" rows="5"
                                 placeholder="Enter text content..."></textarea>
                         </div>
                         <div class="mb-3" id="ringStatusFileContainer" style="display: none;">
-                            <label class="form-label text-white mb-2">Upload File:</label>
+                            <label class="form-label text-dark mb-2">Upload File:</label>
                             <input type="file" id="ringStatusFileInput"
-                                class="form-control bg-dark text-white border-secondary" accept="video/*,image/*">
+                                class="form-control bg-dark text-dark border-secondary" accept="video/*,image/*">
                             <small class="text-muted d-block mt-1">Max 100MB. Supported: MP4, MOV, AVI, MKV, WebM (video)
                                 or JPG, PNG, GIF, WebP (image)</small>
                         </div>
@@ -222,31 +222,31 @@
 
                         <!-- Previous Submissions -->
                         <div id="ringStatusSubmissionsHistory" class="mt-4" style="display: none;">
-                            <h6 class="text-white mb-3">Submission History</h6>
+                            <h6 class="text-dark mb-3">Submission History</h6>
                             <div id="ringStatusSubmissionsList"></div>
                         </div>
                     </div>
 
                     <!-- Certification Submission Section -->
                     <div id="certificationSubmissionSection" style="display: none;" class="mb-4">
-                        <h5 class="text-white mb-3">Submit Certification Content</h5>
+                        <h5 class="text-dark mb-3">Submit Certification Content</h5>
                         <div class="mb-3">
-                            <label class="form-label text-white mb-2">Content Type:</label>
-                            <select id="certificationContentType" class="form-select bg-dark text-white border-secondary">
+                            <label class="form-label text-dark mb-2">Content Type:</label>
+                            <select id="certificationContentType" class="form-select bg-dark text-dark border-secondary">
                                 <option value="text">Text</option>
                                 <option value="video">Video</option>
                                 <option value="image">Image</option>
                             </select>
                         </div>
                         <div class="mb-3" id="certificationTextContainer">
-                            <label class="form-label text-white mb-2">Text Content:</label>
-                            <textarea id="certificationTextInput" class="form-control bg-dark text-white border-secondary" rows="5"
+                            <label class="form-label text-dark mb-2">Text Content:</label>
+                            <textarea id="certificationTextInput" class="form-control bg-dark text-dark border-secondary" rows="5"
                                 placeholder="Enter text content..."></textarea>
                         </div>
                         <div class="mb-3" id="certificationFileContainer" style="display: none;">
-                            <label class="form-label text-white mb-2">Upload File:</label>
+                            <label class="form-label text-dark mb-2">Upload File:</label>
                             <input type="file" id="certificationFileInput"
-                                class="form-control bg-dark text-white border-secondary" accept="video/*,image/*">
+                                class="form-control bg-dark text-dark border-secondary" accept="video/*,image/*">
                             <small class="text-muted d-block mt-1">Max 100MB. Supported: MP4, MOV, AVI, MKV, WebM (video)
                                 or JPG, PNG, GIF, WebP (image)</small>
                         </div>
@@ -256,7 +256,7 @@
 
                         <!-- Previous Submissions -->
                         <div id="certificationSubmissionsHistory" class="mt-4" style="display: none;">
-                            <h6 class="text-white mb-3">Submission History</h6>
+                            <h6 class="text-dark mb-3">Submission History</h6>
                             <div id="certificationSubmissionsList"></div>
                         </div>
                     </div>
@@ -268,10 +268,10 @@
                         <table class="table track-table align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th class="text-white border-secondary" style="width: 60px;">Status</th>
-                                    <th class="text-white border-secondary">Stage</th>
-                                    <th class="text-white border-secondary">Date</th>
-                                    <th class="text-white border-secondary text-end">Status</th>
+                                    <th class="text-dark border-secondary" style="width: 60px;">Status</th>
+                                    <th class="text-dark border-secondary">Stage</th>
+                                    <th class="text-dark border-secondary">Date</th>
+                                    <th class="text-dark border-secondary text-end">Status</th>
                                 </tr>
                             </thead>
                             <tbody id="trackingTableBody">
@@ -606,10 +606,10 @@
                         // Preserve line breaks and format as paragraphs
                         const formattedDetails = additionalDetails.replace(/\n/g, '<br>');
                         additionalDetailsHTML =
-                            `<p class="text-white" style="white-space: pre-wrap;">${formattedDetails}</p>`;
+                            `<p class="text-dark" style="white-space: pre-wrap;">${formattedDetails}</p>`;
                     } else {
                         additionalDetailsHTML =
-                            '<p class="text-white-50">No additional details provided</p>';
+                            '<p class="text-dark">No additional details provided</p>';
                     }
                     $('#orderAdditionalDetails').html(additionalDetailsHTML);
 

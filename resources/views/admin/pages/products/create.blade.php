@@ -166,7 +166,7 @@
 
                             <div class="row mt-4">
                                 <div class="col-sm-12">
-                                    <button type="submit" class="btn btn-success"> Submit </button>
+                                    <button type="submit" class="btn btn-primary"> Submit </button>
                                 </div>
                             </div>
                         </form>

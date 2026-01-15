@@ -171,8 +171,8 @@
                     <div class="dropdown d-inline-block ml-2">
                         <button type="button" class="btn header-item waves-effect waves-light ps-0" id="page-header-user-dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <img class="rounded-circle header-profile-user" src="{{ env('ASSET_URL') }}/dashboard/assets/img/avatar-1.jpg" alt="Header Avatar" width="40">
-                            <span class="d-none d-sm-inline-block ml-1 text-white">Henry</span>
-                            <i class="mdi mdi-chevron-down d-none d-sm-inline-block"></i>
+                            <span class="d-none d-sm-inline-block ml-1 text-white">Admin </span>
+                            <i class="bx bx-chevron-down d-none d-sm-inline-block"></i>
                         </button>
                         <div class="dropdown-menu dropdown-menu-right">
                             <a class="dropdown-item d-flex align-items-center justify-content-between" href="javascript:void(0)">
@@ -431,7 +431,7 @@
           <!-- / Navbar -->
 
           <!-- Content wrapper -->
-          <div class="content-wrapper">
+          <div class="content-wrapper pt-5">
             <!-- Content -->
 
             @yield('content')

@@ -1,8 +1,8 @@
 <div class="step-body">
     <div class="row">
         <div class="col-md-6">
-            <h6 class="mb-3 text-white">Order Information</h6>
-            <table class="table table-sm text-white">
+            <h6 class="mb-3 text-dark">Order Information</h6>
+            <table class="table table-sm text-dark">
                 <tr>
                     <td><strong>Order Number:</strong></td>
                     <td>{{ $order->order_number }}</td>
@@ -26,8 +26,8 @@
                 </tr>
             </table>
 
-            <h6 class="mb-3 mt-4 text-white">Customer Information</h6>
-            <table class="table table-sm text-white">
+            <h6 class="mb-3 mt-4 text-dark">Customer Information</h6>
+            <table class="table table-sm text-dark">
                 <tr>
                     <td><strong>Name:</strong></td>
                     <td>{{ ($customer['firstName'] ?? '') . ' ' . ($customer['lastName'] ?? '') }}</td>
@@ -38,8 +38,8 @@
                 </tr>
             </table>
 
-            <h6 class="mb-3 mt-4 text-white">Shipping Address</h6>
-            <address class="mb-0 text-white">
+            <h6 class="mb-3 mt-4 text-dark">Shipping Address</h6>
+            <address class="mb-0 text-dark">
                 {{ $shipping['address'] ?? 'N/A' }}<br>
                 @if (!empty($shipping['address2']))
                     {{ $shipping['address2'] }}<br>
@@ -50,7 +50,7 @@
         </div>
 
         <div class="col-md-6">
-            <h6 class="mb-3 text-white">Product Information</h6>
+            <h6 class="mb-3 text-dark">Product Information</h6>
             @if ($order->product)
                 <p><strong>Name:</strong> {{ $order->product->name }}</p>
                 @if ($order->product->user)
@@ -59,7 +59,7 @@
             @endif
 
             @if (!empty($attachmentUrls))
-                <h6 class="mb-3 mt-4 text-white">Order Attachments</h6>
+                <h6 class="mb-3 mt-4 text-dark">Order Attachments</h6>
                 <div class="file-preview-container">
                     @foreach ($attachmentUrls as $attachment)
                         @php
@@ -87,8 +87,8 @@
             @endif
 
             @if ($order->additional_details)
-                <h6 class="mb-3 mt-4 text-white">Additional Details</h6>
-                <p class="text-white-50">{{ $order->additional_details }}</p>
+                <h6 class="mb-3 mt-4 text-dark">Additional Details</h6>
+                <p class="text-dark">{{ $order->additional_details }}</p>
             @endif
         </div>
     </div>
@@ -98,7 +98,7 @@
             <button type="button" class="btn btn-primary" onclick="updateOrderStatus('order_placed')">
                 <i class="bx bx-check me-1"></i> Confirm Order
             </button>
-            <small class="text-white-50 d-block mt-2">
+            <small class="text-dark d-block mt-2">
                 This will confirm the order and allow you to proceed to CAD submission.
             </small>
         </div>

@@ -3,7 +3,7 @@
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
-        <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light"></span> All Products</h4>
+        <h4 class="fw-bold py-3 mb-4 text-dark"><span class="text-muted fw-light"></span> All Products</h4>
         <!-- Action Buttons -->
         <div class="mb-3 d-flex justify-content-between align-items-center">
             <div>

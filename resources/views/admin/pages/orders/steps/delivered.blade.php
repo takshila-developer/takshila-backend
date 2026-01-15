@@ -3,16 +3,16 @@
         <div class="alert alert-success">
             <i class="bx bx-check-circle me-2"></i> Order has been marked as delivered.
         </div>
-        <p class="text-white-50">This order has been completed. All stages have been finished.</p>
+        <p class="text-dark">This order has been completed. All stages have been finished.</p>
     @else
         <div class="alert alert-warning">
             <i class="bx bx-info-circle me-2"></i> Mark this order as delivered once the customer receives the product.
         </div>
         <div class="mt-4 pt-3 border-top border-secondary">
-            <button type="button" class="btn btn-success btn-lg" onclick="markAsDelivered()">
+            <button type="button" class="btn btn-primary btn-lg" onclick="markAsDelivered()">
                 <i class="bx bx-check me-1"></i> Mark as Delivered
             </button>
-            <small class="text-white-50 d-block mt-2">
+            <small class="text-dark d-block mt-2">
                 This will complete the order and mark all stages as finished.
             </small>
         </div>
