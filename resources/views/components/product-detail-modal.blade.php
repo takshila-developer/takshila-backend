@@ -286,7 +286,7 @@
                                             </select>
                                         </div>
                                     </div>
-                                    <div class="col-sm-12 mt-2">
+                                    <div class="col-sm-12 mt-2" id="homePageQualitySection">
                                         <div class="mb-2 field-design">
                                             <label for="homePageQualityRange"
                                                 class="form-label text-white d-block">Quality</label>

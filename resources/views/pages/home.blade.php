@@ -220,7 +220,7 @@
 
                                         </div>
                                     </div>
-                                    <div class="col-sm-12">
+                                    <div class="col-sm-12" id="qualitySection">
                                         <div class="mb-2 field-design">
                                             <label for="qualityRange" class="form-label text-white d-block">
                                                 Quality
@@ -1166,9 +1166,31 @@
                 }
             }
             
+            // Handle stone type selection in modal - show/hide quality options
+            function toggleModalQualityOptions() {
+                const stoneType = $('input[name="homePageStoneType"]:checked').val();
+                if (stoneType === 'diamond') {
+                    $('#homePageQualitySection').show();
+                } else {
+                    $('#homePageQualitySection').hide();
+                }
+            }
+            
+            // Set initial state when modal opens
+            $("#productDetailsModal").on("shown.bs.modal", function() {
+                toggleModalGoldOptions();
+                toggleModalQualityOptions();
+            });
+            
             // Initial state for modal
             $(document).on('change', 'input[name="homePageMetalType"]', function() {
                 toggleModalGoldOptions();
+                calculateHomePageModalPricing();
+            });
+            
+            // Handle stone type change in modal
+            $(document).on('change', 'input[name="homePageStoneType"]', function() {
+                toggleModalQualityOptions();
                 calculateHomePageModalPricing();
             });
             
@@ -1452,12 +1474,28 @@
                     }
                 }
                 
+                // Handle stone type selection - show/hide quality options
+                function toggleQualityOptions() {
+                    const stoneType = $('input[name="stoneType"]:checked').val();
+                    if (stoneType === 'diamond') {
+                        $('#qualitySection').show();
+                    } else {
+                        $('#qualitySection').hide();
+                    }
+                }
+                
                 // Initial state
                 toggleGoldOptions();
+                toggleQualityOptions();
                 
                 // Bind change event to metal type radio buttons
                 $(document).on('change', 'input[name="metalType"]', function() {
                     toggleGoldOptions();
+                });
+                
+                // Bind change event to stone type radio buttons
+                $(document).on('change', 'input[name="stoneType"]', function() {
+                    toggleQualityOptions();
                 });
                 
               $(window).on('resize', function() {

@@ -149,9 +149,9 @@ class JewelryCalculationService
                 $workingChargesCost = $ringSizeWeight * ($this->jewelryCosts['workingCharges'] ?? 15.00);
             } elseif ($metalType === 'silver') {
                 // Silver calculation
+                $metalCost = $ringSizeWeight * ($this->jewelryCosts['metalSilver'] ?? 2.00);
                 $workingChargesCost = $ringSizeWeight * ($this->jewelryCosts['workingChargesSilver'] ?? 5.00);
                 $rodiumCost = $this->jewelryCosts['rodiumSilver'] ?? 40.00;
-                // No metal cost for silver (silver is the base metal, no separate cost)
             }
 
             // Calculate base subtotal (before markup)
