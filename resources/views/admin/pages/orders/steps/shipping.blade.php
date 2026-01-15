@@ -24,7 +24,7 @@
 
     @if (!$isCompleted)
         <div class="mt-4 pt-3 border-top border-secondary">
-            <h6 class="mb-3 text-white">Mark Order as Shipped</h6>
+            <h6 class="mb-3 text-dark">Mark Order as Shipped</h6>
             <div class="mb-3">
                 <label class="form-label">Tracking Number (Optional)</label>
                 <input type="text" id="trackingNumberInput" class="form-control" placeholder="Enter tracking number"
