@@ -1268,7 +1268,7 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                 </div>
             </div>
 
-            <!-- Update Product Name and Description -->
+            <!-- Update Product Details -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
                     onclick="toggleEndpoint('product-update')">
@@ -1283,7 +1283,9 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                     </svg>
                 </div>
                 <div id="product-update-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Update product name and description (must own the product)</p>
+                    <p class="text-gray-400 mb-4">Update product details including name, description, attributes (metal
+                        type, stone type, ring size, etc.), and images. Price is automatically recalculated when
+                        pricing-related attributes are updated. (must own the product)</p>
                     <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
 
                     <div class="mb-4">
@@ -1296,10 +1298,32 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                     <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">Request Body:</h4>
                         <div class="bg-gray-900 rounded p-4">
-                            <pre class="text-sm">{
+                            <pre class="text-sm">// Basic Fields
+{
     "name": "string (required, max:255)",
     "description": "string (optional, max:1000)"
-}</pre>
+}
+
+// Jewelry Attributes (all optional, but conditional validation applies)
+{
+    "metalType": "string (optional, in:gold,silver)",
+    "stoneType": "string (optional, in:diamond,monsinite)",
+    "ringSize": "number (optional, min:3, max:13.5)",
+    "totalCaratWeight": "number (optional, min:0)",
+    "diamondShape": "string (optional)",
+    "centerStoneCarat": "number (optional, min:0)",
+    "royalties": "number (optional, min:0)",
+    
+    // Gold-specific fields (required if metalType is gold)
+    "goldKarat": "string (required_with:metalType=gold, in:10K,14K,18K)",
+    "goldType": "string (required_with:metalType=gold, in:rose,yellow,white)",
+    
+    // Diamond-specific fields (required if stoneType is diamond)
+    "quality": "string (required_with:stoneType=diamond, in:good,premium,excellent)"
+}
+
+// Images (optional, multipart/form-data)
+images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)</pre>
                         </div>
                     </div>
 
@@ -1313,7 +1337,30 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
         "product": {
             "id": 1,
             "name": "Updated Product Name",
-            "description": "Updated product description"
+            "description": "Updated product description",
+            "meta_data": {
+                "metalType": "gold",
+                "stoneType": "diamond",
+                "ringSize": "7.5",
+                "goldKarat": "18K",
+                "goldType": "yellow",
+                "quality": "premium",
+                "totalCaratWeight": 2.5,
+                "diamondShape": "round",
+                "centerStoneCarat": 1.5,
+                "royalties": 100,
+                "calculatedPrice": 2500.00,
+                "commission": 125.00,
+                "total": 2600.00
+            },
+            "images": {
+                "image_1": "https://...",
+                "image_2": "https://...",
+                "image_3": "https://...",
+                "image_4": "https://..."
+            },
+            "price": 2600.00,
+            "updated_at": "2025-01-15 10:30:00"
         }
     }
 }</pre>
@@ -1328,7 +1375,9 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
     "success": false,
     "message": "Validation failed",
     "errors": {
-        "name": ["The name field is required."]
+        "name": ["The name field is required."],
+        "goldKarat": ["Gold karat is required when metal type is gold."],
+        "quality": ["Quality is required when stone type is diamond."]
     }
 }
 
@@ -1347,16 +1396,30 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                     </div>
 
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
-                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
-                        <p class="text-blue-200 text-sm">You can only update products that you own. The name field is
-                            required, while description is optional. If description is not provided, it will not be
-                            updated.</p>
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>You can only update products that you own.</li>
+                            <li>The <code class="bg-blue-800/50 px-1 rounded">name</code> field is required; all other
+                                fields are optional.</li>
+                            <li>When <code class="bg-blue-800/50 px-1 rounded">metalType</code> is <code
+                                    class="bg-blue-800/50 px-1 rounded">gold</code>, <code
+                                    class="bg-blue-800/50 px-1 rounded">goldKarat</code> and <code
+                                    class="bg-blue-800/50 px-1 rounded">goldType</code> are required.</li>
+                            <li>When <code class="bg-blue-800/50 px-1 rounded">stoneType</code> is <code
+                                    class="bg-blue-800/50 px-1 rounded">diamond</code>, <code
+                                    class="bg-blue-800/50 px-1 rounded">quality</code> is required.</li>
+                            <li>Price is automatically recalculated when pricing-related attributes (ringSize,
+                                metalType, stoneType, goldKarat, goldType, quality, totalCaratWeight) are updated.</li>
+                            <li>Images can be uploaded as multipart/form-data. Each image must be max 2MB and in jpeg,
+                                png, jpg, or gif format.</li>
+                            <li>If images are provided, they will replace existing images starting from image_1.</li>
+                        </ul>
                     </div>
 
                     <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
                         <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
                         <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Update product name and description
+                            <pre class="text-sm text-green-200">// Update product name and description only
 fetch('/api/product/123/update', {
   method: 'PUT',
   headers: {
@@ -1371,7 +1434,7 @@ fetch('/api/product/123/update', {
   .then(res => res.json())
   .then(data => console.log(data));
 
-// Update only name (description optional)
+// Update jewelry attributes (Gold + Diamond)
 fetch('/api/product/123/update', {
   method: 'PUT',
   headers: {
@@ -1379,8 +1442,39 @@ fetch('/api/product/123/update', {
     'Content-Type': 'application/json'
   },
   body: JSON.stringify({
-    name: 'Updated Ring Name'
+    name: 'Updated Ring Name',
+    metalType: 'gold',
+    stoneType: 'diamond',
+    ringSize: 7.5,
+    goldKarat: '18K',
+    goldType: 'yellow',
+    quality: 'premium',
+    totalCaratWeight: 2.5,
+    diamondShape: 'round',
+    centerStoneCarat: 1.5,
+    royalties: 100
   })
+})
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Update with images (multipart/form-data)
+const formData = new FormData();
+formData.append('name', 'My Ring Design');
+formData.append('description', 'Updated description');
+formData.append('metalType', 'silver');
+formData.append('stoneType', 'monsinite');
+formData.append('ringSize', '8.0');
+formData.append('totalCaratWeight', '2.0');
+formData.append('images[]', fileInput1.files[0]);
+formData.append('images[]', fileInput2.files[0]);
+
+fetch('/api/product/123/update', {
+  method: 'PUT',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN'
+  },
+  body: formData
 })
   .then(res => res.json())
   .then(data => console.log(data));</pre>
@@ -1642,14 +1736,28 @@ Content-Type: application/json</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All other fields are optional</li>
-                            <li><strong>Metal Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
-                            <li><strong>Stone Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
-                            <li><strong>Gold Fields:</strong> <code class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> should be provided when <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code></li>
-                            <li><strong>Quality:</strong> Should be provided when <code class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not required for monsinite</li>
-                            <li>If customization parameters are provided, price is recalculated using <code class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
-                            <li>If no customization is provided, product's existing meta_data is used (must include metalType and stoneType)</li>
-                            <li>Only one active wishlist item per product per user (adding again replaces existing item)</li>
+                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All
+                                other fields are optional</li>
+                            <li><strong>Metal Type:</strong> Choose between <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
+                            <li><strong>Stone Type:</strong> Choose between <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
+                            <li><strong>Gold Fields:</strong> <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> should be provided when
+                                <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code>
+                            </li>
+                            <li><strong>Quality:</strong> Should be provided when <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not required for
+                                monsinite</li>
+                            <li>If customization parameters are provided, price is recalculated using <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
+                            <li>If no customization is provided, product's existing meta_data is used (must include
+                                metalType and stoneType)</li>
+                            <li>Only one active wishlist item per product per user (adding again replaces existing item)
+                            </li>
                             <li>Product must be active and have a valid name</li>
                         </ul>
                     </div>
@@ -1881,7 +1989,8 @@ fetch('/api/wishlist', {
                     </svg>
                 </div>
                 <div id="calculate-price-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Calculate jewelry price based on metal type, stone type, materials, weights, and quality</p>
+                    <p class="text-gray-400 mb-4">Calculate jewelry price based on metal type, stone type, materials,
+                        weights, and quality</p>
                     <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
 
                     <div class="mb-4">
@@ -1982,14 +2091,27 @@ fetch('/api/wishlist', {
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li><strong>Metal Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
-                            <li><strong>Stone Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
-                            <li><strong>Gold Fields:</strong> <code class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> are required only when <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code></li>
-                            <li><strong>Quality:</strong> Required only when <code class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not used for monsinite.</li>
-                            <li>Calculation includes metal cost, stone/quality cost, working charges, rodium, setting, certification, shipment, and markup (30%)</li>
+                            <li><strong>Metal Type:</strong> Choose between <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
+                            <li><strong>Stone Type:</strong> Choose between <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
+                            <li><strong>Gold Fields:</strong> <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> are required only when
+                                <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code>
+                            </li>
+                            <li><strong>Quality:</strong> Required only when <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not used for
+                                monsinite.</li>
+                            <li>Calculation includes metal cost, stone/quality cost, working charges, rodium, setting,
+                                certification, shipment, and markup (30%)</li>
                             <li>Royalties are added to the total price if provided</li>
-                            <li>Silver uses different pricing structure: metalSilver ($2/gram), workingChargesSilver ($5/gram), rodiumSilver ($40 fixed)</li>
-                            <li>Monsinite uses: monsinite ($24/carat), stoneSettingMonsinite ($20 fixed), shipmentSilverMonsonite ($50 fixed), certificationMonsinite ($0)</li>
+                            <li>Silver uses different pricing structure: metalSilver ($2/gram), workingChargesSilver
+                                ($5/gram), rodiumSilver ($40 fixed)</li>
+                            <li>Monsinite uses: monsinite ($24/carat), stoneSettingMonsinite ($20 fixed),
+                                shipmentSilverMonsonite ($50 fixed), certificationMonsinite ($0)</li>
                         </ul>
                     </div>
                 </div>

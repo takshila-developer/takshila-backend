@@ -1197,18 +1197,65 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         }
     });
 
-    // Update product name and description
+    // Update product details (name, description, meta_data, images)
     Route::put('/{id}/update', function (Request $request, $id) {
         try {
-            $request->validate([
+            // Base validation rules
+            $rules = [
                 'name' => 'required|string|max:255',
                 'description' => 'nullable|string|max:1000',
-            ], [
+                'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+                'ringSize' => 'nullable|numeric|min:3|max:13.5',
+                'metalType' => 'nullable|string|in:gold,silver',
+                'stoneType' => 'nullable|string|in:diamond,monsinite',
+                'totalCaratWeight' => 'nullable|numeric|min:0',
+                'diamondShape' => 'nullable|string',
+                'centerStoneCarat' => 'nullable|numeric|min:0',
+                'royalties' => 'nullable|numeric|min:0',
+            ];
+
+            // Conditional validation based on metalType
+            if ($request->has('metalType')) {
+                if ($request->metalType === 'gold') {
+                    $rules['goldKarat'] = 'required_with:metalType|string|in:10K,14K,18K';
+                    $rules['goldType'] = 'required_with:metalType|string|in:rose,yellow,white';
+                }
+            } else {
+                $rules['goldKarat'] = 'nullable|string|in:10K,14K,18K';
+                $rules['goldType'] = 'nullable|string|in:rose,yellow,white';
+            }
+
+            // Conditional validation based on stoneType
+            if ($request->has('stoneType')) {
+                if ($request->stoneType === 'diamond') {
+                    $rules['quality'] = 'required_with:stoneType|string|in:good,premium,excellent';
+                }
+            } else {
+                $rules['quality'] = 'nullable|string|in:good,premium,excellent';
+            }
+
+            $request->validate($rules, [
                 'name.required' => 'Product name is required.',
                 'name.string' => 'Product name must be text.',
                 'name.max' => 'Product name cannot exceed 255 characters.',
                 'description.string' => 'Description must be text.',
                 'description.max' => 'Description cannot exceed 1000 characters.',
+                'images.*.image' => 'Each image must be a valid image file.',
+                'images.*.mimes' => 'Images must be jpeg, png, jpg, or gif format.',
+                'images.*.max' => 'Each image cannot exceed 2MB.',
+                'ringSize.numeric' => 'Ring size must be a number.',
+                'ringSize.min' => 'Ring size must be at least 3.',
+                'ringSize.max' => 'Ring size cannot exceed 13.5.',
+                'metalType.in' => 'Metal type must be gold or silver.',
+                'stoneType.in' => 'Stone type must be diamond or monsinite.',
+                'totalCaratWeight.numeric' => 'Total carat weight must be a number.',
+                'totalCaratWeight.min' => 'Total carat weight must be at least 0.',
+                'goldKarat.required_with' => 'Gold karat is required when metal type is gold.',
+                'goldKarat.in' => 'Gold karat must be 10K, 14K, or 18K.',
+                'goldType.required_with' => 'Gold type is required when metal type is gold.',
+                'goldType.in' => 'Gold type must be rose, yellow, or white.',
+                'quality.required_with' => 'Quality is required when stone type is diamond.',
+                'quality.in' => 'Quality must be good, premium, or excellent.',
             ]);
 
             $product = Product::findOrFail($id);
@@ -1221,31 +1268,172 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 ], 403);
             }
 
-            // Update product name and description
+            // Update product name
             $product->name = $request->name;
-            if ($request->has('description')) {
-                // Update description in meta_data instead of details column
-                // Handle both array and JSON string formats
-                $metaData = [];
-                if (is_array($product->meta_data)) {
-                    $metaData = $product->meta_data;
-                } elseif (is_string($product->meta_data)) {
-                    $metaData = json_decode($product->meta_data, true) ?? [];
-                }
-                $metaData['description'] = $request->description;
-                $product->meta_data = $metaData;
+
+            // Load existing meta_data
+            $metaData = [];
+            if (is_array($product->meta_data)) {
+                $metaData = $product->meta_data;
+            } elseif (is_string($product->meta_data)) {
+                $metaData = json_decode($product->meta_data, true) ?? [];
             }
+
+            // Update description in meta_data if provided
+            if ($request->has('description')) {
+                $metaData['description'] = $request->description;
+            }
+
+            // Update meta_data fields if provided
+            $metaDataFields = [
+                'ringSize',
+                'metalType',
+                'stoneType',
+                'goldKarat',
+                'goldType',
+                'quality',
+                'diamondShape',
+                'centerStoneCarat',
+                'totalCaratWeight',
+                'royalties'
+            ];
+
+            foreach ($metaDataFields as $field) {
+                if ($request->has($field)) {
+                    // Format ringSize to decimal
+                    if ($field === 'ringSize' && $request->has($field)) {
+                        $metaData[$field] = number_format((float) $request->$field, 1, '.', '');
+                    } else {
+                        $metaData[$field] = $request->$field;
+                    }
+                }
+            }
+
+            // Handle image uploads
+            $existingImages = [];
+            if (is_array($product->images)) {
+                $existingImages = $product->images;
+            } elseif (is_string($product->images)) {
+                $existingImages = json_decode($product->images, true) ?? [];
+            }
+
+            if ($request->hasFile('images')) {
+                $s3Service = new \App\Services\S3StorageService();
+
+                foreach ($request->file('images') as $index => $image) {
+                    try {
+                        $uniqueName = 'uploaded/' . uniqid('img_') . '_' . time() . '.' . $image->getClientOriginalExtension();
+                        $filePath = "designs/product/{$uniqueName}";
+                        $storageResult = $s3Service->storeFile($filePath, file_get_contents($image->getRealPath()), 'public');
+
+                        if ($storageResult['success']) {
+                            // Store full URL (S3 or local) including base path
+                            $existingImages["image_" . ($index + 1)] = $storageResult['url'];
+                        } else {
+                            Log::error('Failed to store product image during update', [
+                                'error' => $storageResult['error'],
+                                'index' => $index,
+                                'product_id' => $id
+                            ]);
+                            throw new \Exception('Failed to store image: ' . $storageResult['error']);
+                        }
+                    } catch (\Exception $e) {
+                        Log::error('Product image upload failed during update', [
+                            'error' => $e->getMessage(),
+                            'index' => $index,
+                            'product_id' => $id
+                        ]);
+                        throw new \Exception('Failed to upload image: ' . $e->getMessage());
+                    }
+                }
+            }
+
+            // Update product meta_data
+            $product->meta_data = $metaData;
+
+            // Update product images if new images were uploaded
+            if ($request->hasFile('images')) {
+                $product->images = $existingImages;
+            }
+
+            // Recalculate price if meta_data fields that affect price were updated
+            $priceAffectingFields = ['ringSize', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'quality', 'totalCaratWeight'];
+            $shouldRecalculatePrice = false;
+
+            foreach ($priceAffectingFields as $field) {
+                if ($request->has($field)) {
+                    $shouldRecalculatePrice = true;
+                    break;
+                }
+            }
+
+            if ($shouldRecalculatePrice) {
+                // Check if we have required fields for calculation
+                $hasRequiredFields = isset($metaData['ringSize'])
+                    && isset($metaData['metalType'])
+                    && isset($metaData['stoneType'])
+                    && isset($metaData['totalCaratWeight']);
+
+                // Additional requirements based on metalType and stoneType
+                if ($metaData['metalType'] === 'gold') {
+                    $hasRequiredFields = $hasRequiredFields && isset($metaData['goldKarat']) && isset($metaData['goldType']);
+                }
+                if ($metaData['stoneType'] === 'diamond') {
+                    $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
+                }
+
+                if ($hasRequiredFields) {
+                    $calculationService = new \App\Services\JewelryCalculationService();
+
+                    // Ensure ring size is in decimal format
+                    $ringSize = number_format((float) $metaData['ringSize'], 1, '.', '');
+
+                    $calculationData = [
+                        'ringSize' => $ringSize,
+                        'metalType' => $metaData['metalType'] ?? 'gold',
+                        'stoneType' => $metaData['stoneType'] ?? 'diamond',
+                        'totalCaratWeight' => floatval($metaData['totalCaratWeight']),
+                    ];
+
+                    // Add quality only if stone type is diamond
+                    if ($calculationData['stoneType'] === 'diamond') {
+                        $calculationData['quality'] = $metaData['quality'] ?? 'good';
+                    } else {
+                        $calculationData['quality'] = 'good'; // Default for monsinite (not used)
+                    }
+
+                    // Add gold-specific data if metal type is gold
+                    if ($calculationData['metalType'] === 'gold') {
+                        $calculationData['goldKarat'] = $metaData['goldKarat'];
+                        $calculationData['goldType'] = $metaData['goldType'];
+                    }
+
+                    $calculationResult = $calculationService->calculatePrice($calculationData);
+
+                    if ($calculationResult['success']) {
+                        $calculatedPrice = $calculationResult['totalPrice'];
+                        $royalties = $metaData['royalties'] ?? 0;
+                        $product->price = round($calculatedPrice + $royalties, 2);
+
+                        // Store calculated breakdown in meta_data
+                        $metaData['calculatedPrice'] = round($calculatedPrice, 2);
+                        $metaData['commission'] = round($calculationResult['commission'] ?? 0, 2);
+                        $metaData['total'] = $product->price;
+                        $product->meta_data = $metaData;
+                    }
+                }
+            }
+
             $product->save();
 
-            // Get updated description from meta_data
-            // Handle both array and JSON string formats
-            $updatedMetaData = [];
-            if (is_array($product->meta_data)) {
-                $updatedMetaData = $product->meta_data;
-            } elseif (is_string($product->meta_data)) {
-                $updatedMetaData = json_decode($product->meta_data, true) ?? [];
+            // Prepare response data
+            $imageUrlService = new ImageUrlService();
+            $decodedImages = is_array($product->images) ? $product->images : (json_decode($product->images, true) ?? []);
+
+            $responseImages = [];
+            foreach ($decodedImages as $key => $imagePath) {
+                $responseImages[$key] = $imageUrlService->getImageUrl($imagePath);
             }
-            $updatedDescription = $updatedMetaData['description'] ?? null;
 
             return response()->json([
                 'success' => true,
@@ -1254,7 +1442,11 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     'product' => [
                         'id' => $product->id,
                         'name' => $product->name,
-                        'description' => $updatedDescription,
+                        'description' => $metaData['description'] ?? null,
+                        'meta_data' => $metaData,
+                        'images' => $responseImages,
+                        'price' => $product->price,
+                        'updated_at' => $product->updated_at->format('Y-m-d H:i:s'),
                     ]
                 ]
             ]);
