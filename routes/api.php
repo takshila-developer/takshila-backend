@@ -2867,6 +2867,8 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
         try {
             $request->validate([
                 'product_id' => 'required|exists:products,id',
+                'metalType' => 'nullable|string|in:gold,silver',
+                'stoneType' => 'nullable|string|in:diamond,monsinite',
                 'goldType' => 'nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'nullable|string|in:10K,14K,18K',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
@@ -2903,6 +2905,8 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
 
             // Get customer specifications if provided
             $customerSpecs = $request->only([
+                'metalType',
+                'stoneType',
                 'goldType',
                 'goldKarat',
                 'ringSize',
@@ -2928,11 +2932,23 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
 
                 $calculationData = [
                     'ringSize' => $ringSize,
-                    'goldKarat' => $customerSpecs['goldKarat'] ?? '14K',
-                    'goldType' => $customerSpecs['goldType'] ?? 'yellow',
+                    'metalType' => $customerSpecs['metalType'] ?? 'gold',
+                    'stoneType' => $customerSpecs['stoneType'] ?? 'diamond',
                     'totalCaratWeight' => floatval($customerSpecs['totalCaratWeight'] ?? 1.0),
-                    'quality' => $customerSpecs['quality'] ?? 'good'
                 ];
+
+                // Add quality only if stone type is diamond
+                if (($calculationData['stoneType'] ?? 'diamond') === 'diamond') {
+                    $calculationData['quality'] = $customerSpecs['quality'] ?? 'good';
+                } else {
+                    $calculationData['quality'] = 'good'; // Default for monsinite (not used)
+                }
+
+                // Add gold-specific data if metal type is gold
+                if ($calculationData['metalType'] === 'gold') {
+                    $calculationData['goldKarat'] = $customerSpecs['goldKarat'] ?? '14K';
+                    $calculationData['goldType'] = $customerSpecs['goldType'] ?? 'yellow';
+                }
 
                 $calculationResult = $calculationService->calculatePrice($calculationData);
 
@@ -2955,10 +2971,21 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
 
                 // Check if we have the required fields for calculation
                 $hasRequiredFields = isset($metaData['ringSize'])
-                    && isset($metaData['goldKarat'])
-                    && isset($metaData['goldType'])
-                    && isset($metaData['totalCaratWeight'])
-                    && isset($metaData['quality']);
+                    && isset($metaData['metalType'])
+                    && isset($metaData['stoneType'])
+                    && isset($metaData['totalCaratWeight']);
+
+                // For gold, check gold-specific fields
+                if (($metaData['metalType'] ?? 'gold') === 'gold') {
+                    $hasRequiredFields = $hasRequiredFields
+                        && isset($metaData['goldKarat'])
+                        && isset($metaData['goldType']);
+                }
+
+                // For diamond, check quality field
+                if (($metaData['stoneType'] ?? 'diamond') === 'diamond') {
+                    $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
+                }
 
                 if ($hasRequiredFields) {
                     // Recalculate price to get fresh cost breakdown
@@ -2969,11 +2996,23 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
 
                     $calculationData = [
                         'ringSize' => $ringSize,
-                        'goldKarat' => $metaData['goldKarat'],
-                        'goldType' => $metaData['goldType'],
+                        'metalType' => $metaData['metalType'] ?? 'gold',
+                        'stoneType' => $metaData['stoneType'] ?? 'diamond',
                         'totalCaratWeight' => floatval($metaData['totalCaratWeight']),
-                        'quality' => $metaData['quality']
                     ];
+
+                    // Add quality only if stone type is diamond
+                    if ($calculationData['stoneType'] === 'diamond') {
+                        $calculationData['quality'] = $metaData['quality'] ?? 'good';
+                    } else {
+                        $calculationData['quality'] = 'good'; // Default for monsinite (not used)
+                    }
+
+                    // Add gold-specific data if metal type is gold
+                    if ($calculationData['metalType'] === 'gold') {
+                        $calculationData['goldKarat'] = $metaData['goldKarat'];
+                        $calculationData['goldType'] = $metaData['goldType'];
+                    }
 
                     $calculationResult = $calculationService->calculatePrice($calculationData);
 
@@ -3259,16 +3298,22 @@ Route::prefix('calculate')->group(function () {
                 'metalType' => 'required|string|in:gold,silver',
                 'stoneType' => 'required|string|in:diamond,monsinite',
                 'totalCaratWeight' => 'required|numeric|min:0',
-                'quality' => 'sometimes|string|in:good,premium,excellent',
                 'royalties' => 'sometimes|numeric|min:0',
             ];
-            
+
             // Gold-specific validation
             if ($request->metalType === 'gold') {
                 $rules['goldKarat'] = 'required|string|in:10K,14K,18K';
                 $rules['goldType'] = 'required|string|in:rose,yellow,white';
             }
-            
+
+            // Quality is only required for diamond stone type
+            if ($request->stoneType === 'diamond') {
+                $rules['quality'] = 'required|string|in:good,premium,excellent';
+            } else {
+                $rules['quality'] = 'sometimes|string|in:good,premium,excellent';
+            }
+
             $request->validate($rules);
 
             // Get calculation data
@@ -3277,9 +3322,15 @@ Route::prefix('calculate')->group(function () {
                 'metalType' => $request->metalType ?? 'gold',
                 'stoneType' => $request->stoneType ?? 'diamond',
                 'totalCaratWeight' => $request->totalCaratWeight,
-                'quality' => $request->quality ?? 'good',
             ];
-            
+
+            // Add quality only if stone type is diamond
+            if ($data['stoneType'] === 'diamond') {
+                $data['quality'] = $request->quality ?? 'good';
+            } else {
+                $data['quality'] = 'good'; // Default for monsinite (not used in calculation)
+            }
+
             // Add gold-specific data if metal type is gold
             if ($data['metalType'] === 'gold') {
                 $data['goldKarat'] = $request->goldKarat;
