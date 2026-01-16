@@ -143,50 +143,70 @@
 
                         <!-- Selection Panel -->
                         <div class="mt-4">
-                            <!-- Gold Options -->
+                            <!-- Metal Options -->
                             <div class="form-section mt-2">
-                                <h2 class="fw-bold text-white h5 mb-2 text-start">Gold Options</h2>
+                                <h2 class="fw-bold text-white h5 mb-2 text-start">Metal Options</h2>
                                 <div class="row">
-                                    <div class="col-sm-6">
+                                    <div class="col-sm-12">
                                         <div class="mb-2 field-design text-start">
-                                            <label for="homePageGoldType"
-                                                class="form-label text-start text-white d-block">Type</label>
-                                            <label class="radio-container">Rose
-                                                <input type="radio" name="homePageGoldType" id="homePageGoldTypeRose"
-                                                    value="rose" checked>
+                                            <label for="homePageMetalType"
+                                                class="form-label text-start text-white d-block">Metal Type</label>
+                                            <label class="radio-container">Gold
+                                                <input type="radio" name="homePageMetalType" id="homePageMetalTypeGold"
+                                                    value="gold" checked>
                                                 <span class="checkmark"></span>
                                             </label>
-                                            <label class="radio-container">Yellow
-                                                <input type="radio" name="homePageGoldType"
-                                                    id="homePageGoldTypeYellow" value="yellow">
-                                                <span class="checkmark"></span>
-                                            </label>
-                                            <label class="radio-container">White
-                                                <input type="radio" name="homePageGoldType"
-                                                    id="homePageGoldTypeWhite" value="white">
+                                            <label class="radio-container">Silver
+                                                <input type="radio" name="homePageMetalType"
+                                                    id="homePageMetalTypeSilver" value="silver">
                                                 <span class="checkmark"></span>
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="col-sm-6 text-start">
-                                        <div class="mb-2 field-design text-start">
-                                            <label for="homePageGoldKarat"
-                                                class="form-label text-start text-white d-block">Karat</label>
-                                            <label class="radio-container">10K
-                                                <input type="radio" name="homePageGoldKarat"
-                                                    id="homePageGoldKarat10K" value="10K" checked>
-                                                <span class="checkmark"></span>
-                                            </label>
-                                            <label class="radio-container">14K
-                                                <input type="radio" name="homePageGoldKarat"
-                                                    id="homePageGoldKarat14K" value="14K">
-                                                <span class="checkmark"></span>
-                                            </label>
-                                            <label class="radio-container">18K
-                                                <input type="radio" name="homePageGoldKarat"
-                                                    id="homePageGoldKarat18K" value="18K">
-                                                <span class="checkmark"></span>
-                                            </label>
+                                    <div id="homePageGoldOptionsSection" class="col-sm-12">
+                                        <div class="row">
+                                            <div class="col-sm-6">
+                                                <div class="mb-2 field-design text-start">
+                                                    <label for="homePageGoldType"
+                                                        class="form-label text-start text-white d-block">Type</label>
+                                                    <label class="radio-container">Rose
+                                                        <input type="radio" name="homePageGoldType" id="homePageGoldTypeRose"
+                                                            value="rose" checked>
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                    <label class="radio-container">Yellow
+                                                        <input type="radio" name="homePageGoldType"
+                                                            id="homePageGoldTypeYellow" value="yellow">
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                    <label class="radio-container">White
+                                                        <input type="radio" name="homePageGoldType"
+                                                            id="homePageGoldTypeWhite" value="white">
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6 text-start">
+                                                <div class="mb-2 field-design text-start">
+                                                    <label for="homePageGoldKarat"
+                                                        class="form-label text-start text-white d-block">Karat</label>
+                                                    <label class="radio-container">10K
+                                                        <input type="radio" name="homePageGoldKarat"
+                                                            id="homePageGoldKarat10K" value="10K" checked>
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                    <label class="radio-container">14K
+                                                        <input type="radio" name="homePageGoldKarat"
+                                                            id="homePageGoldKarat14K" value="14K">
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                    <label class="radio-container">18K
+                                                        <input type="radio" name="homePageGoldKarat"
+                                                            id="homePageGoldKarat18K" value="18K">
+                                                        <span class="checkmark"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="col-sm-12">
@@ -207,10 +227,26 @@
                                 </div>
                             </div>
 
-                            <!-- Diamond Options -->
+                            <!-- Stone Options -->
                             <div class="form-section mt-2">
-                                <h2 class="fw-bold text-white text-start h5 mb-2">Diamond Options</h2>
+                                <h2 class="fw-bold text-white text-start h5 mb-2">Stone Options</h2>
                                 <div class="row">
+                                    <div class="col-sm-12">
+                                        <div class="mb-2 field-design text-start">
+                                            <label for="homePageStoneType"
+                                                class="form-label text-start text-white d-block">Stone Type</label>
+                                            <label class="radio-container">Diamond
+                                                <input type="radio" name="homePageStoneType" id="homePageStoneTypeDiamond"
+                                                    value="diamond" checked>
+                                                <span class="checkmark"></span>
+                                            </label>
+                                            <label class="radio-container">Monsinite
+                                                <input type="radio" name="homePageStoneType"
+                                                    id="homePageStoneTypeMonsinite" value="monsinite">
+                                                <span class="checkmark"></span>
+                                            </label>
+                                        </div>
+                                    </div>
                                     <div class="col-sm-12 pe-2">
                                         <div class="mb-2 mt-2">
                                             <label for="homePageDiamondShape"
@@ -250,7 +286,7 @@
                                             </select>
                                         </div>
                                     </div>
-                                    <div class="col-sm-12 mt-2">
+                                    <div class="col-sm-12 mt-2" id="homePageQualitySection">
                                         <div class="mb-2 field-design">
                                             <label for="homePageQualityRange"
                                                 class="form-label text-white d-block">Quality</label>

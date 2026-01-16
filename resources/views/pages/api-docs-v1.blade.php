@@ -1557,10 +1557,12 @@ Content-Type: application/json</pre>
                             <pre class="text-sm">{
     "product_id": "integer (required) - Product ID",
     "quantity": "integer (optional, default:1, min:1, max:10)",
-    "goldType": "string (optional, in:rose,yellow,white)",
-    "goldKarat": "string (optional, in:10K,14K,18K)",
+    "metalType": "string (optional, in:gold,silver)",
+    "stoneType": "string (optional, in:diamond,monsinite)",
+    "goldType": "string (optional, in:rose,yellow,white) - Required if metalType=gold",
+    "goldKarat": "string (optional, in:10K,14K,18K) - Required if metalType=gold",
     "ringSize": "numeric (optional, min:3, max:13.5)",
-    "quality": "string (optional, in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent)",
+    "quality": "string (optional, in:good,premium,excellent) - Required if stoneType=diamond",
     "diamondShape": "string (optional)",
     "centerStoneCarat": "numeric (optional, min:0)",
     "totalCaratWeight": "numeric (optional, min:0)"
@@ -1582,12 +1584,21 @@ Content-Type: application/json</pre>
             "amount": 2500.00,
             "status": "active",
             "product_options": {
+                "metalType": "gold",
+                "stoneType": "diamond",
                 "goldType": "rose",
                 "goldKarat": "18K",
                 "ringSize": "7.5",
                 "quality": "premium",
+                "totalCaratWeight": 2.0,
                 "calculatedPrice": 2500.00,
-                "commission": 250.00
+                "commission": 87.50,
+                "qualityCost": 1300.00,
+                "metalCost": 503.28,
+                "workingChargesCost": 120.00,
+                "diamondSettingCost": 150.00,
+                "certificationCost": 200.00,
+                "shipmentCost": 400.00
             },
             "created_at": "2024-01-15 10:30:00"
         },
@@ -1631,15 +1642,14 @@ Content-Type: application/json</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All
-                                other
-                                fields are optional</li>
-                            <li>If customization parameters are provided, price is recalculated using
-                                <code class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code>
-                            </li>
-                            <li>If no customization is provided, product's existing meta_data is used</li>
-                            <li>Only one active wishlist item per product per user (adding again replaces existing item)
-                            </li>
+                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All other fields are optional</li>
+                            <li><strong>Metal Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
+                            <li><strong>Stone Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
+                            <li><strong>Gold Fields:</strong> <code class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> should be provided when <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code></li>
+                            <li><strong>Quality:</strong> Should be provided when <code class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not required for monsinite</li>
+                            <li>If customization parameters are provided, price is recalculated using <code class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
+                            <li>If no customization is provided, product's existing meta_data is used (must include metalType and stoneType)</li>
+                            <li>Only one active wishlist item per product per user (adding again replaces existing item)</li>
                             <li>Product must be active and have a valid name</li>
                         </ul>
                     </div>
@@ -1661,7 +1671,7 @@ fetch('/api/wishlist/add', {
   .then(res => res.json())
   .then(data => console.log(data));
 
-// Add product with custom specifications
+// Add product with custom specifications (Gold + Diamond)
 fetch('/api/wishlist/add', {
   method: 'POST',
   headers: {
@@ -1670,6 +1680,8 @@ fetch('/api/wishlist/add', {
   },
   body: JSON.stringify({
     product_id: 123,
+    metalType: 'gold',
+    stoneType: 'diamond',
     goldType: 'rose',
     goldKarat: '18K',
     ringSize: 7.5,
@@ -1677,6 +1689,27 @@ fetch('/api/wishlist/add', {
     diamondShape: 'Round',
     centerStoneCarat: 1.5,
     totalCaratWeight: 2.0,
+    quantity: 1
+  })
+})
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Add product with Silver + Monsinite
+fetch('/api/wishlist/add', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    product_id: 456,
+    metalType: 'silver',
+    stoneType: 'monsinite',
+    ringSize: 8.0,
+    diamondShape: 'Round',
+    centerStoneCarat: 1.5,
+    totalCaratWeight: 1.5,
     quantity: 1
   })
 })
@@ -1729,11 +1762,15 @@ Content-Type: application/json</pre>
                 "amount": 2500.00,
                 "status": "active",
                 "product_options": {
+                    "metalType": "gold",
+                    "stoneType": "diamond",
                     "goldType": "rose",
                     "goldKarat": "18K",
                     "ringSize": "7.5",
                     "quality": "premium",
-                    "calculatedPrice": 2500.00
+                    "totalCaratWeight": 2.0,
+                    "calculatedPrice": 2500.00,
+                    "commission": 87.50
                 },
                 "created_at": "2024-01-15 10:30:00",
                 "updated_at": "2024-01-15 10:30:00",
@@ -1844,7 +1881,7 @@ fetch('/api/wishlist', {
                     </svg>
                 </div>
                 <div id="calculate-price-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Calculate jewelry price based on materials, weights, and quality</p>
+                    <p class="text-gray-400 mb-4">Calculate jewelry price based on metal type, stone type, materials, weights, and quality</p>
                     <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
 
                     <div class="mb-4">
@@ -1852,11 +1889,59 @@ fetch('/api/wishlist', {
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "ringSize": "numeric (required, min:3, max:13.5)",
-    "goldKarat": "string (required, in:10K,14K,18K)",
-    "goldType": "string (required, in:rose,yellow,white)",
+    "metalType": "string (required, in:gold,silver)",
+    "stoneType": "string (required, in:diamond,monsinite)",
     "totalCaratWeight": "numeric (required, min:0)",
-    "quality": "string (optional, in:good,premium,excellent, default:good)",
+    "goldKarat": "string (required if metalType=gold, in:10K,14K,18K)",
+    "goldType": "string (required if metalType=gold, in:rose,yellow,white)",
+    "quality": "string (required if stoneType=diamond, optional if monsinite, in:good,premium,excellent)",
     "royalties": "numeric (optional, min:0)"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Example Requests:</h4>
+                        <div class="bg-gray-900 rounded p-4 mb-3">
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Gold + Diamond:</p>
+                            <pre class="text-sm">{
+    "ringSize": 7.0,
+    "metalType": "gold",
+    "stoneType": "diamond",
+    "goldKarat": "14K",
+    "goldType": "yellow",
+    "totalCaratWeight": 1.5,
+    "quality": "good"
+}</pre>
+                        </div>
+                        <div class="bg-gray-900 rounded p-4 mb-3">
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Gold + Monsinite:</p>
+                            <pre class="text-sm">{
+    "ringSize": 7.5,
+    "metalType": "gold",
+    "stoneType": "monsinite",
+    "goldKarat": "18K",
+    "goldType": "white",
+    "totalCaratWeight": 2.0
+}</pre>
+                        </div>
+                        <div class="bg-gray-900 rounded p-4 mb-3">
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver + Diamond:</p>
+                            <pre class="text-sm">{
+    "ringSize": 8.0,
+    "metalType": "silver",
+    "stoneType": "diamond",
+    "totalCaratWeight": 1.0,
+    "quality": "premium"
+}</pre>
+                        </div>
+                        <div class="bg-gray-900 rounded p-4">
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver + Monsinite:</p>
+                            <pre class="text-sm">{
+    "ringSize": 6.5,
+    "metalType": "silver",
+    "stoneType": "monsinite",
+    "totalCaratWeight": 1.5
 }</pre>
                         </div>
                     </div>
@@ -1895,11 +1980,17 @@ fetch('/api/wishlist', {
                     </div>
 
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
-                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
-                        <p class="text-blue-200 text-sm">This endpoint calculates the price based on current gold rates
-                            and jewelry settings. The calculation includes raw materials, crafting charges,
-                            certification, shipment, and platform fees. Royalties are added to the total price if
-                            provided.</p>
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li><strong>Metal Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
+                            <li><strong>Stone Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
+                            <li><strong>Gold Fields:</strong> <code class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> are required only when <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code></li>
+                            <li><strong>Quality:</strong> Required only when <code class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not used for monsinite.</li>
+                            <li>Calculation includes metal cost, stone/quality cost, working charges, rodium, setting, certification, shipment, and markup (30%)</li>
+                            <li>Royalties are added to the total price if provided</li>
+                            <li>Silver uses different pricing structure: metalSilver ($2/gram), workingChargesSilver ($5/gram), rodiumSilver ($40 fixed)</li>
+                            <li>Monsinite uses: monsinite ($24/carat), stoneSettingMonsinite ($20 fixed), shipmentSilverMonsonite ($50 fixed), certificationMonsinite ($0)</li>
+                        </ul>
                     </div>
                 </div>
             </div>
