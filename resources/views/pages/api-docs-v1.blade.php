@@ -405,8 +405,8 @@
                         <h3 class="text-xl font-medium text-white">
                             /api/v1/email/verification-notification-authenticated</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="email-resend-auth-icon"
-                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="email-resend-auth-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -1031,8 +1031,8 @@ Success Response:
                         <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
                         <h3 class="text-xl font-medium text-white">/api/product/{id}/engagements</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-engagements-icon"
-                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-engagements-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -1212,8 +1212,8 @@ Success Response:
                         <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
                         <h3 class="text-xl font-medium text-white">/api/product/post-design</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-post-design-icon"
-                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-post-design-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -2145,10 +2145,12 @@ fetch('/api/wishlist', {
                         <h4 class="text-white font-medium mb-2">Request Body:</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
-    "goldType": "string (required, in:rose,yellow,white)",
-    "goldKarat": "string (required, in:10K,14K,18K)",
+    "metalType": "string (required, in:gold,silver)",
+    "goldType": "string (required if metalType=gold, in:rose,yellow,white)",
+    "goldKarat": "string (required if metalType=gold, in:10K,14K,18K)",
+    "stoneType": "string (required, in:diamond,monsinite)",
     "diamondShape": "string (required)",
-    "quality": "string (required, in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent)",
+    "quality": "string (required if stoneType=diamond, in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent)",
     "centerStoneCarat": "numeric (required, min:0)",
     "totalCaratWeight": "numeric (required, min:0)",
     "ringDesign": "string (optional)",
@@ -2160,11 +2162,52 @@ fetch('/api/wishlist', {
                     </div>
 
                     <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Example Requests:</h4>
+                        <div class="bg-gray-900 rounded p-4 mb-3">
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Gold Ring with Diamond:</p>
+                            <pre class="text-sm">{
+    "metalType": "gold",
+    "goldType": "rose",
+    "goldKarat": "14K",
+    "stoneType": "diamond",
+    "diamondShape": "Round",
+    "quality": "premium",
+    "centerStoneCarat": 1.5,
+    "totalCaratWeight": 2.0,
+    "ringDesign": "Elegant vintage-inspired engagement ring with intricate filigree details on the band and a halo setting around the center stone",
+    "ringSize": 7.0,
+    "price": 2500.00,
+    "commission": 250.00
+}</pre>
+                        </div>
+                        <div class="bg-gray-900 rounded p-4">
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver Ring with Monsinite (No quality
+                                or gold fields needed):</p>
+                            <pre class="text-sm">{
+    "metalType": "silver",
+    "stoneType": "monsinite",
+    "diamondShape": "Princess",
+    "centerStoneCarat": 1.0,
+    "totalCaratWeight": 1.5,
+    "ringDesign": "Modern minimalist design with clean lines and a solitaire setting, perfect for everyday wear",
+    "ringSize": 6.5,
+    "price": 800.00,
+    "commission": 80.00
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">Validation Rules:</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">- totalCaratWeight must be >= centerStoneCarat
 - All required fields must be provided
-- Quality must be one of the allowed values</pre>
+- metalType must be either 'gold' or 'silver'
+- stoneType must be either 'diamond' or 'monsinite'
+- goldType and goldKarat are ONLY required when metalType='gold'
+- quality is ONLY required when stoneType='diamond'
+- When metalType='silver', you can omit goldType and goldKarat
+- When stoneType='monsinite', you can omit quality</pre>
                         </div>
                     </div>
 
@@ -2181,11 +2224,23 @@ fetch('/api/wishlist', {
             "image": "https://...",
             "images": ["https://..."],
             "price": 1500.00,
-            "meta_data": {...},
+            "meta_data": {
+                "metalType": "gold",
+                "goldType": "rose",
+                "goldKarat": "14K",
+                "stoneType": "diamond",
+                "diamondShape": "Round",
+                "quality": "premium",
+                "centerStoneCarat": 1.5,
+                "totalCaratWeight": 2.0,
+                "ringDesign": "...",
+                "price": 2500.00,
+                "commission": 250.00
+            },
             "is_community_uploaded": false,
             "created_at": "2024-01-01 12:00:00"
         },
-        "prompt": "Generated prompt text...",
+        "prompt": "Create an image of a ring with physical attributes and design elements provided below:\n\nMetal: Rose 14K Gold\nStone Type: Diamond\nStone Shape: Round\nQuality: Premium\nCenter Stone Carat: 1.5 carats\n\nDesign Details:\n\nElegant vintage-inspired engagement ring...",
         "image_url": "https://..."
     }
 }</pre>
@@ -2206,11 +2261,19 @@ fetch('/api/wishlist', {
                     </div>
 
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
-                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
-                        <p class="text-blue-200 text-sm">This endpoint uses OpenAI's DALL-E 3 to generate jewelry
-                            images. The image generation may take 30-90 seconds. The generated product is automatically
-                            saved to the user's account and can be viewed in "My Activity". The prompt is automatically
-                            generated based on the provided specifications.</p>
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>This endpoint uses OpenAI's DALL-E 3 to generate jewelry images</li>
+                            <li>Image generation may take 30-90 seconds</li>
+                            <li>The generated product is automatically saved to the user's account</li>
+                            <li>The prompt is automatically generated based on the provided specifications</li>
+                            <li><strong>Conditional Fields:</strong> goldType and goldKarat are only required when metalType='gold'</li>
+                            <li><strong>Conditional Fields:</strong> quality is only required when stoneType='diamond'</li>
+                            <li>For silver rings with monsinite, you only need: metalType, stoneType, diamondShape, centerStoneCarat, totalCaratWeight</li>
+                            <li>When metalType is 'silver', the prompt will use "Sterling Silver" instead of gold specifications</li>
+                            <li>When stoneType is 'monsinite', the quality field is omitted from the prompt</li>
+                            <li>All product attributes are stored in meta_data for future reference</li>
+                        </ul>
                     </div>
 
                     <div class="mt-4 p-4 bg-yellow-900/30 rounded border border-yellow-700">
@@ -2863,8 +2926,8 @@ fetch('/api/v1/blog/my-blog-post-slug')
                         <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
                         <h3 class="text-xl font-medium text-white">/api/order/{id}/stages/{stage}</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-stage-single-icon"
-                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-stage-single-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -2978,8 +3041,7 @@ Valid stage names:
                 <div class="api-endpoint-header flex items-center justify-between p-6"
                     onclick="toggleEndpoint('cad-approve')">
                     <div class="flex items-center">
-                        <span
-                            class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
                         <h3 class="text-xl font-medium text-white">/api/order/{id}/submissions/{submissionId}/approve
                         </h3>
                     </div>

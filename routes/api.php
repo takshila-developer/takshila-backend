@@ -3600,10 +3600,12 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
         try {
             // Validate required fields
             $request->validate([
-                'goldType' => 'required|string|in:rose,yellow,white',
-                'goldKarat' => 'required|string|in:10K,14K,18K',
+                'metalType' => 'required|string|in:gold,silver',
+                'goldType' => 'required_if:metalType,gold|nullable|string|in:rose,yellow,white',
+                'goldKarat' => 'required_if:metalType,gold|nullable|string|in:10K,14K,18K',
+                'stoneType' => 'required|string|in:diamond,monsinite',
                 'diamondShape' => 'required|string',
-                'quality' => 'required|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
+                'quality' => 'required_if:stoneType,diamond|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
                 'centerStoneCarat' => 'required|numeric|min:0',
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'ringDesign' => 'sometimes|string',
@@ -3625,8 +3627,10 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
             // Prepare data array (same format as web route expects)
             $data = [
+                'metalType' => $request->metalType,
                 'goldType' => $request->goldType,
                 'goldKarat' => $request->goldKarat,
+                'stoneType' => $request->stoneType,
                 'diamondShape' => $request->diamondShape,
                 'quality' => $request->quality,
                 'centerStoneCarat' => $request->centerStoneCarat,
