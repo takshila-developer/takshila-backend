@@ -2413,6 +2413,12 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                     ];
                 }
 
+                // Generate complete payment URL if payment is not completed
+                $completePaymentUrl = null;
+                if (strtolower($order->payment_status) !== 'paid') {
+                    $completePaymentUrl = url("/checkout/renew/{$order->id}");
+                }
+
                 return [
                     'id' => $order->id,
                     'order_number' => $order->order_number,
@@ -2423,6 +2429,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                     ],
                     'amount' => $order->amount,
                     'payment_status' => $order->payment_status,
+                    'complete_payment_url' => $completePaymentUrl,
                     'progress' => $progress,
                     'created_at' => $order->created_at->format('Y-m-d H:i:s'),
                 ];
