@@ -2065,23 +2065,24 @@ fetch('/api/wishlist', {
         "totalPrice": 1500.00,
         "totalPriceWithRoyalties": 1600.00,
         "royalties": 100.00,
-        "commission": 50.00,
+        "commission": 52.50,
+        "platformFee": 412.50,
         "breakdown": {
             "goldWeight": 5.2,
             "qualityCost": 800.00,
             "metalCost": 400.00,
-            "rodiumCost": 20.00,
-            "workingChargesCost": 150.00,
-            "diamondSettingCost": 100.00,
-            "certificationCost": 50.00,
-            "shipmentCost": 30.00,
-            "baseSubtotal": 1550.00,
-            "markupAmount": 465.00,
-            "baseTotalPrice": 2015.00
+            "rodiumCost": 150.00,
+            "workingChargesCost": 78.00,
+            "diamondSettingCost": 150.00,
+            "certificationCost": 200.00,
+            "shipmentCost": 400.00,
+            "baseSubtotal": 1578.00,
+            "markupAmount": 473.40,
+            "baseTotalPrice": 2051.40
         },
         "quality": {
-            "name": "good",
-            "price": 800.00
+            "name": "premium",
+            "price": 650.00
         }
     }
 }</pre>
@@ -2267,10 +2268,14 @@ fetch('/api/wishlist', {
                             <li>Image generation may take 30-90 seconds</li>
                             <li>The generated product is automatically saved to the user's account</li>
                             <li>The prompt is automatically generated based on the provided specifications</li>
-                            <li><strong>Conditional Fields:</strong> goldType and goldKarat are only required when metalType='gold'</li>
-                            <li><strong>Conditional Fields:</strong> quality is only required when stoneType='diamond'</li>
-                            <li>For silver rings with monsinite, you only need: metalType, stoneType, diamondShape, centerStoneCarat, totalCaratWeight</li>
-                            <li>When metalType is 'silver', the prompt will use "Sterling Silver" instead of gold specifications</li>
+                            <li><strong>Conditional Fields:</strong> goldType and goldKarat are only required when
+                                metalType='gold'</li>
+                            <li><strong>Conditional Fields:</strong> quality is only required when stoneType='diamond'
+                            </li>
+                            <li>For silver rings with monsinite, you only need: metalType, stoneType, diamondShape,
+                                centerStoneCarat, totalCaratWeight</li>
+                            <li>When metalType is 'silver', the prompt will use "Sterling Silver" instead of gold
+                                specifications</li>
                             <li>When stoneType is 'monsinite', the quality field is omitted from the prompt</li>
                             <li>All product attributes are stored in meta_data for future reference</li>
                         </ul>
