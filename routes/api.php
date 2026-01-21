@@ -540,6 +540,97 @@ Route::middleware('auth:sanctum')->group(function () {
 // Public Product Routes
 Route::prefix('product')->group(function () {
 
+    // Get all engagements (likes, comments, ratings) for a product - public
+    Route::get('/{id}/engagements', function ($id) {
+        try {
+            $product = Product::findOrFail($id);
+
+            // Get all engagements with user relationship
+            $engagements = ProductEngagement::with('user')
+                ->where('product_id', $id)
+                ->latest()
+                ->get();
+
+            // Separate by type
+            $likes = $engagements->where('type', 'like')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            $comments = $engagements->where('type', 'comment')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'comment' => $engagement->comment,
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            $ratings = $engagements->where('type', 'rating')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'comment' => $engagement->comment,
+                    'rating' => $engagement->rating,
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            // Check if authenticated user has liked
+            $user = auth('sanctum')->user();
+            $userLiked = $user && $engagements->where('type', 'like')
+                ->where('user_id', $user->id)
+                ->isNotEmpty();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'likes' => [
+                        'count' => $likes->count(),
+                        'is_liked' => $userLiked,
+                        'list' => $likes->values(),
+                    ],
+                    'comments' => [
+                        'count' => $comments->count(),
+                        'list' => $comments->values(),
+                    ],
+                    'ratings' => [
+                        'count' => $ratings->count(),
+                        'average' => $ratings->count() > 0 ? round($ratings->avg('rating'), 2) : 0,
+                        'list' => $ratings->values(),
+                    ],
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch engagements',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
     // Get all products (paginated)
     Route::get('/', function (Request $request) {
         try {
@@ -901,97 +992,6 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to process engagement: ' . $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Get all engagements (likes, comments, ratings) for a product
-    Route::get('/{id}/engagements', function ($id) {
-        try {
-            $product = Product::findOrFail($id);
-
-            // Get all engagements with user relationship
-            $engagements = ProductEngagement::with('user')
-                ->where('product_id', $id)
-                ->latest()
-                ->get();
-
-            // Separate by type
-            $likes = $engagements->where('type', 'like')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            $comments = $engagements->where('type', 'comment')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'comment' => $engagement->comment,
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            $ratings = $engagements->where('type', 'rating')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'comment' => $engagement->comment,
-                    'rating' => $engagement->rating,
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            // Check if authenticated user has liked
-            $user = auth('sanctum')->user();
-            $userLiked = $user && $engagements->where('type', 'like')
-                ->where('user_id', $user->id)
-                ->isNotEmpty();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'likes' => [
-                        'count' => $likes->count(),
-                        'is_liked' => $userLiked,
-                        'list' => $likes->values(),
-                    ],
-                    'comments' => [
-                        'count' => $comments->count(),
-                        'list' => $comments->values(),
-                    ],
-                    'ratings' => [
-                        'count' => $ratings->count(),
-                        'average' => $ratings->count() > 0 ? round($ratings->avg('rating'), 2) : 0,
-                        'list' => $ratings->values(),
-                    ],
-                ]
-            ]);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch engagements',
-                'error' => $e->getMessage()
             ], 500);
         }
     });
