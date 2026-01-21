@@ -2338,6 +2338,10 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                         'commission' => $order->commission,
                         'royalties' => $order->royalties,
                         'payment_status' => $order->payment_status,
+                        // Provide a URL to complete payment when the order is not paid yet
+                        'complete_payment_url' => strtolower((string) $order->payment_status) !== 'paid'
+                            ? url("/checkout/renew/{$order->id}")
+                            : null,
                         'customer_info' => $order->customer_info,
                         'order_info' => $order->order_info,
                         'shipping_address' => $order->shipping_address,

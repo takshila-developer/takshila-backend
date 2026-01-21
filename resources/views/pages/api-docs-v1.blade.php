@@ -405,8 +405,8 @@
                         <h3 class="text-xl font-medium text-white">
                             /api/v1/email/verification-notification-authenticated</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="email-resend-auth-icon" fill="none"
-                        stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="email-resend-auth-icon"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -1031,8 +1031,8 @@ Success Response:
                         <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
                         <h3 class="text-xl font-medium text-white">/api/product/{id}/engagements</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-engagements-icon" fill="none"
-                        stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-engagements-icon"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -1212,8 +1212,8 @@ Success Response:
                         <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
                         <h3 class="text-xl font-medium text-white">/api/product/post-design</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-post-design-icon" fill="none"
-                        stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-post-design-icon"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -2519,6 +2519,7 @@ fetch('/api/v1/blog/my-blog-post-slug')
             "commission": 150.00,
             "royalties": 75.00,
             "payment_status": "pending",
+            "complete_payment_url": "https://domain.com/orders/1/complete-payment",
             "customer_info": {
                 "firstName": "John",
                 "lastName": "Doe",
@@ -2632,6 +2633,7 @@ fetch('/api/v1/blog/my-blog-post-slug')
             "commission": 150.00,
             "royalties": 75.00,
             "payment_status": "paid",
+            "complete_payment_url": null,
             "customer_info": { ... },
             "order_info": { ... },
             "shipping_address": { ... },
@@ -2694,6 +2696,7 @@ fetch('/api/v1/blog/my-blog-post-slug')
                 },
                 "amount": 1500.00,
                 "payment_status": "paid",
+                "complete_payment_url": null,
                 "created_at": "2025-01-27 10:30:00"
             },
             ...
@@ -2931,8 +2934,8 @@ fetch('/api/v1/blog/my-blog-post-slug')
                         <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
                         <h3 class="text-xl font-medium text-white">/api/order/{id}/stages/{stage}</h3>
                     </div>
-                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-stage-single-icon" fill="none"
-                        stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="order-stage-single-icon"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
                         </path>
                     </svg>
@@ -3046,7 +3049,8 @@ Valid stage names:
                 <div class="api-endpoint-header flex items-center justify-between p-6"
                     onclick="toggleEndpoint('cad-approve')">
                     <div class="flex items-center">
-                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <span
+                            class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
                         <h3 class="text-xl font-medium text-white">/api/order/{id}/submissions/{submissionId}/approve
                         </h3>
                     </div>
