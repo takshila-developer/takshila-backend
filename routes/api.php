@@ -340,24 +340,24 @@ Route::prefix('email')->group(function () {
 
             // Validate hash
             if (!hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
-                return redirect()->away('https://takshila.cloud?status=invalid');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=invalid');
             }
 
             // If already verified → redirect
             if ($user->hasVerifiedEmail()) {
-                return redirect()->away('https://takshila.cloud?status=already_verified');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=already_verified');
             }
 
             // Mark email as verified
             if ($user->markEmailAsVerified()) {
-                return redirect()->away('https://takshila.cloud?status=verified');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=verified');
             }
 
-            return redirect()->away('https://takshila.cloud?status=failed');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=failed');
 
         } catch (\Exception $e) {
             Log::error('Email verification error: ' . $e->getMessage());
-            return redirect()->away('https://takshila.cloud?status=error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=error');
         }
     })->name('api.verification.verify')->middleware('signed');
 
@@ -2783,7 +2783,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$sessionId) {
                 Log::error('Stripe callback: Missing session_id');
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=missing_session');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=missing_session');
             }
 
             // Verify Stripe session
@@ -2792,7 +2792,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$session || $session->mode !== 'payment') {
                 Log::error('Stripe callback: Invalid session', ['session_id' => $sessionId]);
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=invalid_session');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=invalid_session');
             }
 
             // Get order ID from metadata
@@ -2800,7 +2800,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$orderId) {
                 Log::error('Stripe callback: Missing order_id in metadata', ['session_id' => $sessionId]);
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=missing_order');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=missing_order');
             }
 
             // Find and update order
@@ -2808,7 +2808,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$order) {
                 Log::error('Stripe callback: Order not found', ['order_id' => $orderId, 'session_id' => $sessionId]);
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=order_not_found');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=order_not_found');
             }
 
             // Check if payment was successful
@@ -2855,21 +2855,21 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Redirect to frontend success page
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-success?order_id=' . $order->id . '&session_id=' . $sessionId);
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-success?order_id=' . $order->id . '&session_id=' . $sessionId);
 
         } catch (\Stripe\Exception\InvalidRequestException $e) {
             Log::error('Stripe callback error: Invalid request', [
                 'error' => $e->getMessage(),
                 'session_id' => $request->query('session_id')
             ]);
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=stripe_error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=stripe_error');
         } catch (\Exception $e) {
             Log::error('Stripe callback error', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
                 'session_id' => $request->query('session_id')
             ]);
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=processing_error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=processing_error');
         }
     });
 
@@ -2880,7 +2880,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$sessionId) {
                 Log::error('Stripe cancel callback: Missing session_id');
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=missing_session');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=missing_session');
             }
 
             // Verify Stripe session
@@ -2889,7 +2889,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$session) {
                 Log::error('Stripe cancel callback: Invalid session', ['session_id' => $sessionId]);
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=invalid_session');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=invalid_session');
             }
 
             // Get order ID from metadata
@@ -2914,7 +2914,7 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Redirect to frontend cancel page
-            $redirectUrl = env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel';
+            $redirectUrl = env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel';
             if ($orderId) {
                 $redirectUrl .= '?order_id=' . $orderId;
             }
@@ -2929,14 +2929,14 @@ Route::prefix('stripe/callback')->group(function () {
                 'error' => $e->getMessage(),
                 'session_id' => $request->query('session_id')
             ]);
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=stripe_error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=stripe_error');
         } catch (\Exception $e) {
             Log::error('Stripe cancel callback error', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
                 'session_id' => $request->query('session_id')
             ]);
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=processing_error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=processing_error');
         }
     });
 });
