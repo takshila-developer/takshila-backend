@@ -94,7 +94,8 @@
     "password_confirmation": "string (required)",
     "phone": "string (optional)",
     "dob": "date (optional)",
-    "avatar": "url (optional)"
+    "avatar": "url (optional)",
+    "school": "string (optional, max:255)"
 }</pre>
                         </div>
                     </div>
@@ -115,6 +116,7 @@
             "phone": null,
             "dob": null,
             "avatar": null,
+            "school": null,
             "active": true,
             "email_verified_at": null
         }
