@@ -2340,7 +2340,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                         'payment_status' => $order->payment_status,
                         // Provide a URL to complete payment when the order is not paid yet
                         'complete_payment_url' => strtolower((string) $order->payment_status) !== 'paid'
-                            ? url("/checkout/renew/{$order->id}")
+                            ? url("/api/v1/renew/{$order->id}")
                             : null,
                         'customer_info' => $order->customer_info,
                         'order_info' => $order->order_info,
@@ -2420,7 +2420,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                 // Generate complete payment URL if payment is not completed
                 $completePaymentUrl = null;
                 if (strtolower($order->payment_status) !== 'paid') {
-                    $completePaymentUrl = url("/checkout/renew/{$order->id}");
+                    $completePaymentUrl = url("/api/v1/renew/{$order->id}");
                 }
 
                 return [
@@ -2937,6 +2937,153 @@ Route::prefix('stripe/callback')->group(function () {
                 'session_id' => $request->query('session_id')
             ]);
             return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=processing_error');
+        }
+    });
+});
+
+// Renew Payment API Endpoint (Authenticated)
+Route::middleware('auth:sanctum')->group(function () {
+    // GET - Redirect directly to Stripe checkout (for browser access)
+    Route::get('/renew/{id}', function ($id) {
+        try {
+            $order = Order::with('product')->findOrFail($id);
+
+            // Verify order belongs to authenticated user
+            if ($order->user_id !== Auth::id()) {
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=unauthorized');
+            }
+
+            // Ensure the order is not already paid
+            if (strtolower($order->payment_status) === 'paid') {
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=already_paid');
+            }
+
+            Stripe::setApiKey(env('STRIPE_SECRET'));
+
+            // Decode customer info
+            $customerInfo = $order->customer_info ?? [];
+            if (is_string($customerInfo)) {
+                $customerInfo = json_decode($customerInfo, true) ?? [];
+            }
+
+            // Create Stripe checkout session
+            $checkoutSession = StripeSession::create([
+                'payment_method_types' => ['card'],
+                'line_items' => [
+                    [
+                        'price_data' => [
+                            'currency' => 'usd',
+                            'unit_amount' => $order->amount * 100,
+                            'product_data' => [
+                                'name' => $order->product->name ?? 'Order #' . $order->order_number,
+                            ],
+                        ],
+                        'quantity' => 1,
+                    ]
+                ],
+                'mode' => 'payment',
+                'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
+                'metadata' => [
+                    'order_id' => $order->id,
+                ],
+                'customer_email' => $customerInfo['email'] ?? null,
+            ]);
+
+            // Redirect to Stripe checkout
+            return redirect()->away($checkoutSession->url);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=order_not_found');
+        } catch (\Exception $e) {
+            Log::error('Failed to create payment session', [
+                'order_id' => $id,
+                'error' => $e->getMessage()
+            ]);
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=payment_session_failed');
+        }
+    });
+
+    // POST - Return JSON with checkout URL (for API clients)
+    Route::post('/renew/{id}', function ($id) {
+        try {
+            $order = Order::with('product')->findOrFail($id);
+
+            // Verify order belongs to authenticated user
+            if ($order->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized access to order'
+                ], 403);
+            }
+
+            // Ensure the order is not already paid
+            if (strtolower($order->payment_status) === 'paid') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This order has already been paid'
+                ], 400);
+            }
+
+            Stripe::setApiKey(env('STRIPE_SECRET'));
+
+            // Decode customer info
+            $customerInfo = $order->customer_info ?? [];
+            if (is_string($customerInfo)) {
+                $customerInfo = json_decode($customerInfo, true) ?? [];
+            }
+
+            // Create Stripe checkout session
+            $checkoutSession = StripeSession::create([
+                'payment_method_types' => ['card'],
+                'line_items' => [
+                    [
+                        'price_data' => [
+                            'currency' => 'usd',
+                            'unit_amount' => $order->amount * 100,
+                            'product_data' => [
+                                'name' => $order->product->name ?? 'Order #' . $order->order_number,
+                            ],
+                        ],
+                        'quantity' => 1,
+                    ]
+                ],
+                'mode' => 'payment',
+                'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
+                'metadata' => [
+                    'order_id' => $order->id,
+                ],
+                'customer_email' => $customerInfo['email'] ?? null,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payment session created successfully',
+                'data' => [
+                    'checkout_url' => $checkoutSession->url,
+                    'session_id' => $checkoutSession->id,
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'amount' => $order->amount,
+                ]
+            ], 200);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to create payment session', [
+                'order_id' => $id,
+                'error' => $e->getMessage()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to create payment session',
+                'error' => $e->getMessage()
+            ], 500);
         }
     });
 });
