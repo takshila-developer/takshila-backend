@@ -36,6 +36,7 @@ Route::post('/register', function (Request $request) {
             'phone' => 'nullable|string|max:20',
             'dob' => 'nullable|date',
             'avatar' => 'nullable|url',
+            'school' => 'nullable|string|max:255',
         ]);
 
         // Create user
@@ -47,6 +48,7 @@ Route::post('/register', function (Request $request) {
             'phone' => $request->phone,
             'dob' => $request->dob,
             'avatar' => $request->avatar,
+            'school' => $request->school,
             'active' => true,
         ]);
 
@@ -78,6 +80,7 @@ Route::post('/register', function (Request $request) {
                     'phone' => $user->phone,
                     'dob' => $user->dob,
                     'avatar' => $user->avatar,
+                    'school' => $user->school,
                     'active' => $user->active,
                     'email_verified_at' => $user->email_verified_at,
                 ]
