@@ -26,7 +26,7 @@ class JewelrySettingsSeeder extends Seeder
 
             // Silver and Moissanite Cost Constants
             ['category' => 'cost', 'name' => 'moissanite', 'sub_name' => null, 'value' => 24.00, 'unit' => 'per_carat'],
-            ['category' => 'cost', 'name' => 'metalSilver', 'sub_name' => null, 'value' => 2.00, 'unit' => 'per_gram'],
+            ['category' => 'cost', 'name' => 'metalSilver', 'sub_name' => null, 'value' => 9.00, 'unit' => 'per_gram'],
             ['category' => 'cost', 'name' => 'workingChargesSilver', 'sub_name' => null, 'value' => 5.00, 'unit' => 'per_gram'],
             ['category' => 'cost', 'name' => 'rodiumSilver', 'sub_name' => null, 'value' => 40.00, 'unit' => 'fixed'],
             ['category' => 'cost', 'name' => 'stoneSettingMoissanite', 'sub_name' => null, 'value' => 20.00, 'unit' => 'fixed'],
