@@ -753,6 +753,7 @@ page (optional, default: 1) - Page number</pre>
                 "is_liked": false,
                 "is_rated": false,
                 "user_rating": null,
+                "facebook_share_url": "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fapi.takshila.cloud%2Fapi%2Fv1%2Fproduct%2F1%2Fshare-meta",
                 "created_at": "2024-01-01 12:00:00"
             }
         ],
@@ -767,6 +768,17 @@ page (optional, default: 1) - Page number</pre>
     }
 }</pre>
                         </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>Each product includes a <code class="bg-gray-800 px-1 py-0.5 rounded">facebook_share_url</code> field for easy sharing</li>
+                            <li>The Facebook share URL is pre-encoded and ready to use in share buttons or links</li>
+                            <li>The share URL points to the product's meta tags API endpoint: <code class="bg-gray-800 px-1 py-0.5 rounded">/api/v1/product/{id}/share-meta</code></li>
+                            <li>When Facebook crawls the share URL, it receives HTML with Open Graph meta tags (title, description, image)</li>
+                            <li>Format: <code class="bg-gray-800 px-1 py-0.5 rounded">https://www.facebook.com/sharer/sharer.php?u={encoded_meta_tags_url}</code></li>
+                        </ul>
                     </div>
                 </div>
             </div>
@@ -819,6 +831,7 @@ page (optional, default: 1) - Page number</pre>
             "is_liked": false,
             "is_rated": true,
             "user_rating": 8.5,
+            "facebook_share_url": "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Ftakshila.cloud%2Fcommunity%2F1",
             "comments": [
                 {
                     "id": 1,
@@ -848,6 +861,102 @@ page (optional, default: 1) - Page number</pre>
     }
 }</pre>
                         </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>The <code class="bg-gray-800 px-1 py-0.5 rounded">facebook_share_url</code> field contains a pre-formatted Facebook share URL</li>
+                            <li>Use this URL to open Facebook's share dialog for the product</li>
+                            <li>The share URL points to the product's meta tags API endpoint: <code class="bg-gray-800 px-1 py-0.5 rounded">/api/v1/product/{id}/share-meta</code></li>
+                            <li>Facebook crawls this endpoint and receives HTML with Open Graph meta tags (og:title, og:description, og:image)</li>
+                            <li>Example usage: <code class="bg-gray-800 px-1 py-0.5 rounded">window.open(product.facebook_share_url, '_blank')</code></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Share Meta Tags -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('product-share-meta')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/product/{id}/share-meta</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-share-meta-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="product-share-meta-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Returns HTML page with Open Graph meta tags for Facebook sharing. This
+                        endpoint is used by Facebook's crawler when a product is shared. The HTML includes all necessary
+                        meta tags (og:title, og:description, og:image, etc.) for proper link previews.
+                    </p>
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Product ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (HTML):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;title&gt;Product Name | Takshila&lt;/title&gt;
+    &lt;meta property="og:title" content="Product Name"&gt;
+    &lt;meta property="og:description" content="Product description"&gt;
+    &lt;meta property="og:image" content="https://...product-image.jpg"&gt;
+    &lt;meta property="og:url" content="https://api.takshila.cloud/api/v1/product/1/share-meta"&gt;
+    &lt;meta property="og:type" content="website"&gt;
+    &lt;meta property="og:site_name" content="Takshila"&gt;
+    &lt;meta name="twitter:card" content="summary_large_image"&gt;
+    &lt;meta name="twitter:title" content="Product Name"&gt;
+    &lt;meta name="twitter:description" content="Product description"&gt;
+    &lt;meta name="twitter:image" content="https://...product-image.jpg"&gt;
+    &lt;link rel="canonical" href="https://api.takshila.cloud/api/v1/product/1/share-meta"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;p&gt;Sharing &lt;strong&gt;Product Name&lt;/strong&gt; from Takshila.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">&lt;!doctype html&gt;
+&lt;html&gt;
+&lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;title&gt;Product not found&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Product not found&lt;/h1&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>This endpoint is designed for Facebook's crawler and other social media platforms</li>
+                            <li>Returns HTML with proper Content-Type header: <code class="bg-gray-800 px-1 py-0.5 rounded">text/html; charset=UTF-8</code></li>
+                            <li>Includes Open Graph (og:*) and Twitter Card meta tags for rich link previews</li>
+                            <li>The <code class="bg-gray-800 px-1 py-0.5 rounded">facebook_share_url</code> in product responses points to this endpoint</li>
+                            <li>When users share a product on Facebook, Facebook crawls this URL to fetch meta tags</li>
+                            <li>No website page URL is used - all sharing goes through this API endpoint</li>
+                        </ul>
                     </div>
                 </div>
             </div>

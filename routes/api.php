@@ -543,6 +543,50 @@ Route::middleware('auth:sanctum')->group(function () {
 // Public Product Routes
 Route::prefix('product')->group(function () {
 
+    // Facebook crawler/meta tags endpoint for products
+    Route::get('/{id}/share-meta', function ($id) {
+        try {
+            $product = Product::with('user')->findOrFail($id);
+
+            $imageUrlService = new ImageUrlService();
+            $metaData = json_decode($product->meta_data, true) ?? [];
+            $images = json_decode($product->images, true) ?? [];
+
+            $title = $product->name ?? 'Product Details';
+            $description = $metaData['description'] ?? 'Check out this amazing product!';
+            $imageUrl = $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg');
+            $apiUrl = env('APP_URL', url('/'));
+            $pageUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$id}/share-meta";
+            $siteName = 'Takshila';
+
+            $html = '<!doctype html><html lang="en"><head>'
+                . '<meta charset="utf-8">'
+                . '<title>' . e($title) . ' | ' . e($siteName) . '</title>'
+                . '<meta property="og:title" content="' . e($title) . '">'
+                . '<meta property="og:description" content="' . e($description) . '">'
+                . '<meta property="og:image" content="' . e($imageUrl) . '">'
+                . '<meta property="og:url" content="' . e($pageUrl) . '">'
+                . '<meta property="og:type" content="website">'
+                . '<meta property="og:site_name" content="' . e($siteName) . '">'
+                . '<meta name="twitter:card" content="summary_large_image">'
+                . '<meta name="twitter:title" content="' . e($title) . '">'
+                . '<meta name="twitter:description" content="' . e($description) . '">'
+                . '<meta name="twitter:image" content="' . e($imageUrl) . '">'
+                . '<link rel="canonical" href="' . e($pageUrl) . '">'
+                . '</head><body>'
+                . '<p>Sharing <strong>' . e($title) . '</strong> from ' . e($siteName) . '.</p>'
+                . '</body></html>';
+
+            return response($html, 200)->header('Content-Type', 'text/html; charset=UTF-8');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response('<!doctype html><html><head><meta charset="utf-8"><title>Product not found</title></head><body><h1>Product not found</h1></body></html>', 404)
+                ->header('Content-Type', 'text/html; charset=UTF-8');
+        } catch (\Exception $e) {
+            return response('<!doctype html><html><head><meta charset="utf-8"><title>Error</title></head><body><h1>Failed to generate share metadata</h1></body></html>', 500)
+                ->header('Content-Type', 'text/html; charset=UTF-8');
+        }
+    });
+
     // Get all engagements (likes, comments, ratings) for a product - public
     Route::get('/{id}/engagements', function ($id) {
         try {
@@ -666,9 +710,15 @@ Route::prefix('product')->group(function () {
                 $userRatedProductIds = array_keys($userRatings);
             }
 
-            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
+            $apiUrl = env('APP_URL', url('/'));
+
+            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings, $apiUrl) {
                 $metaData = json_decode($item->meta_data, true) ?? [];
                 $images = json_decode($item->images, true) ?? [];
+
+                // Build share URL pointing to meta tags endpoint
+                $shareMetaUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$item->id}/share-meta";
+                $facebookShareUrl = 'https://www.facebook.com/sharer/sharer.php?u=' . urlencode($shareMetaUrl);
 
                 return [
                     'id' => $item->id,
@@ -692,6 +742,7 @@ Route::prefix('product')->group(function () {
                     'is_liked' => in_array($item->id, $userLikedProductIds),
                     'is_rated' => in_array($item->id, $userRatedProductIds),
                     'user_rating' => $userRatings[$item->id] ?? null,
+                    'facebook_share_url' => $facebookShareUrl,
                     'created_at' => $item->created_at->format('Y-m-d H:i:s'),
                 ];
             });
@@ -766,6 +817,11 @@ Route::prefix('product')->group(function () {
             // Extract description from meta_data
             $description = $metaData['description'] ?? 'No description provided';
 
+            // Build share URL pointing to meta tags endpoint
+            $apiUrl = env('APP_URL', url('/'));
+            $shareMetaUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$product->id}/share-meta";
+            $facebookShareUrl = 'https://www.facebook.com/sharer/sharer.php?u=' . urlencode($shareMetaUrl);
+
             $productData = [
                 'id' => $product->id,
                 'name' => $product->name ?? 'Untitled',
@@ -790,6 +846,7 @@ Route::prefix('product')->group(function () {
                 'is_liked' => $userLiked,
                 'is_rated' => $userRated,
                 'user_rating' => $userRating,
+                'facebook_share_url' => $facebookShareUrl,
                 'comments' => $comments,
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
             ];
