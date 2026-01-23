@@ -94,7 +94,8 @@
     "password_confirmation": "string (required)",
     "phone": "string (optional)",
     "dob": "date (optional)",
-    "avatar": "url (optional)"
+    "avatar": "url (optional)",
+    "school": "string (optional, max:255)"
 }</pre>
                         </div>
                     </div>
@@ -115,6 +116,7 @@
             "phone": null,
             "dob": null,
             "avatar": null,
+            "school": null,
             "active": true,
             "email_verified_at": null
         }
@@ -2519,7 +2521,7 @@ fetch('/api/v1/blog/my-blog-post-slug')
             "commission": 150.00,
             "royalties": 75.00,
             "payment_status": "pending",
-            "complete_payment_url": "https://domain.com/orders/1/complete-payment",
+            "complete_payment_url": "https://api.takshila.cloud/api/v1/renew/1",
             "customer_info": {
                 "firstName": "John",
                 "lastName": "Doe",
@@ -3039,6 +3041,129 @@ Valid stage names:
                             <li>Reduces payload size when only one stage's data is needed</li>
                             <li>Stage name must match one of the valid stage names exactly (case-sensitive)</li>
                             <li>All file paths are automatically converted to full URLs</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Renew Payment -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('renew-payment')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/renew/{id}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="renew-payment-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="renew-payment-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Renew payment for an unpaid order. Creates a Stripe checkout session
+                        for completing payment. Supports both GET (redirects to Stripe) and POST (returns JSON with
+                        checkout URL) methods.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Order ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">GET Request (Browser Redirect):</h4>
+                        <p class="text-gray-400 text-sm mb-2">When accessed via GET, the endpoint redirects directly to Stripe checkout page.</p>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">GET /api/v1/renew/123
+Authorization: Bearer {token}</pre>
+                        </div>
+                        <p class="text-gray-400 text-sm mt-2">Response: HTTP 302 Redirect to Stripe checkout URL</p>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">POST Request (JSON Response):</h4>
+                        <p class="text-gray-400 text-sm mb-2">When accessed via POST, the endpoint returns JSON with the checkout URL.</p>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">POST /api/v1/renew/123
+Authorization: Bearer {token}
+Content-Type: application/json</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (POST):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Payment session created successfully",
+    "data": {
+        "checkout_url": "https://checkout.stripe.com/c/pay/cs_test_...",
+        "session_id": "cs_test_...",
+        "order_id": 123,
+        "order_number": "ORD20250127ABC123",
+        "amount": 1500.00
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (403 Unauthorized):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Unauthorized access to order"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (400 Bad Request - Already Paid):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "This order has already been paid"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Order not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (500 Server Error):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Failed to create payment session",
+    "error": "Error details..."
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li><strong>GET Method:</strong> Redirects directly to Stripe checkout. Use this for browser-based access or when you want to redirect users immediately.</li>
+                            <li><strong>POST Method:</strong> Returns JSON with checkout URL. Use this for API clients that need to handle the redirect programmatically.</li>
+                            <li>Only the order owner can create payment sessions for their orders</li>
+                            <li>Payment sessions cannot be created for orders that are already paid</li>
+                            <li>The Stripe checkout session includes order metadata for tracking</li>
+                            <li>After successful payment, users are redirected to the success callback which then redirects to the frontend</li>
+                            <li>If payment is cancelled, users are redirected to the cancel callback</li>
+                            <li>The <code class="bg-gray-800 px-1 py-0.5 rounded">complete_payment_url</code> field in order responses points to this endpoint</li>
                         </ul>
                     </div>
                 </div>
