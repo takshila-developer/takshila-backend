@@ -123,13 +123,13 @@ class JewelryCalculationService
             $goldWeight = 0;
 
             // Calculate stone/quality cost based on stone type
-            if ($stoneType === 'monsinite') {
-                // Monsinite stone pricing
-                $qualityPrice = $this->jewelryCosts['monsonite'] ?? 24.00;
+            if ($stoneType === 'moissanite') {
+                // Moissanite stone pricing
+                $qualityPrice = $this->jewelryCosts['moissanite'] ?? 24.00;
                 $qualityCost = $totalCaratWeight * $qualityPrice;
-                $settingCost = $this->jewelryCosts['stoneSettingMonsinite'] ?? 20.00;
-                $certificationCost = $this->jewelryCosts['certificationMonsinite'] ?? 0.00;
-                $shipmentCost = $this->jewelryCosts['shipmentSilverMonsonite'] ?? 50.00;
+                $settingCost = $this->jewelryCosts['stoneSettingMoissanite'] ?? 20.00;
+                $certificationCost = $this->jewelryCosts['certificationMoissanite'] ?? 0.00;
+                $shipmentCost = $this->jewelryCosts['shipmentSilverMoissanite'] ?? 50.00;
             } else {
                 // Diamond pricing (existing logic)
                 $qualityPrice = $this->qualityPrices[$quality] ?? $this->qualityPrices['good'] ?? 500.00;

@@ -240,9 +240,9 @@
                                                     value="diamond" checked>
                                                 <span class="checkmark"></span>
                                             </label>
-                                            <label class="radio-container">Monsinite
+                                            <label class="radio-container">Moissanite
                                                 <input type="radio" name="homePageStoneType"
-                                                    id="homePageStoneTypeMonsinite" value="monsinite">
+                                                    id="homePageStoneTypeMoissanite" value="moissanite">
                                                 <span class="checkmark"></span>
                                             </label>
                                         </div>

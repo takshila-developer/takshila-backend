@@ -1207,7 +1207,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
                 'metalType' => 'nullable|string|in:gold,silver',
-                'stoneType' => 'nullable|string|in:diamond,monsinite',
+                'stoneType' => 'nullable|string|in:diamond,moissanite',
                 'totalCaratWeight' => 'nullable|numeric|min:0',
                 'diamondShape' => 'nullable|string',
                 'centerStoneCarat' => 'nullable|numeric|min:0',
@@ -1247,7 +1247,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'ringSize.min' => 'Ring size must be at least 3.',
                 'ringSize.max' => 'Ring size cannot exceed 13.5.',
                 'metalType.in' => 'Metal type must be gold or silver.',
-                'stoneType.in' => 'Stone type must be diamond or monsinite.',
+                'stoneType.in' => 'Stone type must be diamond or moissanite.',
                 'totalCaratWeight.numeric' => 'Total carat weight must be a number.',
                 'totalCaratWeight.min' => 'Total carat weight must be at least 0.',
                 'goldKarat.required_with' => 'Gold karat is required when metal type is gold.',
@@ -1399,7 +1399,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     if ($calculationData['stoneType'] === 'diamond') {
                         $calculationData['quality'] = $metaData['quality'] ?? 'good';
                     } else {
-                        $calculationData['quality'] = 'good'; // Default for monsinite (not used)
+                        $calculationData['quality'] = 'good'; // Default for moissanite (not used)
                     }
 
                     // Add gold-specific data if metal type is gold
@@ -3071,7 +3071,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
             $request->validate([
                 'product_id' => 'required|exists:products,id',
                 'metalType' => 'nullable|string|in:gold,silver',
-                'stoneType' => 'nullable|string|in:diamond,monsinite',
+                'stoneType' => 'nullable|string|in:diamond,moissanite',
                 'goldType' => 'nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'nullable|string|in:10K,14K,18K',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
@@ -3144,7 +3144,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 if (($calculationData['stoneType'] ?? 'diamond') === 'diamond') {
                     $calculationData['quality'] = $customerSpecs['quality'] ?? 'good';
                 } else {
-                    $calculationData['quality'] = 'good'; // Default for monsinite (not used)
+                    $calculationData['quality'] = 'good'; // Default for moissanite (not used)
                 }
 
                 // Add gold-specific data if metal type is gold
@@ -3208,7 +3208,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                     if ($calculationData['stoneType'] === 'diamond') {
                         $calculationData['quality'] = $metaData['quality'] ?? 'good';
                     } else {
-                        $calculationData['quality'] = 'good'; // Default for monsinite (not used)
+                        $calculationData['quality'] = 'good'; // Default for moissanite (not used)
                     }
 
                     // Add gold-specific data if metal type is gold
@@ -3499,7 +3499,7 @@ Route::prefix('calculate')->group(function () {
             $rules = [
                 'ringSize' => 'required|numeric|min:3|max:13.5',
                 'metalType' => 'required|string|in:gold,silver',
-                'stoneType' => 'required|string|in:diamond,monsinite',
+                'stoneType' => 'required|string|in:diamond,moissanite',
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'royalties' => 'sometimes|numeric|min:0',
             ];
@@ -3531,7 +3531,7 @@ Route::prefix('calculate')->group(function () {
             if ($data['stoneType'] === 'diamond') {
                 $data['quality'] = $request->quality ?? 'good';
             } else {
-                $data['quality'] = 'good'; // Default for monsinite (not used in calculation)
+                $data['quality'] = 'good'; // Default for moissanite (not used in calculation)
             }
 
             // Add gold-specific data if metal type is gold
@@ -3618,7 +3618,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'metalType' => 'required|string|in:gold,silver',
                 'goldType' => 'required_if:metalType,gold|nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'required_if:metalType,gold|nullable|string|in:10K,14K,18K',
-                'stoneType' => 'required|string|in:diamond,monsinite',
+                'stoneType' => 'required|string|in:diamond,moissanite',
                 'diamondShape' => 'required|string',
                 'quality' => 'required_if:stoneType,diamond|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
                 'centerStoneCarat' => 'required|numeric|min:0',

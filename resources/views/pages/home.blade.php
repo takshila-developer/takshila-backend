@@ -176,8 +176,8 @@
                                                 <input type="radio" name="stoneType" value="diamond" checked>
                                                 <span class="checkmark"></span>
                                             </label>
-                                            <label class="radio-container">Monsinite
-                                                <input type="radio" name="stoneType" value="monsinite">
+                                            <label class="radio-container">Moissanite
+                                                <input type="radio" name="stoneType" value="moissanite">
                                                 <span class="checkmark"></span>
                                             </label>
                                         </div>

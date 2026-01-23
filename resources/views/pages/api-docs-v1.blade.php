@@ -1307,7 +1307,7 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
 // Jewelry Attributes (all optional, but conditional validation applies)
 {
     "metalType": "string (optional, in:gold,silver)",
-    "stoneType": "string (optional, in:diamond,monsinite)",
+    "stoneType": "string (optional, in:diamond,moissanite)",
     "ringSize": "number (optional, min:3, max:13.5)",
     "totalCaratWeight": "number (optional, min:0)",
     "diamondShape": "string (optional)",
@@ -1463,7 +1463,7 @@ const formData = new FormData();
 formData.append('name', 'My Ring Design');
 formData.append('description', 'Updated description');
 formData.append('metalType', 'silver');
-formData.append('stoneType', 'monsinite');
+formData.append('stoneType', 'moissanite');
 formData.append('ringSize', '8.0');
 formData.append('totalCaratWeight', '2.0');
 formData.append('images[]', fileInput1.files[0]);
@@ -1652,7 +1652,7 @@ Content-Type: application/json</pre>
     "product_id": "integer (required) - Product ID",
     "quantity": "integer (optional, default:1, min:1, max:10)",
     "metalType": "string (optional, in:gold,silver)",
-    "stoneType": "string (optional, in:diamond,monsinite)",
+    "stoneType": "string (optional, in:diamond,moissanite)",
     "goldType": "string (optional, in:rose,yellow,white) - Required if metalType=gold",
     "goldKarat": "string (optional, in:10K,14K,18K) - Required if metalType=gold",
     "ringSize": "numeric (optional, min:3, max:13.5)",
@@ -1743,7 +1743,7 @@ Content-Type: application/json</pre>
                                     class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
                             <li><strong>Stone Type:</strong> Choose between <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code
-                                    class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
+                                    class="bg-gray-800 px-1 py-0.5 rounded">moissanite</code></li>
                             <li><strong>Gold Fields:</strong> <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> should be provided when
@@ -1751,7 +1751,7 @@ Content-Type: application/json</pre>
                             </li>
                             <li><strong>Quality:</strong> Should be provided when <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not required for
-                                monsinite</li>
+                                moissanite</li>
                             <li>If customization parameters are provided, price is recalculated using <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
                             <li>If no customization is provided, product's existing meta_data is used (must include
@@ -1803,7 +1803,7 @@ fetch('/api/wishlist/add', {
   .then(res => res.json())
   .then(data => console.log(data));
 
-// Add product with Silver + Monsinite
+// Add product with Silver + Moissanite
 fetch('/api/wishlist/add', {
   method: 'POST',
   headers: {
@@ -1813,7 +1813,7 @@ fetch('/api/wishlist/add', {
   body: JSON.stringify({
     product_id: 456,
     metalType: 'silver',
-    stoneType: 'monsinite',
+    stoneType: 'moissanite',
     ringSize: 8.0,
     diamondShape: 'Round',
     centerStoneCarat: 1.5,
@@ -1999,11 +1999,11 @@ fetch('/api/wishlist', {
                             <pre class="text-sm">{
     "ringSize": "numeric (required, min:3, max:13.5)",
     "metalType": "string (required, in:gold,silver)",
-    "stoneType": "string (required, in:diamond,monsinite)",
+    "stoneType": "string (required, in:diamond,moissanite)",
     "totalCaratWeight": "numeric (required, min:0)",
     "goldKarat": "string (required if metalType=gold, in:10K,14K,18K)",
     "goldType": "string (required if metalType=gold, in:rose,yellow,white)",
-    "quality": "string (required if stoneType=diamond, optional if monsinite, in:good,premium,excellent)",
+    "quality": "string (required if stoneType=diamond, optional if moissanite, in:good,premium,excellent)",
     "royalties": "numeric (optional, min:0)"
 }</pre>
                         </div>
@@ -2024,11 +2024,11 @@ fetch('/api/wishlist', {
 }</pre>
                         </div>
                         <div class="bg-gray-900 rounded p-4 mb-3">
-                            <p class="text-yellow-400 text-sm mb-2 font-medium">Gold + Monsinite:</p>
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Gold + Moissanite:</p>
                             <pre class="text-sm">{
     "ringSize": 7.5,
     "metalType": "gold",
-    "stoneType": "monsinite",
+    "stoneType": "moissanite",
     "goldKarat": "18K",
     "goldType": "white",
     "totalCaratWeight": 2.0
@@ -2045,11 +2045,11 @@ fetch('/api/wishlist', {
 }</pre>
                         </div>
                         <div class="bg-gray-900 rounded p-4">
-                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver + Monsinite:</p>
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver + Moissanite:</p>
                             <pre class="text-sm">{
     "ringSize": 6.5,
     "metalType": "silver",
-    "stoneType": "monsinite",
+    "stoneType": "moissanite",
     "totalCaratWeight": 1.5
 }</pre>
                         </div>
@@ -2097,7 +2097,7 @@ fetch('/api/wishlist', {
                                     class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
                             <li><strong>Stone Type:</strong> Choose between <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code
-                                    class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
+                                    class="bg-gray-800 px-1 py-0.5 rounded">moissanite</code></li>
                             <li><strong>Gold Fields:</strong> <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> are required only when
@@ -2105,14 +2105,14 @@ fetch('/api/wishlist', {
                             </li>
                             <li><strong>Quality:</strong> Required only when <code
                                     class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not used for
-                                monsinite.</li>
+                                moissanite.</li>
                             <li>Calculation includes metal cost, stone/quality cost, working charges, rodium, setting,
                                 certification, shipment, and markup (30%)</li>
                             <li>Royalties are added to the total price if provided</li>
                             <li>Silver uses different pricing structure: metalSilver ($2/gram), workingChargesSilver
                                 ($5/gram), rodiumSilver ($40 fixed)</li>
-                            <li>Monsinite uses: monsinite ($24/carat), stoneSettingMonsinite ($20 fixed),
-                                shipmentSilverMonsonite ($50 fixed), certificationMonsinite ($0)</li>
+                            <li>Moissanite uses: moissanite ($24/carat), stoneSettingMoissanite ($20 fixed),
+                                shipmentSilverMoissanite ($50 fixed), certificationMoissanite ($0)</li>
                         </ul>
                     </div>
                 </div>
@@ -2149,7 +2149,7 @@ fetch('/api/wishlist', {
     "metalType": "string (required, in:gold,silver)",
     "goldType": "string (required if metalType=gold, in:rose,yellow,white)",
     "goldKarat": "string (required if metalType=gold, in:10K,14K,18K)",
-    "stoneType": "string (required, in:diamond,monsinite)",
+    "stoneType": "string (required, in:diamond,moissanite)",
     "diamondShape": "string (required)",
     "quality": "string (required if stoneType=diamond, in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent)",
     "centerStoneCarat": "numeric (required, min:0)",
@@ -2182,11 +2182,11 @@ fetch('/api/wishlist', {
 }</pre>
                         </div>
                         <div class="bg-gray-900 rounded p-4">
-                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver Ring with Monsinite (No quality
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver Ring with Moissanite (No quality
                                 or gold fields needed):</p>
                             <pre class="text-sm">{
     "metalType": "silver",
-    "stoneType": "monsinite",
+    "stoneType": "moissanite",
     "diamondShape": "Princess",
     "centerStoneCarat": 1.0,
     "totalCaratWeight": 1.5,
@@ -2204,11 +2204,11 @@ fetch('/api/wishlist', {
                             <pre class="text-sm">- totalCaratWeight must be >= centerStoneCarat
 - All required fields must be provided
 - metalType must be either 'gold' or 'silver'
-- stoneType must be either 'diamond' or 'monsinite'
+- stoneType must be either 'diamond' or 'moissanite'
 - goldType and goldKarat are ONLY required when metalType='gold'
 - quality is ONLY required when stoneType='diamond'
 - When metalType='silver', you can omit goldType and goldKarat
-- When stoneType='monsinite', you can omit quality</pre>
+- When stoneType='moissanite', you can omit quality</pre>
                         </div>
                     </div>
 
@@ -2272,11 +2272,11 @@ fetch('/api/wishlist', {
                                 metalType='gold'</li>
                             <li><strong>Conditional Fields:</strong> quality is only required when stoneType='diamond'
                             </li>
-                            <li>For silver rings with monsinite, you only need: metalType, stoneType, diamondShape,
+                            <li>For silver rings with moissanite, you only need: metalType, stoneType, diamondShape,
                                 centerStoneCarat, totalCaratWeight</li>
                             <li>When metalType is 'silver', the prompt will use "Sterling Silver" instead of gold
                                 specifications</li>
-                            <li>When stoneType is 'monsinite', the quality field is omitted from the prompt</li>
+                            <li>When stoneType is 'moissanite', the quality field is omitted from the prompt</li>
                             <li>All product attributes are stored in meta_data for future reference</li>
                         </ul>
                     </div>
