@@ -50,6 +50,7 @@ class GoogleAuthController extends Controller
                     'google_id' => $googleUser['sub'],
                     'avatar' => $googleUser['picture'] ?? null,
                     'name' => $googleUser['name'] ?? $user->name,
+                    'email_verified_at' => now(), // Google users are pre-verified
                 ];
                 
                 // Generate username if not set

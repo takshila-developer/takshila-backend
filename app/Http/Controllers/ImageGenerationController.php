@@ -227,6 +227,7 @@ class ImageGenerationController extends Controller
                                 'model' => 'dall-e-3',
                                 'prompt' => $data['prompt'],
                                 'size' => '1024x1024',
+                                'style' => 'natural',
                                 'quality' => 'hd',
                                 'n' => 1,
                             ]);
