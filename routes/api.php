@@ -544,9 +544,20 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::prefix('product')->group(function () {
 
     // Facebook crawler/meta tags endpoint for products
-    Route::get('/{id}/share-meta', function ($id) {
+    Route::get('/{id}/share-meta', function (Request $request, $id) {
         try {
             $product = Product::with('user')->findOrFail($id);
+
+            // Check if request is from Facebook/Meta crawler
+            $userAgent = $request->header('User-Agent', '');
+            $isFacebookCrawler = preg_match('/facebookexternalhit|Facebot|MetaBot|facebook/i', $userAgent);
+
+            // If not a Facebook crawler, redirect to frontend URL
+            if (!$isFacebookCrawler) {
+                $frontendUrl = env('API_FRONTEND_URL', 'https://takshila.co');
+                $redirectUrl = rtrim($frontendUrl, '/') . '/community/' . $id;
+                return redirect()->away($redirectUrl);
+            }
 
             $imageUrlService = new ImageUrlService();
             $metaData = json_decode($product->meta_data, true) ?? [];
