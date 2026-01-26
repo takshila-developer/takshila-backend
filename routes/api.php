@@ -883,14 +883,14 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $request->validate([
                 'type' => 'required|string|in:like,comment,rating',
                 'comment' => 'required_if:type,comment|nullable|string|max:1000',
-                'rating' => 'required_if:type,rating|nullable|numeric|min:1|max:10',
+                'rating' => 'required_if:type,rating|nullable|numeric|min:0|max:10',
             ], [
                 'type.required' => 'Engagement type is required',
                 'type.in' => 'Engagement type must be one of: like, comment, rating',
                 'comment.required_if' => 'Comment is required for comment type',
                 'rating.required_if' => 'Rating is required for rating type',
                 'rating.numeric' => 'Rating must be a number',
-                'rating.min' => 'Rating must be at least 1',
+                'rating.min' => 'Rating must be at least 0',
                 'rating.max' => 'Rating must be at most 10',
             ]);
 

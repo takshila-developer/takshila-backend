@@ -995,7 +995,7 @@ page (optional, default: 1) - Page number</pre>
                             <pre class="text-sm">{
     "type": "like|comment|rating (required)",
     "comment": "string (required if type is 'comment', optional if type is 'rating', max:1000)",
-    "rating": "numeric (required if type is 'rating', min:1, max:10, decimal allowed)"
+    "rating": "numeric (required if type is 'rating', min:0, max:10, decimal allowed)"
 }</pre>
                         </div>
                     </div>
@@ -1111,7 +1111,7 @@ Success Response:
     "message": "Validation failed",
     "errors": {
         "type": ["Engagement type is required"],
-        "rating": ["Rating must be at least 1"]
+        "rating": ["Rating must be at least 0"]
     }
 }</pre>
                         </div>
@@ -1120,7 +1120,7 @@ Success Response:
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-sm"><strong>Important Notes:</strong></p>
                         <ul class="text-sm list-disc list-inside mt-2 space-y-1">
-                            <li>Rating scale is <strong>1.0 to 10.0</strong> (decimal values allowed, e.g., 8.5, 9.0)
+                            <li>Rating scale is <strong>0.0 to 10.0</strong> (decimal values allowed, e.g., 8.5, 9.0)
                             </li>
                             <li>Comment and rating are <strong>separate entities</strong> - you can submit them
                                 independently</li>
