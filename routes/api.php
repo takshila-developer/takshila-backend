@@ -555,7 +555,7 @@ Route::prefix('product')->group(function () {
             // If not a Facebook crawler, redirect to frontend URL
             if (!$isFacebookCrawler) {
                 $frontendUrl = env('API_FRONTEND_URL', 'https://takshila.co');
-                $redirectUrl = rtrim($frontendUrl, '/') . '/community/' . $id;
+                $redirectUrl = rtrim($frontendUrl, '/') . '/product/' . $id;
                 return redirect()->away($redirectUrl);
             }
 
