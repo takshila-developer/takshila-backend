@@ -163,7 +163,7 @@ class Product extends Model
         }
         // Count both 'comment' and 'rating' types as comments
         return $this->engagements()
-            ->whereIn('type', ['comment', 'rating'])
+            ->whereIn('type', ['comment'])
             ->count();
     }
 
