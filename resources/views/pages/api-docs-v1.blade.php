@@ -1434,7 +1434,13 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
 }
 
 // Images (optional, multipart/form-data)
-images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)</pre>
+images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)
+
+// Image Management (optional)
+{
+    "delete_images": ["image_1", "image_2"],  // Array of image keys to delete (format: image_1, image_2, etc.)
+    "replace_all_images": true  // Boolean: if true, replaces all existing images with new uploads
+}</pre>
                         </div>
                     </div>
 
@@ -1523,7 +1529,10 @@ images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)</pre>
                                 metalType, stoneType, goldKarat, goldType, quality, totalCaratWeight) are updated.</li>
                             <li>Images can be uploaded as multipart/form-data. Each image must be max 2MB and in jpeg,
                                 png, jpg, or gif format.</li>
-                            <li>If images are provided, they will replace existing images starting from image_1.</li>
+                            <li>New images are appended to existing images by default. Use <code class="bg-blue-800/50 px-1 rounded">replace_all_images: true</code> to replace all existing images.</li>
+                            <li>Use <code class="bg-blue-800/50 px-1 rounded">delete_images</code> array to delete specific images by their keys (e.g., ["image_1", "image_2"]).</li>
+                            <li>Old image files are automatically deleted from storage when replaced or removed.</li>
+                            <li>Image keys follow the pattern: image_1, image_2, image_3, etc.</li>
                         </ul>
                     </div>
 
@@ -1569,7 +1578,7 @@ fetch('/api/product/123/update', {
   .then(res => res.json())
   .then(data => console.log(data));
 
-// Update with images (multipart/form-data)
+// Update with images (multipart/form-data) - Append new images
 const formData = new FormData();
 formData.append('name', 'My Ring Design');
 formData.append('description', 'Updated description');
@@ -1586,6 +1595,55 @@ fetch('/api/product/123/update', {
     'Authorization': 'Bearer YOUR_ACCESS_TOKEN'
   },
   body: formData
+})
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Replace all existing images with new ones
+const formDataReplace = new FormData();
+formDataReplace.append('name', 'My Ring Design');
+formDataReplace.append('replace_all_images', 'true');
+formDataReplace.append('images[]', fileInput1.files[0]);
+formDataReplace.append('images[]', fileInput2.files[0]);
+
+fetch('/api/product/123/update', {
+  method: 'PUT',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN'
+  },
+  body: formDataReplace
+})
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Delete specific images (JSON request)
+fetch('/api/product/123/update', {
+  method: 'PUT',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    name: 'My Ring Design',
+    delete_images: ['image_1', 'image_3']  // Delete image_1 and image_3
+  })
+})
+  .then(res => res.json())
+  .then(data => console.log(data));
+
+// Delete images and add new ones (multipart/form-data)
+const formDataDeleteAndAdd = new FormData();
+formDataDeleteAndAdd.append('name', 'My Ring Design');
+formDataDeleteAndAdd.append('delete_images[]', 'image_1');
+formDataDeleteAndAdd.append('delete_images[]', 'image_2');
+formDataDeleteAndAdd.append('images[]', fileInput1.files[0]);
+
+fetch('/api/product/123/update', {
+  method: 'PUT',
+  headers: {
+    'Authorization': 'Bearer YOUR_ACCESS_TOKEN'
+  },
+  body: formDataDeleteAndAdd
 })
   .then(res => res.json())
   .then(data => console.log(data));</pre>

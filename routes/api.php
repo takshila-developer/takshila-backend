@@ -1276,6 +1276,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'name' => 'required|string|max:255',
                 'description' => 'nullable|string|max:1000',
                 'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+                'delete_images' => 'nullable|array',
+                'delete_images.*' => 'nullable|string|regex:/^image_\d+$/',
+                'replace_all_images' => 'nullable|boolean',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
                 'metalType' => 'nullable|string|in:gold,silver',
                 'stoneType' => 'nullable|string|in:diamond,moissanite',
@@ -1314,6 +1317,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'images.*.image' => 'Each image must be a valid image file.',
                 'images.*.mimes' => 'Images must be jpeg, png, jpg, or gif format.',
                 'images.*.max' => 'Each image cannot exceed 2MB.',
+                'delete_images.array' => 'Delete images must be an array.',
+                'delete_images.*.regex' => 'Delete images must be in format image_1, image_2, etc.',
+                'replace_all_images.boolean' => 'Replace all images must be true or false.',
                 'ringSize.numeric' => 'Ring size must be a number.',
                 'ringSize.min' => 'Ring size must be at least 3.',
                 'ringSize.max' => 'Ring size cannot exceed 13.5.',
@@ -1380,7 +1386,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 }
             }
 
-            // Handle image uploads
+            // Handle image management
             $existingImages = [];
             if (is_array($product->images)) {
                 $existingImages = $product->images;
@@ -1388,9 +1394,129 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 $existingImages = json_decode($product->images, true) ?? [];
             }
 
-            if ($request->hasFile('images')) {
-                $s3Service = new \App\Services\S3StorageService();
+            $s3Service = new \App\Services\S3StorageService();
 
+            // Helper function to extract storage path from URL or path
+            $extractStoragePath = function($imageValue) {
+                if (empty($imageValue)) {
+                    return null;
+                }
+                
+                // If it's already a path (starts with designs/, uploads/, storage/, etc.)
+                if (preg_match('/^(designs\/|uploads\/|storage\/|orders\/|blogs\/)/', $imageValue)) {
+                    // Remove 'storage/' prefix if present (for local storage paths)
+                    return str_replace('storage/', '', $imageValue);
+                }
+                
+                // If it's a URL, extract the path
+                if (str_starts_with($imageValue, 'http')) {
+                    // Extract path from S3 URL (bucket.s3.region.amazonaws.com/path or custom endpoint)
+                    $parsedUrl = parse_url($imageValue);
+                    if (isset($parsedUrl['path'])) {
+                        $path = ltrim($parsedUrl['path'], '/');
+                        // Remove bucket name from path if present
+                        $pathParts = explode('/', $path, 2);
+                        if (count($pathParts) > 1) {
+                            return $pathParts[1];
+                        }
+                        return $path;
+                    }
+                    
+                    // Try to extract from storage URL pattern
+                    if (preg_match('/\/storage\/(.+)$/', $imageValue, $matches)) {
+                        return $matches[1];
+                    }
+                }
+                
+                return $imageValue;
+            };
+
+            // Handle image deletion if delete_images parameter is provided
+            if ($request->has('delete_images') && is_array($request->delete_images)) {
+                foreach ($request->delete_images as $imageKey) {
+                    if (isset($existingImages[$imageKey])) {
+                        $imagePath = $extractStoragePath($existingImages[$imageKey]);
+                        if ($imagePath) {
+                            try {
+                                // Determine storage type from path or URL
+                                $storageType = null;
+                                if (isset($existingImages[$imageKey]) && str_starts_with($existingImages[$imageKey], 'http')) {
+                                    // Check if it's S3 URL
+                                    $isS3Url = str_contains($existingImages[$imageKey], '.s3.') || 
+                                               str_contains($existingImages[$imageKey], 'amazonaws.com') ||
+                                               str_contains($existingImages[$imageKey], 'digitaloceanspaces.com');
+                                    $storageType = $isS3Url ? 's3' : null;
+                                }
+                                
+                                $s3Service->deleteFile($imagePath, $storageType);
+                                Log::info('Deleted product image during update', [
+                                    'image_key' => $imageKey,
+                                    'path' => $imagePath,
+                                    'product_id' => $id
+                                ]);
+                            } catch (\Exception $e) {
+                                Log::warning('Failed to delete old product image', [
+                                    'image_key' => $imageKey,
+                                    'path' => $imagePath,
+                                    'error' => $e->getMessage(),
+                                    'product_id' => $id
+                                ]);
+                                // Continue even if deletion fails
+                            }
+                        }
+                        unset($existingImages[$imageKey]);
+                    }
+                }
+            }
+
+            // Handle new image uploads
+            if ($request->hasFile('images')) {
+                // If replace_all_images is true, clear existing images first
+                // Handle both boolean and string values from FormData
+                $replaceAll = $request->has('replace_all_images') && (
+                    $request->replace_all_images === true || 
+                    $request->replace_all_images === 'true' || 
+                    $request->replace_all_images === '1'
+                );
+                
+                if ($replaceAll) {
+                    // Delete all existing images from storage
+                    foreach ($existingImages as $imageKey => $imageValue) {
+                        $imagePath = $extractStoragePath($imageValue);
+                        if ($imagePath) {
+                            try {
+                                $storageType = null;
+                                if (str_starts_with($imageValue, 'http')) {
+                                    $isS3Url = str_contains($imageValue, '.s3.') || 
+                                               str_contains($imageValue, 'amazonaws.com') ||
+                                               str_contains($imageValue, 'digitaloceanspaces.com');
+                                    $storageType = $isS3Url ? 's3' : null;
+                                }
+                                $s3Service->deleteFile($imagePath, $storageType);
+                            } catch (\Exception $e) {
+                                Log::warning('Failed to delete old product image during replace', [
+                                    'image_key' => $imageKey,
+                                    'path' => $imagePath,
+                                    'error' => $e->getMessage()
+                                ]);
+                            }
+                        }
+                    }
+                    $existingImages = [];
+                }
+
+                // Find the next available image index
+                $maxIndex = 0;
+                foreach ($existingImages as $key => $value) {
+                    if (preg_match('/^image_(\d+)$/', $key, $matches)) {
+                        $index = (int)$matches[1];
+                        if ($index > $maxIndex) {
+                            $maxIndex = $index;
+                        }
+                    }
+                }
+
+                // Upload new images
                 foreach ($request->file('images') as $index => $image) {
                     try {
                         $uniqueName = 'uploaded/' . uniqid('img_') . '_' . time() . '.' . $image->getClientOriginalExtension();
@@ -1398,8 +1524,10 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         $storageResult = $s3Service->storeFile($filePath, file_get_contents($image->getRealPath()), 'public');
 
                         if ($storageResult['success']) {
-                            // Store full URL (S3 or local) including base path
-                            $existingImages["image_" . ($index + 1)] = $storageResult['url'];
+                            // Store the path (not URL) for easier management, but we'll use URL in response
+                            // Store both path and URL - path for deletion, URL for display
+                            $imageKey = "image_" . ($maxIndex + $index + 1);
+                            $existingImages[$imageKey] = $storageResult['url'];
                         } else {
                             Log::error('Failed to store product image during update', [
                                 'error' => $storageResult['error'],
@@ -1422,8 +1550,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             // Update product meta_data
             $product->meta_data = $metaData;
 
-            // Update product images if new images were uploaded
-            if ($request->hasFile('images')) {
+            // Update product images if images were modified
+            if ($request->hasFile('images') || $request->has('delete_images')) {
                 $product->images = $existingImages;
             }
 
