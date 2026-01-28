@@ -1384,7 +1384,7 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                 <div class="api-endpoint-header flex items-center justify-between p-6"
                     onclick="toggleEndpoint('product-update')">
                     <div class="flex items-center">
-                        <span class="bg-yellow-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">PUT</span>
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
                         <h3 class="text-xl font-medium text-white">/api/product/{id}/update</h3>
                     </div>
                     <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-update-icon" fill="none"
@@ -1536,119 +1536,6 @@ images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)
                         </ul>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Update product name and description only
-fetch('/api/product/123/update', {
-  method: 'PUT',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    name: 'My Beautiful Ring Design',
-    description: 'This is a stunning engagement ring with a diamond center stone.'
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Update jewelry attributes (Gold + Diamond)
-fetch('/api/product/123/update', {
-  method: 'PUT',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    name: 'Updated Ring Name',
-    metalType: 'gold',
-    stoneType: 'diamond',
-    ringSize: 7.5,
-    goldKarat: '18K',
-    goldType: 'yellow',
-    quality: 'premium',
-    totalCaratWeight: 2.5,
-    diamondShape: 'round',
-    centerStoneCarat: 1.5,
-    royalties: 100
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Update with images (multipart/form-data) - Append new images
-const formData = new FormData();
-formData.append('name', 'My Ring Design');
-formData.append('description', 'Updated description');
-formData.append('metalType', 'silver');
-formData.append('stoneType', 'moissanite');
-formData.append('ringSize', '8.0');
-formData.append('totalCaratWeight', '2.0');
-formData.append('images[]', fileInput1.files[0]);
-formData.append('images[]', fileInput2.files[0]);
-
-fetch('/api/product/123/update', {
-  method: 'PUT',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN'
-  },
-  body: formData
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Replace all existing images with new ones
-const formDataReplace = new FormData();
-formDataReplace.append('name', 'My Ring Design');
-formDataReplace.append('replace_all_images', 'true');
-formDataReplace.append('images[]', fileInput1.files[0]);
-formDataReplace.append('images[]', fileInput2.files[0]);
-
-fetch('/api/product/123/update', {
-  method: 'PUT',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN'
-  },
-  body: formDataReplace
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Delete specific images (JSON request)
-fetch('/api/product/123/update', {
-  method: 'PUT',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    name: 'My Ring Design',
-    delete_images: ['image_1', 'image_3']  // Delete image_1 and image_3
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Delete images and add new ones (multipart/form-data)
-const formDataDeleteAndAdd = new FormData();
-formDataDeleteAndAdd.append('name', 'My Ring Design');
-formDataDeleteAndAdd.append('delete_images[]', 'image_1');
-formDataDeleteAndAdd.append('delete_images[]', 'image_2');
-formDataDeleteAndAdd.append('images[]', fileInput1.files[0]);
-
-fetch('/api/product/123/update', {
-  method: 'PUT',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN'
-  },
-  body: formDataDeleteAndAdd
-})
-  .then(res => res.json())
-  .then(data => console.log(data));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -1753,30 +1640,6 @@ page (optional, default: 1) - Page number</pre>
                         </ul>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Get all products for authenticated user
-fetch('/api/my-activity', {
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  }
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Get products with pagination (page 2, 20 per page)
-fetch('/api/my-activity?page=2&per_page=20', {
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  }
-})
-  .then(res => res.json())
-  .then(data => console.log(data));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -1931,69 +1794,6 @@ Content-Type: application/json</pre>
                         </ul>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Add product to wishlist (basic - uses product's existing specs)
-fetch('/api/wishlist/add', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    product_id: 123
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Add product with custom specifications (Gold + Diamond)
-fetch('/api/wishlist/add', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    product_id: 123,
-    metalType: 'gold',
-    stoneType: 'diamond',
-    goldType: 'rose',
-    goldKarat: '18K',
-    ringSize: 7.5,
-    quality: 'premium',
-    diamondShape: 'Round',
-    centerStoneCarat: 1.5,
-    totalCaratWeight: 2.0,
-    quantity: 1
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Add product with Silver + Moissanite
-fetch('/api/wishlist/add', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    product_id: 456,
-    metalType: 'silver',
-    stoneType: 'moissanite',
-    ringSize: 8.0,
-    diamondShape: 'Round',
-    centerStoneCarat: 1.5,
-    totalCaratWeight: 1.5,
-    quantity: 1
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -2117,24 +1917,6 @@ Content-Type: application/json</pre>
                         </ul>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Get all wishlist items
-fetch('/api/wishlist', {
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  }
-})
-  .then(res => res.json())
-  .then(data => {
-    console.log('Wishlist items:', data.data.wishlist_items);
-    console.log('Total amount:', data.data.summary.total_amount);
-  })
-  .catch(error => console.error('Error:', error));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -2591,20 +2373,6 @@ page (optional, default: 1) - Page number</pre>
                             local storage URLs.</p>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Get a blog by slug
-fetch('/api/v1/blog/my-blog-post-slug')
-  .then(res => res.json())
-  .then(data => {
-    if (data.success) {
-      console.log('Blog:', data.data.blog);
-    }
-  })
-  .catch(error => console.error('Error:', error));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>

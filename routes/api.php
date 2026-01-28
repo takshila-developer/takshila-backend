@@ -1269,11 +1269,11 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     });
 
     // Update product details (name, description, meta_data, images)
-    Route::put('/{id}/update', function (Request $request, $id) {
+    Route::post('/{id}/update', function (Request $request, $id) {
         try {
-            // Base validation rules
+            // All fields are optional - user can update single or multiple fields
             $rules = [
-                'name' => 'required|string|max:255',
+                'name' => 'nullable|string|max:255',
                 'description' => 'nullable|string|max:1000',
                 'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
                 'delete_images' => 'nullable|array',
@@ -1286,30 +1286,12 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'diamondShape' => 'nullable|string',
                 'centerStoneCarat' => 'nullable|numeric|min:0',
                 'royalties' => 'nullable|numeric|min:0',
+                'goldKarat' => 'nullable|string|in:10K,14K,18K',
+                'goldType' => 'nullable|string|in:rose,yellow,white',
+                'quality' => 'nullable|string|in:good,premium,excellent',
             ];
 
-            // Conditional validation based on metalType
-            if ($request->has('metalType')) {
-                if ($request->metalType === 'gold') {
-                    $rules['goldKarat'] = 'required_with:metalType|string|in:10K,14K,18K';
-                    $rules['goldType'] = 'required_with:metalType|string|in:rose,yellow,white';
-                }
-            } else {
-                $rules['goldKarat'] = 'nullable|string|in:10K,14K,18K';
-                $rules['goldType'] = 'nullable|string|in:rose,yellow,white';
-            }
-
-            // Conditional validation based on stoneType
-            if ($request->has('stoneType')) {
-                if ($request->stoneType === 'diamond') {
-                    $rules['quality'] = 'required_with:stoneType|string|in:good,premium,excellent';
-                }
-            } else {
-                $rules['quality'] = 'nullable|string|in:good,premium,excellent';
-            }
-
             $request->validate($rules, [
-                'name.required' => 'Product name is required.',
                 'name.string' => 'Product name must be text.',
                 'name.max' => 'Product name cannot exceed 255 characters.',
                 'description.string' => 'Description must be text.',
@@ -1327,11 +1309,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'stoneType.in' => 'Stone type must be diamond or moissanite.',
                 'totalCaratWeight.numeric' => 'Total carat weight must be a number.',
                 'totalCaratWeight.min' => 'Total carat weight must be at least 0.',
-                'goldKarat.required_with' => 'Gold karat is required when metal type is gold.',
                 'goldKarat.in' => 'Gold karat must be 10K, 14K, or 18K.',
-                'goldType.required_with' => 'Gold type is required when metal type is gold.',
                 'goldType.in' => 'Gold type must be rose, yellow, or white.',
-                'quality.required_with' => 'Quality is required when stone type is diamond.',
                 'quality.in' => 'Quality must be good, premium, or excellent.',
             ]);
 
@@ -1345,8 +1324,10 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 ], 403);
             }
 
-            // Update product name
-            $product->name = $request->name;
+            // Update product name only if provided
+            if ($request->has('name')) {
+                $product->name = $request->name;
+            }
 
             // Load existing meta_data
             $metaData = [];
@@ -1356,9 +1337,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 $metaData = json_decode($product->meta_data, true) ?? [];
             }
 
-            // Update description in meta_data if provided
+            // Update description in meta_data only if provided
             if ($request->has('description')) {
-                $metaData['description'] = $request->description;
+                $metaData['description'] = $request->description ?? null;
             }
 
             // Update meta_data fields if provided
@@ -1397,17 +1378,17 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $s3Service = new \App\Services\S3StorageService();
 
             // Helper function to extract storage path from URL or path
-            $extractStoragePath = function($imageValue) {
+            $extractStoragePath = function ($imageValue) {
                 if (empty($imageValue)) {
                     return null;
                 }
-                
+
                 // If it's already a path (starts with designs/, uploads/, storage/, etc.)
                 if (preg_match('/^(designs\/|uploads\/|storage\/|orders\/|blogs\/)/', $imageValue)) {
                     // Remove 'storage/' prefix if present (for local storage paths)
                     return str_replace('storage/', '', $imageValue);
                 }
-                
+
                 // If it's a URL, extract the path
                 if (str_starts_with($imageValue, 'http')) {
                     // Extract path from S3 URL (bucket.s3.region.amazonaws.com/path or custom endpoint)
@@ -1421,13 +1402,13 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         }
                         return $path;
                     }
-                    
+
                     // Try to extract from storage URL pattern
                     if (preg_match('/\/storage\/(.+)$/', $imageValue, $matches)) {
                         return $matches[1];
                     }
                 }
-                
+
                 return $imageValue;
             };
 
@@ -1442,12 +1423,12 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                                 $storageType = null;
                                 if (isset($existingImages[$imageKey]) && str_starts_with($existingImages[$imageKey], 'http')) {
                                     // Check if it's S3 URL
-                                    $isS3Url = str_contains($existingImages[$imageKey], '.s3.') || 
-                                               str_contains($existingImages[$imageKey], 'amazonaws.com') ||
-                                               str_contains($existingImages[$imageKey], 'digitaloceanspaces.com');
+                                    $isS3Url = str_contains($existingImages[$imageKey], '.s3.') ||
+                                        str_contains($existingImages[$imageKey], 'amazonaws.com') ||
+                                        str_contains($existingImages[$imageKey], 'digitaloceanspaces.com');
                                     $storageType = $isS3Url ? 's3' : null;
                                 }
-                                
+
                                 $s3Service->deleteFile($imagePath, $storageType);
                                 Log::info('Deleted product image during update', [
                                     'image_key' => $imageKey,
@@ -1474,11 +1455,11 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 // If replace_all_images is true, clear existing images first
                 // Handle both boolean and string values from FormData
                 $replaceAll = $request->has('replace_all_images') && (
-                    $request->replace_all_images === true || 
-                    $request->replace_all_images === 'true' || 
+                    $request->replace_all_images === true ||
+                    $request->replace_all_images === 'true' ||
                     $request->replace_all_images === '1'
                 );
-                
+
                 if ($replaceAll) {
                     // Delete all existing images from storage
                     foreach ($existingImages as $imageKey => $imageValue) {
@@ -1487,9 +1468,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                             try {
                                 $storageType = null;
                                 if (str_starts_with($imageValue, 'http')) {
-                                    $isS3Url = str_contains($imageValue, '.s3.') || 
-                                               str_contains($imageValue, 'amazonaws.com') ||
-                                               str_contains($imageValue, 'digitaloceanspaces.com');
+                                    $isS3Url = str_contains($imageValue, '.s3.') ||
+                                        str_contains($imageValue, 'amazonaws.com') ||
+                                        str_contains($imageValue, 'digitaloceanspaces.com');
                                     $storageType = $isS3Url ? 's3' : null;
                                 }
                                 $s3Service->deleteFile($imagePath, $storageType);
@@ -1509,7 +1490,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 $maxIndex = 0;
                 foreach ($existingImages as $key => $value) {
                     if (preg_match('/^image_(\d+)$/', $key, $matches)) {
-                        $index = (int)$matches[1];
+                        $index = (int) $matches[1];
                         if ($index > $maxIndex) {
                             $maxIndex = $index;
                         }
