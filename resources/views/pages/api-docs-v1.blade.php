@@ -1438,7 +1438,7 @@ images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)
 
 // Image Management (optional)
 {
-    "delete_images": ["image_1", "image_2"],  // Array of image keys to delete (format: image_1, image_2, etc.)
+    "delete_images": ["img_1234567890_1234567890.jpg", "img_0987654321_9876543210.png"],  // Array of file names to delete (use actual file names from the image URLs/paths)
     "replace_all_images": true  // Boolean: if true, replaces all existing images with new uploads
 }</pre>
                         </div>
@@ -1530,9 +1530,9 @@ images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)
                             <li>Images can be uploaded as multipart/form-data. Each image must be max 2MB and in jpeg,
                                 png, jpg, or gif format.</li>
                             <li>New images are appended to existing images by default. Use <code class="bg-blue-800/50 px-1 rounded">replace_all_images: true</code> to replace all existing images.</li>
-                            <li>Use <code class="bg-blue-800/50 px-1 rounded">delete_images</code> array to delete specific images by their keys (e.g., ["image_1", "image_2"]).</li>
+                            <li>Use <code class="bg-blue-800/50 px-1 rounded">delete_images</code> array to delete specific images by their file names (e.g., ["img_1234567890_1234567890.jpg", "img_0987654321_9876543210.png"]).</li>
                             <li>Old image files are automatically deleted from storage when replaced or removed.</li>
-                            <li>Image keys follow the pattern: image_1, image_2, image_3, etc.</li>
+                            <li>Image keys in the response follow the pattern: image_1, image_2, image_3, etc., but deletion uses file names.</li>
                         </ul>
                     </div>
 

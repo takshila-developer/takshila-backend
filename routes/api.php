@@ -1277,7 +1277,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'description' => 'nullable|string|max:1000',
                 'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
                 'delete_images' => 'nullable|array',
-                'delete_images.*' => 'nullable|string|regex:/^image_\d+$/',
+                'delete_images.*' => 'nullable|string',
                 'replace_all_images' => 'nullable|boolean',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
                 'metalType' => 'nullable|string|in:gold,silver',
@@ -1300,7 +1300,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'images.*.mimes' => 'Images must be jpeg, png, jpg, or gif format.',
                 'images.*.max' => 'Each image cannot exceed 2MB.',
                 'delete_images.array' => 'Delete images must be an array.',
-                'delete_images.*.regex' => 'Delete images must be in format image_1, image_2, etc.',
+                'delete_images.*.string' => 'Delete images must be file names (strings).',
                 'replace_all_images.boolean' => 'Replace all images must be true or false.',
                 'ringSize.numeric' => 'Ring size must be a number.',
                 'ringSize.min' => 'Ring size must be at least 3.',
@@ -1412,32 +1412,64 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 return $imageValue;
             };
 
+            // Helper function to extract file name from URL or path
+            $extractFileName = function ($imageValue) use ($extractStoragePath) {
+                if (empty($imageValue)) {
+                    return null;
+                }
+
+                // Extract path first
+                $path = $extractStoragePath($imageValue);
+                if (!$path) {
+                    return null;
+                }
+
+                // Extract just the file name (last part after /)
+                $pathParts = explode('/', $path);
+                return end($pathParts);
+            };
+
             // Handle image deletion if delete_images parameter is provided
             if ($request->has('delete_images') && is_array($request->delete_images)) {
-                foreach ($request->delete_images as $imageKey) {
-                    if (isset($existingImages[$imageKey])) {
-                        $imagePath = $extractStoragePath($existingImages[$imageKey]);
+                foreach ($request->delete_images as $fileName) {
+                    // Find the image key by matching file name
+                    $matchedKey = null;
+                    foreach ($existingImages as $imageKey => $imageValue) {
+                        $extractedFileName = $extractFileName($imageValue);
+                        // Match by exact file name or by checking if the file name is contained in the path
+                        if ($extractedFileName === $fileName || 
+                            str_contains($imageValue, $fileName) ||
+                            str_ends_with($extractStoragePath($imageValue), $fileName)) {
+                            $matchedKey = $imageKey;
+                            break;
+                        }
+                    }
+
+                    if ($matchedKey && isset($existingImages[$matchedKey])) {
+                        $imagePath = $extractStoragePath($existingImages[$matchedKey]);
                         if ($imagePath) {
                             try {
                                 // Determine storage type from path or URL
                                 $storageType = null;
-                                if (isset($existingImages[$imageKey]) && str_starts_with($existingImages[$imageKey], 'http')) {
+                                if (isset($existingImages[$matchedKey]) && str_starts_with($existingImages[$matchedKey], 'http')) {
                                     // Check if it's S3 URL
-                                    $isS3Url = str_contains($existingImages[$imageKey], '.s3.') ||
-                                        str_contains($existingImages[$imageKey], 'amazonaws.com') ||
-                                        str_contains($existingImages[$imageKey], 'digitaloceanspaces.com');
+                                    $isS3Url = str_contains($existingImages[$matchedKey], '.s3.') ||
+                                        str_contains($existingImages[$matchedKey], 'amazonaws.com') ||
+                                        str_contains($existingImages[$matchedKey], 'digitaloceanspaces.com');
                                     $storageType = $isS3Url ? 's3' : null;
                                 }
 
                                 $s3Service->deleteFile($imagePath, $storageType);
                                 Log::info('Deleted product image during update', [
-                                    'image_key' => $imageKey,
+                                    'file_name' => $fileName,
+                                    'image_key' => $matchedKey,
                                     'path' => $imagePath,
                                     'product_id' => $id
                                 ]);
                             } catch (\Exception $e) {
                                 Log::warning('Failed to delete old product image', [
-                                    'image_key' => $imageKey,
+                                    'file_name' => $fileName,
+                                    'image_key' => $matchedKey,
                                     'path' => $imagePath,
                                     'error' => $e->getMessage(),
                                     'product_id' => $id
@@ -1445,7 +1477,12 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                                 // Continue even if deletion fails
                             }
                         }
-                        unset($existingImages[$imageKey]);
+                        unset($existingImages[$matchedKey]);
+                    } else {
+                        Log::warning('Image file name not found for deletion', [
+                            'file_name' => $fileName,
+                            'product_id' => $id
+                        ]);
                     }
                 }
             }
