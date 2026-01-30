@@ -1315,6 +1315,81 @@ Success Response:
                 </div>
             </div>
 
+            <!-- Delete Product -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('product-delete')">
+                    <div class="flex items-center">
+                        <span class="bg-red-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">DELETE</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-delete-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="product-delete-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Permanently delete a product and all its associated images. This action
+                        cannot be undone.</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Product ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Product deleted successfully",
+    "data": {
+        "product": {
+            "id": 1,
+            "name": "Product Name"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (403 Forbidden):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "You do not have permission to delete this product"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Product not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-red-900/30 rounded border border-red-700">
+                        <p class="text-red-300 text-sm font-medium mb-2">⚠️ Warning:</p>
+                        <ul class="text-red-200 text-sm list-disc list-inside space-y-1">
+                            <li>This action permanently deletes the product and all its associated images from storage</li>
+                            <li>All related data (engagements, cart items, etc.) will be automatically deleted due to
+                                cascade constraints</li>
+                            <li>This action cannot be undone</li>
+                            <li>You can only delete products that you own</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
             <!-- Post New Design -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
