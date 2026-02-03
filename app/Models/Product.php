@@ -151,14 +151,14 @@ class Product extends Model
     {
         // withCount sets this as a dynamic property
         if (isset($this->likes_count)) {
-            return (int)$this->likes_count;
+            return (int) $this->likes_count;
         }
         return $this->likes()->count();
     }
 
     /**
      * Get the count of comments for this product
-     * Includes both 'comment' and 'rating' type engagements
+     * Only counts 'comment' type engagements (excludes 'rating' type)
      * Uses eager loaded count if available, otherwise queries
      * 
      * @return int
@@ -167,12 +167,10 @@ class Product extends Model
     {
         // withCount sets this as a dynamic property
         if (isset($this->comments_count)) {
-            return (int)$this->comments_count;
+            return (int) $this->comments_count;
         }
-        // Count both 'comment' and 'rating' types as comments
-        return $this->engagements()
-            ->whereIn('type', ['comment', 'rating'])
-            ->count();
+        // Count only 'comment' type (ratings are separate)
+        return $this->comments()->count();
     }
 
     /**
@@ -185,10 +183,10 @@ class Product extends Model
     {
         // withAvg sets this as a dynamic property
         if (isset($this->average_rating)) {
-            return $this->average_rating ? round((float)$this->average_rating, 2) : 0;
+            return $this->average_rating ? round((float) $this->average_rating, 2) : 0;
         }
         $avgRating = $this->reviews()->whereNotNull('rating')->avg('rating');
-        return $avgRating ? round((float)$avgRating, 2) : 0;
+        return $avgRating ? round((float) $avgRating, 2) : 0;
     }
 
     /**
@@ -215,7 +213,7 @@ class Product extends Model
     {
         // withCount sets this as a dynamic property
         if (isset($this->ratings_count)) {
-            return (int)$this->ratings_count;
+            return (int) $this->ratings_count;
         }
         return $this->reviews()->count();
     }
@@ -246,7 +244,7 @@ class Product extends Model
             return null;
         }
         $engagement = $this->reviews()->where('user_id', $userId)->first();
-        return $engagement ? (float)$engagement->rating : null;
+        return $engagement ? (float) $engagement->rating : null;
     }
 
     /**
@@ -267,7 +265,7 @@ class Product extends Model
     /**
      * Scope to eager load engagement counts and average rating
      * Use this when querying multiple products to avoid N+1 queries
-     * Comments count includes both 'comment' and 'rating' type engagements
+     * Comments count only includes 'comment' type (ratings are separate)
      * 
      * @param \Illuminate\Database\Eloquent\Builder $query
      * @return \Illuminate\Database\Eloquent\Builder
@@ -276,11 +274,11 @@ class Product extends Model
     {
         return $query->withCount([
             'likes as likes_count',
+            'comments as comments_count',
             'reviews as ratings_count'
         ])->addSelect([
-            DB::raw('(SELECT COUNT(*) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type IN ("comment", "rating")) as comments_count'),
-            DB::raw('(SELECT AVG(rating) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type = "rating" AND product_engagements.rating IS NOT NULL) as average_rating')
-        ]);
+                    DB::raw('(SELECT AVG(rating) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type = "rating" AND product_engagements.rating IS NOT NULL) as average_rating')
+                ]);
     }
 
     public function tags()

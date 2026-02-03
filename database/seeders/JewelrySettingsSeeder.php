@@ -24,14 +24,14 @@ class JewelrySettingsSeeder extends Seeder
             ['category' => 'cost', 'name' => 'shipmentInsurance', 'sub_name' => null, 'value' => 400.00, 'unit' => 'fixed'],
             ['category' => 'cost', 'name' => 'goldWeight', 'sub_name' => null, 'value' => 74.00, 'unit' => 'per_gram'],
 
-            // Silver and Monsinite Cost Constants
-            ['category' => 'cost', 'name' => 'monsonite', 'sub_name' => null, 'value' => 24.00, 'unit' => 'per_carat'],
-            ['category' => 'cost', 'name' => 'metalSilver', 'sub_name' => null, 'value' => 2.00, 'unit' => 'per_gram'],
+            // Silver and Moissanite Cost Constants
+            ['category' => 'cost', 'name' => 'moissanite', 'sub_name' => null, 'value' => 24.00, 'unit' => 'per_carat'],
+            ['category' => 'cost', 'name' => 'metalSilver', 'sub_name' => null, 'value' => 9.00, 'unit' => 'per_gram'],
             ['category' => 'cost', 'name' => 'workingChargesSilver', 'sub_name' => null, 'value' => 5.00, 'unit' => 'per_gram'],
             ['category' => 'cost', 'name' => 'rodiumSilver', 'sub_name' => null, 'value' => 40.00, 'unit' => 'fixed'],
-            ['category' => 'cost', 'name' => 'stoneSettingMonsinite', 'sub_name' => null, 'value' => 20.00, 'unit' => 'fixed'],
-            ['category' => 'cost', 'name' => 'shipmentSilverMonsonite', 'sub_name' => null, 'value' => 50.00, 'unit' => 'fixed'],
-            ['category' => 'cost', 'name' => 'certificationMonsinite', 'sub_name' => null, 'value' => 0.00, 'unit' => 'fixed'],
+            ['category' => 'cost', 'name' => 'stoneSettingMoissanite', 'sub_name' => null, 'value' => 20.00, 'unit' => 'fixed'],
+            ['category' => 'cost', 'name' => 'shipmentSilverMoissanite', 'sub_name' => null, 'value' => 50.00, 'unit' => 'fixed'],
+            ['category' => 'cost', 'name' => 'certificationMoissanite', 'sub_name' => null, 'value' => 0.00, 'unit' => 'fixed'],
 
             // Ring Size Weights
             ['category' => 'ring_size', 'name' => '3.0', 'sub_name' => null, 'value' => 7.00, 'unit' => 'gram'],

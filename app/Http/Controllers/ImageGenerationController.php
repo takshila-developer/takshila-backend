@@ -31,12 +31,29 @@ class ImageGenerationController extends Controller
             }
 
             // Check for required fields
-            $requiredFields = ['goldType', 'goldKarat', 'diamondShape', 'quality', 'centerStoneCarat', 'totalCaratWeight'];
+            $requiredFields = ['metalType', 'stoneType', 'diamondShape', 'centerStoneCarat', 'totalCaratWeight'];
             $missingFields = [];
 
             foreach ($requiredFields as $field) {
                 if (!isset($data[$field]) || $data[$field] === '' || $data[$field] === null) {
                     $missingFields[] = $field;
+                }
+            }
+
+            // Conditional validation based on metalType
+            if (isset($data['metalType']) && $data['metalType'] === 'gold') {
+                if (!isset($data['goldType']) || $data['goldType'] === '' || $data['goldType'] === null) {
+                    $missingFields[] = 'goldType';
+                }
+                if (!isset($data['goldKarat']) || $data['goldKarat'] === '' || $data['goldKarat'] === null) {
+                    $missingFields[] = 'goldKarat';
+                }
+            }
+
+            // Conditional validation based on stoneType
+            if (isset($data['stoneType']) && $data['stoneType'] === 'diamond') {
+                if (!isset($data['quality']) || $data['quality'] === '' || $data['quality'] === null) {
+                    $missingFields[] = 'quality';
                 }
             }
 
@@ -130,27 +147,38 @@ class ImageGenerationController extends Controller
             $qualityMap = [
                 'moissanites' => 'Moissanites',
                 'lab_diamond_premium' => 'Lab Diamond (Premium)',
-                'lab_diamond_excellent' => 'Lab Diamond (Excellent)'
+                'lab_diamond_excellent' => 'Lab Diamond (Excellent)',
+                'good' => 'Good',
+                'premium' => 'Premium',
+                'excellent' => 'Excellent'
             ];
 
-            // Validate required fields before building prompt
-            if (empty($data['quality'])) {
-                throw new \Exception('Quality field is required');
-            }
-
-            $qualityDisplay = $qualityMap[$data['quality']] ?? 'Moissanites';
-
             // Build prompt with safe access to array keys
+            $metalType = ucfirst($data['metalType'] ?? 'gold');
             $goldType = ucfirst($data['goldType'] ?? 'rose');
             $goldKarat = $data['goldKarat'] ?? '14K';
+            $stoneType = ucfirst($data['stoneType'] ?? 'diamond');
             $diamondShape = $data['diamondShape'] ?? 'Round';
             $centerStoneCarat = $data['centerStoneCarat'] ?? '1';
             $ringDesign = !empty($data['ringDesign']) ? $data['ringDesign'] : '';
 
+            // Build metal description based on metal type
+            $metalDescription = strtolower($metalType) === 'gold'
+                ? $goldType . ' ' . $goldKarat . ' Gold'
+                : 'Sterling Silver';
+
+            // Build quality description (only if provided - for diamonds)
+            $qualityLine = '';
+            if (!empty($data['quality'])) {
+                $qualityDisplay = $qualityMap[$data['quality']] ?? ucfirst($data['quality']);
+                $qualityLine = "Quality: " . $qualityDisplay . "\n";
+            }
+
             $prompt = "Create an image of a ring with physical attributes and design elements provided below:\n\n" .
-                "Gold Type: " . $goldType . " " . $goldKarat . "\n" .
-                "Diamond Shape: " . $diamondShape . "\n" .
-                "Quality: " . $qualityDisplay . "\n" .
+                "Metal: " . $metalDescription . "\n" .
+                "Stone Type: " . $stoneType . "\n" .
+                "Stone Shape: " . $diamondShape . "\n" .
+                $qualityLine .
                 "Center Stone Carat: " . $centerStoneCarat . " carats\n\n" .
                 "Design Details:\n\n" .
                 (!empty($ringDesign) ? $ringDesign . "\n\n" : '') .
@@ -199,6 +227,7 @@ class ImageGenerationController extends Controller
                                 'model' => 'dall-e-3',
                                 'prompt' => $data['prompt'],
                                 'size' => '1024x1024',
+                                'style' => 'natural',
                                 'quality' => 'hd',
                                 'n' => 1,
                             ]);

@@ -94,7 +94,8 @@
     "password_confirmation": "string (required)",
     "phone": "string (optional)",
     "dob": "date (optional)",
-    "avatar": "url (optional)"
+    "avatar": "url (optional)",
+    "school": "string (optional, max:255)"
 }</pre>
                         </div>
                     </div>
@@ -115,6 +116,7 @@
             "phone": null,
             "dob": null,
             "avatar": null,
+            "school": null,
             "active": true,
             "email_verified_at": null
         }
@@ -751,6 +753,7 @@ page (optional, default: 1) - Page number</pre>
                 "is_liked": false,
                 "is_rated": false,
                 "user_rating": null,
+                "facebook_share_url": "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fapi.takshila.cloud%2Fapi%2Fv1%2Fproduct%2F1%2Fshare-meta",
                 "created_at": "2024-01-01 12:00:00"
             }
         ],
@@ -765,6 +768,17 @@ page (optional, default: 1) - Page number</pre>
     }
 }</pre>
                         </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>Each product includes a <code class="bg-gray-800 px-1 py-0.5 rounded">facebook_share_url</code> field for easy sharing</li>
+                            <li>The Facebook share URL is pre-encoded and ready to use in share buttons or links</li>
+                            <li>The share URL points to the product's meta tags API endpoint: <code class="bg-gray-800 px-1 py-0.5 rounded">/api/v1/product/{id}/share-meta</code></li>
+                            <li>When Facebook crawls the share URL, it receives HTML with Open Graph meta tags (title, description, image)</li>
+                            <li>Format: <code class="bg-gray-800 px-1 py-0.5 rounded">https://www.facebook.com/sharer/sharer.php?u={encoded_meta_tags_url}</code></li>
+                        </ul>
                     </div>
                 </div>
             </div>
@@ -817,6 +831,7 @@ page (optional, default: 1) - Page number</pre>
             "is_liked": false,
             "is_rated": true,
             "user_rating": 8.5,
+            "facebook_share_url": "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Ftakshila.cloud%2Fcommunity%2F1",
             "comments": [
                 {
                     "id": 1,
@@ -846,6 +861,102 @@ page (optional, default: 1) - Page number</pre>
     }
 }</pre>
                         </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>The <code class="bg-gray-800 px-1 py-0.5 rounded">facebook_share_url</code> field contains a pre-formatted Facebook share URL</li>
+                            <li>Use this URL to open Facebook's share dialog for the product</li>
+                            <li>The share URL points to the product's meta tags API endpoint: <code class="bg-gray-800 px-1 py-0.5 rounded">/api/v1/product/{id}/share-meta</code></li>
+                            <li>Facebook crawls this endpoint and receives HTML with Open Graph meta tags (og:title, og:description, og:image)</li>
+                            <li>Example usage: <code class="bg-gray-800 px-1 py-0.5 rounded">window.open(product.facebook_share_url, '_blank')</code></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Share Meta Tags -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('product-share-meta')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/product/{id}/share-meta</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-share-meta-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="product-share-meta-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Returns HTML page with Open Graph meta tags for Facebook sharing. This
+                        endpoint is used by Facebook's crawler when a product is shared. The HTML includes all necessary
+                        meta tags (og:title, og:description, og:image, etc.) for proper link previews.
+                    </p>
+                    <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Product ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (HTML):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;title&gt;Product Name | Takshila&lt;/title&gt;
+    &lt;meta property="og:title" content="Product Name"&gt;
+    &lt;meta property="og:description" content="Product description"&gt;
+    &lt;meta property="og:image" content="https://...product-image.jpg"&gt;
+    &lt;meta property="og:url" content="https://api.takshila.cloud/api/v1/product/1/share-meta"&gt;
+    &lt;meta property="og:type" content="website"&gt;
+    &lt;meta property="og:site_name" content="Takshila"&gt;
+    &lt;meta name="twitter:card" content="summary_large_image"&gt;
+    &lt;meta name="twitter:title" content="Product Name"&gt;
+    &lt;meta name="twitter:description" content="Product description"&gt;
+    &lt;meta name="twitter:image" content="https://...product-image.jpg"&gt;
+    &lt;link rel="canonical" href="https://api.takshila.cloud/api/v1/product/1/share-meta"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;p&gt;Sharing &lt;strong&gt;Product Name&lt;/strong&gt; from Takshila.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">&lt;!doctype html&gt;
+&lt;html&gt;
+&lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;title&gt;Product not found&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Product not found&lt;/h1&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>This endpoint is designed for Facebook's crawler and other social media platforms</li>
+                            <li>Returns HTML with proper Content-Type header: <code class="bg-gray-800 px-1 py-0.5 rounded">text/html; charset=UTF-8</code></li>
+                            <li>Includes Open Graph (og:*) and Twitter Card meta tags for rich link previews</li>
+                            <li>The <code class="bg-gray-800 px-1 py-0.5 rounded">facebook_share_url</code> in product responses points to this endpoint</li>
+                            <li>When users share a product on Facebook, Facebook crawls this URL to fetch meta tags</li>
+                            <li>No website page URL is used - all sharing goes through this API endpoint</li>
+                        </ul>
                     </div>
                 </div>
             </div>
@@ -884,7 +995,7 @@ page (optional, default: 1) - Page number</pre>
                             <pre class="text-sm">{
     "type": "like|comment|rating (required)",
     "comment": "string (required if type is 'comment', optional if type is 'rating', max:1000)",
-    "rating": "numeric (required if type is 'rating', min:1, max:10, decimal allowed)"
+    "rating": "numeric (required if type is 'rating', min:0, max:10, decimal allowed)"
 }</pre>
                         </div>
                     </div>
@@ -1000,7 +1111,7 @@ Success Response:
     "message": "Validation failed",
     "errors": {
         "type": ["Engagement type is required"],
-        "rating": ["Rating must be at least 1"]
+        "rating": ["Rating must be at least 0"]
     }
 }</pre>
                         </div>
@@ -1009,7 +1120,7 @@ Success Response:
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-sm"><strong>Important Notes:</strong></p>
                         <ul class="text-sm list-disc list-inside mt-2 space-y-1">
-                            <li>Rating scale is <strong>1.0 to 10.0</strong> (decimal values allowed, e.g., 8.5, 9.0)
+                            <li>Rating scale is <strong>0.0 to 10.0</strong> (decimal values allowed, e.g., 8.5, 9.0)
                             </li>
                             <li>Comment and rating are <strong>separate entities</strong> - you can submit them
                                 independently</li>
@@ -1204,6 +1315,81 @@ Success Response:
                 </div>
             </div>
 
+            <!-- Delete Product -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('product-delete')">
+                    <div class="flex items-center">
+                        <span class="bg-red-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">DELETE</span>
+                        <h3 class="text-xl font-medium text-white">/api/product/{id}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-delete-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="product-delete-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Permanently delete a product and all its associated images. This action
+                        cannot be undone.</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Product ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Product deleted successfully",
+    "data": {
+        "product": {
+            "id": 1,
+            "name": "Product Name"
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (403 Forbidden):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "You do not have permission to delete this product"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Product not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-red-900/30 rounded border border-red-700">
+                        <p class="text-red-300 text-sm font-medium mb-2">⚠️ Warning:</p>
+                        <ul class="text-red-200 text-sm list-disc list-inside space-y-1">
+                            <li>This action permanently deletes the product and all its associated images from storage</li>
+                            <li>All related data (engagements, cart items, etc.) will be automatically deleted due to
+                                cascade constraints</li>
+                            <li>This action cannot be undone</li>
+                            <li>You can only delete products that you own</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
             <!-- Post New Design -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
@@ -1268,12 +1454,12 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                 </div>
             </div>
 
-            <!-- Update Product Name and Description -->
+            <!-- Update Product Details -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
                     onclick="toggleEndpoint('product-update')">
                     <div class="flex items-center">
-                        <span class="bg-yellow-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">PUT</span>
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
                         <h3 class="text-xl font-medium text-white">/api/product/{id}/update</h3>
                     </div>
                     <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="product-update-icon" fill="none"
@@ -1283,7 +1469,9 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                     </svg>
                 </div>
                 <div id="product-update-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Update product name and description (must own the product)</p>
+                    <p class="text-gray-400 mb-4">Update product details including name, description, attributes (metal
+                        type, stone type, ring size, etc.), and images. Price is automatically recalculated when
+                        pricing-related attributes are updated. (must own the product)</p>
                     <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
 
                     <div class="mb-4">
@@ -1296,9 +1484,37 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                     <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">Request Body:</h4>
                         <div class="bg-gray-900 rounded p-4">
-                            <pre class="text-sm">{
+                            <pre class="text-sm">// Basic Fields
+{
     "name": "string (required, max:255)",
     "description": "string (optional, max:1000)"
+}
+
+// Jewelry Attributes (all optional, but conditional validation applies)
+{
+    "metalType": "string (optional, in:gold,silver)",
+    "stoneType": "string (optional, in:diamond,moissanite)",
+    "ringSize": "number (optional, min:3, max:13.5)",
+    "totalCaratWeight": "number (optional, min:0)",
+    "diamondShape": "string (optional)",
+    "centerStoneCarat": "number (optional, min:0)",
+    "royalties": "number (optional, min:0)",
+    
+    // Gold-specific fields (required if metalType is gold)
+    "goldKarat": "string (required_with:metalType=gold, in:10K,14K,18K)",
+    "goldType": "string (required_with:metalType=gold, in:rose,yellow,white)",
+    
+    // Diamond-specific fields (required if stoneType is diamond)
+    "quality": "string (required_with:stoneType=diamond, in:good,premium,excellent)"
+}
+
+// Images (optional, multipart/form-data)
+images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)
+
+// Image Management (optional)
+{
+    "delete_images": ["img_1234567890_1234567890.jpg", "img_0987654321_9876543210.png"],  // Array of file names to delete (use actual file names from the image URLs/paths)
+    "replace_all_images": true  // Boolean: if true, replaces all existing images with new uploads
 }</pre>
                         </div>
                     </div>
@@ -1313,7 +1529,30 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
         "product": {
             "id": 1,
             "name": "Updated Product Name",
-            "description": "Updated product description"
+            "description": "Updated product description",
+            "meta_data": {
+                "metalType": "gold",
+                "stoneType": "diamond",
+                "ringSize": "7.5",
+                "goldKarat": "18K",
+                "goldType": "yellow",
+                "quality": "premium",
+                "totalCaratWeight": 2.5,
+                "diamondShape": "round",
+                "centerStoneCarat": 1.5,
+                "royalties": 100,
+                "calculatedPrice": 2500.00,
+                "commission": 125.00,
+                "total": 2600.00
+            },
+            "images": {
+                "image_1": "https://...",
+                "image_2": "https://...",
+                "image_3": "https://...",
+                "image_4": "https://..."
+            },
+            "price": 2600.00,
+            "updated_at": "2025-01-15 10:30:00"
         }
     }
 }</pre>
@@ -1328,7 +1567,9 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
     "success": false,
     "message": "Validation failed",
     "errors": {
-        "name": ["The name field is required."]
+        "name": ["The name field is required."],
+        "goldKarat": ["Gold karat is required when metal type is gold."],
+        "quality": ["Quality is required when stone type is diamond."]
     }
 }
 
@@ -1347,45 +1588,29 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
                     </div>
 
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
-                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
-                        <p class="text-blue-200 text-sm">You can only update products that you own. The name field is
-                            required, while description is optional. If description is not provided, it will not be
-                            updated.</p>
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>You can only update products that you own.</li>
+                            <li>The <code class="bg-blue-800/50 px-1 rounded">name</code> field is required; all other
+                                fields are optional.</li>
+                            <li>When <code class="bg-blue-800/50 px-1 rounded">metalType</code> is <code
+                                    class="bg-blue-800/50 px-1 rounded">gold</code>, <code
+                                    class="bg-blue-800/50 px-1 rounded">goldKarat</code> and <code
+                                    class="bg-blue-800/50 px-1 rounded">goldType</code> are required.</li>
+                            <li>When <code class="bg-blue-800/50 px-1 rounded">stoneType</code> is <code
+                                    class="bg-blue-800/50 px-1 rounded">diamond</code>, <code
+                                    class="bg-blue-800/50 px-1 rounded">quality</code> is required.</li>
+                            <li>Price is automatically recalculated when pricing-related attributes (ringSize,
+                                metalType, stoneType, goldKarat, goldType, quality, totalCaratWeight) are updated.</li>
+                            <li>Images can be uploaded as multipart/form-data. Each image must be max 2MB and in jpeg,
+                                png, jpg, or gif format.</li>
+                            <li>New images are appended to existing images by default. Use <code class="bg-blue-800/50 px-1 rounded">replace_all_images: true</code> to replace all existing images.</li>
+                            <li>Use <code class="bg-blue-800/50 px-1 rounded">delete_images</code> array to delete specific images by their file names (e.g., ["img_1234567890_1234567890.jpg", "img_0987654321_9876543210.png"]).</li>
+                            <li>Old image files are automatically deleted from storage when replaced or removed.</li>
+                            <li>Image keys in the response follow the pattern: image_1, image_2, image_3, etc., but deletion uses file names.</li>
+                        </ul>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Update product name and description
-fetch('/api/product/123/update', {
-  method: 'PUT',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    name: 'My Beautiful Ring Design',
-    description: 'This is a stunning engagement ring with a diamond center stone.'
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Update only name (description optional)
-fetch('/api/product/123/update', {
-  method: 'PUT',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    name: 'Updated Ring Name'
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -1490,30 +1715,6 @@ page (optional, default: 1) - Page number</pre>
                         </ul>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Get all products for authenticated user
-fetch('/api/my-activity', {
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  }
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Get products with pagination (page 2, 20 per page)
-fetch('/api/my-activity?page=2&per_page=20', {
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  }
-})
-  .then(res => res.json())
-  .then(data => console.log(data));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -1558,7 +1759,7 @@ Content-Type: application/json</pre>
     "product_id": "integer (required) - Product ID",
     "quantity": "integer (optional, default:1, min:1, max:10)",
     "metalType": "string (optional, in:gold,silver)",
-    "stoneType": "string (optional, in:diamond,monsinite)",
+    "stoneType": "string (optional, in:diamond,moissanite)",
     "goldType": "string (optional, in:rose,yellow,white) - Required if metalType=gold",
     "goldKarat": "string (optional, in:10K,14K,18K) - Required if metalType=gold",
     "ringSize": "numeric (optional, min:3, max:13.5)",
@@ -1642,81 +1843,32 @@ Content-Type: application/json</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All other fields are optional</li>
-                            <li><strong>Metal Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
-                            <li><strong>Stone Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
-                            <li><strong>Gold Fields:</strong> <code class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> should be provided when <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code></li>
-                            <li><strong>Quality:</strong> Should be provided when <code class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not required for monsinite</li>
-                            <li>If customization parameters are provided, price is recalculated using <code class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
-                            <li>If no customization is provided, product's existing meta_data is used (must include metalType and stoneType)</li>
-                            <li>Only one active wishlist item per product per user (adding again replaces existing item)</li>
+                            <li>Only <code class="bg-gray-800 px-1 py-0.5 rounded">product_id</code> is required. All
+                                other fields are optional</li>
+                            <li><strong>Metal Type:</strong> Choose between <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
+                            <li><strong>Stone Type:</strong> Choose between <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">moissanite</code></li>
+                            <li><strong>Gold Fields:</strong> <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> should be provided when
+                                <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code>
+                            </li>
+                            <li><strong>Quality:</strong> Should be provided when <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not required for
+                                moissanite</li>
+                            <li>If customization parameters are provided, price is recalculated using <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">JewelryCalculationService</code></li>
+                            <li>If no customization is provided, product's existing meta_data is used (must include
+                                metalType and stoneType)</li>
+                            <li>Only one active wishlist item per product per user (adding again replaces existing item)
+                            </li>
                             <li>Product must be active and have a valid name</li>
                         </ul>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Add product to wishlist (basic - uses product's existing specs)
-fetch('/api/wishlist/add', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    product_id: 123
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Add product with custom specifications (Gold + Diamond)
-fetch('/api/wishlist/add', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    product_id: 123,
-    metalType: 'gold',
-    stoneType: 'diamond',
-    goldType: 'rose',
-    goldKarat: '18K',
-    ringSize: 7.5,
-    quality: 'premium',
-    diamondShape: 'Round',
-    centerStoneCarat: 1.5,
-    totalCaratWeight: 2.0,
-    quantity: 1
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));
-
-// Add product with Silver + Monsinite
-fetch('/api/wishlist/add', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    product_id: 456,
-    metalType: 'silver',
-    stoneType: 'monsinite',
-    ringSize: 8.0,
-    diamondShape: 'Round',
-    centerStoneCarat: 1.5,
-    totalCaratWeight: 1.5,
-    quantity: 1
-  })
-})
-  .then(res => res.json())
-  .then(data => console.log(data));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -1840,24 +1992,6 @@ Content-Type: application/json</pre>
                         </ul>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Get all wishlist items
-fetch('/api/wishlist', {
-  headers: {
-    'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-    'Content-Type': 'application/json'
-  }
-})
-  .then(res => res.json())
-  .then(data => {
-    console.log('Wishlist items:', data.data.wishlist_items);
-    console.log('Total amount:', data.data.summary.total_amount);
-  })
-  .catch(error => console.error('Error:', error));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -1881,7 +2015,8 @@ fetch('/api/wishlist', {
                     </svg>
                 </div>
                 <div id="calculate-price-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Calculate jewelry price based on metal type, stone type, materials, weights, and quality</p>
+                    <p class="text-gray-400 mb-4">Calculate jewelry price based on metal type, stone type, materials,
+                        weights, and quality</p>
                     <p class="text-green-400 text-sm mb-4">Public endpoint - No authentication required</p>
 
                     <div class="mb-4">
@@ -1890,11 +2025,11 @@ fetch('/api/wishlist', {
                             <pre class="text-sm">{
     "ringSize": "numeric (required, min:3, max:13.5)",
     "metalType": "string (required, in:gold,silver)",
-    "stoneType": "string (required, in:diamond,monsinite)",
+    "stoneType": "string (required, in:diamond,moissanite)",
     "totalCaratWeight": "numeric (required, min:0)",
     "goldKarat": "string (required if metalType=gold, in:10K,14K,18K)",
     "goldType": "string (required if metalType=gold, in:rose,yellow,white)",
-    "quality": "string (required if stoneType=diamond, optional if monsinite, in:good,premium,excellent)",
+    "quality": "string (required if stoneType=diamond, optional if moissanite, in:good,premium,excellent)",
     "royalties": "numeric (optional, min:0)"
 }</pre>
                         </div>
@@ -1915,11 +2050,11 @@ fetch('/api/wishlist', {
 }</pre>
                         </div>
                         <div class="bg-gray-900 rounded p-4 mb-3">
-                            <p class="text-yellow-400 text-sm mb-2 font-medium">Gold + Monsinite:</p>
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Gold + Moissanite:</p>
                             <pre class="text-sm">{
     "ringSize": 7.5,
     "metalType": "gold",
-    "stoneType": "monsinite",
+    "stoneType": "moissanite",
     "goldKarat": "18K",
     "goldType": "white",
     "totalCaratWeight": 2.0
@@ -1936,11 +2071,11 @@ fetch('/api/wishlist', {
 }</pre>
                         </div>
                         <div class="bg-gray-900 rounded p-4">
-                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver + Monsinite:</p>
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver + Moissanite:</p>
                             <pre class="text-sm">{
     "ringSize": 6.5,
     "metalType": "silver",
-    "stoneType": "monsinite",
+    "stoneType": "moissanite",
     "totalCaratWeight": 1.5
 }</pre>
                         </div>
@@ -1956,23 +2091,24 @@ fetch('/api/wishlist', {
         "totalPrice": 1500.00,
         "totalPriceWithRoyalties": 1600.00,
         "royalties": 100.00,
-        "commission": 50.00,
+        "commission": 52.50,
+        "platformFee": 412.50,
         "breakdown": {
             "goldWeight": 5.2,
             "qualityCost": 800.00,
             "metalCost": 400.00,
-            "rodiumCost": 20.00,
-            "workingChargesCost": 150.00,
-            "diamondSettingCost": 100.00,
-            "certificationCost": 50.00,
-            "shipmentCost": 30.00,
-            "baseSubtotal": 1550.00,
-            "markupAmount": 465.00,
-            "baseTotalPrice": 2015.00
+            "rodiumCost": 150.00,
+            "workingChargesCost": 78.00,
+            "diamondSettingCost": 150.00,
+            "certificationCost": 200.00,
+            "shipmentCost": 400.00,
+            "baseSubtotal": 1578.00,
+            "markupAmount": 473.40,
+            "baseTotalPrice": 2051.40
         },
         "quality": {
-            "name": "good",
-            "price": 800.00
+            "name": "premium",
+            "price": 650.00
         }
     }
 }</pre>
@@ -1982,14 +2118,27 @@ fetch('/api/wishlist', {
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li><strong>Metal Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
-                            <li><strong>Stone Type:</strong> Choose between <code class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">monsinite</code></li>
-                            <li><strong>Gold Fields:</strong> <code class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> are required only when <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code></li>
-                            <li><strong>Quality:</strong> Required only when <code class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not used for monsinite.</li>
-                            <li>Calculation includes metal cost, stone/quality cost, working charges, rodium, setting, certification, shipment, and markup (30%)</li>
+                            <li><strong>Metal Type:</strong> Choose between <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">gold</code> or <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">silver</code></li>
+                            <li><strong>Stone Type:</strong> Choose between <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">diamond</code> or <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">moissanite</code></li>
+                            <li><strong>Gold Fields:</strong> <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">goldKarat</code> and <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">goldType</code> are required only when
+                                <code class="bg-gray-800 px-1 py-0.5 rounded">metalType=gold</code>
+                            </li>
+                            <li><strong>Quality:</strong> Required only when <code
+                                    class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not used for
+                                moissanite.</li>
+                            <li>Calculation includes metal cost, stone/quality cost, working charges, rodium, setting,
+                                certification, shipment, and markup (30%)</li>
                             <li>Royalties are added to the total price if provided</li>
-                            <li>Silver uses different pricing structure: metalSilver ($2/gram), workingChargesSilver ($5/gram), rodiumSilver ($40 fixed)</li>
-                            <li>Monsinite uses: monsinite ($24/carat), stoneSettingMonsinite ($20 fixed), shipmentSilverMonsonite ($50 fixed), certificationMonsinite ($0)</li>
+                            <li>Silver uses different pricing structure: metalSilver ($2/gram), workingChargesSilver
+                                ($5/gram), rodiumSilver ($40 fixed)</li>
+                            <li>Moissanite uses: moissanite ($24/carat), stoneSettingMoissanite ($20 fixed),
+                                shipmentSilverMoissanite ($50 fixed), certificationMoissanite ($0)</li>
                         </ul>
                     </div>
                 </div>
@@ -2023,10 +2172,12 @@ fetch('/api/wishlist', {
                         <h4 class="text-white font-medium mb-2">Request Body:</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
-    "goldType": "string (required, in:rose,yellow,white)",
-    "goldKarat": "string (required, in:10K,14K,18K)",
+    "metalType": "string (required, in:gold,silver)",
+    "goldType": "string (required if metalType=gold, in:rose,yellow,white)",
+    "goldKarat": "string (required if metalType=gold, in:10K,14K,18K)",
+    "stoneType": "string (required, in:diamond,moissanite)",
     "diamondShape": "string (required)",
-    "quality": "string (required, in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent)",
+    "quality": "string (required if stoneType=diamond, in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent)",
     "centerStoneCarat": "numeric (required, min:0)",
     "totalCaratWeight": "numeric (required, min:0)",
     "ringDesign": "string (optional)",
@@ -2038,11 +2189,52 @@ fetch('/api/wishlist', {
                     </div>
 
                     <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Example Requests:</h4>
+                        <div class="bg-gray-900 rounded p-4 mb-3">
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Gold Ring with Diamond:</p>
+                            <pre class="text-sm">{
+    "metalType": "gold",
+    "goldType": "rose",
+    "goldKarat": "14K",
+    "stoneType": "diamond",
+    "diamondShape": "Round",
+    "quality": "premium",
+    "centerStoneCarat": 1.5,
+    "totalCaratWeight": 2.0,
+    "ringDesign": "Elegant vintage-inspired engagement ring with intricate filigree details on the band and a halo setting around the center stone",
+    "ringSize": 7.0,
+    "price": 2500.00,
+    "commission": 250.00
+}</pre>
+                        </div>
+                        <div class="bg-gray-900 rounded p-4">
+                            <p class="text-yellow-400 text-sm mb-2 font-medium">Silver Ring with Moissanite (No quality
+                                or gold fields needed):</p>
+                            <pre class="text-sm">{
+    "metalType": "silver",
+    "stoneType": "moissanite",
+    "diamondShape": "Princess",
+    "centerStoneCarat": 1.0,
+    "totalCaratWeight": 1.5,
+    "ringDesign": "Modern minimalist design with clean lines and a solitaire setting, perfect for everyday wear",
+    "ringSize": 6.5,
+    "price": 800.00,
+    "commission": 80.00
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">Validation Rules:</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">- totalCaratWeight must be >= centerStoneCarat
 - All required fields must be provided
-- Quality must be one of the allowed values</pre>
+- metalType must be either 'gold' or 'silver'
+- stoneType must be either 'diamond' or 'moissanite'
+- goldType and goldKarat are ONLY required when metalType='gold'
+- quality is ONLY required when stoneType='diamond'
+- When metalType='silver', you can omit goldType and goldKarat
+- When stoneType='moissanite', you can omit quality</pre>
                         </div>
                     </div>
 
@@ -2059,11 +2251,23 @@ fetch('/api/wishlist', {
             "image": "https://...",
             "images": ["https://..."],
             "price": 1500.00,
-            "meta_data": {...},
+            "meta_data": {
+                "metalType": "gold",
+                "goldType": "rose",
+                "goldKarat": "14K",
+                "stoneType": "diamond",
+                "diamondShape": "Round",
+                "quality": "premium",
+                "centerStoneCarat": 1.5,
+                "totalCaratWeight": 2.0,
+                "ringDesign": "...",
+                "price": 2500.00,
+                "commission": 250.00
+            },
             "is_community_uploaded": false,
             "created_at": "2024-01-01 12:00:00"
         },
-        "prompt": "Generated prompt text...",
+        "prompt": "Create an image of a ring with physical attributes and design elements provided below:\n\nMetal: Rose 14K Gold\nStone Type: Diamond\nStone Shape: Round\nQuality: Premium\nCenter Stone Carat: 1.5 carats\n\nDesign Details:\n\nElegant vintage-inspired engagement ring...",
         "image_url": "https://..."
     }
 }</pre>
@@ -2084,11 +2288,23 @@ fetch('/api/wishlist', {
                     </div>
 
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
-                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Note:</p>
-                        <p class="text-blue-200 text-sm">This endpoint uses OpenAI's DALL-E 3 to generate jewelry
-                            images. The image generation may take 30-90 seconds. The generated product is automatically
-                            saved to the user's account and can be viewed in "My Activity". The prompt is automatically
-                            generated based on the provided specifications.</p>
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>This endpoint uses OpenAI's DALL-E 3 to generate jewelry images</li>
+                            <li>Image generation may take 30-90 seconds</li>
+                            <li>The generated product is automatically saved to the user's account</li>
+                            <li>The prompt is automatically generated based on the provided specifications</li>
+                            <li><strong>Conditional Fields:</strong> goldType and goldKarat are only required when
+                                metalType='gold'</li>
+                            <li><strong>Conditional Fields:</strong> quality is only required when stoneType='diamond'
+                            </li>
+                            <li>For silver rings with moissanite, you only need: metalType, stoneType, diamondShape,
+                                centerStoneCarat, totalCaratWeight</li>
+                            <li>When metalType is 'silver', the prompt will use "Sterling Silver" instead of gold
+                                specifications</li>
+                            <li>When stoneType is 'moissanite', the quality field is omitted from the prompt</li>
+                            <li>All product attributes are stored in meta_data for future reference</li>
+                        </ul>
                     </div>
 
                     <div class="mt-4 p-4 bg-yellow-900/30 rounded border border-yellow-700">
@@ -2232,20 +2448,6 @@ page (optional, default: 1) - Page number</pre>
                             local storage URLs.</p>
                     </div>
 
-                    <div class="mt-4 p-4 bg-green-900/30 rounded border border-green-700">
-                        <p class="text-green-300 text-sm font-medium mb-2">💡 Example Usage:</p>
-                        <div class="bg-gray-900 rounded p-3 mt-2">
-                            <pre class="text-sm text-green-200">// Get a blog by slug
-fetch('/api/v1/blog/my-blog-post-slug')
-  .then(res => res.json())
-  .then(data => {
-    if (data.success) {
-      console.log('Blog:', data.data.blog);
-    }
-  })
-  .catch(error => console.error('Error:', error));</pre>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -2329,6 +2531,7 @@ fetch('/api/v1/blog/my-blog-post-slug')
             "commission": 150.00,
             "royalties": 75.00,
             "payment_status": "pending",
+            "complete_payment_url": "https://api.takshila.cloud/api/v1/renew/1",
             "customer_info": {
                 "firstName": "John",
                 "lastName": "Doe",
@@ -2442,6 +2645,7 @@ fetch('/api/v1/blog/my-blog-post-slug')
             "commission": 150.00,
             "royalties": 75.00,
             "payment_status": "paid",
+            "complete_payment_url": null,
             "customer_info": { ... },
             "order_info": { ... },
             "shipping_address": { ... },
@@ -2504,6 +2708,7 @@ fetch('/api/v1/blog/my-blog-post-slug')
                 },
                 "amount": 1500.00,
                 "payment_status": "paid",
+                "complete_payment_url": null,
                 "created_at": "2025-01-27 10:30:00"
             },
             ...
@@ -2846,6 +3051,129 @@ Valid stage names:
                             <li>Reduces payload size when only one stage's data is needed</li>
                             <li>Stage name must match one of the valid stage names exactly (case-sensitive)</li>
                             <li>All file paths are automatically converted to full URLs</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Renew Payment -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('renew-payment')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/renew/{id}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="renew-payment-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="renew-payment-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Renew payment for an unpaid order. Creates a Stripe checkout session
+                        for completing payment. Supports both GET (redirects to Stripe) and POST (returns JSON with
+                        checkout URL) methods.
+                    </p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token (auth:sanctum)</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">URL Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">id - Order ID (required)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">GET Request (Browser Redirect):</h4>
+                        <p class="text-gray-400 text-sm mb-2">When accessed via GET, the endpoint redirects directly to Stripe checkout page.</p>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">GET /api/v1/renew/123
+Authorization: Bearer {token}</pre>
+                        </div>
+                        <p class="text-gray-400 text-sm mt-2">Response: HTTP 302 Redirect to Stripe checkout URL</p>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">POST Request (JSON Response):</h4>
+                        <p class="text-gray-400 text-sm mb-2">When accessed via POST, the endpoint returns JSON with the checkout URL.</p>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">POST /api/v1/renew/123
+Authorization: Bearer {token}
+Content-Type: application/json</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response (POST):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Payment session created successfully",
+    "data": {
+        "checkout_url": "https://checkout.stripe.com/c/pay/cs_test_...",
+        "session_id": "cs_test_...",
+        "order_id": 123,
+        "order_number": "ORD20250127ABC123",
+        "amount": 1500.00
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (403 Unauthorized):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Unauthorized access to order"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (400 Bad Request - Already Paid):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "This order has already been paid"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (404 Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Order not found"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (500 Server Error):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Failed to create payment session",
+    "error": "Error details..."
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-sm"><strong>Notes:</strong></p>
+                        <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li><strong>GET Method:</strong> Redirects directly to Stripe checkout. Use this for browser-based access or when you want to redirect users immediately.</li>
+                            <li><strong>POST Method:</strong> Returns JSON with checkout URL. Use this for API clients that need to handle the redirect programmatically.</li>
+                            <li>Only the order owner can create payment sessions for their orders</li>
+                            <li>Payment sessions cannot be created for orders that are already paid</li>
+                            <li>The Stripe checkout session includes order metadata for tracking</li>
+                            <li>After successful payment, users are redirected to the success callback which then redirects to the frontend</li>
+                            <li>If payment is cancelled, users are redirected to the cancel callback</li>
+                            <li>The <code class="bg-gray-800 px-1 py-0.5 rounded">complete_payment_url</code> field in order responses points to this endpoint</li>
                         </ul>
                     </div>
                 </div>

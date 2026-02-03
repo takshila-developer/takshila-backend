@@ -36,6 +36,7 @@ Route::post('/register', function (Request $request) {
             'phone' => 'nullable|string|max:20',
             'dob' => 'nullable|date',
             'avatar' => 'nullable|url',
+            'school' => 'nullable|string|max:255',
         ]);
 
         // Create user
@@ -47,6 +48,7 @@ Route::post('/register', function (Request $request) {
             'phone' => $request->phone,
             'dob' => $request->dob,
             'avatar' => $request->avatar,
+            'school' => $request->school,
             'active' => true,
         ]);
 
@@ -78,6 +80,7 @@ Route::post('/register', function (Request $request) {
                     'phone' => $user->phone,
                     'dob' => $user->dob,
                     'avatar' => $user->avatar,
+                    'school' => $user->school,
                     'active' => $user->active,
                     'email_verified_at' => $user->email_verified_at,
                 ]
@@ -340,24 +343,24 @@ Route::prefix('email')->group(function () {
 
             // Validate hash
             if (!hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
-                return redirect()->away('https://takshila.cloud?status=invalid');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=invalid');
             }
 
             // If already verified → redirect
             if ($user->hasVerifiedEmail()) {
-                return redirect()->away('https://takshila.cloud?status=already_verified');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=already_verified');
             }
 
             // Mark email as verified
             if ($user->markEmailAsVerified()) {
-                return redirect()->away('https://takshila.cloud?status=verified');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=verified');
             }
 
-            return redirect()->away('https://takshila.cloud?status=failed');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=failed');
 
         } catch (\Exception $e) {
             Log::error('Email verification error: ' . $e->getMessage());
-            return redirect()->away('https://takshila.cloud?status=error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=error');
         }
     })->name('api.verification.verify')->middleware('signed');
 
@@ -540,6 +543,152 @@ Route::middleware('auth:sanctum')->group(function () {
 // Public Product Routes
 Route::prefix('product')->group(function () {
 
+    // Facebook crawler/meta tags endpoint for products
+    Route::get('/{id}/share-meta', function (Request $request, $id) {
+        try {
+            $product = Product::with('user')->findOrFail($id);
+
+            // Check if request is from Facebook/Meta crawler
+            $userAgent = $request->header('User-Agent', '');
+            $isFacebookCrawler = preg_match('/facebookexternalhit|Facebot|MetaBot|facebook/i', $userAgent);
+
+            // If not a Facebook crawler, redirect to frontend URL
+            if (!$isFacebookCrawler) {
+                $frontendUrl = env('API_FRONTEND_URL', 'https://takshila.co');
+                $redirectUrl = rtrim($frontendUrl, '/') . '/product/' . $id;
+                return redirect()->away($redirectUrl);
+            }
+
+            $imageUrlService = new ImageUrlService();
+            $metaData = json_decode($product->meta_data, true) ?? [];
+            $images = json_decode($product->images, true) ?? [];
+
+            $title = $product->name ?? 'Product Details';
+            $description = $metaData['description'] ?? 'Check out this amazing product!';
+            $imageUrl = $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg');
+            $apiUrl = env('APP_URL', url('/'));
+            $pageUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$id}/share-meta";
+            $siteName = 'Takshila';
+
+            $html = '<!doctype html><html lang="en"><head>'
+                . '<meta charset="utf-8">'
+                . '<title>' . e($title) . ' | ' . e($siteName) . '</title>'
+                . '<meta property="og:title" content="' . e($title) . '">'
+                . '<meta property="og:description" content="' . e($description) . '">'
+                . '<meta property="og:image" content="' . e($imageUrl) . '">'
+                . '<meta property="og:url" content="' . e($pageUrl) . '">'
+                . '<meta property="og:type" content="website">'
+                . '<meta property="og:site_name" content="' . e($siteName) . '">'
+                . '<meta name="twitter:card" content="summary_large_image">'
+                . '<meta name="twitter:title" content="' . e($title) . '">'
+                . '<meta name="twitter:description" content="' . e($description) . '">'
+                . '<meta name="twitter:image" content="' . e($imageUrl) . '">'
+                . '<link rel="canonical" href="' . e($pageUrl) . '">'
+                . '</head><body>'
+                . '<p>Sharing <strong>' . e($title) . '</strong> from ' . e($siteName) . '.</p>'
+                . '</body></html>';
+
+            return response($html, 200)->header('Content-Type', 'text/html; charset=UTF-8');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response('<!doctype html><html><head><meta charset="utf-8"><title>Product not found</title></head><body><h1>Product not found</h1></body></html>', 404)
+                ->header('Content-Type', 'text/html; charset=UTF-8');
+        } catch (\Exception $e) {
+            return response('<!doctype html><html><head><meta charset="utf-8"><title>Error</title></head><body><h1>Failed to generate share metadata</h1></body></html>', 500)
+                ->header('Content-Type', 'text/html; charset=UTF-8');
+        }
+    });
+
+    // Get all engagements (likes, comments, ratings) for a product - public
+    Route::get('/{id}/engagements', function ($id) {
+        try {
+            $product = Product::findOrFail($id);
+
+            // Get all engagements with user relationship
+            $engagements = ProductEngagement::with('user')
+                ->where('product_id', $id)
+                ->latest()
+                ->get();
+
+            // Separate by type
+            $likes = $engagements->where('type', 'like')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            $comments = $engagements->where('type', 'comment')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'comment' => $engagement->comment,
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            $ratings = $engagements->where('type', 'rating')->map(function ($engagement) {
+                return [
+                    'id' => $engagement->id,
+                    'user' => [
+                        'id' => $engagement->user->id ?? null,
+                        'name' => $engagement->user->name ?? 'Unknown User',
+                        'avatar' => $engagement->user->avatar ?? null,
+                    ],
+                    'comment' => $engagement->comment,
+                    'rating' => $engagement->rating,
+                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
+                ];
+            });
+
+            // Check if authenticated user has liked
+            $user = auth('sanctum')->user();
+            $userLiked = $user && $engagements->where('type', 'like')
+                ->where('user_id', $user->id)
+                ->isNotEmpty();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'likes' => [
+                        'count' => $likes->count(),
+                        'is_liked' => $userLiked,
+                        'list' => $likes->values(),
+                    ],
+                    'comments' => [
+                        'count' => $comments->count(),
+                        'list' => $comments->values(),
+                    ],
+                    'ratings' => [
+                        'count' => $ratings->count(),
+                        'average' => $ratings->count() > 0 ? round($ratings->avg('rating'), 2) : 0,
+                        'list' => $ratings->values(),
+                    ],
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch engagements',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    });
+
     // Get all products (paginated)
     Route::get('/', function (Request $request) {
         try {
@@ -572,9 +721,15 @@ Route::prefix('product')->group(function () {
                 $userRatedProductIds = array_keys($userRatings);
             }
 
-            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
+            $apiUrl = env('APP_URL', url('/'));
+
+            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings, $apiUrl) {
                 $metaData = json_decode($item->meta_data, true) ?? [];
                 $images = json_decode($item->images, true) ?? [];
+
+                // Build share URL pointing to meta tags endpoint
+                $shareMetaUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$item->id}/share-meta";
+                $facebookShareUrl = 'https://www.facebook.com/sharer/sharer.php?u=' . urlencode($shareMetaUrl);
 
                 return [
                     'id' => $item->id,
@@ -598,6 +753,7 @@ Route::prefix('product')->group(function () {
                     'is_liked' => in_array($item->id, $userLikedProductIds),
                     'is_rated' => in_array($item->id, $userRatedProductIds),
                     'user_rating' => $userRatings[$item->id] ?? null,
+                    'facebook_share_url' => $facebookShareUrl,
                     'created_at' => $item->created_at->format('Y-m-d H:i:s'),
                 ];
             });
@@ -672,6 +828,11 @@ Route::prefix('product')->group(function () {
             // Extract description from meta_data
             $description = $metaData['description'] ?? 'No description provided';
 
+            // Build share URL pointing to meta tags endpoint
+            $apiUrl = env('APP_URL', url('/'));
+            $shareMetaUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$product->id}/share-meta";
+            $facebookShareUrl = 'https://www.facebook.com/sharer/sharer.php?u=' . urlencode($shareMetaUrl);
+
             $productData = [
                 'id' => $product->id,
                 'name' => $product->name ?? 'Untitled',
@@ -696,6 +857,7 @@ Route::prefix('product')->group(function () {
                 'is_liked' => $userLiked,
                 'is_rated' => $userRated,
                 'user_rating' => $userRating,
+                'facebook_share_url' => $facebookShareUrl,
                 'comments' => $comments,
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
             ];
@@ -732,14 +894,14 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $request->validate([
                 'type' => 'required|string|in:like,comment,rating',
                 'comment' => 'required_if:type,comment|nullable|string|max:1000',
-                'rating' => 'required_if:type,rating|nullable|numeric|min:1|max:10',
+                'rating' => 'required_if:type,rating|nullable|numeric|min:0|max:10',
             ], [
                 'type.required' => 'Engagement type is required',
                 'type.in' => 'Engagement type must be one of: like, comment, rating',
                 'comment.required_if' => 'Comment is required for comment type',
                 'rating.required_if' => 'Rating is required for rating type',
                 'rating.numeric' => 'Rating must be a number',
-                'rating.min' => 'Rating must be at least 1',
+                'rating.min' => 'Rating must be at least 0',
                 'rating.max' => 'Rating must be at most 10',
             ]);
 
@@ -901,97 +1063,6 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to process engagement: ' . $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Get all engagements (likes, comments, ratings) for a product
-    Route::get('/{id}/engagements', function ($id) {
-        try {
-            $product = Product::findOrFail($id);
-
-            // Get all engagements with user relationship
-            $engagements = ProductEngagement::with('user')
-                ->where('product_id', $id)
-                ->latest()
-                ->get();
-
-            // Separate by type
-            $likes = $engagements->where('type', 'like')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            $comments = $engagements->where('type', 'comment')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'comment' => $engagement->comment,
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            $ratings = $engagements->where('type', 'rating')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'comment' => $engagement->comment,
-                    'rating' => $engagement->rating,
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            // Check if authenticated user has liked
-            $user = auth('sanctum')->user();
-            $userLiked = $user && $engagements->where('type', 'like')
-                ->where('user_id', $user->id)
-                ->isNotEmpty();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'likes' => [
-                        'count' => $likes->count(),
-                        'is_liked' => $userLiked,
-                        'list' => $likes->values(),
-                    ],
-                    'comments' => [
-                        'count' => $comments->count(),
-                        'list' => $comments->values(),
-                    ],
-                    'ratings' => [
-                        'count' => $ratings->count(),
-                        'average' => $ratings->count() > 0 ? round($ratings->avg('rating'), 2) : 0,
-                        'list' => $ratings->values(),
-                    ],
-                ]
-            ]);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch engagements',
-                'error' => $e->getMessage()
             ], 500);
         }
     });
@@ -1197,18 +1268,50 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         }
     });
 
-    // Update product name and description
-    Route::put('/{id}/update', function (Request $request, $id) {
+    // Update product details (name, description, meta_data, images)
+    Route::post('/{id}/update', function (Request $request, $id) {
         try {
-            $request->validate([
-                'name' => 'required|string|max:255',
+            // All fields are optional - user can update single or multiple fields
+            $rules = [
+                'name' => 'nullable|string|max:255',
                 'description' => 'nullable|string|max:1000',
-            ], [
-                'name.required' => 'Product name is required.',
+                'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+                'delete_images' => 'nullable|array',
+                'delete_images.*' => 'nullable|string',
+                'replace_all_images' => 'nullable|boolean',
+                'ringSize' => 'nullable|numeric|min:3|max:13.5',
+                'metalType' => 'nullable|string|in:gold,silver',
+                'stoneType' => 'nullable|string|in:diamond,moissanite',
+                'totalCaratWeight' => 'nullable|numeric|min:0',
+                'diamondShape' => 'nullable|string',
+                'centerStoneCarat' => 'nullable|numeric|min:0',
+                'royalties' => 'nullable|numeric|min:0',
+                'goldKarat' => 'nullable|string|in:10K,14K,18K',
+                'goldType' => 'nullable|string|in:rose,yellow,white',
+                'quality' => 'nullable|string|in:good,premium,excellent',
+            ];
+
+            $request->validate($rules, [
                 'name.string' => 'Product name must be text.',
                 'name.max' => 'Product name cannot exceed 255 characters.',
                 'description.string' => 'Description must be text.',
                 'description.max' => 'Description cannot exceed 1000 characters.',
+                'images.*.image' => 'Each image must be a valid image file.',
+                'images.*.mimes' => 'Images must be jpeg, png, jpg, or gif format.',
+                'images.*.max' => 'Each image cannot exceed 2MB.',
+                'delete_images.array' => 'Delete images must be an array.',
+                'delete_images.*.string' => 'Delete images must be file names (strings).',
+                'replace_all_images.boolean' => 'Replace all images must be true or false.',
+                'ringSize.numeric' => 'Ring size must be a number.',
+                'ringSize.min' => 'Ring size must be at least 3.',
+                'ringSize.max' => 'Ring size cannot exceed 13.5.',
+                'metalType.in' => 'Metal type must be gold or silver.',
+                'stoneType.in' => 'Stone type must be diamond or moissanite.',
+                'totalCaratWeight.numeric' => 'Total carat weight must be a number.',
+                'totalCaratWeight.min' => 'Total carat weight must be at least 0.',
+                'goldKarat.in' => 'Gold karat must be 10K, 14K, or 18K.',
+                'goldType.in' => 'Gold type must be rose, yellow, or white.',
+                'quality.in' => 'Quality must be good, premium, or excellent.',
             ]);
 
             $product = Product::findOrFail($id);
@@ -1221,31 +1324,333 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 ], 403);
             }
 
-            // Update product name and description
-            $product->name = $request->name;
-            if ($request->has('description')) {
-                // Update description in meta_data instead of details column
-                // Handle both array and JSON string formats
-                $metaData = [];
-                if (is_array($product->meta_data)) {
-                    $metaData = $product->meta_data;
-                } elseif (is_string($product->meta_data)) {
-                    $metaData = json_decode($product->meta_data, true) ?? [];
-                }
-                $metaData['description'] = $request->description;
-                $product->meta_data = $metaData;
+            // Update product name only if provided
+            if ($request->has('name')) {
+                $product->name = $request->name;
             }
+
+            // Load existing meta_data
+            $metaData = [];
+            if (is_array($product->meta_data)) {
+                $metaData = $product->meta_data;
+            } elseif (is_string($product->meta_data)) {
+                $metaData = json_decode($product->meta_data, true) ?? [];
+            }
+
+            // Update description in meta_data only if provided
+            if ($request->has('description')) {
+                $metaData['description'] = $request->description ?? null;
+            }
+
+            // Update meta_data fields if provided
+            $metaDataFields = [
+                'ringSize',
+                'metalType',
+                'stoneType',
+                'goldKarat',
+                'goldType',
+                'quality',
+                'diamondShape',
+                'centerStoneCarat',
+                'totalCaratWeight',
+                'royalties'
+            ];
+
+            foreach ($metaDataFields as $field) {
+                if ($request->has($field)) {
+                    // Format ringSize to decimal
+                    if ($field === 'ringSize' && $request->has($field)) {
+                        $metaData[$field] = number_format((float) $request->$field, 1, '.', '');
+                    } else {
+                        $metaData[$field] = $request->$field;
+                    }
+                }
+            }
+
+            // Handle image management
+            $existingImages = [];
+            if (is_array($product->images)) {
+                $existingImages = $product->images;
+            } elseif (is_string($product->images)) {
+                $existingImages = json_decode($product->images, true) ?? [];
+            }
+
+            $s3Service = new \App\Services\S3StorageService();
+
+            // Helper function to extract storage path from URL or path
+            $extractStoragePath = function ($imageValue) {
+                if (empty($imageValue)) {
+                    return null;
+                }
+
+                // If it's already a path (starts with designs/, uploads/, storage/, etc.)
+                if (preg_match('/^(designs\/|uploads\/|storage\/|orders\/|blogs\/)/', $imageValue)) {
+                    // Remove 'storage/' prefix if present (for local storage paths)
+                    return str_replace('storage/', '', $imageValue);
+                }
+
+                // If it's a URL, extract the path
+                if (str_starts_with($imageValue, 'http')) {
+                    // Extract path from S3 URL (bucket.s3.region.amazonaws.com/path or custom endpoint)
+                    $parsedUrl = parse_url($imageValue);
+                    if (isset($parsedUrl['path'])) {
+                        $path = ltrim($parsedUrl['path'], '/');
+                        // Remove bucket name from path if present
+                        $pathParts = explode('/', $path, 2);
+                        if (count($pathParts) > 1) {
+                            return $pathParts[1];
+                        }
+                        return $path;
+                    }
+
+                    // Try to extract from storage URL pattern
+                    if (preg_match('/\/storage\/(.+)$/', $imageValue, $matches)) {
+                        return $matches[1];
+                    }
+                }
+
+                return $imageValue;
+            };
+
+            // Helper function to extract file name from URL or path
+            $extractFileName = function ($imageValue) use ($extractStoragePath) {
+                if (empty($imageValue)) {
+                    return null;
+                }
+
+                // Extract path first
+                $path = $extractStoragePath($imageValue);
+                if (!$path) {
+                    return null;
+                }
+
+                // Extract just the file name (last part after /)
+                $pathParts = explode('/', $path);
+                return end($pathParts);
+            };
+
+            // Handle image deletion if delete_images parameter is provided
+            if ($request->has('delete_images') && is_array($request->delete_images)) {
+                foreach ($request->delete_images as $fileName) {
+                    // Find the image key by matching file name
+                    $matchedKey = null;
+                    foreach ($existingImages as $imageKey => $imageValue) {
+                        $extractedFileName = $extractFileName($imageValue);
+                        // Match by exact file name or by checking if the file name is contained in the path
+                        if ($extractedFileName === $fileName || 
+                            str_contains($imageValue, $fileName) ||
+                            str_ends_with($extractStoragePath($imageValue), $fileName)) {
+                            $matchedKey = $imageKey;
+                            break;
+                        }
+                    }
+
+                    if ($matchedKey && isset($existingImages[$matchedKey])) {
+                        $imagePath = $extractStoragePath($existingImages[$matchedKey]);
+                        if ($imagePath) {
+                            try {
+                                // Determine storage type from path or URL
+                                $storageType = null;
+                                if (isset($existingImages[$matchedKey]) && str_starts_with($existingImages[$matchedKey], 'http')) {
+                                    // Check if it's S3 URL
+                                    $isS3Url = str_contains($existingImages[$matchedKey], '.s3.') ||
+                                        str_contains($existingImages[$matchedKey], 'amazonaws.com') ||
+                                        str_contains($existingImages[$matchedKey], 'digitaloceanspaces.com');
+                                    $storageType = $isS3Url ? 's3' : null;
+                                }
+
+                                $s3Service->deleteFile($imagePath, $storageType);
+                                Log::info('Deleted product image during update', [
+                                    'file_name' => $fileName,
+                                    'image_key' => $matchedKey,
+                                    'path' => $imagePath,
+                                    'product_id' => $id
+                                ]);
+                            } catch (\Exception $e) {
+                                Log::warning('Failed to delete old product image', [
+                                    'file_name' => $fileName,
+                                    'image_key' => $matchedKey,
+                                    'path' => $imagePath,
+                                    'error' => $e->getMessage(),
+                                    'product_id' => $id
+                                ]);
+                                // Continue even if deletion fails
+                            }
+                        }
+                        unset($existingImages[$matchedKey]);
+                    } else {
+                        Log::warning('Image file name not found for deletion', [
+                            'file_name' => $fileName,
+                            'product_id' => $id
+                        ]);
+                    }
+                }
+            }
+
+            // Handle new image uploads
+            if ($request->hasFile('images')) {
+                // If replace_all_images is true, clear existing images first
+                // Handle both boolean and string values from FormData
+                $replaceAll = $request->has('replace_all_images') && (
+                    $request->replace_all_images === true ||
+                    $request->replace_all_images === 'true' ||
+                    $request->replace_all_images === '1'
+                );
+
+                if ($replaceAll) {
+                    // Delete all existing images from storage
+                    foreach ($existingImages as $imageKey => $imageValue) {
+                        $imagePath = $extractStoragePath($imageValue);
+                        if ($imagePath) {
+                            try {
+                                $storageType = null;
+                                if (str_starts_with($imageValue, 'http')) {
+                                    $isS3Url = str_contains($imageValue, '.s3.') ||
+                                        str_contains($imageValue, 'amazonaws.com') ||
+                                        str_contains($imageValue, 'digitaloceanspaces.com');
+                                    $storageType = $isS3Url ? 's3' : null;
+                                }
+                                $s3Service->deleteFile($imagePath, $storageType);
+                            } catch (\Exception $e) {
+                                Log::warning('Failed to delete old product image during replace', [
+                                    'image_key' => $imageKey,
+                                    'path' => $imagePath,
+                                    'error' => $e->getMessage()
+                                ]);
+                            }
+                        }
+                    }
+                    $existingImages = [];
+                }
+
+                // Find the next available image index
+                $maxIndex = 0;
+                foreach ($existingImages as $key => $value) {
+                    if (preg_match('/^image_(\d+)$/', $key, $matches)) {
+                        $index = (int) $matches[1];
+                        if ($index > $maxIndex) {
+                            $maxIndex = $index;
+                        }
+                    }
+                }
+
+                // Upload new images
+                foreach ($request->file('images') as $index => $image) {
+                    try {
+                        $uniqueName = 'uploaded/' . uniqid('img_') . '_' . time() . '.' . $image->getClientOriginalExtension();
+                        $filePath = "designs/product/{$uniqueName}";
+                        $storageResult = $s3Service->storeFile($filePath, file_get_contents($image->getRealPath()), 'public');
+
+                        if ($storageResult['success']) {
+                            // Store the path (not URL) for easier management, but we'll use URL in response
+                            // Store both path and URL - path for deletion, URL for display
+                            $imageKey = "image_" . ($maxIndex + $index + 1);
+                            $existingImages[$imageKey] = $storageResult['url'];
+                        } else {
+                            Log::error('Failed to store product image during update', [
+                                'error' => $storageResult['error'],
+                                'index' => $index,
+                                'product_id' => $id
+                            ]);
+                            throw new \Exception('Failed to store image: ' . $storageResult['error']);
+                        }
+                    } catch (\Exception $e) {
+                        Log::error('Product image upload failed during update', [
+                            'error' => $e->getMessage(),
+                            'index' => $index,
+                            'product_id' => $id
+                        ]);
+                        throw new \Exception('Failed to upload image: ' . $e->getMessage());
+                    }
+                }
+            }
+
+            // Update product meta_data
+            $product->meta_data = $metaData;
+
+            // Update product images if images were modified
+            if ($request->hasFile('images') || $request->has('delete_images')) {
+                $product->images = $existingImages;
+            }
+
+            // Recalculate price if meta_data fields that affect price were updated
+            $priceAffectingFields = ['ringSize', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'quality', 'totalCaratWeight'];
+            $shouldRecalculatePrice = false;
+
+            foreach ($priceAffectingFields as $field) {
+                if ($request->has($field)) {
+                    $shouldRecalculatePrice = true;
+                    break;
+                }
+            }
+
+            if ($shouldRecalculatePrice) {
+                // Check if we have required fields for calculation
+                $hasRequiredFields = isset($metaData['ringSize'])
+                    && isset($metaData['metalType'])
+                    && isset($metaData['stoneType'])
+                    && isset($metaData['totalCaratWeight']);
+
+                // Additional requirements based on metalType and stoneType
+                if ($metaData['metalType'] === 'gold') {
+                    $hasRequiredFields = $hasRequiredFields && isset($metaData['goldKarat']) && isset($metaData['goldType']);
+                }
+                if ($metaData['stoneType'] === 'diamond') {
+                    $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
+                }
+
+                if ($hasRequiredFields) {
+                    $calculationService = new \App\Services\JewelryCalculationService();
+
+                    // Ensure ring size is in decimal format
+                    $ringSize = number_format((float) $metaData['ringSize'], 1, '.', '');
+
+                    $calculationData = [
+                        'ringSize' => $ringSize,
+                        'metalType' => $metaData['metalType'] ?? 'gold',
+                        'stoneType' => $metaData['stoneType'] ?? 'diamond',
+                        'totalCaratWeight' => floatval($metaData['totalCaratWeight']),
+                    ];
+
+                    // Add quality only if stone type is diamond
+                    if ($calculationData['stoneType'] === 'diamond') {
+                        $calculationData['quality'] = $metaData['quality'] ?? 'good';
+                    } else {
+                        $calculationData['quality'] = 'good'; // Default for moissanite (not used)
+                    }
+
+                    // Add gold-specific data if metal type is gold
+                    if ($calculationData['metalType'] === 'gold') {
+                        $calculationData['goldKarat'] = $metaData['goldKarat'];
+                        $calculationData['goldType'] = $metaData['goldType'];
+                    }
+
+                    $calculationResult = $calculationService->calculatePrice($calculationData);
+
+                    if ($calculationResult['success']) {
+                        $calculatedPrice = $calculationResult['totalPrice'];
+                        $royalties = $metaData['royalties'] ?? 0;
+                        $product->price = round($calculatedPrice + $royalties, 2);
+
+                        // Store calculated breakdown in meta_data
+                        $metaData['calculatedPrice'] = round($calculatedPrice, 2);
+                        $metaData['commission'] = round($calculationResult['commission'] ?? 0, 2);
+                        $metaData['total'] = $product->price;
+                        $product->meta_data = $metaData;
+                    }
+                }
+            }
+
             $product->save();
 
-            // Get updated description from meta_data
-            // Handle both array and JSON string formats
-            $updatedMetaData = [];
-            if (is_array($product->meta_data)) {
-                $updatedMetaData = $product->meta_data;
-            } elseif (is_string($product->meta_data)) {
-                $updatedMetaData = json_decode($product->meta_data, true) ?? [];
+            // Prepare response data
+            $imageUrlService = new ImageUrlService();
+            $decodedImages = is_array($product->images) ? $product->images : (json_decode($product->images, true) ?? []);
+
+            $responseImages = [];
+            foreach ($decodedImages as $key => $imagePath) {
+                $responseImages[$key] = $imageUrlService->getImageUrl($imagePath);
             }
-            $updatedDescription = $updatedMetaData['description'] ?? null;
 
             return response()->json([
                 'success' => true,
@@ -1254,7 +1659,11 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     'product' => [
                         'id' => $product->id,
                         'name' => $product->name,
-                        'description' => $updatedDescription,
+                        'description' => $metaData['description'] ?? null,
+                        'meta_data' => $metaData,
+                        'images' => $responseImages,
+                        'price' => $product->price,
+                        'updated_at' => $product->updated_at->format('Y-m-d H:i:s'),
                     ]
                 ]
             ]);
@@ -1280,6 +1689,130 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to update product: ' . $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Delete product
+    Route::delete('/{id}', function ($id) {
+        try {
+            $product = Product::findOrFail($id);
+
+            // Check if user owns the product
+            if ($product->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have permission to delete this product'
+                ], 403);
+            }
+
+            // Delete product images from storage
+            $s3Service = new \App\Services\S3StorageService();
+            $images = [];
+            if (is_array($product->images)) {
+                $images = $product->images;
+            } elseif (is_string($product->images)) {
+                $images = json_decode($product->images, true) ?? [];
+            }
+
+            // Helper function to extract storage path from URL or path
+            $extractStoragePath = function ($imageValue) {
+                if (empty($imageValue)) {
+                    return null;
+                }
+
+                // If it's already a path (starts with designs/, uploads/, storage/, etc.)
+                if (preg_match('/^(designs\/|uploads\/|storage\/|orders\/|blogs\/)/', $imageValue)) {
+                    // Remove 'storage/' prefix if present (for local storage paths)
+                    return str_replace('storage/', '', $imageValue);
+                }
+
+                // If it's a URL, extract the path
+                if (str_starts_with($imageValue, 'http')) {
+                    // Extract path from S3 URL (bucket.s3.region.amazonaws.com/path or custom endpoint)
+                    $parsedUrl = parse_url($imageValue);
+                    if (isset($parsedUrl['path'])) {
+                        $path = ltrim($parsedUrl['path'], '/');
+                        // Remove bucket name from path if present
+                        $pathParts = explode('/', $path, 2);
+                        if (count($pathParts) > 1) {
+                            return $pathParts[1];
+                        }
+                        return $path;
+                    }
+
+                    // Try to extract from storage URL pattern
+                    if (preg_match('/\/storage\/(.+)$/', $imageValue, $matches)) {
+                        return $matches[1];
+                    }
+                }
+
+                return $imageValue;
+            };
+
+            // Delete all product images
+            foreach ($images as $imageKey => $imageValue) {
+                $imagePath = $extractStoragePath($imageValue);
+                if ($imagePath) {
+                    try {
+                        $storageType = null;
+                        if (str_starts_with($imageValue, 'http')) {
+                            $isS3Url = str_contains($imageValue, '.s3.') ||
+                                str_contains($imageValue, 'amazonaws.com') ||
+                                str_contains($imageValue, 'digitaloceanspaces.com');
+                            $storageType = $isS3Url ? 's3' : null;
+                        }
+                        $s3Service->deleteFile($imagePath, $storageType);
+                        Log::info('Deleted product image during product deletion', [
+                            'image_key' => $imageKey,
+                            'path' => $imagePath,
+                            'product_id' => $id
+                        ]);
+                    } catch (\Exception $e) {
+                        Log::warning('Failed to delete product image during product deletion', [
+                            'image_key' => $imageKey,
+                            'path' => $imagePath,
+                            'error' => $e->getMessage(),
+                            'product_id' => $id
+                        ]);
+                        // Continue even if deletion fails
+                    }
+                }
+            }
+
+            // Store product info before deletion for response
+            $productId = $product->id;
+            $productName = $product->name;
+
+            // Delete the product (cascade will handle related records)
+            $product->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Product deleted successfully',
+                'data' => [
+                    'product' => [
+                        'id' => $productId,
+                        'name' => $productName,
+                    ]
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to delete product', [
+                'error' => $e->getMessage(),
+                'product_id' => $id,
+                'user_id' => Auth::id()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to delete product: ' . $e->getMessage()
             ], 500);
         }
     });
@@ -2146,6 +2679,10 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                         'commission' => $order->commission,
                         'royalties' => $order->royalties,
                         'payment_status' => $order->payment_status,
+                        // Provide a URL to complete payment when the order is not paid yet
+                        'complete_payment_url' => strtolower((string) $order->payment_status) !== 'paid'
+                            ? url("/api/v1/renew/{$order->id}")
+                            : null,
                         'customer_info' => $order->customer_info,
                         'order_info' => $order->order_info,
                         'shipping_address' => $order->shipping_address,
@@ -2221,6 +2758,12 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                     ];
                 }
 
+                // Generate complete payment URL if payment is not completed
+                $completePaymentUrl = null;
+                if (strtolower($order->payment_status) !== 'paid') {
+                    $completePaymentUrl = url("/api/v1/renew/{$order->id}");
+                }
+
                 return [
                     'id' => $order->id,
                     'order_number' => $order->order_number,
@@ -2231,6 +2774,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                     ],
                     'amount' => $order->amount,
                     'payment_status' => $order->payment_status,
+                    'complete_payment_url' => $completePaymentUrl,
                     'progress' => $progress,
                     'created_at' => $order->created_at->format('Y-m-d H:i:s'),
                 ];
@@ -2580,7 +3124,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$sessionId) {
                 Log::error('Stripe callback: Missing session_id');
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=missing_session');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=missing_session');
             }
 
             // Verify Stripe session
@@ -2589,7 +3133,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$session || $session->mode !== 'payment') {
                 Log::error('Stripe callback: Invalid session', ['session_id' => $sessionId]);
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=invalid_session');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=invalid_session');
             }
 
             // Get order ID from metadata
@@ -2597,7 +3141,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$orderId) {
                 Log::error('Stripe callback: Missing order_id in metadata', ['session_id' => $sessionId]);
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=missing_order');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=missing_order');
             }
 
             // Find and update order
@@ -2605,7 +3149,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$order) {
                 Log::error('Stripe callback: Order not found', ['order_id' => $orderId, 'session_id' => $sessionId]);
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=order_not_found');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=order_not_found');
             }
 
             // Check if payment was successful
@@ -2652,21 +3196,21 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Redirect to frontend success page
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-success?order_id=' . $order->id . '&session_id=' . $sessionId);
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-success?order_id=' . $order->id . '&session_id=' . $sessionId);
 
         } catch (\Stripe\Exception\InvalidRequestException $e) {
             Log::error('Stripe callback error: Invalid request', [
                 'error' => $e->getMessage(),
                 'session_id' => $request->query('session_id')
             ]);
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=stripe_error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=stripe_error');
         } catch (\Exception $e) {
             Log::error('Stripe callback error', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
                 'session_id' => $request->query('session_id')
             ]);
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=processing_error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=processing_error');
         }
     });
 
@@ -2677,7 +3221,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$sessionId) {
                 Log::error('Stripe cancel callback: Missing session_id');
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=missing_session');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=missing_session');
             }
 
             // Verify Stripe session
@@ -2686,7 +3230,7 @@ Route::prefix('stripe/callback')->group(function () {
 
             if (!$session) {
                 Log::error('Stripe cancel callback: Invalid session', ['session_id' => $sessionId]);
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=invalid_session');
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=invalid_session');
             }
 
             // Get order ID from metadata
@@ -2711,7 +3255,7 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Redirect to frontend cancel page
-            $redirectUrl = env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel';
+            $redirectUrl = env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel';
             if ($orderId) {
                 $redirectUrl .= '?order_id=' . $orderId;
             }
@@ -2726,14 +3270,161 @@ Route::prefix('stripe/callback')->group(function () {
                 'error' => $e->getMessage(),
                 'session_id' => $request->query('session_id')
             ]);
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=stripe_error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=stripe_error');
         } catch (\Exception $e) {
             Log::error('Stripe cancel callback error', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
                 'session_id' => $request->query('session_id')
             ]);
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-cancel?error=processing_error');
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-cancel?error=processing_error');
+        }
+    });
+});
+
+// Renew Payment API Endpoint (Authenticated)
+Route::middleware('auth:sanctum')->group(function () {
+    // GET - Redirect directly to Stripe checkout (for browser access)
+    Route::get('/renew/{id}', function ($id) {
+        try {
+            $order = Order::with('product')->findOrFail($id);
+
+            // Verify order belongs to authenticated user
+            if ($order->user_id !== Auth::id()) {
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=unauthorized');
+            }
+
+            // Ensure the order is not already paid
+            if (strtolower($order->payment_status) === 'paid') {
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=already_paid');
+            }
+
+            Stripe::setApiKey(env('STRIPE_SECRET'));
+
+            // Decode customer info
+            $customerInfo = $order->customer_info ?? [];
+            if (is_string($customerInfo)) {
+                $customerInfo = json_decode($customerInfo, true) ?? [];
+            }
+
+            // Create Stripe checkout session
+            $checkoutSession = StripeSession::create([
+                'payment_method_types' => ['card'],
+                'line_items' => [
+                    [
+                        'price_data' => [
+                            'currency' => 'usd',
+                            'unit_amount' => $order->amount * 100,
+                            'product_data' => [
+                                'name' => $order->product->name ?? 'Order #' . $order->order_number,
+                            ],
+                        ],
+                        'quantity' => 1,
+                    ]
+                ],
+                'mode' => 'payment',
+                'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
+                'metadata' => [
+                    'order_id' => $order->id,
+                ],
+                'customer_email' => $customerInfo['email'] ?? null,
+            ]);
+
+            // Redirect to Stripe checkout
+            return redirect()->away($checkoutSession->url);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=order_not_found');
+        } catch (\Exception $e) {
+            Log::error('Failed to create payment session', [
+                'order_id' => $id,
+                'error' => $e->getMessage()
+            ]);
+            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=payment_session_failed');
+        }
+    });
+
+    // POST - Return JSON with checkout URL (for API clients)
+    Route::post('/renew/{id}', function ($id) {
+        try {
+            $order = Order::with('product')->findOrFail($id);
+
+            // Verify order belongs to authenticated user
+            if ($order->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthorized access to order'
+                ], 403);
+            }
+
+            // Ensure the order is not already paid
+            if (strtolower($order->payment_status) === 'paid') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This order has already been paid'
+                ], 400);
+            }
+
+            Stripe::setApiKey(env('STRIPE_SECRET'));
+
+            // Decode customer info
+            $customerInfo = $order->customer_info ?? [];
+            if (is_string($customerInfo)) {
+                $customerInfo = json_decode($customerInfo, true) ?? [];
+            }
+
+            // Create Stripe checkout session
+            $checkoutSession = StripeSession::create([
+                'payment_method_types' => ['card'],
+                'line_items' => [
+                    [
+                        'price_data' => [
+                            'currency' => 'usd',
+                            'unit_amount' => $order->amount * 100,
+                            'product_data' => [
+                                'name' => $order->product->name ?? 'Order #' . $order->order_number,
+                            ],
+                        ],
+                        'quantity' => 1,
+                    ]
+                ],
+                'mode' => 'payment',
+                'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
+                'metadata' => [
+                    'order_id' => $order->id,
+                ],
+                'customer_email' => $customerInfo['email'] ?? null,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payment session created successfully',
+                'data' => [
+                    'checkout_url' => $checkoutSession->url,
+                    'session_id' => $checkoutSession->id,
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'amount' => $order->amount,
+                ]
+            ], 200);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to create payment session', [
+                'order_id' => $id,
+                'error' => $e->getMessage()
+            ]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to create payment session',
+                'error' => $e->getMessage()
+            ], 500);
         }
     });
 });
@@ -2868,7 +3559,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
             $request->validate([
                 'product_id' => 'required|exists:products,id',
                 'metalType' => 'nullable|string|in:gold,silver',
-                'stoneType' => 'nullable|string|in:diamond,monsinite',
+                'stoneType' => 'nullable|string|in:diamond,moissanite',
                 'goldType' => 'nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'nullable|string|in:10K,14K,18K',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
@@ -2941,7 +3632,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 if (($calculationData['stoneType'] ?? 'diamond') === 'diamond') {
                     $calculationData['quality'] = $customerSpecs['quality'] ?? 'good';
                 } else {
-                    $calculationData['quality'] = 'good'; // Default for monsinite (not used)
+                    $calculationData['quality'] = 'good'; // Default for moissanite (not used)
                 }
 
                 // Add gold-specific data if metal type is gold
@@ -3005,7 +3696,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                     if ($calculationData['stoneType'] === 'diamond') {
                         $calculationData['quality'] = $metaData['quality'] ?? 'good';
                     } else {
-                        $calculationData['quality'] = 'good'; // Default for monsinite (not used)
+                        $calculationData['quality'] = 'good'; // Default for moissanite (not used)
                     }
 
                     // Add gold-specific data if metal type is gold
@@ -3296,7 +3987,7 @@ Route::prefix('calculate')->group(function () {
             $rules = [
                 'ringSize' => 'required|numeric|min:3|max:13.5',
                 'metalType' => 'required|string|in:gold,silver',
-                'stoneType' => 'required|string|in:diamond,monsinite',
+                'stoneType' => 'required|string|in:diamond,moissanite',
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'royalties' => 'sometimes|numeric|min:0',
             ];
@@ -3328,7 +4019,7 @@ Route::prefix('calculate')->group(function () {
             if ($data['stoneType'] === 'diamond') {
                 $data['quality'] = $request->quality ?? 'good';
             } else {
-                $data['quality'] = 'good'; // Default for monsinite (not used in calculation)
+                $data['quality'] = 'good'; // Default for moissanite (not used in calculation)
             }
 
             // Add gold-specific data if metal type is gold
@@ -3355,6 +4046,9 @@ Route::prefix('calculate')->group(function () {
             // Calculate total price including royalties
             $totalPriceWithRoyalties = $result['totalPrice'] + $royalties;
 
+            // Calculate net platform fee (markup - commission) as shown in UI
+            $platformFee = $result['markupAmount'] - $result['commission'];
+
             return response()->json([
                 'success' => true,
                 'message' => 'success',
@@ -3363,6 +4057,7 @@ Route::prefix('calculate')->group(function () {
                     'totalPriceWithRoyalties' => $totalPriceWithRoyalties,
                     'royalties' => $royalties,
                     'commission' => $result['commission'],
+                    'platformFee' => round($platformFee, 2),
                     'breakdown' => [
                         'goldWeight' => $result['goldWeight'],
                         'qualityCost' => $result['qualityCost'],
@@ -3408,10 +4103,12 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
         try {
             // Validate required fields
             $request->validate([
-                'goldType' => 'required|string|in:rose,yellow,white',
-                'goldKarat' => 'required|string|in:10K,14K,18K',
+                'metalType' => 'required|string|in:gold,silver',
+                'goldType' => 'required_if:metalType,gold|nullable|string|in:rose,yellow,white',
+                'goldKarat' => 'required_if:metalType,gold|nullable|string|in:10K,14K,18K',
+                'stoneType' => 'required|string|in:diamond,moissanite',
                 'diamondShape' => 'required|string',
-                'quality' => 'required|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
+                'quality' => 'required_if:stoneType,diamond|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
                 'centerStoneCarat' => 'required|numeric|min:0',
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'ringDesign' => 'sometimes|string',
@@ -3433,8 +4130,10 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
             // Prepare data array (same format as web route expects)
             $data = [
+                'metalType' => $request->metalType,
                 'goldType' => $request->goldType,
                 'goldKarat' => $request->goldKarat,
+                'stoneType' => $request->stoneType,
                 'diamondShape' => $request->diamondShape,
                 'quality' => $request->quality,
                 'centerStoneCarat' => $request->centerStoneCarat,
