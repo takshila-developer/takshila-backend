@@ -327,7 +327,7 @@
     </section>
 
 
-    <div class="modal fade" id="myModal" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true">
+    {{-- <div class="modal fade" id="myModal" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true">
           <div class="modal-dialog h-100 d-flex m-auto">
             <div class="modal-content p-0 m-auto">
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -340,7 +340,7 @@
           
             </div>
           </div>
-      </div>
+      </div> --}}
 
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -357,12 +357,12 @@
         };
     </script>
 
-    <script>
+    {{-- <script>
           document.addEventListener('DOMContentLoaded', (event) => {
             var myModal = new bootstrap.Modal(document.getElementById('myModal'));
             myModal.show();
           });
-    </script>
+    </script> --}}
 
     <!-- Meta Pixel Code -->
     <script>
@@ -710,6 +710,26 @@
 
         <!-- Include Jewelry Calculator for authenticated users -->
         <script src="{{ env('ASSET_URL') }}/assets/js/jewelry-calculator.js"></script>
+
+        <!-- Include Onboarding Modal for non-onboarded users -->
+        @if(!Auth::user()->is_onboarded)
+            @include('components.onboarding-modal')
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    // Show onboarding modal automatically if user is not onboarded
+                    if (typeof showOnboardingModal === 'function') {
+                        showOnboardingModal();
+                    } else {
+                        // Wait a bit for the script to load
+                        setTimeout(function() {
+                            if (typeof showOnboardingModal === 'function') {
+                                showOnboardingModal();
+                            }
+                        }, 500);
+                    }
+                });
+            </script>
+        @endif
     @endauth
 
 

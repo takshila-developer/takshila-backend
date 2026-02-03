@@ -63,6 +63,9 @@ Route::middleware('auth')->group(function () {
             return redirect()->route('login'); // Redirect to login if not authenticated
         }
 
+        // Check if user needs onboarding - will be handled by modal on page load
+        $user = Auth::user();
+
         // Fetch images for the authenticated user
         $generatedImages = Product::where('user_id', Auth::id())->latest()->paginate(12);
 
@@ -85,6 +88,16 @@ Route::middleware('auth')->group(function () {
 
         return view('pages.home', compact('data'));
     })->name('home');
+
+    // Onboarding routes
+    Route::get('/onboarding', [App\Http\Controllers\OnboardingController::class, 'index'])->name('onboarding.index');
+    Route::get('/onboarding/products', [App\Http\Controllers\OnboardingController::class, 'getProducts'])->name('onboarding.products');
+    Route::post('/onboarding/selections', [App\Http\Controllers\OnboardingController::class, 'saveSelections'])->name('onboarding.selections.save');
+    Route::get('/onboarding/selections', [App\Http\Controllers\OnboardingController::class, 'getSelections'])->name('onboarding.selections.get');
+    Route::get('/onboarding/tags', [App\Http\Controllers\OnboardingController::class, 'getTags'])->name('onboarding.tags.get');
+    Route::post('/onboarding/tags', [App\Http\Controllers\OnboardingController::class, 'saveTagSelections'])->name('onboarding.tags.save');
+    Route::get('/onboarding/selected-tags', [App\Http\Controllers\OnboardingController::class, 'getSelectedTags'])->name('onboarding.selected-tags.get');
+    Route::post('/onboarding/complete', [App\Http\Controllers\OnboardingController::class, 'complete'])->name('onboarding.complete');
 
     Route::get('/my-activity', [MyActivityController::class, 'index']);
 

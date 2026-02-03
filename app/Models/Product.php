@@ -17,9 +17,17 @@ class Product extends Model
         'is_active',
         'is_community_uploaded',
         'details', //text field for product details
+        'product_type',
+        'product_category',
+        'hotmeter_score',
+        'likes_count',
+        'avg_rating',
     ];
 
-
+    protected $casts = [
+        'hotmeter_score' => 'float',
+        'avg_rating' => 'float',
+    ];
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -273,5 +281,20 @@ class Product extends Model
             DB::raw('(SELECT COUNT(*) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type IN ("comment", "rating")) as comments_count'),
             DB::raw('(SELECT AVG(rating) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type = "rating" AND product_engagements.rating IS NOT NULL) as average_rating')
         ]);
+    }
+
+    public function tags()
+    {
+        return $this->belongsToMany(Tag::class, 'product_tags')
+            ->withPivot('source')
+            ->withTimestamps();
+    }
+
+    /**
+     * Get the onboarding selections for this product.
+     */
+    public function onboardingSelections()
+    {
+        return $this->hasMany(OnboardingSelection::class);
     }
 }

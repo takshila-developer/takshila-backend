@@ -29,6 +29,10 @@ class User extends Authenticatable implements MustVerifyEmail
         'facebook_id',
         'dob',
         'phone',
+        'school',
+        'is_onboarded',
+        'onboarding_completed_at',
+        'last_feed_position',
     ];
 
     /**
@@ -178,5 +182,20 @@ class User extends Authenticatable implements MustVerifyEmail
         }
 
         return $username;
+    }
+
+    public function tags()
+    {
+        return $this->belongsToMany(Tag::class, 'user_tags')
+            ->withPivot(['weight', 'last_interaction_at'])
+            ->withTimestamps();
+    }
+
+    /**
+     * Get the onboarding selections for the user.
+     */
+    public function onboardingSelections()
+    {
+        return $this->hasMany(OnboardingSelection::class);
     }
 }
