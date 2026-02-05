@@ -68,6 +68,9 @@ class ProductInteractionController extends Controller
         // Decode images JSON safely
         $images = json_decode($product->images, true) ?? [];
 
+        // Load tags for the product
+        $product->load('tags');
+
         $imageUrlService = new ImageUrlService();
         return response()->json([
             'product' => [
@@ -81,6 +84,14 @@ class ProductInteractionController extends Controller
                 'details' => $description, // Details from meta_data description
                 'slug' => Str::slug($product->name),
                 'is_community_uploaded' => $product->is_community_uploaded, // For home page modal
+                'tags' => $product->tags->map(function ($tag) {
+                    return [
+                        'id' => $tag->id,
+                        'name' => $tag->name,
+                        'slug' => $tag->slug,
+                        'category' => $tag->category,
+                    ];
+                }),
             ],
             'ratings' => $ratings,
             'comments' => $comments,

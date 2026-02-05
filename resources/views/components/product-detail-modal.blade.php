@@ -59,6 +59,18 @@
             background-color: rgba(83, 125, 127, 0.2) !important;
             box-shadow: 0 0 10px rgba(83, 125, 127, 0.3);
         }
+
+        /* Product Tags Display Styles */
+        .product-tag-badge {
+            background-color: rgba(245, 230, 215, 0.2);
+            color: #f5e6d7;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            border: 1px solid rgba(245, 230, 215, 0.3);
+            display: inline-block;
+            margin: 3px;
+        }
     </style>
 
     <div class="modal fade" id="productDetailsModal">
@@ -120,6 +132,12 @@
                                 <a href="" data-fancybox="gallery" data-caption=""><img src=""
                                         class="img-fluid img-generate" id="modalImage" width="100%"
                                         style="max-width: 100%; height: auto;"></a>
+                                
+                                <!-- Tags Section -->
+                                <div id="productTagsDisplay" class="mt-3 mb-3">
+                                    <!-- Tags will be displayed here -->
+                                </div>
+                                
                                 <!-- Disclaimer -->
                                 <p class="text-white mt-3 mb-0"
                                     style="font-size: 14px; line-height: 1.5; font-style: italic;">
@@ -407,3 +425,124 @@
             </div>
         </div>
     </div>
+
+    <!-- Tag Assignment Modal -->
+    <div class="modal fade" id="tagAssignmentModal" tabindex="-1" aria-labelledby="tagAssignmentModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered jewelry-modal">
+            <div class="modal-content">
+                <div class="px-0 pb-2">
+                    <h5 class="modal-title text-white pro-title border-0 fw-bold text-center" id="tagAssignmentModalLabel">Assign Tags</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 text-center">
+                    <p class="text-white mb-4">Add tags to help others discover your product</p>
+                    
+                    <div class="position-relative mb-4 mx-auto" style="max-width: 500px;">
+                        <input type="text" 
+                            class="form-control" 
+                            id="tagAssignmentInput" 
+                            placeholder="Type to search or add tags..."
+                            autocomplete="off"
+                            style="text-align: center;">
+                        <div id="tagAssignmentAutocomplete" class="position-absolute w-100 rounded mt-1" 
+                            style="max-height: 200px; overflow-y: auto; z-index: 1000; display: none; background-color: rgba(146, 145, 142, 0.95); backdrop-filter: blur(6px); border: 1px solid #585653;">
+                        </div>
+                    </div>
+                    
+                    <div id="tagAssignmentSelectedContainer" class="d-flex flex-wrap gap-2 justify-content-center mb-3" style="min-height: 40px;">
+                        <p class="text-muted small mb-0 w-100">No tags selected</p>
+                    </div>
+                    
+                    <div class="text-muted small mb-3">
+                        <i class="fa fa-info-circle"></i> Press Enter to add a tag or click on suggestions
+                    </div>
+                </div>
+                <div class="modal-footer d-flex justify-content-center w-100 gap-2 border-0 pt-2 pb-3">
+                    <button type="button" class="btn btn-secondary w-auto px-4 bg-lightgreen text-green" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary w-auto px-5 bg-lightgreen text-green" id="confirmTagAssignmentBtn">
+                        Continue to Upload
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        /* Tag Assignment Modal Styles */
+        #tagAssignmentModal .form-control {
+            border-radius: 4px !important;
+            border-color: #f5e6d7 !important;
+            color: #f5e6d7;
+            background-color: transparent;
+            text-align: center;
+        }
+
+        #tagAssignmentModal .form-control::-webkit-input-placeholder {
+            color: #f5e6d7 !important;
+            text-align: center;
+        }
+
+        #tagAssignmentModal .form-control:focus {
+            border-color: #f5e6d7 !important;
+            box-shadow: 0 0 5px rgba(245, 230, 215, 0.3);
+            background-color: rgba(245, 230, 215, 0.1) !important;
+            color: #f5e6d7;
+            text-align: center;
+        }
+
+        #tagAssignmentAutocomplete {
+            box-shadow: -1px 1px 1px 4px #585653;
+        }
+
+        .tag-suggestion-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(245, 230, 215, 0.2);
+            cursor: pointer;
+            color: #f5e6d7;
+            transition: all 0.2s ease;
+        }
+
+        .tag-suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .tag-suggestion-item:hover {
+            background-color: rgba(245, 230, 215, 0.2) !important;
+            color: #fff !important;
+        }
+
+        .tag-badge-assignment {
+            background-color: rgba(245, 230, 215, 0.2);
+            color: #f5e6d7;
+            padding: 8px 15px;
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            border: 1px solid rgba(245, 230, 215, 0.3);
+            margin: 5px;
+        }
+
+        .tag-badge-assignment .tag-remove-btn {
+            background: rgba(220, 53, 69, 0.8);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+            transition: all 0.2s ease;
+        }
+
+        .tag-badge-assignment .tag-remove-btn:hover {
+            background: rgba(220, 53, 69, 1);
+            transform: scale(1.1);
+        }
+    </style>

@@ -275,6 +275,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/remove-from-community', [CommunityController::class, 'removeFromCommunity'])->name('remove.community');
     Route::post('/post-design', [CommunityController::class, 'postDesign'])->name('post.design');
 
+    // Tag routes
+    Route::get('/tags/search', [App\Http\Controllers\TagController::class, 'search'])->name('tags.search');
+    Route::post('/tags/create', [App\Http\Controllers\TagController::class, 'createOrGet'])->name('tags.create');
+
     Route::post('/generate-image', [ImageGenerationController::class, 'generateImage'])->name('generate.image');
     Route::post('/order-store', [OrderController::class, 'checkout'])->name('order.store');
     Route::post('/send-email', [ImageGenerationController::class, 'sendEmail'])->name('send.email');

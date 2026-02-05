@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\GeneratedImage;
 use App\Models\Product;
+use App\Models\Tag;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -68,11 +69,46 @@ class CommunityController extends Controller
             ], 422);
         }
 
+        // Handle tags
+        $tagIds = [];
+        
+        // If tag_ids are provided, use them
+        if ($request->has('tag_ids') && is_array($request->tag_ids)) {
+            $tagIds = array_filter($request->tag_ids);
+        }
+        
+        // If tag_names are provided, create or get tags
+        if ($request->has('tag_names') && is_array($request->tag_names)) {
+            foreach ($request->tag_names as $tagName) {
+                $tagName = trim($tagName);
+                if (!empty($tagName)) {
+                    $slug = Str::slug($tagName);
+                    $tag = Tag::firstOrCreate(
+                        ['slug' => $slug],
+                        [
+                            'name' => $tagName,
+                            'is_active' => true,
+                        ]
+                    );
+                    $tagIds[] = $tag->id;
+                }
+            }
+        }
+
         // Update the existing product
         $item->update([
             'is_community_uploaded' => true,
             'name' => $productName,
         ]);
+
+        // Sync tags to product (with source as 'manual')
+        if (!empty($tagIds)) {
+            $syncData = [];
+            foreach ($tagIds as $tagId) {
+                $syncData[$tagId] = ['source' => 'manual'];
+            }
+            $item->tags()->sync($syncData);
+        }
 
         return response()->json(['success' => true, 'message' => 'Product updated successfully']);
     }

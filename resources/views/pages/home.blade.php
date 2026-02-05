@@ -606,6 +606,9 @@
                 $('#jewelryDetailsInput').removeClass('editable').prop('readonly', true);
                 $('#editDetailsBtn').removeClass('active');
 
+                // Reset tags display
+                $('#productTagsDisplay').empty();
+
                 // Disable Update button initially
                 $('#saveJewelryInfoBtn').prop('disabled', true);
 
@@ -663,6 +666,10 @@
                             $("#jewelryDetailsInput").attr('placeholder',
                                 'Description Not Provided');
                         }
+
+                        // Populate tags below image
+                        displayProductTags(product.tags || []);
+
 
                         let attributesData;
 
@@ -1211,8 +1218,325 @@
     <script src="{{ env('ASSET_URL') }}/assets/js/alert.js"></script>
 
     <script>
+        // Display product tags in product detail modal
+        function displayProductTags(tags) {
+            const container = $('#productTagsDisplay');
+            container.empty();
+            
+            if (!tags || tags.length === 0) {
+                return;
+            }
+
+            const tagsHtml = tags.map(tag => 
+                `<span class="product-tag-badge">${tag.name}</span>`
+            ).join('');
+
+            container.html(`<div class="d-flex flex-wrap gap-2">${tagsHtml}</div>`);
+        }
+
+        // Tag Assignment Modal Functions
+        let tagAssignmentSearchTimeout;
+        window.tagAssignmentSelectedTags = [];
+        window.pendingUploadData = null;
+
+        function updateTagAssignmentDisplay() {
+            const container = $('#tagAssignmentSelectedContainer');
+            container.empty();
+            
+            if (window.tagAssignmentSelectedTags.length === 0) {
+                container.html('<p class="text-muted small mb-0 w-100">No tags selected</p>');
+                return;
+            }
+
+            window.tagAssignmentSelectedTags.forEach(tag => {
+                const tagBadge = $(`
+                    <span class="tag-badge-assignment" data-tag-id="${tag.id}">
+                        ${tag.name}
+                        <button type="button" class="tag-remove-btn" aria-label="Remove">×</button>
+                    </span>
+                `);
+                
+                tagBadge.find('button').on('click', function() {
+                    window.tagAssignmentSelectedTags = window.tagAssignmentSelectedTags.filter(t => t.id !== tag.id);
+                    updateTagAssignmentDisplay();
+                });
+                
+                container.append(tagBadge);
+            });
+        }
+
+        function searchTagsForAssignment(query) {
+            if (tagAssignmentSearchTimeout) {
+                clearTimeout(tagAssignmentSearchTimeout);
+            }
+
+            tagAssignmentSearchTimeout = setTimeout(() => {
+                const url = query ? `/tags/search?q=${encodeURIComponent(query)}` : '/tags/search';
+                
+                fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        displayTagAssignmentSuggestions(data.data, query);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error searching tags:', error);
+                });
+            }, 300);
+        }
+
+        function displayTagAssignmentSuggestions(tags, query) {
+            const autocomplete = $('#tagAssignmentAutocomplete');
+            autocomplete.empty();
+
+            if (tags.length === 0 && query && query.trim() !== '') {
+                // Show option to create new tag
+                const createOption = $(`
+                    <div class="tag-suggestion-item" data-tag-name="${query.trim()}">
+                        <i class="fa fa-plus me-2"></i>Create "${query.trim()}"
+                    </div>
+                `);
+                
+                createOption.on('click', function() {
+                    addTagByNameToAssignment(query.trim());
+                });
+                
+                autocomplete.append(createOption);
+            } else {
+                tags.forEach(tag => {
+                    // Skip if tag is already selected
+                    if (window.tagAssignmentSelectedTags.some(t => t.id === tag.id)) {
+                        return;
+                    }
+
+                    const suggestion = $(`
+                        <div class="tag-suggestion-item" data-tag-id="${tag.id}" data-tag-name="${tag.name}">
+                            ${tag.name}
+                            ${tag.category ? `<small class="text-muted ms-2">(${tag.category})</small>` : ''}
+                        </div>
+                    `);
+                    
+                    suggestion.on('click', function() {
+                        addTagToAssignment(tag);
+                    });
+                    
+                    autocomplete.append(suggestion);
+                });
+            }
+
+            if (autocomplete.children().length > 0) {
+                autocomplete.show();
+            } else {
+                autocomplete.hide();
+            }
+        }
+
+        function addTagToAssignment(tag) {
+            // Check if tag is already selected
+            if (window.tagAssignmentSelectedTags.some(t => t.id === tag.id)) {
+                return;
+            }
+
+            window.tagAssignmentSelectedTags.push({
+                id: tag.id,
+                name: tag.name,
+                slug: tag.slug
+            });
+
+            updateTagAssignmentDisplay();
+            $('#tagAssignmentInput').val('');
+            $('#tagAssignmentAutocomplete').hide();
+        }
+
+        function addTagByNameToAssignment(tagName) {
+            // Check if tag with this name is already selected
+            if (window.tagAssignmentSelectedTags.some(t => t.name.toLowerCase() === tagName.toLowerCase())) {
+                return;
+            }
+
+            // Create or get tag
+            fetch('/tags/create', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: JSON.stringify({
+                    name: tagName
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    addTagToAssignment(data.data);
+                } else {
+                    console.error('Error creating tag:', data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error creating tag:', error);
+            });
+        }
+
+        function proceedWithUpload() {
+            if (!window.pendingUploadData) {
+                return;
+            }
+
+            const { itemId, jewelryName } = window.pendingUploadData;
+            
+            // Close tag modal
+            const tagModal = bootstrap.Modal.getInstance(document.getElementById('tagAssignmentModal'));
+            if (tagModal) {
+                tagModal.hide();
+            }
+
+            // Close product modal
+            $("#productDetailsModal").modal("hide");
+
+            Swal.fire({
+                title: 'Confirm Upload',
+                text: 'Are you sure you want to upload this to the community?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, upload it!',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    fetch("/upload-to-community", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content,
+                            },
+                            body: JSON.stringify({
+                                item_id: itemId,
+                                jewelry_name: jewelryName,
+                                tag_names: window.tagAssignmentSelectedTags.map(tag => tag.name),
+                            }),
+                        })
+                        .then((response) => response.json())
+                        .then((data) => {
+                            if (data.success) {
+                                Swal.fire({
+                                    title: 'Success!',
+                                    text: data.message,
+                                    icon: 'success',
+                                    confirmButtonText: 'OK'
+                                });
+                                // Reset tags
+                                window.tagAssignmentSelectedTags = [];
+                                window.pendingUploadData = null;
+                            } else {
+                                Swal.fire({
+                                    title: 'Error!',
+                                    text: data.message,
+                                    icon: 'error',
+                                    confirmButtonText: 'OK'
+                                });
+                            }
+                        })
+                        .catch((error) => {
+                            Swal.fire({
+                                title: 'Error!',
+                                text: 'An error occurred. Please try again.',
+                                icon: 'error',
+                                confirmButtonText: 'OK'
+                            });
+                        });
+                }
+            });
+        }
+
         $(document).ready(function() {
-            //upload to community
+            // Initialize tag assignment input
+            $('#tagAssignmentInput').on('input', function() {
+                const query = $(this).val();
+                if (query.length > 0) {
+                    searchTagsForAssignment(query);
+                } else {
+                    $('#tagAssignmentAutocomplete').hide();
+                }
+            });
+
+            // Hide autocomplete when clicking outside
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('#tagAssignmentInput, #tagAssignmentAutocomplete').length) {
+                    $('#tagAssignmentAutocomplete').hide();
+                }
+            });
+
+            // Handle Enter key in tag assignment input
+            $('#tagAssignmentInput').on('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const query = $(this).val().trim();
+                    if (query) {
+                        // Check if it's a suggestion click or create new
+                        const firstSuggestion = $('#tagAssignmentAutocomplete .tag-suggestion-item').first();
+                        if (firstSuggestion.length) {
+                            firstSuggestion.click();
+                        } else {
+                            addTagByNameToAssignment(query);
+                        }
+                    }
+                }
+            });
+
+            // Reset tag assignment modal when shown and load existing tags
+            $("#tagAssignmentModal").on("show.bs.modal", function() {
+                $('#tagAssignmentInput').val('');
+                $('#tagAssignmentAutocomplete').hide();
+                
+                // Load existing tags for the product
+                const productId = $("#modalProductId").val();
+                if (productId) {
+                    fetch(`/product-data/${productId}`, {
+                        method: 'GET',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.product && data.product.tags && Array.isArray(data.product.tags)) {
+                            window.tagAssignmentSelectedTags = data.product.tags.map(tag => ({
+                                id: tag.id,
+                                name: tag.name,
+                                slug: tag.slug
+                            }));
+                        } else {
+                            window.tagAssignmentSelectedTags = [];
+                        }
+                        updateTagAssignmentDisplay();
+                    })
+                    .catch(error => {
+                        console.error('Error loading product tags:', error);
+                        window.tagAssignmentSelectedTags = [];
+                        updateTagAssignmentDisplay();
+                    });
+                } else {
+                    window.tagAssignmentSelectedTags = [];
+                    updateTagAssignmentDisplay();
+                }
+            });
+
+            // Confirm tag assignment button
+            $('#confirmTagAssignmentBtn').on('click', function() {
+                proceedWithUpload();
+            });
+        });
+    </script>
+
+    <script>
+        $(document).ready(function() {
+            //upload to community - opens tag assignment modal first
             document
                 .getElementById("community-button")
                 .addEventListener("click", function() {
@@ -1239,63 +1563,15 @@
                         return;
                     }
 
+                    // Store upload data for later use
+                    window.pendingUploadData = {
+                        itemId: itemId,
+                        jewelryName: jewelryName
+                    };
 
-                    $("#productDetailsModal").modal("hide");
-
-                    Swal.fire({
-                        title: 'Confirm Upload',
-                        text: 'Are you sure you want to upload this to the community?',
-                        icon: 'question',
-                        showCancelButton: true,
-                        confirmButtonText: 'Yes, upload it!',
-                        cancelButtonText: 'Cancel'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            fetch("/upload-to-community", {
-                                    method: "POST",
-                                    headers: {
-                                        "Content-Type": "application/json",
-                                        "X-CSRF-TOKEN": document.querySelector(
-                                            'meta[name="csrf-token"]'
-                                        ).content,
-                                    },
-                                    body: JSON.stringify({
-                                        item_id: itemId,
-                                        jewelry_name: jewelryName,
-                                    }),
-                                })
-                                .then((response) => response.json())
-                                .then((data) => {
-                                    if (data.success) {
-                                        console.log("hide");
-                                        Swal.fire({
-                                            title: 'Success!',
-                                            text: data.message,
-                                            icon: 'success',
-                                            confirmButtonText: 'OK'
-                                        });
-                                    } else {
-                                        $("#productDetailsModal").modal("hide");
-                                        console.log("hide");
-
-                                        Swal.fire({
-                                            title: 'Error!',
-                                            text: data.message,
-                                            icon: 'error',
-                                            confirmButtonText: 'OK'
-                                        });
-                                    }
-                                })
-                                .catch((error) =>
-                                    Swal.fire({
-                                        title: 'Error!',
-                                        text: 'An error occurred. Please try again.',
-                                        icon: 'error',
-                                        confirmButtonText: 'OK'
-                                    })
-                                );
-                        }
-                    });
+                    // Open tag assignment modal
+                    const tagModal = new bootstrap.Modal(document.getElementById('tagAssignmentModal'));
+                    tagModal.show();
                 });
         });
 
