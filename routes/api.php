@@ -11,6 +11,8 @@ use App\Http\Controllers\Api\FacebookAuthController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\WelcomeMail;
 
 // Product API Routes
 use App\Http\Controllers\CommunityController;
@@ -353,6 +355,13 @@ Route::prefix('email')->group(function () {
 
             // Mark email as verified
             if ($user->markEmailAsVerified()) {
+                // Send welcome email after successful verification
+                try {
+                    Mail::to($user->email)->send(new WelcomeMail($user));
+                } catch (\Exception $e) {
+                    Log::error('Welcome email failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
+                }
+                
                 return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=verified');
             }
 
