@@ -1295,39 +1295,48 @@
             const autocomplete = $('#tagAssignmentAutocomplete');
             autocomplete.empty();
 
-            if (tags.length === 0 && query && query.trim() !== '') {
-                // Show option to create new tag
+            const trimmedQuery = query ? query.trim() : '';
+            const queryLower = trimmedQuery.toLowerCase();
+            
+            // Check if query exactly matches any tag (case-insensitive)
+            const exactMatch = tags.some(tag => tag.name.toLowerCase() === queryLower);
+            
+            // Show suggestions from database
+            tags.forEach(tag => {
+                // Skip if tag is already selected
+                if (window.tagAssignmentSelectedTags.some(t => t.id === tag.id)) {
+                    return;
+                }
+
+                const suggestion = $(`
+                    <div class="tag-suggestion-item" data-tag-id="${tag.id}" data-tag-name="${tag.name}">
+                        ${tag.name}
+                        ${tag.category ? `<small class="text-muted ms-2">(${tag.category})</small>` : ''}
+                    </div>
+                `);
+                
+                suggestion.on('click', function() {
+                    addTagToAssignment(tag);
+                });
+                
+                autocomplete.append(suggestion);
+            });
+
+            // Show "Create" option if:
+            // 1. Query is not empty, AND
+            // 2. No exact match found (allowing users to create tags that are substrings of existing tags)
+            if (trimmedQuery !== '' && !exactMatch) {
                 const createOption = $(`
-                    <div class="tag-suggestion-item" data-tag-name="${query.trim()}">
-                        <i class="fa fa-plus me-2"></i>Create "${query.trim()}"
+                    <div class="tag-suggestion-item" data-tag-name="${trimmedQuery}">
+                        <i class="fa fa-plus me-2"></i>Create "${trimmedQuery}"
                     </div>
                 `);
                 
                 createOption.on('click', function() {
-                    addTagByNameToAssignment(query.trim());
+                    addTagByNameToAssignment(trimmedQuery);
                 });
                 
                 autocomplete.append(createOption);
-            } else {
-                tags.forEach(tag => {
-                    // Skip if tag is already selected
-                    if (window.tagAssignmentSelectedTags.some(t => t.id === tag.id)) {
-                        return;
-                    }
-
-                    const suggestion = $(`
-                        <div class="tag-suggestion-item" data-tag-id="${tag.id}" data-tag-name="${tag.name}">
-                            ${tag.name}
-                            ${tag.category ? `<small class="text-muted ms-2">(${tag.category})</small>` : ''}
-                        </div>
-                    `);
-                    
-                    suggestion.on('click', function() {
-                        addTagToAssignment(tag);
-                    });
-                    
-                    autocomplete.append(suggestion);
-                });
             }
 
             if (autocomplete.children().length > 0) {

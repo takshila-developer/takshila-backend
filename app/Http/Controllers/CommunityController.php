@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\GeneratedImage;
 use App\Models\Product;
 use App\Models\Tag;
+use App\Models\UserTag;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -18,12 +19,67 @@ class CommunityController extends Controller
 {
     public function index()
     {
-        // Fetch user's generated images
-        $generatedImages = Product::where('is_community_uploaded', true)
+        $user = Auth::user();
+        
+        // Base query for community products
+        $query = Product::where('is_community_uploaded', true)
             ->where('is_active', true)
-            ->with('user') // Eager load user relationship
-            ->latest()
-            ->paginate(12);
+            ->with(['user', 'tags']); // Eager load user and tags relationships
+
+        // Sort products by user preferences if user is authenticated and has preferences
+        if ($user && $user->is_onboarded) {
+            // Get user's preferred tags with weights
+            $userTags = UserTag::where('user_id', $user->id)
+                ->with('tag')
+                ->orderBy('weight', 'desc')
+                ->get();
+
+            // If user has preferences, sort all products by relevance
+            if ($userTags->count() > 0) {
+                $tagWeights = $userTags->pluck('weight', 'tag_id')->toArray();
+
+                // Get all products (not filtered, just sorted)
+                $products = $query->get();
+
+                // Calculate relevance score for each product
+                $products = $products->map(function ($product) use ($tagWeights) {
+                    // Calculate relevance score based on matching tag weights
+                    $relevanceScore = 0;
+                    foreach ($product->tags as $tag) {
+                        if (isset($tagWeights[$tag->id])) {
+                            $relevanceScore += $tagWeights[$tag->id];
+                        }
+                    }
+                    $product->relevance_score = $relevanceScore;
+                    return $product;
+                });
+
+                // Sort by relevance score (highest first), then by created_at
+                // Products with no matching tags (relevance_score = 0) will appear at the end
+                $products = $products->sortByDesc(function ($product) {
+                    return [$product->relevance_score, $product->created_at->timestamp];
+                })->values();
+
+                // Paginate manually
+                $currentPage = request()->get('page', 1);
+                $perPage = 12;
+                $currentItems = $products->slice(($currentPage - 1) * $perPage, $perPage)->all();
+                
+                $generatedImages = new \Illuminate\Pagination\LengthAwarePaginator(
+                    $currentItems,
+                    $products->count(),
+                    $perPage,
+                    $currentPage,
+                    ['path' => request()->url(), 'query' => request()->query()]
+                );
+            } else {
+                // User is onboarded but has no preferences, show all products
+                $generatedImages = $query->latest()->paginate(12);
+            }
+        } else {
+            // User is not authenticated or not onboarded, show all products
+            $generatedImages = $query->latest()->paginate(12);
+        }
 
         // Transform the data into an array format
         $imageUrlService = new ImageUrlService();
