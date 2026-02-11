@@ -902,11 +902,13 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             // Validate request
             $request->validate([
                 'type' => 'required|string|in:like,comment,rating',
+                'status' => 'required_if:type,like|nullable',
                 'comment' => 'required_if:type,comment|nullable|string|max:1000',
                 'rating' => 'required_if:type,rating|nullable|numeric|min:0|max:10',
             ], [
                 'type.required' => 'Engagement type is required',
                 'type.in' => 'Engagement type must be one of: like, comment, rating',
+                'status.required_if' => 'Status is required for like type',
                 'comment.required_if' => 'Comment is required for comment type',
                 'rating.required_if' => 'Rating is required for rating type',
                 'rating.numeric' => 'Rating must be a number',
@@ -940,28 +942,39 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             // Handle different engagement types
             switch ($type) {
                 case 'like':
-                    // Toggle like/unlike
+                    // Get status from request (convert to boolean if needed)
+                    $status = filter_var($request->status, FILTER_VALIDATE_BOOLEAN);
+                    
+                    // Check if engagement exists
                     $engagement = ProductEngagement::where('product_id', $id)
                         ->where('user_id', $userId)
                         ->where('type', 'like')
                         ->first();
 
-                    if ($engagement) {
-                        // Unlike: Remove the like
-                        $engagement->delete();
-                        $liked = false;
-                        $message = 'Product unliked successfully';
-                        $statusCode = 200; // Delete operation
-                    } else {
-                        // Like: Create new like
-                        ProductEngagement::create([
-                            'user_id' => $userId,
-                            'product_id' => $id,
-                            'type' => 'like',
-                        ]);
+                    if ($status) {
+                        // Like: Create or keep the like
+                        if (!$engagement) {
+                            ProductEngagement::create([
+                                'user_id' => $userId,
+                                'product_id' => $id,
+                                'type' => 'like',
+                            ]);
+                            $statusCode = 201; // Create operation
+                        } else {
+                            $statusCode = 200; // Already exists
+                        }
                         $liked = true;
                         $message = 'Product liked successfully';
-                        $statusCode = 201; // Create operation
+                    } else {
+                        // Unlike: Remove the like
+                        if ($engagement) {
+                            $engagement->delete();
+                            $statusCode = 200; // Delete operation
+                        } else {
+                            $statusCode = 200; // Already unliked
+                        }
+                        $liked = false;
+                        $message = 'Product unliked successfully';
                     }
 
                     // Reload product to get accurate engagement stats

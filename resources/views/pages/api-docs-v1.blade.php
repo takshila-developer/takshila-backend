@@ -994,6 +994,7 @@ page (optional, default: 1) - Page number</pre>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "type": "like|comment|rating (required)",
+    "status": "boolean|integer (required if type is 'like', accepts: true/false or 1/0)",
     "comment": "string (required if type is 'comment', optional if type is 'rating', max:1000)",
     "rating": "numeric (required if type is 'rating', min:0, max:10, decimal allowed)"
 }</pre>
@@ -1003,9 +1004,16 @@ page (optional, default: 1) - Page number</pre>
                     <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">1. Like Product (type: "like"):</h4>
                         <div class="bg-gray-900 rounded p-4 mb-4">
-                            <pre class="text-sm">Request:
+                            <pre class="text-sm">Request (Like - status: 1 or true):
 {
-    "type": "like"
+    "type": "like",
+    "status": 1
+}
+
+Request (Unlike - status: 0 or false):
+{
+    "type": "like",
+    "status": 0
 }
 
 Success Response (Liked):
@@ -1111,6 +1119,7 @@ Success Response:
     "message": "Validation failed",
     "errors": {
         "type": ["Engagement type is required"],
+        "status": ["Status is required for like type"],
         "rating": ["Rating must be at least 0"]
     }
 }</pre>
@@ -1120,6 +1129,12 @@ Success Response:
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-sm"><strong>Important Notes:</strong></p>
                         <ul class="text-sm list-disc list-inside mt-2 space-y-1">
+                            <li>For <strong>like</strong> type, <code class="bg-gray-800 px-1 py-0.5 rounded">status</code> field is <strong>required</strong>:
+                                <ul class="list-disc list-inside ml-4 mt-1 space-y-1">
+                                    <li><code class="bg-gray-800 px-1 py-0.5 rounded">status: 1</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">status: true</code> - Likes the product</li>
+                                    <li><code class="bg-gray-800 px-1 py-0.5 rounded">status: 0</code> or <code class="bg-gray-800 px-1 py-0.5 rounded">status: false</code> - Unlikes the product</li>
+                                </ul>
+                            </li>
                             <li>Rating scale is <strong>0.0 to 10.0</strong> (decimal values allowed, e.g., 8.5, 9.0)
                             </li>
                             <li>Comment and rating are <strong>separate entities</strong> - you can submit them
@@ -1128,7 +1143,6 @@ Success Response:
                             <li>Comment can be submitted without a rating</li>
                             <li>One rating per user per product (updates existing if resubmitted)</li>
                             <li>Multiple comments per user per product are allowed</li>
-                            <li>Like automatically toggles (like if not liked, unlike if already liked)</li>
                         </ul>
                     </div>
                 </div>
