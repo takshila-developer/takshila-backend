@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\WelcomeMail;
 
 class FacebookAuthController extends Controller
 {
@@ -69,6 +71,13 @@ class FacebookAuthController extends Controller
                     'email_verified_at' => now(), // Facebook emails are pre-verified
                     'active' => true,
                 ]);
+                
+                // Send welcome email for new OAuth users
+                try {
+                    Mail::to($user->email)->send(new WelcomeMail($user));
+                } catch (\Exception $e) {
+                    Log::error('Welcome email failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
+                }
             }
 
             // Check if user is active
