@@ -30,6 +30,27 @@ class OnboardingController extends Controller
     }
 
     /**
+     * Get onboarding status
+     * Returns the current onboarding status and progress
+     */
+    public function getStatus()
+    {
+        $user = Auth::user();
+        
+        $selectionsCount = OnboardingSelection::where('user_id', $user->id)->count();
+        
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'is_onboarded' => $user->is_onboarded ?? false,
+                'onboarding_completed_at' => $user->onboarding_completed_at,
+                'has_selections' => $selectionsCount > 0,
+                'selections_count' => $selectionsCount,
+            ]
+        ]);
+    }
+
+    /**
      * Get products for onboarding selection
      * Returns a paginated list of products for the user to select from
      */

@@ -21,6 +21,11 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('api/v1')      
                 ->middleware('api')
                 ->group(base_path('routes/api.php'));
+
+            // Onboarding API routes
+            Route::prefix('api/v1')
+                ->middleware('api')
+                ->group(base_path('routes/onboarding.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {

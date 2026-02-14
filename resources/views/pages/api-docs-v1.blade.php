@@ -1733,6 +1733,421 @@ page (optional, default: 1) - Page number</pre>
             </div>
         </div>
 
+        <!-- Onboarding API -->
+        <div class="mb-12">
+            <h2 class="text-2xl font-semibold text-white mb-6">Onboarding API</h2>
+            <p class="text-gray-400 mb-6">All onboarding endpoints require authentication via Laravel Sanctum. Base URL: <code class="bg-gray-800 px-2 py-1 rounded">/api/v1/onboarding</code></p>
+
+            <!-- Get Onboarding Status -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('onboarding-status')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/onboarding/status</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="onboarding-status-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="onboarding-status-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get the current onboarding status and progress for the authenticated user.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Headers:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">Authorization: Bearer {access_token}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "is_onboarded": false,
+        "onboarding_completed_at": null,
+        "has_selections": true,
+        "selections_count": 5
+    }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get Products for Selection -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('onboarding-products')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/onboarding/products</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="onboarding-products-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="onboarding-products-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get a paginated list of products for the user to select from during onboarding.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Query Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">per_page (optional, default: 12) - Number of products per page
+page (optional, default: 1) - Page number</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Headers:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">Authorization: Bearer {access_token}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": [
+        {
+            "id": 1,
+            "name": "Product Name",
+            "user_name": "Creator Name",
+            "description": "Product description",
+            "image": "https://...",
+            "price": "99.99",
+            "tags": [
+                {
+                    "id": 1,
+                    "name": "Modern",
+                    "slug": "modern",
+                    "category": "Style"
+                }
+            ],
+            "likes_count": 10,
+            "average_rating": 4.5,
+            "created_at": "2026-02-02 14:00:00"
+        }
+    ],
+    "pagination": {
+        "current_page": 1,
+        "last_page": 5,
+        "per_page": 12,
+        "total": 60
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "User already onboarded"
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Save Product Selections -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('onboarding-selections-save')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/onboarding/selections</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="onboarding-selections-save-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="onboarding-selections-save-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Save user's product selections. The order of product IDs matters - earlier selections have higher weight.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "product_ids": [1, 2, 3, 4, 5]
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Validation:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">product_ids (required, array)
+product_ids.* (required, exists:products,id)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Headers:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">Authorization: Bearer {access_token}
+Content-Type: application/json</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Selections saved successfully",
+    "count": 5
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get Current Selections -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('onboarding-selections-get')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/onboarding/selections</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="onboarding-selections-get-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="onboarding-selections-get-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get the user's current product selections.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": [
+        {
+            "id": 1,
+            "name": "Product Name",
+            "image": "https://...",
+            "selection_order": 1
+        }
+    ],
+    "count": 5
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get Available Tags -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('onboarding-tags-get')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/onboarding/tags</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="onboarding-tags-get-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="onboarding-tags-get-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get all available tags grouped by category.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": [
+        {
+            "category": "Style",
+            "tags": [
+                {
+                    "id": 1,
+                    "name": "Modern",
+                    "slug": "modern",
+                    "category": "Style"
+                }
+            ]
+        }
+    ],
+    "total": 50
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Save Tag Selections -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('onboarding-tags-save')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/onboarding/tags</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="onboarding-tags-save-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="onboarding-tags-save-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Save user's direct tag selections. Direct tag selections get higher weight than tags derived from products.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "tag_ids": [1, 2, 3, 4]
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Validation:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">tag_ids (required, array)
+tag_ids.* (required, exists:tags,id)</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Tag selections saved successfully",
+    "count": 4
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Get Selected Tags -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('onboarding-selected-tags')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/onboarding/selected-tags</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="onboarding-selected-tags-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="onboarding-selected-tags-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Get user's selected tags with their weights. This returns tags from the user_tags table (created after onboarding completion).</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": [
+        {
+            "id": 1,
+            "name": "Modern",
+            "slug": "modern",
+            "category": "Style",
+            "weight": 85.5
+        }
+    ],
+    "count": 10
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Complete Onboarding -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('onboarding-complete')">
+                    <div class="flex items-center">
+                        <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/onboarding/complete</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="onboarding-complete-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="onboarding-complete-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Complete the onboarding process. Processes selections, creates user tags, and marks user as onboarded.</p>
+                    <p class="text-yellow-400 text-sm mb-4">🔒 Protected endpoint - Authentication required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "tag_ids": [1, 2, 3]  // Optional: additional direct tag selections
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "message": "Onboarding completed successfully",
+    "tags_created": 15,
+    "products_selected": 5,
+    "tags_selected": 3
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "No selections found. Please select some products or tags first."
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>User must have at least some product selections OR tag selections</li>
+                            <li>Tag weights are calculated based on selection order (earlier selections have higher weight)</li>
+                            <li>Direct tag selections get higher weight than product-derived tags</li>
+                            <li>After completion, user cannot access onboarding endpoints (except status)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Wishlist API -->
         <div class="mb-12">
             <h2 class="text-2xl font-semibold text-white mb-6">Wishlist API</h2>
