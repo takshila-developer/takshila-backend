@@ -22,12 +22,68 @@ use App\Models\Order;
 use App\Models\OrderSubmission;
 use App\Models\Cart;
 use App\Models\CustomerInfo;
+use App\Models\Tag;
 use App\Services\ImageUrlService;
 use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
 
 Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register']);
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
+
+Route::middleware('auth:sanctum')->prefix('tags')->group(function () {
+    Route::post('/create', function (Request $request) {
+        try {
+            $request->validate([
+                'name' => 'required|string|max:255',
+                'category' => 'nullable|string|max:255',
+            ], [
+                'name.required' => 'Tag name is required',
+            ]);
+
+            $name = trim($request->input('name'));
+            $category = $request->input('category');
+            $slug = Str::slug($name);
+
+            $tag = Tag::firstOrCreate(
+                ['slug' => $slug],
+                [
+                    'name' => $name,
+                    'slug' => $slug,
+                    'category' => $category,
+                    'is_active' => true,
+                ]
+            );
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'id' => $tag->id,
+                    'name' => $tag->name,
+                    'slug' => $tag->slug,
+                    'category' => $tag->category,
+                ],
+                'message' => $tag->wasRecentlyCreated ? 'Tag created successfully' : 'Tag already exists',
+            ]);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Failed to create/get tag', [
+                'user_id' => Auth::id(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to create tag'
+            ], 500);
+        }
+    });
+});
 
 Route::prefix('password')->group(function () {
 
@@ -797,6 +853,128 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to process engagement: ' . $e->getMessage()
+            ], 500);
+        }
+    });
+
+    // Get tags assigned to a product (owner-only)
+    Route::get('/{id}/tags', function ($id) {
+        try {
+            $product = Product::with('tags')->findOrFail($id);
+
+            if ($product->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have permission to view tags for this product'
+                ], 403);
+            }
+
+            $tags = $product->tags->map(function ($tag) {
+                return [
+                    'id' => $tag->id,
+                    'name' => $tag->name,
+                    'slug' => $tag->slug,
+                    'category' => $tag->category,
+                ];
+            })->values();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'product_id' => $product->id,
+                    'tags' => $tags,
+                ]
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to fetch product tags', [
+                'product_id' => $id,
+                'user_id' => Auth::id(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch product tags'
+            ], 500);
+        }
+    });
+
+    // Sync tags assigned to a product (owner-only)
+    Route::post('/{id}/tags', function (Request $request, $id) {
+        try {
+            $request->validate([
+                'tag_ids' => 'present|array',
+                'tag_ids.*' => 'integer|exists:tags,id',
+            ], [
+                'tag_ids.present' => 'tag_ids is required',
+                'tag_ids.array' => 'tag_ids must be an array',
+                'tag_ids.*.exists' => 'One or more tags do not exist',
+            ]);
+
+            $product = Product::with('tags')->findOrFail($id);
+
+            if ($product->user_id !== Auth::id()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have permission to update tags for this product'
+                ], 403);
+            }
+
+            $tagIds = array_values(array_unique(array_map('intval', $request->input('tag_ids', []))));
+
+            $syncData = [];
+            foreach ($tagIds as $tagId) {
+                $syncData[$tagId] = ['source' => 'manual'];
+            }
+
+            $product->tags()->sync($syncData);
+            $product->load('tags');
+
+            $tags = $product->tags->map(function ($tag) {
+                return [
+                    'id' => $tag->id,
+                    'name' => $tag->name,
+                    'slug' => $tag->slug,
+                    'category' => $tag->category,
+                ];
+            })->values();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Tags updated successfully',
+                'data' => [
+                    'product_id' => $product->id,
+                    'tags' => $tags,
+                ]
+            ]);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found'
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Failed to update product tags', [
+                'product_id' => $id,
+                'user_id' => Auth::id(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update product tags'
             ], 500);
         }
     });
