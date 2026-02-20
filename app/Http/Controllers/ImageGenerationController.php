@@ -29,11 +29,6 @@ class ImageGenerationController extends Controller
             if (in_array($goldType, ['rose', 'yellow', 'white'], true)) {
                 $tags[] = ['name' => ucfirst($goldType) . ' Gold', 'category' => 'Gold Type'];
             }
-
-            $goldKarat = (string)($metaData['goldKarat'] ?? '');
-            if (!empty($goldKarat)) {
-                $tags[] = ['name' => $goldKarat, 'category' => 'Gold Karat'];
-            }
         }
 
         if ($metalType === 'silver') {
