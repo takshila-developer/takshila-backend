@@ -6,16 +6,90 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use App\Models\GeneratedImage;
 use App\Models\Product;
+use App\Models\Tag;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\OrderMail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use App\Services\S3StorageService;
+use Illuminate\Support\Str;
 
 
 class ImageGenerationController extends Controller
 {
+    private function buildAutoTagsFromAttributes(array $metaData): array
+    {
+        $tags = [];
+
+        $metalType = strtolower((string)($metaData['metalType'] ?? ''));
+        if ($metalType === 'gold') {
+            $tags[] = ['name' => 'Gold', 'category' => 'Metal'];
+            $goldType = strtolower((string)($metaData['goldType'] ?? ''));
+            if (in_array($goldType, ['rose', 'yellow', 'white'], true)) {
+                $tags[] = ['name' => ucfirst($goldType) . ' Gold', 'category' => 'Gold Type'];
+            }
+
+            $goldKarat = (string)($metaData['goldKarat'] ?? '');
+            if (!empty($goldKarat)) {
+                $tags[] = ['name' => $goldKarat, 'category' => 'Gold Karat'];
+            }
+        }
+
+        if ($metalType === 'silver') {
+            $tags[] = ['name' => 'Silver', 'category' => 'Metal'];
+        }
+
+        $stoneType = strtolower((string)($metaData['stoneType'] ?? ''));
+        if (in_array($stoneType, ['diamond', 'moissanite'], true)) {
+            $tags[] = ['name' => ucfirst($stoneType), 'category' => 'Stone'];
+        }
+
+        $diamondShape = trim((string)($metaData['diamondShape'] ?? ''));
+        if (!empty($diamondShape)) {
+            $tags[] = ['name' => $diamondShape, 'category' => 'Shape'];
+        }
+
+        return $tags;
+    }
+
+    private function assignAiTagsToProduct(Product $product, array $metaData): void
+    {
+        $tagDefs = $this->buildAutoTagsFromAttributes($metaData);
+        if (empty($tagDefs)) {
+            return;
+        }
+
+        $syncData = [];
+        foreach ($tagDefs as $def) {
+            $name = trim((string)($def['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $slug = Str::slug($name);
+            if ($slug === '') {
+                continue;
+            }
+
+            $tag = Tag::firstOrCreate(
+                ['slug' => $slug],
+                [
+                    'name' => $name,
+                    'slug' => $slug,
+                    'category' => $def['category'] ?? null,
+                    'is_active' => true,
+                ]
+            );
+
+            $syncData[$tag->id] = ['source' => 'ai'];
+        }
+
+        if (!empty($syncData)) {
+            $product->tags()->syncWithoutDetaching($syncData);
+        }
+    }
+
     public function generateImage(Request $request)
     {
         try {
@@ -393,6 +467,16 @@ class ImageGenerationController extends Controller
                     'price' => $meta_data['price'] ?? 0,
                     'is_community_uploaded' => false,
                 ]);
+
+                try {
+                    $this->assignAiTagsToProduct($item, (array) $meta_data);
+                } catch (\Exception $e) {
+                    Log::error('Failed to auto-assign AI tags to generated product', [
+                        'product_id' => $item->id,
+                        'user_id' => Auth::id(),
+                        'error' => $e->getMessage(),
+                    ]);
+                }
 
                 return [
                     'image_path' => $storageResult['url'],
