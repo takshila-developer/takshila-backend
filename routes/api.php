@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\WelcomeMail;
@@ -472,17 +473,50 @@ Route::prefix('product')->group(function () {
             $perPage = $request->get('per_page', 12);
             $page = $request->get('page', 1);
 
-            $generatedImages = Product::where('is_community_uploaded', true)
+            $user = auth('sanctum')->user();
+
+            $productsQuery = Product::query()
+                ->where('is_community_uploaded', true)
                 ->where('is_active', true)
-                ->with('user')
-                ->withEngagementStats()
-                ->latest()
-                ->paginate($perPage, ['*'], 'page', $page);
+                ->with('user');
+
+            if ($user) {
+                $preferenceSubQuery = DB::table('product_tags as pt')
+                    ->join('user_tags as ut', function ($join) use ($user) {
+                        $join->on('ut.tag_id', '=', 'pt.tag_id')
+                            ->where('ut.user_id', '=', $user->id);
+                    })
+                    ->selectRaw('pt.product_id, SUM(ut.weight) as preference_score')
+                    ->groupBy('pt.product_id');
+
+                $productsQuery
+                    ->leftJoinSub($preferenceSubQuery, 'pref', function ($join) {
+                        $join->on('products.id', '=', 'pref.product_id');
+                    })
+                    ->select('products.*')
+                    ->selectRaw('COALESCE(pref.preference_score, 0) as preference_score');
+            }
+
+            $productsQuery->withEngagementStats();
+
+            if ($user) {
+                $productsQuery
+                    ->orderByDesc('preference_score')
+                    ->orderByDesc('products.created_at');
+            } else {
+                $productsQuery
+                    ->orderByDesc('likes_count')
+                    ->orderByDesc('comments_count')
+                    ->orderByDesc('average_rating')
+                    ->orderByDesc('ratings_count')
+                    ->orderByDesc('products.created_at');
+            }
+
+            $generatedImages = $productsQuery->paginate($perPage, ['*'], 'page', $page);
 
             $imageUrlService = new ImageUrlService();
 
             // Get authenticated user and their liked/rated products (optimize to avoid N+1 queries)
-            $user = auth('sanctum')->user();
             $userLikedProductIds = [];
             $userRatedProductIds = [];
             $userRatings = [];
@@ -511,6 +545,7 @@ Route::prefix('product')->group(function () {
                 return [
                     'id' => $item->id,
                     'name' => $item->name ?? 'Untitled',
+                    'preference_score' => isset($item->preference_score) ? (float) $item->preference_score : 0,
                     'user' => [
                         'id' => $item->user->id ?? null,
                         'name' => $item->user->name ?? 'Unknown User',
