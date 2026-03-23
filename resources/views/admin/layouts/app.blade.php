@@ -28,6 +28,7 @@
 
     <!-- Icons. Uncomment required icon fonts -->
     <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/fonts/boxicons.css" />
+    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/css/bootstrap.min.css" />
 
     <!-- Core CSS -->
     <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/css/core.css" class="template-customizer-core-css" />
@@ -315,7 +316,13 @@
                              <li class="menu-item ">
               <a href="{{ url('admin/jewelry-settings/edit-all') }}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-home-circle"></i>
-                <div data-i18n="Analytics">jewelry Settings</div>
+                <div data-i18n="Analytics">Jewelry Settings</div>
+              </a>
+            </li>
+            <li class="menu-item ">
+              <a href="{{ url('admin/credentials') }}" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-key"></i>
+                <div data-i18n="Credentials">API Credentials</div>
               </a>
             </li>
           </ul>

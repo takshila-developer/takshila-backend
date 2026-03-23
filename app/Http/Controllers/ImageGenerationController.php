@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use App\Services\S3StorageService;
+use App\Models\Credential;
 use Illuminate\Support\Str;
 
 
@@ -274,7 +275,7 @@ class ImageGenerationController extends Controller
     private function generateImageAndSave(array $data, $meta_data): array
     {
         try {
-            $apiKey = env('OPENAI_API_KEY');
+            $apiKey = Credential::getOpenAiKey();
 
             if (empty($apiKey)) {
                 throw new \Exception('OpenAI API key is not configured. Please contact support.');

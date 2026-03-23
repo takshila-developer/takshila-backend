@@ -48,6 +48,9 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/jewelry-settings/edit-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'editAll'])->name('jewelry_settings.edit_all');
     Route::post('/jewelry-settings/update-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'updateAll'])->name('jewelry_settings.update_all');
 
+    Route::get('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'index'])->name('credentials.index');
+    Route::post('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'update'])->name('credentials.update');
+
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     // More specific routes must come before general routes

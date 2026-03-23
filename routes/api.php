@@ -25,6 +25,7 @@ use App\Models\Cart;
 use App\Models\CustomerInfo;
 use App\Models\Tag;
 use App\Services\ImageUrlService;
+use App\Models\Credential;
 use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
 
@@ -1962,7 +1963,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
             $paymentSession = null;
             if ($request->input('create_payment_session', false)) {
                 try {
-                    Stripe::setApiKey(env('STRIPE_SECRET'));
+                    Stripe::setApiKey(Credential::getStripeSecret());
 
                     $checkoutSession = StripeSession::create([
                         'payment_method_types' => ['card'],
@@ -3075,7 +3076,7 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Verify Stripe session
-            Stripe::setApiKey(env('STRIPE_SECRET'));
+            Stripe::setApiKey(Credential::getStripeSecret());
             $session = StripeSession::retrieve($sessionId);
 
             if (!$session || $session->mode !== 'payment') {
@@ -3172,7 +3173,7 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Verify Stripe session
-            Stripe::setApiKey(env('STRIPE_SECRET'));
+            Stripe::setApiKey(Credential::getStripeSecret());
             $session = StripeSession::retrieve($sessionId);
 
             if (!$session) {
@@ -3246,7 +3247,7 @@ Route::middleware('auth:sanctum')->group(function () {
                 return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=already_paid');
             }
 
-            Stripe::setApiKey(env('STRIPE_SECRET'));
+            Stripe::setApiKey(Credential::getStripeSecret());
 
             // Decode customer info
             $customerInfo = $order->customer_info ?? [];
@@ -3313,7 +3314,7 @@ Route::middleware('auth:sanctum')->group(function () {
                 ], 400);
             }
 
-            Stripe::setApiKey(env('STRIPE_SECRET'));
+            Stripe::setApiKey(Credential::getStripeSecret());
 
             // Decode customer info
             $customerInfo = $order->customer_info ?? [];
