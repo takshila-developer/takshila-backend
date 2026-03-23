@@ -22,7 +22,7 @@
     <meta name="description" content="" />
 
     <!-- Favicon -->
-    <!-- <link rel="icon" type="image/x-icon" href="{{ env('ASSET_URL') }}/dashboard/assets/img/favicon/favicon.ico" /> -->
+    <!-- <link rel="icon" type="image/x-icon" href="{{ env('ASSET_URL') }}/assets/img/favicon/favicon.ico" /> -->
 
     <!-- Fonts -->
     <link
@@ -31,23 +31,23 @@
     />
 
     <!-- Icons. Uncomment required icon fonts -->
-    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/fonts/boxicons.css" />
+    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/assets/vendor/fonts/boxicons.css" />
 
     <!-- Core CSS -->
-    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/css/core.css" class="template-customizer-core-css" />
-    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/css/theme-default.css" class="template-customizer-theme-css" />
-    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/css/demo.css" />
+    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/assets/vendor/css/core.css" class="template-customizer-core-css" />
+    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/assets/vendor/css/theme-default.css" class="template-customizer-theme-css" />
+    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/assets/css/demo.css" />
 
     <!-- Vendors CSS -->
-    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css" />
+    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css" />
 
     <!-- Page CSS -->
     <!-- Page -->
-    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/dashboard/assets/vendor/css/pages/page-auth.css" />
+    <link rel="stylesheet" href="{{ env('ASSET_URL') }}/assets/vendor/css/pages/page-auth.css" />
     <!-- Helpers -->
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/helpers.js"></script>
+    <script src="{{ env('ASSET_URL') }}/assets/vendor/js/helpers.js"></script>
 
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/js/config.js"></script>
+    <script src="{{ env('ASSET_URL') }}/assets/js/config.js"></script>
   </head>
 
   <body>
@@ -59,7 +59,7 @@
           <!-- Register -->
           <div class="row">
             <div class="col-sm-6">
-              <img src="{{ asset('/dashboard/assets/img/freedom-mob-banner.jpg'); }}" class="w-100">
+              <img src="{{ asset('/assets/img/freedom-mob-banner.jpg'); }}" class="w-100">
             </div>
 
 
@@ -121,7 +121,7 @@
                         </g>
                       </g>
                     </svg> -->
-                    <img src="{{ asset('/dashboard/assets/img/3d-logo-tak.png'); }}" width="70">
+                    <img src="{{ asset('/assets/img/3d-logo-tak.png'); }}" width="70">
                   </span>
                   <span class="app-brand-text demo text-dark fw-bolder">Takshila</span>
                 </a>
@@ -180,18 +180,18 @@
 
     <!-- Core JS -->
     <!-- build:js assets/vendor/js/core.js -->
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/jquery/jquery.js"></script>
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/popper/popper.js"></script>
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/bootstrap.js"></script>
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.js"></script>
+    <script src="{{ env('ASSET_URL') }}/assets/vendor/libs/jquery/jquery.js"></script>
+    <script src="{{ env('ASSET_URL') }}/assets/vendor/libs/popper/popper.js"></script>
+    <script src="{{ env('ASSET_URL') }}/assets/vendor/js/bootstrap.js"></script>
+    <script src="{{ env('ASSET_URL') }}/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.js"></script>
 
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/vendor/js/menu.js"></script>
+    <script src="{{ env('ASSET_URL') }}/assets/vendor/js/menu.js"></script>
     <!-- endbuild -->
 
     <!-- Vendors JS -->
 
     <!-- Main JS -->
-    <script src="{{ env('ASSET_URL') }}/dashboard/assets/js/main.js"></script>
+    <script src="{{ env('ASSET_URL') }}/assets/js/main.js"></script>
 
     <!-- Page JS -->
 
