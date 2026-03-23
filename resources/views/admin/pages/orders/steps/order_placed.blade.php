@@ -73,7 +73,7 @@
                                     style="cursor: pointer;">
                             @else
                                 <div class="file-icon">
-                                    <i class="bx bxs-file"></i>
+                                    <i class="fas fa-file"></i>
                                 </div>
                             @endif
                             <div class="file-name">
@@ -96,7 +96,7 @@
     @if (!$isCompleted)
         <div class="mt-4 pt-3 border-top border-secondary">
             <button type="button" class="btn btn-primary" onclick="updateOrderStatus('order_placed')">
-                <i class="bx bx-check me-1"></i> Confirm Order
+                <i class="fas fa-check me-1"></i> Confirm Order
             </button>
             <small class="text-dark d-block mt-2">
                 This will confirm the order and allow you to proceed to CAD submission.

@@ -1,11 +1,11 @@
 <div class="step-body">
     @if ($isCompleted)
         <div class="alert alert-success">
-            <i class="bx bx-check-circle me-2"></i> CAD has been approved by the customer.
+            <i class="fas fa-check-circle me-2"></i> CAD has been approved by the customer.
         </div>
     @elseif($isCurrent && $submissions['cad']->count() > 0 && $submissions['cad']->first()['status'] === 'under_review')
         <div class="alert alert-warning">
-            <i class="bx bx-time me-2"></i> CAD files submitted and pending customer review. Status will update once customer approves or rejects.
+            <i class="fas fa-clock me-2"></i> CAD files submitted and pending customer review. Status will update once customer approves or rejects.
         </div>
     @endif
 
@@ -48,11 +48,11 @@
                                     </video>
                                 @elseif($is3D)
                                     <div class="file-icon">
-                                        <i class="bx bxs-cube" style="font-size: 48px;"></i>
+                                        <i class="fas fa-cube" style="font-size: 48px;"></i>
                                     </div>
                                 @else
                                     <div class="file-icon">
-                                        <i class="bx bxs-file"></i>
+                                        <i class="fas fa-file"></i>
                                     </div>
                                 @endif
                                 <div class="file-name">
@@ -89,7 +89,7 @@
                 <label class="form-label">Upload CAD Files</label>
                 <input type="file" id="cadFilesInput" class="form-control" multiple
                     accept="image/*,.pdf,.zip,.glb,.stl" onchange="previewFile(this, 'cadPreviewContainer')">
-                <small class="text-white-50">You can upload multiple files (Images, PDF, ZIP, GLB, STL). Max 10MB per
+                <small class="text-muted">You can upload multiple files (Images, PDF, ZIP, GLB, STL). Max 10MB per
                     file.</small>
             </div>
             <div id="cadPreviewContainer" class="file-preview-container"></div>
@@ -99,7 +99,7 @@
                     placeholder="Add any notes about this CAD submission..."></textarea>
             </div>
             <button type="button" id="submitCadBtn" class="btn btn-primary" onclick="submitCadFiles()">
-                <i class="bx bx-upload me-1"></i> Submit CAD Files
+                <i class="fas fa-upload me-1"></i> Submit CAD Files
             </button>
             <small class="text-dark d-block mt-2">
                 Files will be submitted for customer review. Customer must approve before proceeding to next step.

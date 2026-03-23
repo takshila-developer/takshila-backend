@@ -51,6 +51,9 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'index'])->name('credentials.index');
     Route::post('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'update'])->name('credentials.update');
 
+    Route::get('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.prompt');
+    Route::post('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'updatePrompt'])->name('settings.prompt.update');
+
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     // More specific routes must come before general routes

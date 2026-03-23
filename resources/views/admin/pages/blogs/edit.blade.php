@@ -7,7 +7,7 @@
         <!-- Basic Layout & Basic with Icons -->
         <div class="row">
             <!-- Basic Layout -->
-            <div class="col-xxl">
+            <div class="col-12">
                 @if (session('success'))
                     <div class="alert alert-success" role="alert">
                         {{ session('success') }}

@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(JewelrySettingsSeeder::class);
         $this->call(CredentialSeeder::class);
+        $this->call(SettingSeeder::class);
         // User::factory(10)->create();
         // User::factory()->create([
         //     'name' => 'Test User',

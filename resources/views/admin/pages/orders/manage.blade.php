@@ -1,18 +1,18 @@
 @extends('admin.layouts.app')
 
 @section('content')
-    <div class="container-xxl flex-grow-1 container-p-y mt-3">
+    <div class="container-fluid mt-3">
         <!-- Header -->
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div class="col-sm-6">
-                <h4 class="fw-bold py-2 mb-0 text-dark">Order Management</h4>
-                <p class="text-dark mb-0">Order #{{ $order->order_number }}</p>
+        <div class="row align-items-center mb-4">
+            <div class="col">
+                <h4 class="fw-bold mb-1 text-dark">Order Management</h4>
+                <p class="text-muted mb-0">Order #{{ $order->order_number }}</p>
             </div>
-            <div class="col-sm-6 text-end my-auto">
+            <div class="col-auto">
                 <a href="{{ route('admin.orders.index') }}" class="btn btn-primary">
-                    <i class="bx bx-arrow-back me-1"></i> Back to Orders
+                    <i class="fas fa-arrow-left me-1"></i> Back to Orders
                 </a>
-                 </div>
+            </div>
         </div>
 
         <!-- Order Summary Card -->
@@ -89,10 +89,10 @@
                         <div class="order-step-card mb-4 {{ !$canAccess && !$isCompleted ? 'step-disabled' : '' }} {{ $isCurrent ? 'step-current' : '' }} {{ $isCompleted ? 'step-completed' : '' }}"
                             id="step-{{ $stepKey }}">
                             <div class="step-header d-flex align-items-center mb-3">
-                                <div class="step-number me-3">
+                                <div class="step-number flex-shrink-0 mr-3">
                                     @if ($isCompleted)
                                         <div class="step-icon completed">
-                                            <i class="bx bx-check"></i>
+                                            <i class="fas fa-check"></i>
                                         </div>
                                     @elseif($isCurrent)
                                         <div class="step-icon current">
@@ -104,20 +104,20 @@
                                         </div>
                                     @endif
                                 </div>
-                                <div class="flex-grow-1">
-                                    <h5 class="mb-1 text-dark">{{ $step['label'] }}</h5>
+                                <div class="step-header-text flex-grow-1 min-w-0">
+                                    <h6 class="mb-0 fw-semibold text-dark">{{ $step['label'] }}</h6>
                                     @if ($step['stage_data'] && $step['stage_data']->started_at)
-                                        <small class="text-dark">
+                                        <small class="text-muted d-block mt-1">
                                             Started: {{ $step['stage_data']->started_at->format('M d, Y h:i A') }}
                                         </small>
                                     @endif
                                     @if ($isCompleted && $step['stage_data'] && $step['stage_data']->completed_at)
-                                        <small class="text-dark d-block">
+                                        <small class="text-muted d-block mt-1">
                                             Completed: {{ $step['stage_data']->completed_at->format('M d, Y h:i A') }}
                                         </small>
                                     @endif
                                 </div>
-                                <div>
+                                <div class="flex-shrink-0 ml-2">
                                     @if ($isCompleted)
                                         <span class="badge bg-success">Completed</span>
                                     @elseif($isCurrent)
@@ -156,41 +156,31 @@
 
     <style>
         .order-step-card {
-            /*border: 2px solid #495057;*/
             border-radius: 8px;
             padding: 20px;
-            /*background: #212529;*/
             transition: all 0.3s ease;
-            color: #000;
+            border: 1px solid #e9ecef;
         }
-
-        .order-step-card.step-completed {
-           /* border-color: #28a745;
-            background: #1e3a1e;*/
-        }
-
-        /*.order-step-card.step-current {
-            border-color: #0d6efd;
-            background: #1a2332;
-            box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
-        }*/
 
         .order-step-card.step-disabled {
             opacity: 0.6;
-            background: #c7c9cb;
+            background: #f8f9fa;
             pointer-events: none;
-            border-color: #c7c9cb;
         }
 
         .step-icon {
-            width: 50px;
-            height: 50px;
+            width: 32px;
+            height: 32px;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-weight: bold;
-            font-size: 18px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .step-icon i {
+            font-size: 16px;
         }
 
         .step-icon.completed {
@@ -204,8 +194,8 @@
         }
 
         .step-icon.pending {
-            background: #495057;
-            color: #adb5bd;
+            background: #6c757d;
+            color: #fff;
         }
 
         .file-preview-container {
@@ -217,10 +207,10 @@
 
         .file-preview-item {
             position: relative;
-            border: 1px solid #495057;
+            border: 1px solid #dee2e6;
             border-radius: 8px;
             overflow: hidden;
-            background: #2b3035;
+            background: #fff;
         }
 
         .file-preview-item img,
@@ -236,7 +226,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: #e9ecef;
+            background: #f8f9fa;
             font-size: 48px;
             color: #6c757d;
         }
@@ -246,27 +236,15 @@
             font-size: 12px;
             text-align: center;
             word-break: break-all;
-            background: #343a40;
-            color: #fff;
-        }
-
-        .file-preview-item .file-name a {
-            color: #0d6efd;
-        }
-
-        .file-preview-item .file-actions {
-            position: absolute;
-            top: 5px;
-            right: 5px;
+            background: #f8f9fa;
         }
 
         .submission-item {
-            border: 1px solid #495057;
+            border: 1px solid #dee2e6;
             border-radius: 8px;
             padding: 15px;
             margin-bottom: 15px;
-            background: #2b3035;
-            color: #fff;
+            background: #f8f9fa;
         }
 
         .submission-item .submission-header {
@@ -278,91 +256,12 @@
 
         .submission-item .submission-version {
             font-weight: bold;
-            color: #0d6efd;
-        }
-
-        .submission-item .submission-status {
-            font-size: 12px;
-        }
-
-        .form-label {
-            color: #333;
-        }
-
-        .form-control,
-        .form-select {
-            background-color: #212529;
-            border-color: #495057;
-            color: #fff;
-        }
-
-        .form-control:focus,
-        .form-select:focus {
-            background-color: #212529;
-            border-color: #0d6efd;
-            color: #fff;
-        }
-
-        .form-control::placeholder {
-            color: #6c757d;
-        }
-
-        .table {
-            color: #fff;
-        }
-
-        .table td,
-        .table th {
-            border-color: #cccdce;
-            padding: 8px 0px;
-        }
-
-        .text-muted {
-            color: #adb5bd !important;
-        }
-
-        .alert {
-            border-color: #495057;
-        }
-
-        .alert-success {
-            background-color: #1e3a1e;
-            border-color: #28a745;
-            color: #d4edda;
-        }
-
-        .alert-info {
-            background-color: #1a2332;
-            border-color: #0d6efd;
-            color: #cfe2ff;
-        }
-
-        .alert-warning {
-            background-color: #3d2f00;
-            border-color: #ffc107;
-            color: #fff3cd;
-        }
-
-        .alert-danger {
-            background-color: #3d1f1f;
-            border-color: #dc3545;
-            color: #f8d7da;
-        }
-
-        address {
-            color: #fff;
-        }
-
-        hr.border-top {
-            border-color: #495057 !important;
         }
     </style>
+@endsection
 
-    <!-- SweetAlert2 -->
+@section('script')
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <!-- jQuery -->
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-
     <script>
         const orderId = {{ $order->id }};
         const csrfToken = '{{ csrf_token() }}';
@@ -554,7 +453,11 @@
             });
         }
 
-        // File preview functionality for multiple files
+        // File preview - alias for CAD step (uses previewFiles)
+        function previewFile(input, containerId) {
+            previewFiles(input, containerId);
+        }
+
         function previewFiles(input, containerId) {
             const container = document.getElementById(containerId);
             container.innerHTML = '';
@@ -596,12 +499,12 @@
         function getFileIcon(filename) {
             const ext = filename.split('.').pop().toLowerCase();
             const icons = {
-                'pdf': '<i class="bx bxs-file-pdf"></i>',
-                'zip': '<i class="bx bxs-file-archive"></i>',
-                'stl': '<i class="bx bxs-cube"></i>',
-                'glb': '<i class="bx bxs-cube"></i>',
+                'pdf': '<i class="fas fa-file-pdf"></i>',
+                'zip': '<i class="fas fa-file-archive"></i>',
+                'stl': '<i class="fas fa-cube"></i>',
+                'glb': '<i class="fas fa-cube"></i>',
             };
-            return icons[ext] || '<i class="bx bxs-file"></i>';
+            return icons[ext] || '<i class="fas fa-file"></i>';
         }
     </script>
 @endsection

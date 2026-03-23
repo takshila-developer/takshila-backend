@@ -5,7 +5,7 @@
         <h4 class="fw-bold py-3 mb-4 text-dark"><span class="text-muted fw-light">Settings /</span> API Credentials</h4>
 
         <div class="row">
-            <div class="col-xxl">
+            <div class="col-12">
                 @if (session('success'))
                     <div class="alert alert-success alert-dismissible" role="alert">
                         {{ session('success') }}

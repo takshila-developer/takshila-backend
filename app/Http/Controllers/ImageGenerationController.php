@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use App\Services\S3StorageService;
 use App\Models\Credential;
+use App\Models\Setting;
 use Illuminate\Support\Str;
 
 
@@ -208,12 +209,17 @@ class ImageGenerationController extends Controller
 
 
     /**
-     * Construct the prompt from request data.
+     * Construct the prompt from request data using template from settings.
      */
     private function designPrompt(array $data): string
     {
         try {
-            // Map quality values to display names
+            $template = Setting::get(Setting::KEY_IMAGE_PROMPT_TEMPLATE);
+
+            if (empty($template)) {
+                throw new \Exception('Image generation prompt template is not configured. Please contact support.');
+            }
+
             $qualityMap = [
                 'moissanites' => 'Moissanites',
                 'lab_diamond_premium' => 'Lab Diamond (Premium)',
@@ -223,7 +229,6 @@ class ImageGenerationController extends Controller
                 'excellent' => 'Excellent'
             ];
 
-            // Build prompt with safe access to array keys
             $metalType = ucfirst($data['metalType'] ?? 'gold');
             $goldType = ucfirst($data['goldType'] ?? 'rose');
             $goldKarat = $data['goldKarat'] ?? '14K';
@@ -232,31 +237,21 @@ class ImageGenerationController extends Controller
             $centerStoneCarat = $data['centerStoneCarat'] ?? '1';
             $ringDesign = !empty($data['ringDesign']) ? $data['ringDesign'] : '';
 
-            // Build metal description based on metal type
             $metalDescription = strtolower($metalType) === 'gold'
                 ? $goldType . ' ' . $goldKarat . ' Gold'
                 : 'Sterling Silver';
 
-            // Build quality description (only if provided - for diamonds)
             $qualityLine = '';
             if (!empty($data['quality'])) {
                 $qualityDisplay = $qualityMap[$data['quality']] ?? ucfirst($data['quality']);
                 $qualityLine = "Quality: " . $qualityDisplay . "\n";
             }
 
-            $prompt = "Create an image of a ring with physical attributes and design elements provided below:\n\n" .
-                "Metal: " . $metalDescription . "\n" .
-                "Stone Type: " . $stoneType . "\n" .
-                "Stone Shape: " . $diamondShape . "\n" .
-                $qualityLine .
-                "Center Stone Carat: " . $centerStoneCarat . " carats\n\n" .
-                "Design Details:\n\n" .
-                (!empty($ringDesign) ? $ringDesign . "\n\n" : '') .
-                "Generate an image of a ring with these design and physical attributes. Keep the copyright free, " .
-                "and generate the image with a soft and subtle background, using beige tones. Emphasize the ring in the center of the image, " .
-                "with a top-left perspective showcasing the center stone and some details of the band.";
-
-            return $prompt;
+            return str_replace(
+                ['{metal}', '{stone_type}', '{stone_shape}', '{quality}', '{center_stone_carat}', '{ring_design}'],
+                [$metalDescription, $stoneType, $diamondShape, $qualityLine, $centerStoneCarat, $ringDesign],
+                $template
+            );
         } catch (\Exception $e) {
             Log::error('Failed to design prompt', [
                 'error' => $e->getMessage(),

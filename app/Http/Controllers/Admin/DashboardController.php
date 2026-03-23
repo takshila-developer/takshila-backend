@@ -190,6 +190,26 @@ class DashboardController extends Controller
             ->take(5)
             ->values();
 
+        // Revenue metrics
+        $totalRevenue = Order::whereIn('payment_status', ['paid', 'completed', 'shipped'])->sum('amount');
+        $revenueThisMonth = Order::whereIn('payment_status', ['paid', 'completed', 'shipped'])
+            ->where('created_at', '>=', $startOfMonth)
+            ->sum('amount');
+        $revenueLast7Days = Order::whereIn('payment_status', ['paid', 'completed', 'shipped'])
+            ->where('created_at', '>=', $now->copy()->subDays(7))
+            ->sum('amount');
+
+        // Daily revenue for chart (last 7 days)
+        $dailyRevenue = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = $now->copy()->subDays($i)->startOfDay();
+            $dayEnd = $now->copy()->subDays($i)->endOfDay();
+            $dayTotal = Order::whereIn('payment_status', ['paid', 'completed', 'shipped'])
+                ->whereBetween('created_at', [$day, $dayEnd])
+                ->sum('amount');
+            $dailyRevenue[$day->format('M d')] = round($dayTotal, 2);
+        }
+
         return view('admin.dashboard', compact(
             // User stats
             'totalUsers', 'activeUsers', 'newUsersToday', 'newUsersThisWeek', 'newUsersThisMonth',
@@ -215,7 +235,9 @@ class DashboardController extends Controller
             // Recent activity
             'recentOrders', 'recentUsers', 'recentProducts',
             // Top lists
-            'topActiveUsers', 'mostEngagedUsers', 'topEngagedProducts'
+            'topActiveUsers', 'mostEngagedUsers', 'topEngagedProducts',
+            // Revenue
+            'totalRevenue', 'revenueThisMonth', 'revenueLast7Days', 'dailyRevenue'
         ));
     }
 }

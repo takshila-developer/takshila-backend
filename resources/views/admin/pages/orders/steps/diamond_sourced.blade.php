@@ -1,7 +1,7 @@
 <div class="step-body">
     @if ($isCompleted)
         <div class="alert alert-success">
-            <i class="bx bx-check-circle me-2"></i> Diamond sourcing information has been submitted.
+            <i class="fas fa-check-circle me-2"></i> Diamond sourcing information has been submitted.
         </div>
     @endif
 
@@ -34,7 +34,7 @@
                                 </video>
                             @else
                                 <div class="file-icon">
-                                    <i class="bx bxs-file"></i>
+                                    <i class="fas fa-file"></i>
                                 </div>
                             @endif
                             <div class="file-name">
@@ -78,7 +78,7 @@
             <div id="diamondSourcedPreviewContainer" class="file-preview-container"></div>
             <button type="button" id="submitDiamondSourcedBtn" class="btn btn-primary mt-3"
                 onclick="submitContentMultiple('diamondSourced')">
-                <i class="bx bx-upload me-1"></i> Submit Content
+                <i class="fas fa-upload me-1"></i> Submit Content
             </button>
         </div>
     @endif
