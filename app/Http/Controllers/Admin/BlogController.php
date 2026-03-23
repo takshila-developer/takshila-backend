@@ -25,10 +25,10 @@ class BlogController extends Controller
                 ->addColumn('thumbnail', function ($blog) use ($imageUrlService) {
                     if ($blog->thumbnail) {
                         $imageUrl = $imageUrlService->getImageUrl($blog->thumbnail);
-                    } else {
-                        $imageUrl = env('ASSET_URL') . '/assets/images/no-image.jpeg';
+                        return '<img src="' . e($imageUrl) . '" alt="Blog Thumbnail" class="rounded" width="80" style="object-fit: cover;">';
                     }
-                    return '<img src="' . $imageUrl . '" alt="Blog Thumbnail" class="rounded" width="80">';
+                    $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+                    return '<div class="rounded bg-light d-inline-flex align-items-center justify-content-center text-muted" style="width:80px;height:50px;overflow:hidden">' . $svg . '</div>';
                 })
                 ->addColumn('is_published', function ($blog) {
                     $btnClass = $blog->is_published ? 'btn-success' : 'btn-secondary';
@@ -36,25 +36,34 @@ class BlogController extends Controller
                     return '<button class="btn btn-sm toggle-published ' . $btnClass . '" data-id="' . $blog->id . '">' . $statusText . '</button>';
                 })
                 ->editColumn('published_at', function ($blog) {
-                    return $blog->published_at ? $blog->published_at->format('Y-m-d H:i') : 'N/A';
+                    return $blog->published_at ? $blog->published_at->format('Y-m-d H:i') : '—';
+                })
+                ->editColumn('created_at', function ($blog) {
+                    return $blog->created_at ? $blog->created_at->format('Y-m-d H:i') : '—';
                 })
                 ->addColumn('action', function ($blog) {
                     return '
                     <div class="dropdown">
-                        <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                            <i class="bx bx-dots-vertical-rounded"></i>
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="mdi mdi-dots-vertical"></i>
                         </button>
-                        <div class="dropdown-menu">
-                            <a class="dropdown-item" href="' . route('admin.blogs.edit', $blog->id) . '">
-                                <i class="bx bx-edit me-1"></i> Edit
+                        <div class="dropdown-menu dropdown-menu-right">
+                            <a class="dropdown-item" href="' . route('admin.blogs.show', $blog->id) . '">
+                                <i class="mdi mdi-eye-outline mr-1"></i> View
                             </a>
-                            <a class="dropdown-item delete-blog" href="javascript:void(0);" data-id="' . $blog->id . '">
-                                <i class="bx bx-trash me-1"></i> Delete
+                            <a class="dropdown-item" href="' . route('admin.blogs.edit', $blog->id) . '">
+                                <i class="mdi mdi-pencil-outline mr-1"></i> Edit
+                            </a>
+                            <a class="dropdown-item delete-blog text-danger" href="javascript:void(0);" data-id="' . $blog->id . '">
+                                <i class="mdi mdi-delete-outline mr-1"></i> Delete
                             </a>
                         </div>
                     </div>';
                 })
-                ->rawColumns(['thumbnail', 'is_published', 'action'])
+                ->editColumn('title', function ($blog) {
+                    return '<a href="' . route('admin.blogs.show', $blog->id) . '" class="text-primary fw-medium">' . e(Str::limit($blog->title, 50)) . '</a>';
+                })
+                ->rawColumns(['thumbnail', 'title', 'is_published', 'action'])
                 ->make(true);
         }
         return view('admin.pages.blogs.index');
@@ -147,6 +156,14 @@ class BlogController extends Controller
 
         toastr()->success('Blog created successfully!');
         return redirect()->route('admin.blogs.index');
+    }
+
+    public function show($id)
+    {
+        $blog = Blog::findOrFail($id);
+        $imageUrlService = new ImageUrlService();
+        $thumbnailUrl = $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null;
+        return view('admin.pages.blogs.show', compact('blog', 'thumbnailUrl'));
     }
 
     public function edit($id)

@@ -76,10 +76,10 @@
                             <div class="row mt-4">
                                 <div class="col-sm-12">
                                     <button type="submit" class="btn btn-primary">
-                                        <i class="bx bx-save"></i> Save Blog
+                                        <i class="mdi mdi-content-save me-1"></i> Save Blog
                                     </button>
-                                    <a href="{{ route('admin.blogs.index') }}" class="btn btn-danger rounded-pill px-4 py-2 ms-2">
-                                        <i class="bx bx-arrow-back"></i> Cancel
+                                    <a href="{{ route('admin.blogs.index') }}" class="btn btn-outline-secondary ms-2">
+                                        <i class="mdi mdi-arrow-left me-1"></i> Cancel
                                     </a>
                                 </div>
                             </div>

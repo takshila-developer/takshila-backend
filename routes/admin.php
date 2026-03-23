@@ -17,6 +17,7 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/users', [App\Http\Controllers\Admin\UserController::class, 'index']);
+    Route::get('/users/{user}', [App\Http\Controllers\Admin\UserController::class, 'show'])->name('users.show')->where('user', '[0-9]+');
     Route::post('/users', [App\Http\Controllers\Admin\UserController::class, 'userToggleStatus']);
     Route::delete('/users/delete/{id}', [App\Http\Controllers\Admin\UserController::class, 'destroy']);
 
@@ -79,6 +80,7 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/blogs', [App\Http\Controllers\Admin\BlogController::class, 'index'])->name('blogs.index');
     Route::get('/blogs/create', [App\Http\Controllers\Admin\BlogController::class, 'create'])->name('blogs.create');
     Route::post('/blogs', [App\Http\Controllers\Admin\BlogController::class, 'store'])->name('blogs.store');
+    Route::get('/blogs/{id}', [App\Http\Controllers\Admin\BlogController::class, 'show'])->name('blogs.show')->where('id', '[0-9]+');
     Route::get('/blogs/{id}/edit', [App\Http\Controllers\Admin\BlogController::class, 'edit'])->name('blogs.edit');
     Route::put('/blogs/{id}', [App\Http\Controllers\Admin\BlogController::class, 'update'])->name('blogs.update');
     Route::delete('/blogs/{id}', [App\Http\Controllers\Admin\BlogController::class, 'destroy'])->name('blogs.destroy');

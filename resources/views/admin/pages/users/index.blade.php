@@ -8,7 +8,7 @@
         <div class="card">
             <h5 class="card-header">Users</h5>
             <div class="table-responsive text-nowrap p-3">
-                 <table id="usersTable" class="table dt-responsive nowrap">
+                 <table id="usersTable" class="table nowrap">
                                         <thead>
                                             <tr>
                                                 <th>#</th>
@@ -68,6 +68,7 @@
             var table = $('#usersTable').DataTable({
                 processing: true,
                 serverSide: true,
+                responsive: false,
                 order: [[0, 'desc']], // Order by ID descending (latest first)
                 ajax: "{{ url('/admin/users') }}",
                 columns: [{

@@ -18,7 +18,7 @@
         <div class="card">
             <h5 class="card-header">Products</h5>
             <div class="table-responsive text-nowrap p-3">
-                <table id="productsTable" class="table table-striped table-bordered dt-responsive nowrap">
+                <table id="productsTable" class="table table-striped table-bordered nowrap">
                     <thead>
                         <tr>
                             <th>
@@ -28,10 +28,10 @@
                             <th>Designer name</th>
                             <th>Name</th>
                             <th>Image</th>
-                            <th>Price ($)</th>
-                            <th>Active</th>
-                            <th>Community Uploaded</th>
-                            <th>Action</th>
+                                            <th>Price ($)</th>
+                                            <th>Active</th>
+                                            <th>Community Uploaded</th>
+                                            <th>Action</th>
                         </tr>
                     </thead>
                 </table>
@@ -72,6 +72,7 @@
             var table = $('#productsTable').DataTable({
                 processing: true,
                 serverSide: true,
+                responsive: false,
                 order: [
                     [1, 'desc']
                 ], // Order by ID (second column) descending (latest first)
@@ -126,7 +127,9 @@
                         data: 'action',
                         name: 'action',
                         orderable: false,
-                        searchable: false
+                        searchable: false,
+                        className: 'text-center',
+                        width: '80px'
                     }
                 ]
             });

@@ -7,14 +7,14 @@
         <div class="mb-3 d-flex justify-content-between align-items-center">
             <div>
                 <a href="{{ route('admin.blogs.create') }}" class="btn btn-primary">
-                    <i class="bx bx-plus"></i> Create Blog
+                    <i class="mdi mdi-plus"></i> Create Blog
                 </a>
             </div>
         </div>
         <div class="card">
             <h5 class="card-header">Blogs</h5>
             <div class="table-responsive text-nowrap p-3">
-                <table id="blogsTable" class="table table-striped table-bordered">
+                <table id="blogsTable" class="table table-striped table-bordered nowrap">
                     <thead>
                         <tr>
                             <th>#</th>
@@ -39,6 +39,7 @@
             var table = $('#blogsTable').DataTable({
                 processing: true,
                 serverSide: true,
+                responsive: false,
                 order: [
                     [0, 'desc']
                 ], // Order by ID descending (latest first)

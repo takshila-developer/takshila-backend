@@ -50,22 +50,29 @@ class ProductController extends Controller
                     return '<button class="btn btn-sm toggle-active ' . $btnClass . '" data-id="' . $product->id . '">' . $statusText . '</button>';
                 })
                 ->addColumn('is_community_uploaded', function ($product) {
-                    $btnClass = $product->is_community_uploaded ? 'btn-primary' : 'btn-secondary';
-                    $statusText = $product->is_community_uploaded ? 'Yes' : 'No';
-                    return '<button class="btn btn-sm toggle-community ' . $btnClass . '" data-id="' . $product->id . '">' . $statusText . '</button>';
+                    if ($product->is_community_uploaded) {
+                        return '<span class="badge bg-primary">Yes</span>';
+                    }
+                    return '<span class="badge bg-secondary">No</span>';
                 })
                 ->addColumn('action', function ($product) {
+                    $communityLabel = $product->is_community_uploaded ? 'Remove from Community' : 'Upload to Community';
+                    $communityIcon = $product->is_community_uploaded ? 'mdi-check-circle' : 'mdi-upload';
                     return '
                     <div class="dropdown">
-                        <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                            <i class="bx bx-dots-vertical-rounded"></i>
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="mdi mdi-dots-vertical"></i>
                         </button>
-                        <div class="dropdown-menu">
-                            <a class="dropdown-item view-details" href="javascript:void(0);" data-id="' . $product->id . '">
-                                <i class="bx bx-show me-1"></i> View
+                        <div class="dropdown-menu dropdown-menu-right">
+                            <a class="dropdown-item" href="' . route('admin.products.show', $product->id) . '">
+                                <i class="mdi mdi-eye-outline mr-1"></i> Product Detail
                             </a>
-                            <a class="dropdown-item delete-product" href="javascript:void(0);" data-id="' . $product->id . '">
-                                <i class="bx bx-trash me-1"></i> Delete
+                            <a class="dropdown-item toggle-community" href="javascript:void(0);" data-id="' . $product->id . '">
+                                <i class="mdi ' . $communityIcon . ' mr-1"></i> ' . $communityLabel . '
+                            </a>
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item delete-product text-danger" href="javascript:void(0);" data-id="' . $product->id . '">
+                                <i class="mdi mdi-delete-outline mr-1"></i> Delete
                             </a>
                         </div>
                     </div>';
@@ -166,6 +173,23 @@ class ProductController extends Controller
         $product->is_community_uploaded = !$product->is_community_uploaded;
         $product->save();
         return response()->json(['status' => $product->is_community_uploaded]);
+    }
+
+    public function show($id)
+    {
+        $product = Product::with('user')->findOrFail($id);
+        $product->loadCount(['likes', 'comments', 'reviews', 'orders']);
+
+        $imageUrlService = new ImageUrlService();
+        $images = json_decode($product->images, true) ?? [];
+        $imageUrls = [];
+        foreach ($images as $key => $path) {
+            $imageUrls[$key] = $imageUrlService->getImageUrl($path);
+        }
+
+        $metaData = is_string($product->meta_data) ? json_decode($product->meta_data, true) : $product->meta_data;
+
+        return view('admin.pages.products.show', compact('product', 'imageUrls', 'metaData'));
     }
 
     public function productDetails($id)

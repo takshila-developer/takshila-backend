@@ -23,6 +23,7 @@
      <link href="{{ env('ASSET_URL') }}/dashboard/assets/plugins/datatables/responsive.bootstrap4.css" rel="stylesheet" type="text/css" />
      <link href="{{ env('ASSET_URL') }}/dashboard/assets/plugins/datatables/buttons.bootstrap4.css" rel="stylesheet" type="text/css" />
      <link href="{{ env('ASSET_URL') }}/dashboard/assets/plugins/datatables/select.bootstrap4.css" rel="stylesheet" type="text/css" />
+     <style>.badge:not(.bg-light) { color: #fff !important; }</style>
 </head>
 
 <body>

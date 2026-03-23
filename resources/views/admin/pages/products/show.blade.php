@@ -1,0 +1,112 @@
+@extends('admin.layouts.app')
+
+@section('content')
+    <div class="container-xxl flex-grow-1 container-p-y">
+        <div class="row mb-4 align-items-center">
+            <div class="col">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="{{ route('admin.products.index') }}">Products</a></li>
+                        <li class="breadcrumb-item active">{{ $product->name }}</li>
+                    </ol>
+                </nav>
+                <h4 class="fw-bold py-2 mb-0 text-dark">Product Details</h4>
+            </div>
+            <div class="col-auto">
+                <a href="{{ route('admin.products.index') }}" class="btn btn-outline-secondary me-2">
+                    <i class="mdi mdi-arrow-left me-1"></i> Back to Products
+                </a>
+                <a href="{{ route('admin.products.edit', $product->id) }}" class="btn btn-primary">
+                    <i class="mdi mdi-pencil me-1"></i> Edit
+                </a>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-5 mb-4">
+                <div class="card">
+                    <div class="card-body">
+                        @if (!empty($imageUrls))
+                            <div class="mb-3">
+                                <img src="{{ $imageUrls['image_1'] ?? reset($imageUrls) }}" alt="{{ $product->name }}" class="img-fluid rounded w-100" style="max-height: 400px; object-fit: contain;">
+                            </div>
+                            @if (count($imageUrls) > 1)
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach ($imageUrls as $key => $url)
+                                        <img src="{{ $url }}" alt="{{ $key }}" class="rounded border" width="80" height="80" style="object-fit: cover;">
+                                    @endforeach
+                                </div>
+                            @endif
+                        @else
+                            <div class="bg-light rounded d-flex align-items-center justify-content-center" style="height: 300px;">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-muted">
+                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                                    <polyline points="21 15 16 10 5 21"/>
+                                </svg>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h5 class="text-dark mb-3">{{ $product->name }}</h5>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <span class="badge bg-{{ $product->is_active ? 'success' : 'danger' }}">{{ $product->is_active ? 'Active' : 'Inactive' }}</span>
+                            <span class="badge bg-{{ $product->is_community_uploaded ? 'primary' : 'secondary' }}">{{ $product->is_community_uploaded ? 'Community' : 'Standard' }}</span>
+                        </div>
+                        <p class="text-dark mb-1"><strong>Price:</strong> ${{ number_format($product->getDisplayPrice(), 2) }}</p>
+                        @if ($product->user)
+                            <p class="text-dark mb-1">
+                                <strong>Designer:</strong>
+                                <a href="{{ route('admin.users.show', $product->user) }}" class="text-primary">{{ $product->user->name }}</a>
+                            </p>
+                        @endif
+                        <p class="text-muted mb-0"><small>Created {{ $product->created_at->format('M d, Y') }}</small></p>
+                    </div>
+                </div>
+
+                <div class="card mb-4">
+                    <h5 class="card-header text-dark">Engagement Stats</h5>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-4">
+                                <p class="mb-0 font-weight-bold text-dark">{{ $product->likes_count ?? 0 }}</p>
+                                <small class="text-muted">Likes</small>
+                            </div>
+                            <div class="col-4">
+                                <p class="mb-0 font-weight-bold text-dark">{{ $product->comments_count ?? 0 }}</p>
+                                <small class="text-muted">Comments</small>
+                            </div>
+                            <div class="col-4">
+                                <p class="mb-0 font-weight-bold text-dark">{{ $product->reviews_count ?? 0 }}</p>
+                                <small class="text-muted">Ratings</small>
+                            </div>
+                        </div>
+                        <hr>
+                        <p class="mb-0 text-dark"><strong>Avg Rating:</strong> {{ number_format($product->getAverageRating(), 1) }}/5</p>
+                        <p class="mb-0 text-dark"><strong>Orders:</strong> {{ $product->orders_count ?? 0 }}</p>
+                    </div>
+                </div>
+
+                @if (!empty($metaData))
+                    <div class="card">
+                        <h5 class="card-header text-dark">Specifications</h5>
+                        <div class="card-body">
+                            <ul class="list-unstyled mb-0">
+                                @foreach ($metaData as $key => $value)
+                                    @if ($value !== null && $value !== '')
+                                        <li class="mb-1 text-dark"><strong>{{ ucfirst(preg_replace('/([A-Z])/', ' $1', $key)) }}:</strong> {{ $value }}</li>
+                                    @endif
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+@endsection
