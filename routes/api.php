@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
+use App\Http\Controllers\Api\UserProfileController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
@@ -230,7 +231,7 @@ Route::prefix('email')->group(function () {
 // Protected Routes Group
 Route::middleware('auth:sanctum')->group(function () {
 
-    // Get user profile
+    // Get user profile (basic)
     Route::get('/user', function (Request $request) {
         $user = $request->user();
 
@@ -253,6 +254,9 @@ Route::middleware('auth:sanctum')->group(function () {
             ]
         ]);
     });
+
+    // Full profile with paginated products (?products_filter=all|community|non_community&page=&per_page=&include_inactive=)
+    Route::get('/user/profile', [UserProfileController::class, 'show']);
 
     // Update User Profile
     Route::put('/user', function (Request $request) {
@@ -538,6 +542,7 @@ Route::prefix('product')->group(function () {
             $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings, $apiUrl) {
                 $metaData = json_decode($item->meta_data, true) ?? [];
                 $images = json_decode($item->images, true) ?? [];
+                $metaForApi = Product::metaDataForApiResponse($metaData);
 
                 // Build share URL pointing to meta tags endpoint
                 $shareMetaUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$item->id}/share-meta";
@@ -558,7 +563,7 @@ Route::prefix('product')->group(function () {
                         return $imageUrlService->getImageUrl($img);
                     })->values()->all(),
                     'price' => $item->getDisplayPrice(),
-                    'meta_data' => $metaData,
+                    'meta_data' => $metaForApi,
                     'likes_count' => $item->getLikesCount(),
                     'comments_count' => $item->getCommentsCount(),
                     'ratings_count' => $item->getRatingsCount(),
@@ -636,6 +641,7 @@ Route::prefix('product')->group(function () {
 
             $imageUrlService = new ImageUrlService();
             $metaData = json_decode($product->meta_data, true) ?? [];
+            $metaForApi = Product::metaDataForApiResponse($metaData);
             $images = json_decode($product->images, true) ?? [];
 
             // Extract description from meta_data
@@ -660,8 +666,8 @@ Route::prefix('product')->group(function () {
                     return $imageUrlService->getImageUrl($img);
                 })->values()->all(),
                 'price' => $product->getDisplayPrice(),
-                'meta_data' => $metaData,
-                'attributes' => $metaData,
+                'meta_data' => $metaForApi,
+                'attributes' => $metaForApi,
                 'details' => $description,
                 'likes_count' => $product->getLikesCount(),
                 'comments_count' => $product->getCommentsCount(),
@@ -1608,7 +1614,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'id' => $product->id,
                         'name' => $product->name,
                         'description' => $metaData['description'] ?? null,
-                        'meta_data' => $metaData,
+                        'meta_data' => Product::metaDataForApiResponse($metaData),
                         'images' => $responseImages,
                         'price' => $product->price,
                         'updated_at' => $product->updated_at->format('Y-m-d H:i:s'),
@@ -3875,6 +3881,7 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
 
                 // Extract description from meta_data
                 $description = $metaData['description'] ?? 'No description provided';
+                $metaForApi = Product::metaDataForApiResponse($metaData);
 
                 return [
                     'id' => $product->id,
@@ -3885,7 +3892,7 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                         return $imageUrlService->getImageUrl($img);
                     })->values()->all(),
                     'price' => $product->getDisplayPrice(),
-                    'meta_data' => $metaData,
+                    'meta_data' => $metaForApi,
                     'details' => $description,
                     'is_community_uploaded' => $product->is_community_uploaded,
                     'likes_count' => $product->getLikesCount(),
@@ -4116,6 +4123,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 $imageUrlService = new ImageUrlService();
                 $images = json_decode($product->images, true) ?? [];
                 $metaData = json_decode($product->meta_data, true) ?? [];
+                $metaForApi = Product::metaDataForApiResponse($metaData);
 
                 return response()->json([
                     'success' => true,
@@ -4129,7 +4137,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                                 return $imageUrlService->getImageUrl($img);
                             })->values()->all(),
                             'price' => $product->getDisplayPrice(),
-                            'meta_data' => $metaData,
+                            'meta_data' => $metaForApi,
                             'is_community_uploaded' => $product->is_community_uploaded,
                             'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                         ],

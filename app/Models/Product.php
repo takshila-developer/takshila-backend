@@ -248,6 +248,19 @@ class Product extends Model
     }
 
     /**
+     * Strip internal fields from meta_data before exposing in API JSON (e.g. full image-generation prompt).
+     *
+     * @param  array<string, mixed>  $metaData
+     * @return array<string, mixed>
+     */
+    public static function metaDataForApiResponse(array $metaData): array
+    {
+        unset($metaData['prompt']);
+
+        return $metaData;
+    }
+
+    /**
      * Get engagement statistics for this product
      * Returns an array with likes_count, comments_count, and average_rating
      * 
