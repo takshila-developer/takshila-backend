@@ -5,7 +5,7 @@
 <!-- Mirrored from myrathemes.com/delexa/layouts/blue-vertical/index.html by HTTrack Website Copier/3.x [XR&CO'2014], Thu, 06 Apr 2023 20:21:39 GMT -->
 <head>
     <meta charset="utf-8" />
-    <title>Delexa - Material Design Admin & Dashboard Template</title>
+    <title>Takshila - Material Design Admin & Dashboard Template</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <meta content="Premium Multipurpose Admin & Dashboard Template" name="description" />
     <meta content="MyraStudio" name="author" />
@@ -23,7 +23,26 @@
      <link href="{{ env('ASSET_URL') }}/dashboard/assets/plugins/datatables/responsive.bootstrap4.css" rel="stylesheet" type="text/css" />
      <link href="{{ env('ASSET_URL') }}/dashboard/assets/plugins/datatables/buttons.bootstrap4.css" rel="stylesheet" type="text/css" />
      <link href="{{ env('ASSET_URL') }}/dashboard/assets/plugins/datatables/select.bootstrap4.css" rel="stylesheet" type="text/css" />
-     <style>.badge:not(.bg-light) { color: #fff !important; }</style>
+     <style>
+        .badge:not(.bg-light) { color: #fff !important; }
+        .admin-brand-title {
+            color: #f8f9fa !important;
+            font-size: 28px;
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: 0.2px;
+            font-family: "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif;
+            display: inline-flex;
+            align-items: center;
+            height: 100%;
+            margin: 0;
+        }
+        .admin-brand-title:hover,
+        .admin-brand-title:focus {
+            color: #ffffff !important;
+            text-decoration: none;
+        }
+     </style>
 </head>
 
 <body>
@@ -34,14 +53,9 @@
         <header id="page-topbar">
             <div class="navbar-header">
                 <!-- LOGO -->
-                <div class="navbar-brand-box d-flex align-items-left">
-                    <a href="{{ route('admin.dashboard') }}" class="logo">
-                        <span>
-                            <img src="{{ env('ASSET_URL') }}/dashboard/assets/images/logo-light.png" alt="" height="18">
-                        </span>
-                        <i>
-                            <img src="{{ env('ASSET_URL') }}/dashboard/assets/images/logo-small.png" alt="" height="24">
-                        </i>
+                <div class="navbar-brand-box d-flex align-items-center">
+                    <a href="{{ route('admin.dashboard') }}" class="admin-brand-title">
+                        Portal
                     </a>
 
                     <button type="button" class="btn btn-sm mr-2 d-lg-none px-3 font-size-16 header-item waves-effect waves-light" id="vertical-menu-btn">
@@ -51,7 +65,7 @@
 
                 <div class="d-flex align-items-center">
 
-                    <div class="dropdown d-none d-sm-inline-block ml-2">
+                    <!-- <div class="dropdown d-none d-sm-inline-block ml-2">
                         <button type="button" class="btn header-item noti-icon waves-effect waves-light" id="page-header-search-dropdown"
                             data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <i class="mdi mdi-magnify"></i>
@@ -70,9 +84,9 @@
                                 </div>
                             </form>
                         </div>
-                    </div>
+                    </div> -->
 
-                    <div class="dropdown d-inline-block">
+                    <!-- <div class="dropdown d-inline-block">
                         <button type="button" class="btn header-item waves-effect waves-light" 
                             data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <img class="" src="{{ env('ASSET_URL') }}/dashboard/assets/images/flags/us.jpg" alt="Header Language" height="16">
@@ -81,29 +95,25 @@
                         </button>
                         <div class="dropdown-menu dropdown-menu-right">
                             
-                            <!-- item-->
                             <a href="javascript:void(0);" class="dropdown-item notify-item">
                                 <img src="{{ env('ASSET_URL') }}/dashboard/assets/images/flags/spain.jpg" alt="user-image" class="mr-1" height="12"> <span class="align-middle">Spanish</span>
                             </a>
 
-                            <!-- item-->
                             <a href="javascript:void(0);" class="dropdown-item notify-item">
                                 <img src="{{ env('ASSET_URL') }}/dashboard/assets/images/flags/germany.jpg" alt="user-image" class="mr-1" height="12"> <span class="align-middle">German</span>
                             </a>
 
-                            <!-- item-->
                             <a href="javascript:void(0);" class="dropdown-item notify-item">
                                 <img src="{{ env('ASSET_URL') }}/dashboard/assets/images/flags/italy.jpg" alt="user-image" class="mr-1" height="12"> <span class="align-middle">Italian</span>
                             </a>
 
-                            <!-- item-->
                             <a href="javascript:void(0);" class="dropdown-item notify-item">
                                 <img src="{{ env('ASSET_URL') }}/dashboard/assets/images/flags/russia.jpg" alt="user-image" class="mr-1" height="12"> <span class="align-middle">Russian</span>
                             </a>
                         </div>
-                    </div>
+                    </div> -->
 
-                    <div class="dropdown d-inline-block">
+                    <!-- <div class="dropdown d-inline-block">
                         <button type="button" class="btn header-item noti-icon waves-effect waves-light" id="page-header-notifications-dropdown"
                             data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <i class="mdi mdi-bell"></i>
@@ -165,38 +175,23 @@
                                 </a>
                             </div>
                         </div>
-                    </div>
+                    </div> -->
 
                     <div class="dropdown d-inline-block ml-2">
                         <button type="button" class="btn header-item waves-effect waves-light" id="page-header-user-dropdown"
                             data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                            <img class="rounded-circle header-profile-user" src="{{ env('ASSET_URL') }}/dashboard/assets/images/users/avatar-1.jpg"
+                            <img class="rounded-circle header-profile-user" src="{{ env('ASSET_URL') }}/dashboard/assets/images/users/avatar-10.jpg"
                                 alt="Header Avatar">
-                            <span class="d-none d-sm-inline-block ml-1">Henry</span>
+                            <span class="d-none d-sm-inline-block ml-1">{{ auth('admin')->user()->name ?? 'Admin' }}</span>
                             <i class="mdi mdi-chevron-down d-none d-sm-inline-block"></i>
                         </button>
                         <div class="dropdown-menu dropdown-menu-right">
-                            <a class="dropdown-item d-flex align-items-center justify-content-between" href="javascript:void(0)">
-                                <span>Inbox</span>
-                                <span>
-                                    <span class="badge badge-pill badge-info">3</span>
-                                </span>
-                            </a>
-                            <a class="dropdown-item d-flex align-items-center justify-content-between" href="javascript:void(0)">
-                                <span>Profile</span>
-                                <span>
-                                    <span class="badge badge-pill badge-warning">1</span>
-                                </span>
-                            </a>
-                            <a class="dropdown-item d-flex align-items-center justify-content-between" href="javascript:void(0)">
-                                Settings
-                            </a>
-                            <a class="dropdown-item d-flex align-items-center justify-content-between" href="javascript:void(0)">
-                                <span>Lock Account</span>
-                            </a>
-                            <a class="dropdown-item d-flex align-items-center justify-content-between" href="javascript:void(0)">
-                                <span>Log Out</span>
-                            </a>
+                            <form method="POST" action="{{ route('admin.logout') }}" class="mb-0">
+                                @csrf
+                                <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between w-100 border-0 bg-transparent text-left">
+                                    <span>Log Out</span>
+                                </button>
+                            </form>
                         </div>
                     </div>
                     
@@ -259,11 +254,11 @@
                 <div class="container-fluid">
                     <div class="row">
                         <div class="col-sm-6">
-                            2019 © Delexa.
+                            2026 © Takshila.
                         </div>
                         <div class="col-sm-6">
                             <div class="text-sm-right d-none d-sm-block">
-                                Design & Develop by Myra
+                                Design & Develop by Takshila
                             </div>
                         </div>
                     </div>

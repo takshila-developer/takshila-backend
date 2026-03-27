@@ -14,6 +14,8 @@ Route::post('/login', [App\Http\Controllers\Admin\AuthController::class, 'login'
 
 Route::middleware(['web', 'admin'])->group(function () {
 
+    Route::post('/logout', [App\Http\Controllers\Admin\AuthController::class, 'logout'])->name('logout');
+
     Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/users', [App\Http\Controllers\Admin\UserController::class, 'index']);
