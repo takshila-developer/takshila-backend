@@ -32,6 +32,10 @@ class User extends Authenticatable implements MustVerifyEmail
         'dob',
         'phone',
         'school',
+        'banner',
+        'bio',
+        'intro_video',
+        'social_links',
         'is_onboarded',
         'onboarding_completed_at',
         'last_feed_position',
@@ -58,6 +62,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'dob' => 'date',
+            'social_links' => 'array',
         ];
     }
 

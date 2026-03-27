@@ -26,6 +26,7 @@ use App\Models\Cart;
 use App\Models\CustomerInfo;
 use App\Models\Tag;
 use App\Services\ImageUrlService;
+use App\Services\S3StorageService;
 use App\Models\Credential;
 use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
@@ -234,6 +235,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Get user profile (basic)
     Route::get('/user', function (Request $request) {
         $user = $request->user();
+        $imageUrlService = new ImageUrlService();
 
         return response()->json([
             'success' => true,
@@ -241,10 +243,16 @@ Route::middleware('auth:sanctum')->group(function () {
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'username' => $user->username,
                     'email' => $user->email,
                     'phone' => $user->phone,
-                    'dob' => $user->dob,
-                    'avatar' => $user->avatar,
+                    'dob' => $user->dob ? $user->dob->format('Y-m-d') : null,
+                    'school' => $user->school,
+                    'avatar' => $user->avatar ? $imageUrlService->getImageUrl($user->avatar) : null,
+                    'banner' => $user->banner ? $imageUrlService->getImageUrl($user->banner) : null,
+                    'bio' => $user->bio,
+                    'intro_video' => $user->intro_video ? $imageUrlService->getImageUrl($user->intro_video) : null,
+                    'social_links' => $user->social_links,
                     'active' => $user->active,
                     'email_verified_at' => $user->email_verified_at,
                     'has_google' => !empty($user->google_id),
@@ -265,12 +273,85 @@ Route::middleware('auth:sanctum')->group(function () {
 
             $request->validate([
                 'name' => 'sometimes|string|max:255',
+                'username' => 'sometimes|string|max:255|unique:users,username,' . $user->id,
                 'phone' => 'sometimes|nullable|string|max:20',
                 'dob' => 'sometimes|nullable|date',
-                'avatar' => 'sometimes|nullable|url',
+                'school' => 'sometimes|nullable|string|max:255',
+                'bio' => 'sometimes|nullable|string|max:2000',
+                'social_links' => 'sometimes|nullable|array',
+                'social_links_json' => 'sometimes|nullable|string',
+                'avatar_file' => 'sometimes|nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
+                'banner_file' => 'sometimes|nullable|image|mimes:jpeg,jpg,png,webp|max:10240',
+                'intro_video_file' => 'sometimes|nullable|file|mimes:mp4,mov,avi,mkv,webm|max:51200',
             ]);
 
-            $user->update($request->only(['name', 'phone', 'dob', 'avatar']));
+            $updateData = $request->only([
+                'name',
+                'username',
+                'phone',
+                'dob',
+                'school',
+                'bio',
+                'social_links',
+            ]);
+
+            if ($request->filled('social_links_json')) {
+                $decodedSocialLinks = json_decode($request->input('social_links_json'), true);
+                if (json_last_error() !== JSON_ERROR_NONE || !is_array($decodedSocialLinks)) {
+                    throw ValidationException::withMessages([
+                        'social_links_json' => ['social_links_json must be a valid JSON object'],
+                    ]);
+                }
+                $updateData['social_links'] = $decodedSocialLinks;
+            }
+
+            $s3StorageService = new S3StorageService();
+
+            if ($request->hasFile('avatar_file')) {
+                $avatarFile = $request->file('avatar_file');
+                $avatarFileName = 'uploads/profiles/' . $user->id . '/avatar_' . uniqid() . '.' . strtolower($avatarFile->getClientOriginalExtension());
+                $avatarContent = file_get_contents($avatarFile->getRealPath());
+                $avatarResult = $s3StorageService->storeFile($avatarFileName, $avatarContent, 'public');
+
+                if (!$avatarResult['success']) {
+                    throw new \Exception('Failed to upload avatar file');
+                }
+                $updateData['avatar'] = $avatarResult['path'];
+            }
+
+            if ($request->hasFile('banner_file')) {
+                $bannerFile = $request->file('banner_file');
+                $bannerFileName = 'uploads/profiles/' . $user->id . '/banner_' . uniqid() . '.' . strtolower($bannerFile->getClientOriginalExtension());
+                $bannerContent = file_get_contents($bannerFile->getRealPath());
+                $bannerResult = $s3StorageService->storeFile($bannerFileName, $bannerContent, 'public');
+
+                if (!$bannerResult['success']) {
+                    throw new \Exception('Failed to upload banner file');
+                }
+                $updateData['banner'] = $bannerResult['path'];
+            }
+
+            if ($request->hasFile('intro_video_file')) {
+                $introVideoFile = $request->file('intro_video_file');
+                $introVideoFileName = 'uploads/profiles/' . $user->id . '/intro_' . uniqid() . '.' . strtolower($introVideoFile->getClientOriginalExtension());
+                $introVideoContent = file_get_contents($introVideoFile->getRealPath());
+                $introVideoResult = $s3StorageService->storeFile($introVideoFileName, $introVideoContent, 'public');
+
+                if (!$introVideoResult['success']) {
+                    throw new \Exception('Failed to upload intro video');
+                }
+                $updateData['intro_video'] = $introVideoResult['path'];
+            }
+
+            if (empty($updateData)) {
+                throw ValidationException::withMessages([
+                    'request' => ['No profile changes were provided'],
+                ]);
+            }
+
+            $user->update($updateData);
+            $user->refresh();
+            $imageUrlService = new ImageUrlService();
 
             return response()->json([
                 'success' => true,
@@ -279,10 +360,16 @@ Route::middleware('auth:sanctum')->group(function () {
                     'user' => [
                         'id' => $user->id,
                         'name' => $user->name,
+                        'username' => $user->username,
                         'email' => $user->email,
                         'phone' => $user->phone,
-                        'dob' => $user->dob,
-                        'avatar' => $user->avatar,
+                        'dob' => $user->dob ? $user->dob->format('Y-m-d') : null,
+                        'school' => $user->school,
+                        'avatar' => $user->avatar ? $imageUrlService->getImageUrl($user->avatar) : null,
+                        'banner' => $user->banner ? $imageUrlService->getImageUrl($user->banner) : null,
+                        'bio' => $user->bio,
+                        'intro_video' => $user->intro_video ? $imageUrlService->getImageUrl($user->intro_video) : null,
+                        'social_links' => $user->social_links,
                         'active' => $user->active,
                     ]
                 ]

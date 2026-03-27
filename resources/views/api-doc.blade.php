@@ -627,10 +627,19 @@
         "user": {
             "id": 1,
             "name": "John Doe",
+            "username": "johndoe",
             "email": "john@example.com",
             "phone": "123456789",
             "dob": "1995-04-20",
+            "school": null,
             "avatar": "https://your-app.com/storage/avatars/john.png",
+            "banner": "https://your-app.com/storage/banners/john-cover.png",
+            "bio": "Jewelry designer and storyteller",
+            "intro_video": "https://your-app.com/storage/videos/intro.mp4",
+            "social_links": {
+                "instagram": "https://instagram.com/johndoe",
+                "youtube": "https://youtube.com/@johndoe"
+            },
             "active": true,
             "email_verified_at": "2024-01-01T12:00:00.000000Z",
             "has_google": false,
@@ -700,6 +709,13 @@ include_inactive (optional, default: false) — If true, include inactive produc
             "dob": "1990-01-01",
             "school": null,
             "avatar": "https://...",
+            "banner": "https://...",
+            "bio": "Jewelry designer and storyteller",
+            "intro_video": "https://...",
+            "social_links": {
+                "instagram": "https://instagram.com/johndoe",
+                "youtube": "https://youtube.com/@johndoe"
+            },
             "active": true,
             "email_verified_at": "2024-01-01T12:00:00.000000Z",
             "has_google": false,
@@ -763,6 +779,7 @@ include_inactive (optional, default: false) — If true, include inactive produc
                     onclick="toggleEndpoint('user-update')">
                     <div class="flex items-center">
                         <span class="bg-yellow-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">PUT</span>
+                        <span class="bg-amber-700 text-white px-3 py-1 rounded-md text-sm font-medium mr-2">POST</span>
                         <h3 class="text-xl font-medium text-white">/api/v1/user</h3>
                     </div>
                     <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="user-update-icon" fill="none"
@@ -772,19 +789,45 @@ include_inactive (optional, default: false) — If true, include inactive produc
                     </svg>
                 </div>
                 <div id="user-update-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Update user profile</p>
+                    <p class="text-gray-400 mb-4">Update user profile. Text fields can be sent as JSON with <code
+                            class="text-gray-300">PUT</code>. Avatar, banner, and intro video are <strong>upload-only</strong>
+                        (multipart). For file uploads from browsers, use <code class="text-gray-300">POST</code> with
+                        <code class="text-gray-300">multipart/form-data</code> and include <code
+                            class="text-gray-300">_method=PUT</code> (Laravel method spoofing) so multipart bodies parse
+                        reliably.</p>
 
                     <div class="mb-4">
-                        <h4 class="text-white font-medium mb-2">Request Body:</h4>
+                        <h4 class="text-white font-medium mb-2">JSON body (<code class="text-gray-300">PUT</code>, no files):</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "name": "string (optional)",
+    "username": "string (optional, unique)",
     "phone": "string (optional)",
-    "dob": "date (optional)",
-    "avatar": "url (optional)"
+    "dob": "YYYY-MM-DD (optional)",
+    "school": "string (optional, max:255)",
+    "bio": "string (optional, max:2000)",
+    "social_links": { "instagram": "...", "youtube": "...", "facebook": "...", "website": "..." } (optional)
 }</pre>
                         </div>
                     </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Multipart (<code class="text-gray-300">POST</code> + <code class="text-gray-300">_method=PUT</code>):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">_method = PUT
+name, username, phone, dob, school, bio  (text fields)
+social_links_json = JSON string, e.g. {"instagram":"https://..."}
+
+avatar_file   (optional) image: jpeg, jpg, png, webp — max 5 MB
+banner_file   (optional) image: jpeg, jpg, png, webp — max 10 MB
+intro_video_file (optional) video: mp4, mov, avi, mkv, webm — max 50 MB</pre>
+                        </div>
+                    </div>
+
+                    <p class="text-gray-500 text-sm mb-4"><strong>Note:</strong> Stored paths for media are resolved to full URLs in <code
+                            class="text-gray-300">GET /api/v1/user</code> and <code class="text-gray-300">GET /api/v1/user/profile</code>
+                        responses. <code class="text-gray-300">dob</code> is returned as <code class="text-gray-300">YYYY-MM-DD</code>.</p>
+
                     <p class="text-yellow-400 text-sm">Requires: Bearer Token</p>
                 </div>
             </div>
