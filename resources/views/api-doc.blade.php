@@ -917,11 +917,14 @@ include_inactive (optional, default: false) — If true, include inactive commun
                             <pre class="text-sm">{
     "name": "string (optional)",
     "username": "string (optional, unique)",
-    "phone": "string (optional)",
-    "dob": "YYYY-MM-DD (optional)",
-    "school": "string (optional, max:255)",
-    "bio": "string (optional, max:2000)",
-    "social_links": { "instagram": "...", "youtube": "...", "facebook": "...", "website": "..." } (optional)
+    "phone": "string | null (optional; send \"\" to clear)",
+    "dob": "YYYY-MM-DD | null (optional; send \"\" to clear)",
+    "school": "string | null (optional; send \"\" to clear)",
+    "bio": "string | null (optional; send \"\" to clear)",
+    "social_links": { "instagram": "...", "youtube": "...", "facebook": "...", "website": "..." } (optional),
+    "remove_avatar": "boolean (optional; true to remove avatar)",
+    "remove_banner": "boolean (optional; true to remove banner)",
+    "remove_intro_video": "boolean (optional; true to remove intro video)"
 }</pre>
                         </div>
                     </div>
@@ -931,11 +934,26 @@ include_inactive (optional, default: false) — If true, include inactive commun
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">_method = PUT
 name, username, phone, dob, school, bio  (text fields)
-social_links_json = JSON string, e.g. {"instagram":"https://..."}
+social_links_json = JSON string, e.g. {"instagram":"https://..."} (send empty string to clear all social links)
+
+remove_avatar = true|false (optional)
+remove_banner = true|false (optional)
+remove_intro_video = true|false (optional)
 
 avatar_file   (optional) image: jpeg, jpg, png, webp — max 5 MB
 banner_file   (optional) image: jpeg, jpg, png, webp — max 10 MB
 intro_video_file (optional) video: mp4, mov, avi, mkv, webm — max 50 MB</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Clearing fields:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">To remove/clear an optional text field (phone, dob, school, bio), send an empty string "".
+To remove media:
+  - remove_avatar=true
+  - remove_banner=true
+  - remove_intro_video=true</pre>
                         </div>
                     </div>
 

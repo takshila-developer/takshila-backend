@@ -286,26 +286,56 @@ Route::middleware('auth:sanctum')->group(function () {
                 'avatar_file' => 'sometimes|nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
                 'banner_file' => 'sometimes|nullable|image|mimes:jpeg,jpg,png,webp|max:10240',
                 'intro_video_file' => 'sometimes|nullable|file|mimes:mp4,mov,avi,mkv,webm|max:51200',
+                'remove_avatar' => 'sometimes|boolean',
+                'remove_banner' => 'sometimes|boolean',
+                'remove_intro_video' => 'sometimes|boolean',
             ]);
 
-            $updateData = $request->only([
-                'name',
-                'username',
-                'phone',
-                'dob',
-                'school',
-                'bio',
-                'social_links',
-            ]);
+            $updateData = [];
 
-            if ($request->filled('social_links_json')) {
-                $decodedSocialLinks = json_decode($request->input('social_links_json'), true);
-                if (json_last_error() !== JSON_ERROR_NONE || !is_array($decodedSocialLinks)) {
-                    throw ValidationException::withMessages([
-                        'social_links_json' => ['social_links_json must be a valid JSON object'],
-                    ]);
+            // Allow clearing fields by sending empty string
+            if ($request->has('name')) {
+                $updateData['name'] = trim((string) $request->input('name'));
+            }
+            if ($request->has('username')) {
+                $updateData['username'] = trim((string) $request->input('username'));
+            }
+            if ($request->has('phone')) {
+                $phone = trim((string) $request->input('phone'));
+                $updateData['phone'] = $phone === '' ? null : $phone;
+            }
+            if ($request->has('dob')) {
+                $dob = trim((string) $request->input('dob'));
+                $updateData['dob'] = $dob === '' ? null : $dob;
+            }
+            if ($request->has('school')) {
+                $school = trim((string) $request->input('school'));
+                $updateData['school'] = $school === '' ? null : $school;
+            }
+            if ($request->has('bio')) {
+                $bio = trim((string) $request->input('bio'));
+                $updateData['bio'] = $bio === '' ? null : $bio;
+            }
+            if ($request->has('social_links') && is_array($request->input('social_links'))) {
+                $updateData['social_links'] = $request->input('social_links');
+            }
+
+            // Allow clearing social links by sending empty string or "{}"
+            if ($request->has('social_links_json')) {
+                $raw = (string) $request->input('social_links_json');
+                $trimmed = trim($raw);
+
+                if ($trimmed === '') {
+                    $updateData['social_links'] = [];
+                } else {
+                    $decodedSocialLinks = json_decode($trimmed, true);
+                    if (json_last_error() !== JSON_ERROR_NONE || !is_array($decodedSocialLinks)) {
+                        throw ValidationException::withMessages([
+                            'social_links_json' => ['social_links_json must be a valid JSON object'],
+                        ]);
+                    }
+                    $updateData['social_links'] = $decodedSocialLinks;
                 }
-                $updateData['social_links'] = $decodedSocialLinks;
             }
 
             $s3StorageService = new S3StorageService();
@@ -322,6 +352,10 @@ Route::middleware('auth:sanctum')->group(function () {
                 $updateData['avatar'] = $avatarResult['path'];
             }
 
+            if ($request->boolean('remove_avatar')) {
+                $updateData['avatar'] = null;
+            }
+
             if ($request->hasFile('banner_file')) {
                 $bannerFile = $request->file('banner_file');
                 $bannerFileName = 'uploads/profiles/' . $user->id . '/banner_' . uniqid() . '.' . strtolower($bannerFile->getClientOriginalExtension());
@@ -334,6 +368,10 @@ Route::middleware('auth:sanctum')->group(function () {
                 $updateData['banner'] = $bannerResult['path'];
             }
 
+            if ($request->boolean('remove_banner')) {
+                $updateData['banner'] = null;
+            }
+
             if ($request->hasFile('intro_video_file')) {
                 $introVideoFile = $request->file('intro_video_file');
                 $introVideoFileName = 'uploads/profiles/' . $user->id . '/intro_' . uniqid() . '.' . strtolower($introVideoFile->getClientOriginalExtension());
@@ -344,6 +382,10 @@ Route::middleware('auth:sanctum')->group(function () {
                     throw new \Exception('Failed to upload intro video');
                 }
                 $updateData['intro_video'] = $introVideoResult['path'];
+            }
+
+            if ($request->boolean('remove_intro_video')) {
+                $updateData['intro_video'] = null;
             }
 
             if (empty($updateData)) {
