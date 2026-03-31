@@ -772,6 +772,121 @@ include_inactive (optional, default: false) — If true, include inactive produc
                 </div>
             </div>
 
+            <!-- Public User Profile (by username) -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('user-profile-public')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/user/profile/{username}</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="user-profile-public-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="user-profile-public-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">Public profile lookup by username. Returns basic user profile fields,
+                        product counts, and a paginated list of <strong>community</strong> products only.</p>
+                    <p class="text-green-400 text-sm mb-4">Auth: Not required</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Path Parameter:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">username (required) — the user's username</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Query Parameters:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">page (optional, default: 1) — Page number
+per_page (optional, default: 12, max: 100) — Products per page
+include_inactive (optional, default: false) — If true, include inactive community products</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Example:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm text-green-300">GET /api/v1/user/profile/johndoe?page=1&amp;per_page=12</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": {
+        "user": {
+            "id": 1,
+            "name": "John Doe",
+            "username": "johndoe",
+            "avatar": "https://...",
+            "banner": "https://...",
+            "bio": "Jewelry designer and storyteller",
+            "intro_video": "https://...",
+            "social_links": {
+                "instagram": "https://instagram.com/johndoe"
+            },
+            "active": true,
+            "created_at": "2024-01-01T12:00:00.000000Z"
+        },
+        "product_counts": {
+            "total": 25,
+            "community": 10,
+            "non_community": 15
+        },
+        "products_filter": "community",
+        "products": [
+            {
+                "id": 1,
+                "name": "Ring design",
+                "description": "...",
+                "image": "https://...",
+                "images": ["https://..."],
+                "price": 2186.33,
+                "meta_data": { "goldType": "rose", "ringSize": "7.0" },
+                "details": "...",
+                "is_active": true,
+                "is_community_uploaded": true,
+                "likes_count": 10,
+                "comments_count": 2,
+                "ratings_count": 5,
+                "average_rating": 4.5,
+                "is_liked": false,
+                "is_rated": false,
+                "user_rating": null,
+                "created_at": "2024-01-01 12:00:00"
+            }
+        ],
+        "pagination": {
+            "current_page": 1,
+            "last_page": 3,
+            "per_page": 12,
+            "total": 30,
+            "from": 1,
+            "to": 12
+        }
+    }
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response (Not Found):</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "User not found"
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
 
             <!-- Update User -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">

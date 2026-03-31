@@ -229,6 +229,9 @@ Route::prefix('email')->group(function () {
     })->middleware(['auth:sanctum', 'throttle:6,1']);
 });
 
+// Public user profile by username (no auth)
+Route::get('/user/profile/{username}', [UserProfileController::class, 'publicShow']);
+
 // Protected Routes Group
 Route::middleware('auth:sanctum')->group(function () {
 
@@ -263,7 +266,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
-    // Full profile with paginated products (?products_filter=all|community|non_community&page=&per_page=&include_inactive=)
+    // Authenticated user profile with paginated products (?products_filter=all|community|non_community&page=&per_page=&include_inactive=)
     Route::get('/user/profile', [UserProfileController::class, 'show']);
 
     // Update User Profile
