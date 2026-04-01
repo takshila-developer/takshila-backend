@@ -1029,6 +1029,7 @@ page (optional, default: 1) - Page number</pre>
                 "user": {
                     "id": 1,
                     "name": "User Name",
+                    "username": "johndoe",
                     "avatar": "https://..."
                 },
                 "description": "Product description",
@@ -1063,6 +1064,7 @@ page (optional, default: 1) - Page number</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>Each embedded <code class="bg-gray-800 px-1 py-0.5 rounded">user</code> object includes <code class="bg-gray-800 px-1 py-0.5 rounded">id</code>, <code class="bg-gray-800 px-1 py-0.5 rounded">name</code>, <code class="bg-gray-800 px-1 py-0.5 rounded">username</code> (string or <code class="bg-gray-800 px-1 py-0.5 rounded">null</code>), and <code class="bg-gray-800 px-1 py-0.5 rounded">avatar</code></li>
                             <li>Each product includes a <code class="bg-gray-800 px-1 py-0.5 rounded">facebook_share_url</code> field for easy sharing</li>
                             <li>The Facebook share URL is pre-encoded and ready to use in share buttons or links</li>
                             <li>The share URL points to the product's meta tags API endpoint: <code class="bg-gray-800 px-1 py-0.5 rounded">/api/v1/product/{id}/share-meta</code></li>
@@ -1105,6 +1107,7 @@ page (optional, default: 1) - Page number</pre>
             "user": {
                 "id": 1,
                 "name": "User Name",
+                "username": "johndoe",
                 "avatar": "https://..."
             },
             "description": "Product description",
@@ -1128,6 +1131,7 @@ page (optional, default: 1) - Page number</pre>
                     "user": {
                         "id": 2,
                         "name": "User Name",
+                        "username": "jane_doe",
                         "avatar": "https://..."
                     },
                     "comment": "Great product!",
@@ -1139,6 +1143,7 @@ page (optional, default: 1) - Page number</pre>
                     "user": {
                         "id": 3,
                         "name": "Another User",
+                        "username": "another_user",
                         "avatar": "https://..."
                     },
                     "comment": "Nice design!",
@@ -1350,6 +1355,7 @@ Success Response:
             "user": {
                 "id": 2,
                 "name": "User Name",
+                "username": "johndoe",
                 "avatar": "https://..."
             },
             "comment": "This is a great product!",
@@ -1388,6 +1394,7 @@ Success Response:
             "user": {
                 "id": 2,
                 "name": "User Name",
+                "username": "johndoe",
                 "avatar": "https://..."
             },
             "comment": "Excellent quality!",
@@ -1479,6 +1486,7 @@ Success Response:
                     "user": {
                         "id": 2,
                         "name": "User Name",
+                        "username": "johndoe",
                         "avatar": "https://..."
                     },
                     "created_at": "2024-01-02 10:00:00"
@@ -1493,6 +1501,7 @@ Success Response:
                     "user": {
                         "id": 3,
                         "name": "Commenter Name",
+                        "username": "commenter_handle",
                         "avatar": "https://..."
                     },
                     "comment": "This is a comment",
@@ -1509,6 +1518,7 @@ Success Response:
                     "user": {
                         "id": 4,
                         "name": "Reviewer Name",
+                        "username": "reviewer_handle",
                         "avatar": "https://..."
                     },
                     "comment": "Great product!",

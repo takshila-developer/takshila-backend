@@ -531,6 +531,7 @@ Route::prefix('product')->group(function () {
                     'user' => [
                         'id' => $engagement->user->id ?? null,
                         'name' => $engagement->user->name ?? 'Unknown User',
+                        'username' => $engagement->user->username ?? null,
                         'avatar' => $engagement->user->avatar ?? null,
                     ],
                     'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
@@ -543,6 +544,7 @@ Route::prefix('product')->group(function () {
                     'user' => [
                         'id' => $engagement->user->id ?? null,
                         'name' => $engagement->user->name ?? 'Unknown User',
+                        'username' => $engagement->user->username ?? null,
                         'avatar' => $engagement->user->avatar ?? null,
                     ],
                     'comment' => $engagement->comment,
@@ -556,6 +558,7 @@ Route::prefix('product')->group(function () {
                     'user' => [
                         'id' => $engagement->user->id ?? null,
                         'name' => $engagement->user->name ?? 'Unknown User',
+                        'username' => $engagement->user->username ?? null,
                         'avatar' => $engagement->user->avatar ?? null,
                     ],
                     'comment' => $engagement->comment,
@@ -687,6 +690,7 @@ Route::prefix('product')->group(function () {
                     'user' => [
                         'id' => $item->user->id ?? null,
                         'name' => $item->user->name ?? 'Unknown User',
+                        'username' => $item->user->username ?? null,
                         'avatar' => $item->user->avatar ?? null,
                     ],
                     'description' => $metaData['description'] ?? 'No description provided',
@@ -758,6 +762,7 @@ Route::prefix('product')->group(function () {
                         'user' => [
                             'id' => $engagement->user->id ?? null,
                             'name' => $engagement->user->name ?? 'Unknown User',
+                            'username' => $engagement->user->username ?? null,
                             'avatar' => $engagement->user->avatar ?? null,
                         ],
                         'comment' => $engagement->comment,
@@ -790,6 +795,7 @@ Route::prefix('product')->group(function () {
                 'user' => [
                     'id' => $product->user->id ?? null,
                     'name' => $product->user->name ?? 'Unknown User',
+                    'username' => $product->user->username ?? null,
                     'avatar' => $product->user->avatar ?? null,
                 ],
                 'description' => $description,
@@ -959,6 +965,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                                 'user' => [
                                     'id' => $engagement->user->id ?? null,
                                     'name' => $engagement->user->name ?? 'Unknown User',
+                                    'username' => $engagement->user->username ?? null,
                                     'avatar' => $engagement->user->avatar ?? null,
                                 ],
                                 'comment' => $engagement->comment,
@@ -1000,6 +1007,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                                 'user' => [
                                     'id' => $engagement->user->id ?? null,
                                     'name' => $engagement->user->name ?? 'Unknown User',
+                                    'username' => $engagement->user->username ?? null,
                                     'avatar' => $engagement->user->avatar ?? null,
                                 ],
                                 'comment' => $engagement->comment,
