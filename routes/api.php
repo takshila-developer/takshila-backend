@@ -238,30 +238,11 @@ Route::middleware('auth:sanctum')->group(function () {
     // Get user profile (basic)
     Route::get('/user', function (Request $request) {
         $user = $request->user();
-        $imageUrlService = new ImageUrlService();
 
         return response()->json([
             'success' => true,
             'data' => [
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'username' => $user->username,
-                    'email' => $user->email,
-                    'phone' => $user->phone,
-                    'dob' => $user->dob ? $user->dob->format('Y-m-d') : null,
-                    'school' => $user->school,
-                    'avatar' => $user->avatar ? $imageUrlService->getImageUrl($user->avatar) : null,
-                    'banner' => $user->banner ? $imageUrlService->getImageUrl($user->banner) : null,
-                    'bio' => $user->bio,
-                    'intro_video' => $user->intro_video ? $imageUrlService->getImageUrl($user->intro_video) : null,
-                    'social_links' => $user->social_links,
-                    'active' => $user->active,
-                    'email_verified_at' => $user->email_verified_at,
-                    'has_google' => !empty($user->google_id),
-                    'has_facebook' => !empty($user->facebook_id),
-                    'created_at' => $user->created_at,
-                ]
+                'user' => $user->toApiAuthPayload(),
             ]
         ]);
     });
@@ -396,27 +377,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
             $user->update($updateData);
             $user->refresh();
-            $imageUrlService = new ImageUrlService();
 
             return response()->json([
                 'success' => true,
                 'message' => 'Profile updated successfully',
                 'data' => [
-                    'user' => [
-                        'id' => $user->id,
-                        'name' => $user->name,
-                        'username' => $user->username,
-                        'email' => $user->email,
-                        'phone' => $user->phone,
-                        'dob' => $user->dob ? $user->dob->format('Y-m-d') : null,
-                        'school' => $user->school,
-                        'avatar' => $user->avatar ? $imageUrlService->getImageUrl($user->avatar) : null,
-                        'banner' => $user->banner ? $imageUrlService->getImageUrl($user->banner) : null,
-                        'bio' => $user->bio,
-                        'intro_video' => $user->intro_video ? $imageUrlService->getImageUrl($user->intro_video) : null,
-                        'social_links' => $user->social_links,
-                        'active' => $user->active,
-                    ]
+                    'user' => $user->toApiAuthPayload(),
                 ]
             ]);
 

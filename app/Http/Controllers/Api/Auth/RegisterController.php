@@ -60,18 +60,7 @@ class RegisterController extends Controller
                     : $emailMessage,
                 'email_sent' => $emailSent,
                 'data' => [
-                    'user' => [
-                        'id' => $user->id,
-                        'name' => $user->name,
-                        'username' => $user->username,
-                        'email' => $user->email,
-                        'phone' => $user->phone,
-                        'dob' => $user->dob,
-                        'avatar' => $user->avatar,
-                        'school' => $user->school,
-                        'active' => $user->active,
-                        'email_verified_at' => $user->email_verified_at,
-                    ]
+                    'user' => $user->fresh()->toApiAuthPayload(),
                 ]
             ], 201);
 

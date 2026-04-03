@@ -8,6 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use App\Notifications\CustomVerifyEmailNotification;
 use App\Notifications\CustomResetPasswordNotification;
+use App\Services\ImageUrlService;
 use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -63,6 +64,40 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'dob' => 'date',
             'social_links' => 'array',
+            'is_onboarded' => 'boolean',
+            'onboarding_completed_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Full user payload for auth responses (login, register, OAuth) and profile reads.
+     * Resolves avatar, banner, and intro_video paths to public URLs.
+     */
+    public function toApiAuthPayload(): array
+    {
+        $imageUrlService = app(ImageUrlService::class);
+
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'username' => $this->username,
+            'email' => $this->email,
+            'phone' => $this->phone,
+            'dob' => $this->dob ? $this->dob->format('Y-m-d') : null,
+            'school' => $this->school,
+            'avatar' => $this->avatar ? $imageUrlService->getImageUrl($this->avatar) : null,
+            'banner' => $this->banner ? $imageUrlService->getImageUrl($this->banner) : null,
+            'bio' => $this->bio,
+            'intro_video' => $this->intro_video ? $imageUrlService->getImageUrl($this->intro_video) : null,
+            'social_links' => $this->social_links,
+            'is_onboarded' => (bool) $this->is_onboarded,
+            'onboarding_completed_at' => $this->onboarding_completed_at,
+            'last_feed_position' => $this->last_feed_position,
+            'active' => (bool) $this->active,
+            'email_verified_at' => $this->email_verified_at,
+            'has_google' => !empty($this->google_id),
+            'has_facebook' => !empty($this->facebook_id),
+            'created_at' => $this->created_at,
         ];
     }
 

@@ -97,19 +97,7 @@ class GoogleAuthController extends Controller
                 'success' => true,
                 'message' => 'Google authentication successful',
                 'data' => [
-                    'user' => [
-                        'id' => $user->id,
-                        'name' => $user->name,
-                        'username' => $user->username,
-                        'email' => $user->email,
-                        'avatar' => $user->avatar,
-                        'phone' => $user->phone,
-                        'dob' => $user->dob,
-                        'active' => $user->active,
-                        'email_verified_at' => $user->email_verified_at,
-                        'has_google' => !empty($user->google_id),
-                        'has_facebook' => !empty($user->facebook_id),
-                    ],
+                    'user' => $user->fresh()->toApiAuthPayload(),
                     'access_token' => $token,
                     'token_type' => 'Bearer',
                 ]

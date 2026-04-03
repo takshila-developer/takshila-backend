@@ -102,6 +102,7 @@
 
                     <div>
                         <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <p class="text-gray-500 text-sm mb-2">The <code class="text-gray-300">user</code> object in the example includes all profile fields returned by the API.</p>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "success": true,
@@ -110,15 +111,25 @@
     "data": {
         "user": {
             "id": 1,
-            "username": "johndoe",
             "name": "John Doe",
+            "username": "johndoe",
             "email": "john@example.com",
             "phone": null,
             "dob": null,
-            "avatar": null,
             "school": null,
+            "avatar": null,
+            "banner": null,
+            "bio": null,
+            "intro_video": null,
+            "social_links": null,
+            "is_onboarded": false,
+            "onboarding_completed_at": null,
+            "last_feed_position": null,
             "active": true,
-            "email_verified_at": null
+            "email_verified_at": null,
+            "has_google": false,
+            "has_facebook": false,
+            "created_at": "2024-01-01T10:30:00.000000Z"
         }
     }
 }</pre>
@@ -155,6 +166,7 @@
 
                     <div>
                         <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <p class="text-gray-500 text-sm mb-2">The <code class="text-gray-300">user</code> object matches <code class="text-gray-300">GET /api/v1/user</code> (same fields as below).</p>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "success": true,
@@ -162,16 +174,27 @@
     "data": {
         "user": {
             "id": 1,
-            "username": "johndoe",
             "name": "John Doe",
+            "username": "johndoe",
             "email": "john@example.com",
             "phone": null,
-            "dob": null,
-            "avatar": null,
+            "dob": "1995-04-20",
+            "school": null,
+            "avatar": "https://example.com/storage/...",
+            "banner": null,
+            "bio": null,
+            "intro_video": null,
+            "social_links": null,
+            "is_onboarded": false,
+            "onboarding_completed_at": null,
+            "last_feed_position": null,
             "active": true,
-            "email_verified_at": "2024-01-01 12:00:00"
+            "email_verified_at": "2024-01-01T12:00:00.000000Z",
+            "has_google": false,
+            "has_facebook": false,
+            "created_at": "2024-01-01T10:30:00.000000Z"
         },
-        "access_token": "token_here",
+        "access_token": "sanctum_plain_text_token",
         "token_type": "Bearer"
     }
 }</pre>
@@ -207,28 +230,38 @@
 
                     <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <p class="text-gray-500 text-sm mb-2"><code class="text-gray-300">has_google</code> is typically <code class="text-gray-300">true</code> after Google sign-in.</p>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
-                "success": true,
+    "success": true,
     "message": "Google authentication successful",
-                "data": {
-                    "user": {
-                        "id": 1,
+    "data": {
+        "user": {
+            "id": 1,
+            "name": "John Doe",
             "username": "john_doe_abc12",
-                        "name": "John Doe",
-                        "email": "john@gmail.com",
-                        "avatar": "https://image-link",
+            "email": "john@gmail.com",
             "phone": null,
             "dob": null,
+            "school": null,
+            "avatar": "https://lh3.googleusercontent.com/...",
+            "banner": null,
+            "bio": null,
+            "intro_video": null,
+            "social_links": null,
+            "is_onboarded": false,
+            "onboarding_completed_at": null,
+            "last_feed_position": null,
             "active": true,
-            "email_verified_at": "2024-01-01 12:00:00",
+            "email_verified_at": "2024-01-01T12:00:00.000000Z",
             "has_google": true,
-            "has_facebook": false
+            "has_facebook": false,
+            "created_at": "2024-01-01T10:30:00.000000Z"
         },
-        "access_token": "sanctum_token_here",
-                    "token_type": "Bearer"
-                }
-            }</pre>
+        "access_token": "sanctum_plain_text_token",
+        "token_type": "Bearer"
+    }
+}</pre>
                         </div>
                     </div>
 
@@ -269,28 +302,38 @@
 
                     <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <p class="text-gray-500 text-sm mb-2"><code class="text-gray-300">has_facebook</code> is typically <code class="text-gray-300">true</code> after Facebook sign-in.</p>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
-                "success": true,
+    "success": true,
     "message": "Facebook authentication successful",
-                "data": {
-                    "user": {
-                        "id": 1,
-                        "username": "john_doe_3kd8f",
-                        "name": "John Doe",
-                        "email": "john@gmail.com",
-                        "avatar": "https://image-link",
+    "data": {
+        "user": {
+            "id": 1,
+            "name": "John Doe",
+            "username": "john_doe_3kd8f",
+            "email": "john@gmail.com",
             "phone": null,
             "dob": null,
+            "school": null,
+            "avatar": "https://platform-lookaside.fbsbx.com/...",
+            "banner": null,
+            "bio": null,
+            "intro_video": null,
+            "social_links": null,
+            "is_onboarded": false,
+            "onboarding_completed_at": null,
+            "last_feed_position": null,
             "active": true,
-            "email_verified_at": "2024-01-01 12:00:00",
+            "email_verified_at": "2024-01-01T12:00:00.000000Z",
             "has_google": false,
-            "has_facebook": true
+            "has_facebook": true,
+            "created_at": "2024-01-01T10:30:00.000000Z"
         },
-        "access_token": "sanctum_token_here",
-                    "token_type": "Bearer"
-                }
-            }</pre>
+        "access_token": "sanctum_plain_text_token",
+        "token_type": "Bearer"
+    }
+}</pre>
                         </div>
                     </div>
 
@@ -640,6 +683,9 @@
                 "instagram": "https://instagram.com/johndoe",
                 "youtube": "https://youtube.com/@johndoe"
             },
+            "is_onboarded": true,
+            "onboarding_completed_at": "2024-01-15T10:00:00.000000Z",
+            "last_feed_position": null,
             "active": true,
             "email_verified_at": "2024-01-01T12:00:00.000000Z",
             "has_google": false,
@@ -957,7 +1003,7 @@ To remove media:
                         </div>
                     </div>
 
-                    <p class="text-gray-500 text-sm mb-4"><strong>Note:</strong> Stored paths for media are resolved to full URLs in <code
+                    <p class="text-gray-500 text-sm mb-4"><strong>Note:</strong> Success responses for <code class="text-gray-300">PUT /api/v1/user</code> return <code class="text-gray-300">data.user</code> with the same shape as <code class="text-gray-300">GET /api/v1/user</code>. Stored paths for media are resolved to full URLs in <code
                             class="text-gray-300">GET /api/v1/user</code> and <code class="text-gray-300">GET /api/v1/user/profile</code>
                         responses. <code class="text-gray-300">dob</code> is returned as <code class="text-gray-300">YYYY-MM-DD</code>.</p>
 
