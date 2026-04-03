@@ -4201,17 +4201,37 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 ->where('status', true)
                 ->orderByDesc('is_default')
                 ->orderBy('service')
-                ->orderBy('name')
+                ->orderBy('id')
                 ->get()
                 ->map(function ($c) {
                     $v = is_array($c->value) ? $c->value : [];
+                    $modelName = trim((string) ($v['model_name'] ?? ''));
+                    $service = trim((string) ($c->service ?? ''));
+
+                    $serviceLabel = match ($service) {
+                        Credential::SERVICE_OPENAI => 'OpenAI',
+                        Credential::SERVICE_GEMINI => 'Gemini',
+                        default => $service !== ''
+                            ? ucfirst(str_replace('_', ' ', $service))
+                            : '',
+                    };
+
+                    $parts = array_values(array_filter([
+                        $serviceLabel !== '' ? $serviceLabel : null,
+                        $modelName !== '' ? $modelName : null,
+                    ], static fn ($p) => $p !== null && $p !== ''));
+
+                    $name = implode(' — ', $parts);
+                    if ($name === '') {
+                        $name = 'Model #' . $c->id;
+                    }
+                    if ($c->is_default) {
+                        $name .= ' *';
+                    }
 
                     return [
                         'id' => $c->id,
-                        'name' => $c->name,
-                        'service' => $c->service,
-                        'is_default' => (bool) $c->is_default,
-                        'model_name' => $v['model_name'] ?? null,
+                        'name' => $name,
                     ];
                 });
 
