@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use App\Models\GeneratedImage;
 use App\Models\Product;
 use App\Models\Tag;
@@ -13,9 +12,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use App\Services\S3StorageService;
-use App\Models\Credential;
 use App\Models\Setting;
+use App\Models\Credential;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Http;
+use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
 
 
 class ImageGenerationController extends Controller
@@ -265,161 +266,96 @@ class ImageGenerationController extends Controller
 
 
     /**
-     * Generate the image using the OpenAI API and save the result in the database.
+     * Generate the image using the default ai_model credential (provider = credentials.service: openai, gemini, …).
      */
     private function generateImageAndSave(array $data, $meta_data): array
     {
         try {
-            $apiKey = Credential::getOpenAiKey();
-
-            if (empty($apiKey)) {
-                throw new \Exception('OpenAI API key is not configured. Please contact support.');
+            $credId = null;
+            if (!empty($data['credential_id'])) {
+                $credId = (int) $data['credential_id'];
+            } elseif (!empty($data['ai_model_id'])) {
+                $credId = (int) $data['ai_model_id'];
             }
 
-            $apiUrl = "https://api.openai.com/v1/images/generations";
+            $defaultCred = Credential::resolveAiModelForImageGeneration($credId);
+            if (!$defaultCred || empty($defaultCred->service)) {
+                throw new \Exception('No AI model credential is available. Configure a default in admin or pass a valid credential id.');
+            }
 
-            // Retry logic for OpenAI API call (up to 3 attempts)
-            $maxRetries = 3;
-            $imageUrl = null;
-            $lastException = null;
+            $value = is_array($defaultCred->value) ? $defaultCred->value : [];
+            $service = strtolower(trim((string) $defaultCred->service));
 
-            for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
-                try {
-                    $response = Http::timeout(90)->withHeaders([
-                        'Content-Type' => 'application/json',
-                        'Authorization' => "Bearer {$apiKey}",
-                    ])->post($apiUrl, [
-                                'model' => 'dall-e-3',
-                                'prompt' => $data['prompt'],
-                                'size' => '1024x1024',
-                                'style' => 'natural',
-                                'quality' => 'hd',
-                                'n' => 1,
-                            ]);
+            $generator = ImageGeneratorFactory::makeForService($service);
 
-                    // Handle unsuccessful responses
-                    if ($response->failed()) {
-                        $errorData = $response->json();
-                        $technicalError = $errorData['error']['message'] ?? $errorData['error']['code'] ?? 'Unknown error from OpenAI API';
+            if ($service === Credential::SERVICE_GEMINI || $service === 'google') {
+                $modelName = !empty($value['model_name'])
+                    ? (string) $value['model_name']
+                    : 'gemini-3.1-flash-image-preview';
 
-                        // If this is the last attempt, throw user-friendly error
-                        if ($attempt === $maxRetries) {
-                            throw new \Exception("Image generation service is currently unavailable. Please try again in a few moments.");
-                        }
-
-                        // Wait before retrying (exponential backoff: 2s, 4s)
-                        sleep(min(2 * $attempt, 5));
-                        continue;
-                    }
-
-                    $responseData = $response->json();
-
-                    // Parse the response data
-                    if (!isset($responseData['data'][0]['url'])) {
-                        // If this is the last attempt, throw user-friendly error
-                        if ($attempt === $maxRetries) {
-                            throw new \Exception("Failed to generate image. Please try again.");
-                        }
-
-                        // Wait before retrying
-                        sleep(min(2 * $attempt, 5));
-                        continue;
-                    }
-
-                    $imageUrl = $responseData['data'][0]['url'];
-                    break; // Success, exit retry loop
-
-                } catch (\Illuminate\Http\Client\ConnectionException $e) {
-                    $lastException = $e;
-
-                    // If this is the last attempt, throw user-friendly error
-                    if ($attempt === $maxRetries) {
-                        throw new \Exception("Unable to connect to image generation service. Please check your internet connection and try again.");
-                    }
-
-                    // Wait before retrying (exponential backoff)
-                    sleep(min(2 * $attempt, 5));
-                    continue;
-
-                } catch (\Exception $e) {
-                    $lastException = $e;
-
-                    // If error message contains user-friendly message (from our custom exceptions), handle it
-                    if (
-                        strpos($e->getMessage(), 'Image generation service') !== false ||
-                        strpos($e->getMessage(), 'Unable to connect') !== false ||
-                        strpos($e->getMessage(), 'Failed to generate') !== false
-                    ) {
-
-                        // If this is the last attempt, throw the user-friendly error
-                        if ($attempt === $maxRetries) {
-                            throw $e;
-                        }
-
-                        // Wait before retrying
-                        sleep(min(2 * $attempt, 5));
-                        continue;
-                    }
-
-                    // For other exceptions (timeout, cURL errors, etc.)
-                    // If this is the last attempt, throw user-friendly error
-                    if ($attempt === $maxRetries) {
-                        // Check if it's a timeout error
-                        if (strpos($e->getMessage(), 'timeout') !== false || strpos($e->getMessage(), 'timed out') !== false || strpos($e->getMessage(), 'cURL error 28') !== false) {
-                            throw new \Exception("Image generation is taking longer than expected. Please try again.");
-                        }
-                        throw new \Exception("Unable to generate image at this time. Please try again later.");
-                    }
-
-                    // Wait before retrying (exponential backoff)
-                    sleep(min(2 * $attempt, 5));
-                    continue;
+                $geminiOptions = [
+                    'credential_id' => $defaultCred->id,
+                    'model' => $modelName,
+                    'max_retries' => 3,
+                    'timeout_seconds' => 120,
+                ];
+                $generationConfig = $value['generationConfig'] ?? $value['generation_config'] ?? null;
+                if (is_array($generationConfig) && $generationConfig !== []) {
+                    $geminiOptions['generationConfig'] = $generationConfig;
                 }
-            }
 
-            // If we exhausted all retries and still don't have an image URL
-            if (empty($imageUrl)) {
-                Log::error('Failed to generate image after all retries', [
-                    'attempts' => $maxRetries,
-                    'last_error' => $lastException ? $lastException->getMessage() : 'Unknown error'
+                $result = $generator->generate((string) $data['prompt'], $geminiOptions);
+            } elseif ($service === Credential::SERVICE_OPENAI) {
+                $modelName = !empty($value['model_name']) ? (string) $value['model_name'] : 'dall-e-3';
+
+                $result = $generator->generate((string) $data['prompt'], [
+                    'credential_id' => $defaultCred->id,
+                    'model' => $modelName,
+                    'size' => '1024x1024',
+                    'style' => 'natural',
+                    'quality' => 'hd',
+                    'n' => 1,
+                    'max_retries' => 3,
+                    'timeout_seconds' => 90,
                 ]);
-                throw new \Exception("Unable to generate image after multiple attempts. Please try again in a few moments.");
+            } else {
+                throw new \Exception('Unsupported default AI provider. Update ImageGeneratorFactory for service: ' . $service);
             }
 
-            // Fetch the image content with retry logic
             $imageContent = null;
-            $maxDownloadRetries = 3;
+            if ($result->imageBinary !== null && $result->imageBinary !== '') {
+                $imageContent = $result->imageBinary;
+            } else {
+                $imageUrl = $result->imageUrl;
+                $maxDownloadRetries = 3;
 
-            for ($attempt = 1; $attempt <= $maxDownloadRetries; $attempt++) {
-                try {
-                    $imageContent = Http::timeout(60)->get($imageUrl)->body();
+                for ($attempt = 1; $attempt <= $maxDownloadRetries; $attempt++) {
+                    try {
+                        $imageContent = Http::timeout(60)->get($imageUrl)->body();
 
-                    if (empty($imageContent)) {
-                        throw new \Exception('Empty image content received');
-                    }
-
-                    break; // Success, exit retry loop
-
-                } catch (\Exception $e) {
-                    // If this is the last attempt, throw user-friendly error
-                    if ($attempt === $maxDownloadRetries) {
-                        // Check if it's a timeout error
-                        if (strpos($e->getMessage(), 'timeout') !== false || strpos($e->getMessage(), 'timed out') !== false || strpos($e->getMessage(), 'cURL error 28') !== false) {
-                            throw new \Exception("Image download is taking longer than expected. Please try generating again.");
+                        if (empty($imageContent)) {
+                            throw new \Exception('Empty image content received');
                         }
-                        throw new \Exception("Failed to retrieve the generated image. Please try again.");
+
+                        break;
+                    } catch (\Exception $e) {
+                        if ($attempt === $maxDownloadRetries) {
+                            if (strpos($e->getMessage(), 'timeout') !== false || strpos($e->getMessage(), 'timed out') !== false || strpos($e->getMessage(), 'cURL error 28') !== false) {
+                                throw new \Exception("Image download is taking longer than expected. Please try generating again.");
+                            }
+                            throw new \Exception("Failed to retrieve the generated image. Please try again.");
+                        }
+
+                        sleep(min(2 * $attempt, 5));
                     }
-
-                    // Wait before retrying
-                    sleep(min(2 * $attempt, 5));
                 }
-            }
 
-            if (empty($imageContent)) {
-                Log::error('Failed to download image after all retries', [
-                    'attempts' => $maxDownloadRetries
-                ]);
-                throw new \Exception("Unable to download the generated image. Please try generating again.");
+                if (empty($imageContent)) {
+                    Log::error('Failed to download image after all retries', [
+                        'attempts' => $maxDownloadRetries
+                    ]);
+                    throw new \Exception("Unable to download the generated image. Please try generating again.");
+                }
             }
 
             // Use S3 storage service with fallback

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Credential;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Crypt;
 
 class CredentialSeeder extends Seeder
 {
@@ -13,6 +14,7 @@ class CredentialSeeder extends Seeder
     public function run(): void
     {
         $this->seedOpenAI();
+        $this->seedGemini();
         $this->seedStripe();
     }
 
@@ -25,17 +27,49 @@ class CredentialSeeder extends Seeder
             return;
         }
 
+        $modelName = env('OPENAI_IMAGE_MODEL', env('OPENAI_MODEL_NAME', 'dall-e-3'));
+
         Credential::updateOrCreate(
-            ['service' => Credential::SERVICE_OPENAI],
+            ['type' => Credential::TYPE_AI_MODEL, 'service' => Credential::SERVICE_OPENAI, 'name' => 'OpenAI (Images)'],
             [
                 'key_hash' => hash('sha256', Credential::SERVICE_OPENAI . ':' . $apiKey),
-                'name' => 'OpenAI API Key',
-                'value' => $apiKey,
+                'value' => [
+                    'api_key' => Crypt::encryptString($apiKey),
+                    'model_name' => $modelName,
+                ],
                 'status' => true,
+                'is_default' => true,
             ]
         );
 
         $this->command->info('OpenAI credential seeded successfully.');
+    }
+
+    private function seedGemini(): void
+    {
+        $apiKey = env('GEMINI_API_KEY', '');
+
+        if (empty($apiKey)) {
+            $this->command->warn('GEMINI_API_KEY is not set in .env. Skipping Gemini credential seed.');
+            return;
+        }
+
+        $modelName = env('GEMINI_IMAGE_MODEL', 'gemini-3.1-flash-image-preview');
+
+        Credential::updateOrCreate(
+            ['type' => Credential::TYPE_AI_MODEL, 'service' => Credential::SERVICE_GEMINI, 'name' => 'Gemini (Images)'],
+            [
+                'key_hash' => hash('sha256', Credential::SERVICE_GEMINI . ':' . $apiKey),
+                'value' => [
+                    'api_key' => Crypt::encryptString($apiKey),
+                    'model_name' => $modelName,
+                ],
+                'status' => true,
+                'is_default' => false,
+            ]
+        );
+
+        $this->command->info('Gemini credential seeded successfully.');
     }
 
     private function seedStripe(): void
@@ -43,34 +77,29 @@ class CredentialSeeder extends Seeder
         $secret = env('STRIPE_SECRET', '');
         $publishable = env('STRIPE_KEY', env('STRIPE_PUBLISHABLE_KEY', ''));
 
-        if (!empty($secret)) {
-            Credential::updateOrCreate(
-                ['service' => Credential::SERVICE_STRIPE_SECRET],
-                [
-                    'key_hash' => hash('sha256', Credential::SERVICE_STRIPE_SECRET . ':' . $secret),
-                    'name' => 'Stripe Secret Key',
-                    'value' => $secret,
-                    'status' => true,
-                ]
-            );
-            $this->command->info('Stripe secret key seeded successfully.');
-        } else {
-            $this->command->warn('STRIPE_SECRET is not set in .env. Skipping Stripe secret seed.');
+        if (empty($secret) && empty($publishable)) {
+            $this->command->warn('STRIPE_SECRET / STRIPE_KEY is not set in .env. Skipping Stripe seed.');
+            return;
         }
 
-        if (!empty($publishable)) {
-            Credential::updateOrCreate(
-                ['service' => Credential::SERVICE_STRIPE_PUBLISHABLE],
-                [
-                    'key_hash' => hash('sha256', Credential::SERVICE_STRIPE_PUBLISHABLE . ':' . $publishable),
-                    'name' => 'Stripe Publishable Key',
-                    'value' => $publishable,
-                    'status' => true,
-                ]
-            );
-            $this->command->info('Stripe publishable key seeded successfully.');
-        } else {
-            $this->command->warn('STRIPE_KEY/STRIPE_PUBLISHABLE_KEY is not set in .env. Skipping Stripe publishable seed.');
+        $value = [];
+        if (!empty($secret)) {
+            $value['secret_key'] = Crypt::encryptString($secret);
         }
+        if (!empty($publishable)) {
+            $value['publishable_key'] = Crypt::encryptString($publishable);
+        }
+
+        Credential::updateOrCreate(
+            ['type' => Credential::TYPE_PAYMENT_GATEWAY, 'service' => Credential::SERVICE_STRIPE, 'name' => 'Stripe (Default)'],
+            [
+                'key_hash' => !empty($secret) ? hash('sha256', Credential::SERVICE_STRIPE . ':' . $secret) : null,
+                'value' => $value,
+                'status' => true,
+                'is_default' => true,
+            ]
+        );
+
+        $this->command->info('Stripe credentials seeded successfully (single row).');
     }
 }

@@ -52,7 +52,10 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/jewelry-settings/update-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'updateAll'])->name('jewelry_settings.update_all');
 
     Route::get('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'index'])->name('credentials.index');
-    Route::post('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'update'])->name('credentials.update');
+    Route::get('/credentials/create', [App\Http\Controllers\Admin\CredentialController::class, 'create'])->name('credentials.create');
+    Route::post('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'store'])->name('credentials.store');
+    Route::get('/credentials/{credential}/edit', [App\Http\Controllers\Admin\CredentialController::class, 'edit'])->name('credentials.edit');
+    Route::put('/credentials/{credential}', [App\Http\Controllers\Admin\CredentialController::class, 'update'])->name('credentials.update');
 
     Route::get('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.prompt');
     Route::post('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'updatePrompt'])->name('settings.prompt.update');

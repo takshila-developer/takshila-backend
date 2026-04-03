@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Services\Ai\ImageGeneration;
+
+use App\Models\Credential;
+use Illuminate\Support\Facades\Http;
+
+final class OpenAiImageGenerator implements ImageGeneratorInterface
+{
+    public function generate(string $prompt, array $options = []): ImageGenerationResult
+    {
+        $credentialId = (int) ($options['credential_id'] ?? 0);
+        $apiKey = null;
+        $credential = null;
+
+        if ($credentialId > 0) {
+            $credential = Credential::query()
+                ->where('id', $credentialId)
+                ->where('type', Credential::TYPE_AI_MODEL)
+                ->where('status', true)
+                ->first();
+            if ($credential) {
+                $apiKey = Credential::openAiApiKeyFromCredential($credential);
+            }
+        }
+
+        if (empty($apiKey)) {
+            $apiKey = Credential::getOpenAiKey();
+        }
+
+        if (empty($apiKey)) {
+            throw new \Exception('OpenAI API key is not configured. Please contact support.');
+        }
+
+        if ($credential) {
+            $credential->touchLastUsed();
+        }
+
+        $apiUrl = "https://api.openai.com/v1/images/generations";
+        $model = (string) ($options['model'] ?? 'dall-e-3');
+
+        $payload = [
+            'model' => $model,
+            'prompt' => $prompt,
+            'size' => (string) ($options['size'] ?? '1024x1024'),
+            'style' => (string) ($options['style'] ?? 'natural'),
+            'quality' => (string) ($options['quality'] ?? 'hd'),
+            'n' => (int) ($options['n'] ?? 1),
+        ];
+
+        $maxRetries = (int) ($options['max_retries'] ?? 3);
+
+        for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+            try {
+                $response = Http::timeout((int) ($options['timeout_seconds'] ?? 90))
+                    ->withHeaders([
+                        'Content-Type' => 'application/json',
+                        'Authorization' => "Bearer {$apiKey}",
+                    ])
+                    ->post($apiUrl, $payload);
+
+                if ($response->failed()) {
+                    if ($attempt === $maxRetries) {
+                        throw new \Exception("Image generation service is currently unavailable. Please try again in a few moments.");
+                    }
+
+                    sleep(min(2 * $attempt, 5));
+                    continue;
+                }
+
+                $responseData = $response->json();
+                $imageUrl = $responseData['data'][0]['url'] ?? null;
+                if (!is_string($imageUrl) || trim($imageUrl) === '') {
+                    if ($attempt === $maxRetries) {
+                        throw new \Exception("Failed to generate image. Please try again.");
+                    }
+
+                    sleep(min(2 * $attempt, 5));
+                    continue;
+                }
+
+                return new ImageGenerationResult(
+                    provider: 'openai',
+                    model: $model,
+                    imageUrl: $imageUrl
+                );
+            } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                if ($attempt === $maxRetries) {
+                    throw new \Exception("Unable to connect to image generation service. Please check your internet connection and try again.");
+                }
+
+                sleep(min(2 * $attempt, 5));
+                continue;
+            } catch (\Exception $e) {
+                if (
+                    strpos($e->getMessage(), 'Image generation service') !== false ||
+                    strpos($e->getMessage(), 'Unable to connect') !== false ||
+                    strpos($e->getMessage(), 'Failed to generate') !== false
+                ) {
+                    if ($attempt === $maxRetries) {
+                        throw $e;
+                    }
+
+                    sleep(min(2 * $attempt, 5));
+                    continue;
+                }
+
+                if ($attempt === $maxRetries) {
+                    if (
+                        strpos($e->getMessage(), 'timeout') !== false ||
+                        strpos($e->getMessage(), 'timed out') !== false ||
+                        strpos($e->getMessage(), 'cURL error 28') !== false
+                    ) {
+                        throw new \Exception("Image generation is taking longer than expected. Please try again.");
+                    }
+                    throw new \Exception("Unable to generate image at this time. Please try again later.");
+                }
+
+                sleep(min(2 * $attempt, 5));
+                continue;
+            }
+        }
+
+        throw new \Exception("Unable to generate image after multiple attempts. Please try again in a few moments.");
+    }
+}
+

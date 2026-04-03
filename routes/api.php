@@ -4193,6 +4193,42 @@ Route::prefix('calculate')->group(function () {
 // Image Generation API Routes
 Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
+    // List active AI model credentials (for design studio model picker; no secrets)
+    Route::get('/ai-models', function () {
+        try {
+            $models = Credential::query()
+                ->where('type', Credential::TYPE_AI_MODEL)
+                ->where('status', true)
+                ->orderByDesc('is_default')
+                ->orderBy('service')
+                ->orderBy('name')
+                ->get()
+                ->map(function ($c) {
+                    $v = is_array($c->value) ? $c->value : [];
+
+                    return [
+                        'id' => $c->id,
+                        'name' => $c->name,
+                        'service' => $c->service,
+                        'is_default' => (bool) $c->is_default,
+                        'model_name' => $v['model_name'] ?? null,
+                    ];
+                });
+
+            return response()->json([
+                'success' => true,
+                'data' => $models,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('AI models list error: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not load AI models',
+            ], 500);
+        }
+    });
+
     // Generate jewelry image
     Route::post('/image', function (Request $request) {
         try {
@@ -4223,6 +4259,21 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 ], 422);
             }
 
+            $credentialId = $request->input('credential_id', $request->input('ai_model_id'));
+            if ($credentialId !== null && $credentialId !== '') {
+                $valid = Credential::query()
+                    ->where('id', (int) $credentialId)
+                    ->where('type', Credential::TYPE_AI_MODEL)
+                    ->where('status', true)
+                    ->exists();
+                if (!$valid) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Invalid or inactive AI model credential',
+                    ], 422);
+                }
+            }
+
             // Prepare data array (same format as web route expects)
             $data = [
                 'metalType' => $request->metalType,
@@ -4237,6 +4288,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'ringSize' => $request->ringSize ?? null,
                 'price' => $request->price ?? 0,
                 'commission' => $request->commission ?? 0,
+                'credential_id' => $credentialId !== null && $credentialId !== '' ? (int) $credentialId : null,
             ];
 
             // Create a request with JSON content (as controller expects)
