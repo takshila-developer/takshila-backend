@@ -266,7 +266,7 @@ Route::middleware('auth:sanctum')->group(function () {
                 'social_links_json' => 'sometimes|nullable|string',
                 'avatar_file' => 'sometimes|nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
                 'banner_file' => 'sometimes|nullable|image|mimes:jpeg,jpg,png,webp|max:10240',
-                'intro_video_file' => 'sometimes|nullable|file|mimes:mp4,mov,avi,mkv,webm|max:51200',
+                'intro_video_file' => 'sometimes|nullable|file|mimes:mp4,mov,avi,mkv,webm|max:10240',
                 'remove_avatar' => 'sometimes|boolean',
                 'remove_banner' => 'sometimes|boolean',
                 'remove_intro_video' => 'sometimes|boolean',

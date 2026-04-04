@@ -988,7 +988,7 @@ remove_intro_video = true|false (optional)
 
 avatar_file   (optional) image: jpeg, jpg, png, webp — max 5 MB
 banner_file   (optional) image: jpeg, jpg, png, webp — max 10 MB
-intro_video_file (optional) video: mp4, mov, avi, mkv, webm — max 50 MB</pre>
+intro_video_file (optional) video: mp4, mov, avi, mkv, webm — max 10 MB</pre>
                         </div>
                     </div>
 

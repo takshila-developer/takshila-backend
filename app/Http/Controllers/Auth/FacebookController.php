@@ -29,11 +29,10 @@ class FacebookController extends Controller
             $user = User::where('email', $facebookUser->getEmail())->first();
 
             if ($user) {
-                // Update existing user
+                // Update existing user (avatar only set from OAuth on signup)
                 $updateData = [
                     'name' => $facebookUser->getName(),
                     'facebook_id' => $facebookUser->getId(),
-                    'avatar' => $facebookUser->getAvatar(),
                     'email_verified_at' => now(), // Facebook users are pre-verified
                 ];
                 

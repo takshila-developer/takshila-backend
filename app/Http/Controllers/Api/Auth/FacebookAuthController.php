@@ -46,10 +46,9 @@ class FacebookAuthController extends Controller
             $user = User::where('email', $facebookUser['email'])->first();
 
             if ($user) {
-                // Update existing user with Facebook data
+                // Update existing user (do not overwrite avatar — only set from OAuth on signup)
                 $updateData = [
                     'facebook_id' => $facebookUser['id'],
-                    'avatar' => $facebookUser['picture']['data']['url'] ?? null,
                     'name' => $facebookUser['name'] ?? $user->name,
                 ];
                 

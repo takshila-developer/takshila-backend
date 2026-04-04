@@ -30,11 +30,10 @@ class GoogleController extends Controller
             $user = User::where('email', $googleUser->getEmail())->first();
 
             if ($user) {
-                // Update existing user
+                // Update existing user (avatar only set from OAuth on signup)
                 $updateData = [
                     'name' => $googleUser->getName(),
                     'google_id' => $googleUser->getId(),
-                    'avatar' => $googleUser->getAvatar(),
                     'email_verified_at' => now(), // Google users are pre-verified
                 ];
                 
