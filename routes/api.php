@@ -27,7 +27,9 @@ use App\Models\CustomerInfo;
 use App\Models\Tag;
 use App\Services\ImageUrlService;
 use App\Services\S3StorageService;
-use App\Models\Credential;
+use App\Models\AiModel;
+use App\Models\Account;
+use App\Models\Provider;
 use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
 
@@ -2075,7 +2077,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
             $paymentSession = null;
             if ($request->input('create_payment_session', false)) {
                 try {
-                    Stripe::setApiKey(Credential::getStripeSecret());
+                    Stripe::setApiKey(Account::getStripeSecret());
 
                     $checkoutSession = StripeSession::create([
                         'payment_method_types' => ['card'],
@@ -3188,7 +3190,7 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Verify Stripe session
-            Stripe::setApiKey(Credential::getStripeSecret());
+            Stripe::setApiKey(Account::getStripeSecret());
             $session = StripeSession::retrieve($sessionId);
 
             if (!$session || $session->mode !== 'payment') {
@@ -3285,7 +3287,7 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Verify Stripe session
-            Stripe::setApiKey(Credential::getStripeSecret());
+            Stripe::setApiKey(Account::getStripeSecret());
             $session = StripeSession::retrieve($sessionId);
 
             if (!$session) {
@@ -3359,7 +3361,7 @@ Route::middleware('auth:sanctum')->group(function () {
                 return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '/order-failed?error=already_paid');
             }
 
-            Stripe::setApiKey(Credential::getStripeSecret());
+            Stripe::setApiKey(Account::getStripeSecret());
 
             // Decode customer info
             $customerInfo = $order->customer_info ?? [];
@@ -3426,7 +3428,7 @@ Route::middleware('auth:sanctum')->group(function () {
                 ], 400);
             }
 
-            Stripe::setApiKey(Credential::getStripeSecret());
+            Stripe::setApiKey(Account::getStripeSecret());
 
             // Decode customer info
             $customerInfo = $order->customer_info ?? [];
@@ -4159,45 +4161,45 @@ Route::prefix('calculate')->group(function () {
 // Image Generation API Routes
 Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
-    // List active AI model credentials (for design studio model picker; no secrets)
+    // List active image AI models (design studio picker; no secrets)
     Route::get('/ai-models', function () {
         try {
-            $models = Credential::query()
-                ->where('type', Credential::TYPE_AI_MODEL)
+            $models = AiModel::query()
+                ->where('type', AiModel::TYPE_IMAGE)
                 ->where('status', true)
+                ->with('provider')
                 ->orderByDesc('is_default')
-                ->orderBy('service')
                 ->orderBy('id')
                 ->get()
-                ->map(function ($c) {
-                    $v = is_array($c->value) ? $c->value : [];
-                    $modelName = trim((string) ($v['model_name'] ?? ''));
-                    $service = trim((string) ($c->service ?? ''));
+                ->map(function ($m) {
+                    $config = is_array($m->config) ? $m->config : [];
+                    $modelApiName = trim((string) ($config['model_name'] ?? $m->name));
+                    $code = strtolower(trim((string) ($m->provider->code ?? '')));
 
-                    $serviceLabel = match ($service) {
-                        Credential::SERVICE_OPENAI => 'OpenAI',
-                        Credential::SERVICE_GEMINI => 'Gemini',
-                        Credential::SERVICE_FLUX, 'bfl' => 'Flux',
-                        default => $service !== ''
-                            ? ucfirst(str_replace('_', ' ', $service))
-                            : '',
+                    $serviceLabel = match ($code) {
+                        Provider::CODE_OPENAI => 'OpenAI',
+                        Provider::CODE_GEMINI => 'Gemini',
+                        Provider::CODE_FLUX, 'bfl' => 'Flux',
+                        default => $code !== ''
+                            ? ucfirst(str_replace('_', ' ', $code))
+                            : ($m->provider->name ?? ''),
                     };
 
                     $parts = array_values(array_filter([
                         $serviceLabel !== '' ? $serviceLabel : null,
-                        $modelName !== '' ? $modelName : null,
+                        $modelApiName !== '' ? $modelApiName : null,
                     ], static fn ($p) => $p !== null && $p !== ''));
 
                     $name = implode(' — ', $parts);
                     if ($name === '') {
-                        $name = 'Model #' . $c->id;
+                        $name = 'Model #' . $m->id;
                     }
-                    if ($c->is_default) {
+                    if ($m->is_default) {
                         $name .= ' *';
                     }
 
                     return [
-                        'id' => $c->id,
+                        'id' => $m->id,
                         'name' => $name,
                     ];
                 });
@@ -4248,15 +4250,15 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
             $credentialId = $request->input('credential_id', $request->input('ai_model_id'));
             if ($credentialId !== null && $credentialId !== '') {
-                $valid = Credential::query()
+                $valid = AiModel::query()
                     ->where('id', (int) $credentialId)
-                    ->where('type', Credential::TYPE_AI_MODEL)
+                    ->where('type', AiModel::TYPE_IMAGE)
                     ->where('status', true)
                     ->exists();
                 if (!$valid) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'Invalid or inactive AI model credential',
+                        'message' => 'Invalid or inactive AI model',
                     ], 422);
                 }
             }

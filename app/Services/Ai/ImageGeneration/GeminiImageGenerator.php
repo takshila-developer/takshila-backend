@@ -2,38 +2,39 @@
 
 namespace App\Services\Ai\ImageGeneration;
 
-use App\Models\Credential;
+use App\Models\Account;
+use App\Models\Provider;
 use Illuminate\Support\Facades\Http;
 
 final class GeminiImageGenerator implements ImageGeneratorInterface
 {
     public function generate(string $prompt, array $options = []): ImageGenerationResult
     {
-        $credentialId = (int) ($options['credential_id'] ?? 0);
+        $accountId = (int) ($options['account_id'] ?? 0);
         $apiKey = null;
-        $credential = null;
+        $account = null;
 
-        if ($credentialId > 0) {
-            $credential = Credential::query()
-                ->where('id', $credentialId)
-                ->where('type', Credential::TYPE_AI_MODEL)
+        if ($accountId > 0) {
+            $account = Account::query()
+                ->where('id', $accountId)
                 ->where('status', true)
+                ->whereHas('provider', fn ($q) => $q->where('code', Provider::CODE_GEMINI))
                 ->first();
-            if ($credential) {
-                $apiKey = Credential::geminiApiKeyFromCredential($credential);
+            if ($account) {
+                $apiKey = $account->getDecryptedCredential('api_key');
             }
         }
 
         if (empty($apiKey)) {
-            $apiKey = Credential::getGeminiKey();
+            $apiKey = $this->fallbackGeminiKeyFromEnv();
         }
 
         if (empty($apiKey)) {
             throw new \Exception('Google Gemini API key is not configured. Please contact support.');
         }
 
-        if ($credential) {
-            $credential->touchLastUsed();
+        if ($account) {
+            $account->touchLastUsed();
         }
 
         $model = (string) ($options['model'] ?? 'gemini-3.1-flash-image-preview');
@@ -147,5 +148,12 @@ final class GeminiImageGenerator implements ImageGeneratorInterface
         }
 
         return null;
+    }
+
+    private function fallbackGeminiKeyFromEnv(): ?string
+    {
+        $key = trim((string) env('GEMINI_API_KEY', ''));
+
+        return $key !== '' ? $key : null;
     }
 }

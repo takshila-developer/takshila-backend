@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use App\Services\S3StorageService;
 use App\Models\Setting;
-use App\Models\Credential;
+use App\Models\AiModel;
+use App\Models\Provider;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
@@ -266,50 +267,59 @@ class ImageGenerationController extends Controller
 
 
     /**
-     * Generate the image using the default ai_model credential (provider = credentials.service: openai, gemini, …).
+     * Generate the image using `ai_models` + `accounts` + `providers` (see migrations).
      */
     private function generateImageAndSave(array $data, $meta_data): array
     {
         try {
-            $credId = null;
+            $modelId = null;
             if (!empty($data['credential_id'])) {
-                $credId = (int) $data['credential_id'];
+                $modelId = (int) $data['credential_id'];
             } elseif (!empty($data['ai_model_id'])) {
-                $credId = (int) $data['ai_model_id'];
+                $modelId = (int) $data['ai_model_id'];
             }
 
-            $defaultCred = Credential::resolveAiModelForImageGeneration($credId);
-            if (!$defaultCred || empty($defaultCred->service)) {
-                throw new \Exception('No AI model credential is available. Configure a default in admin or pass a valid credential id.');
+            $aiModel = AiModel::resolveForImageGeneration($modelId);
+            if (!$aiModel || !$aiModel->provider) {
+                throw new \Exception('No AI model is available. Configure a default in admin or pass a valid ai_model id.');
             }
 
-            $value = is_array($defaultCred->value) ? $defaultCred->value : [];
-            $service = strtolower(trim((string) $defaultCred->service));
+            $account = $aiModel->resolveAccount();
+            if (!$account) {
+                throw new \Exception('No API account is linked to this AI model. Configure accounts in admin.');
+            }
 
-            $generator = ImageGeneratorFactory::makeForService($service);
+            $providerCode = strtolower((string) $aiModel->provider->code);
+            $config = is_array($aiModel->config) ? $aiModel->config : [];
+            $generator = ImageGeneratorFactory::makeForProviderCode($providerCode);
+            $accountId = $account->id;
 
-            if ($service === Credential::SERVICE_GEMINI || $service === 'google') {
-                $modelName = !empty($value['model_name'])
-                    ? (string) $value['model_name']
-                    : 'gemini-3.1-flash-image-preview';
+            if ($providerCode === Provider::CODE_GEMINI || $providerCode === 'google') {
+                $modelName = !empty($config['model_name'])
+                    ? (string) $config['model_name']
+                    : (string) $aiModel->name;
+                $modelName = trim($modelName) !== '' ? $modelName : 'gemini-3.1-flash-image-preview';
 
                 $geminiOptions = [
-                    'credential_id' => $defaultCred->id,
+                    'account_id' => $accountId,
                     'model' => $modelName,
                     'max_retries' => 3,
                     'timeout_seconds' => 120,
                 ];
-                $generationConfig = $value['generationConfig'] ?? $value['generation_config'] ?? null;
+                $generationConfig = $config['generationConfig'] ?? $config['generation_config'] ?? null;
                 if (is_array($generationConfig) && $generationConfig !== []) {
                     $geminiOptions['generationConfig'] = $generationConfig;
                 }
 
                 $result = $generator->generate((string) $data['prompt'], $geminiOptions);
-            } elseif ($service === Credential::SERVICE_OPENAI) {
-                $modelName = !empty($value['model_name']) ? (string) $value['model_name'] : 'dall-e-3';
+            } elseif ($providerCode === Provider::CODE_OPENAI) {
+                $modelName = !empty($config['model_name'])
+                    ? (string) $config['model_name']
+                    : (string) $aiModel->name;
+                $modelName = trim($modelName) !== '' ? $modelName : 'dall-e-3';
 
                 $result = $generator->generate((string) $data['prompt'], [
-                    'credential_id' => $defaultCred->id,
+                    'account_id' => $accountId,
                     'model' => $modelName,
                     'size' => '1024x1024',
                     'style' => 'natural',
@@ -318,14 +328,17 @@ class ImageGenerationController extends Controller
                     'max_retries' => 3,
                     'timeout_seconds' => 90,
                 ]);
-            } elseif ($service === Credential::SERVICE_FLUX || $service === 'bfl') {
-                $modelName = !empty($value['model_name']) ? (string) $value['model_name'] : 'flux-2-pro-preview';
-                $baseUrl = !empty($value['base_url']) ? (string) $value['base_url'] : 'https://api.bfl.ai/v1';
-                $width = isset($value['width']) ? (int) $value['width'] : 1024;
-                $height = isset($value['height']) ? (int) $value['height'] : 1024;
+            } elseif ($providerCode === Provider::CODE_FLUX || $providerCode === 'bfl') {
+                $modelName = !empty($config['model_name'])
+                    ? (string) $config['model_name']
+                    : (string) $aiModel->name;
+                $modelName = trim($modelName) !== '' ? $modelName : 'flux-2-pro-preview';
+                $baseUrl = !empty($config['base_url']) ? (string) $config['base_url'] : 'https://api.bfl.ai/v1';
+                $width = isset($config['width']) ? (int) $config['width'] : 1024;
+                $height = isset($config['height']) ? (int) $config['height'] : 1024;
 
                 $result = $generator->generate((string) $data['prompt'], [
-                    'credential_id' => $defaultCred->id,
+                    'account_id' => $accountId,
                     'model' => $modelName,
                     'base_url' => $baseUrl,
                     'width' => $width,
@@ -336,7 +349,7 @@ class ImageGenerationController extends Controller
                     'poll_timeout_seconds' => 60,
                 ]);
             } else {
-                throw new \Exception('Unsupported default AI provider. Update ImageGeneratorFactory for service: ' . $service);
+                throw new \Exception('Unsupported AI provider: ' . $providerCode);
             }
 
             $imageContent = null;

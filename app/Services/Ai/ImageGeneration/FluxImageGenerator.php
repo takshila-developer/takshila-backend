@@ -2,7 +2,8 @@
 
 namespace App\Services\Ai\ImageGeneration;
 
-use App\Models\Credential;
+use App\Models\Account;
+use App\Models\Provider;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -10,18 +11,18 @@ final class FluxImageGenerator implements ImageGeneratorInterface
 {
     public function generate(string $prompt, array $options = []): ImageGenerationResult
     {
-        $credentialId = (int) ($options['credential_id'] ?? 0);
+        $accountId = (int) ($options['account_id'] ?? 0);
         $apiKey = null;
-        $credential = null;
+        $account = null;
 
-        if ($credentialId > 0) {
-            $credential = Credential::query()
-                ->where('id', $credentialId)
-                ->where('type', Credential::TYPE_AI_MODEL)
+        if ($accountId > 0) {
+            $account = Account::query()
+                ->where('id', $accountId)
                 ->where('status', true)
+                ->whereHas('provider', fn ($q) => $q->where('code', Provider::CODE_FLUX))
                 ->first();
-            if ($credential) {
-                $apiKey = Credential::fluxApiKeyFromCredential($credential);
+            if ($account) {
+                $apiKey = $account->getDecryptedCredential('api_key');
             }
         }
 
@@ -34,8 +35,8 @@ final class FluxImageGenerator implements ImageGeneratorInterface
             throw new \Exception('BFL / FLUX API key is not configured. Please contact support.');
         }
 
-        if ($credential) {
-            $credential->touchLastUsed();
+        if ($account) {
+            $account->touchLastUsed();
         }
 
         $modelPath = trim((string) ($options['model'] ?? 'flux-2-pro-preview'), '/');
@@ -49,7 +50,7 @@ final class FluxImageGenerator implements ImageGeneratorInterface
         Log::info('FLUX API submit URL', [
             'submit_url' => $submitUrl,
             'model' => $modelPath,
-            'credential_id' => $credentialId > 0 ? $credentialId : null,
+            'account_id' => $accountId > 0 ? $accountId : null,
         ]);
 
         $width = (int) ($options['width'] ?? 1440);

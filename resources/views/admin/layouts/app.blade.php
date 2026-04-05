@@ -228,7 +228,7 @@
                             <a href="{{ route('admin.jewelry_settings.edit_all') }}" class="waves-effect"><i class="mdi mdi-diamond-stone"></i><span>Jewelry Settings</span></a>
                         </li>
                         <li>
-                            <a href="{{ route('admin.credentials.index') }}" class="waves-effect"><i class="mdi mdi-key"></i><span>API Credentials</span></a>
+                            <a href="{{ route('admin.integrations.index') }}" class="waves-effect"><i class="mdi mdi-tune"></i><span>Integrations</span></a>
                         </li>
                         <li>
                             <a href="{{ route('admin.settings.prompt') }}" class="waves-effect"><i class="far fa-file-alt"></i><span>Image Prompt</span></a>

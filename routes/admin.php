@@ -51,11 +51,27 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/jewelry-settings/edit-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'editAll'])->name('jewelry_settings.edit_all');
     Route::post('/jewelry-settings/update-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'updateAll'])->name('jewelry_settings.update_all');
 
-    Route::get('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'index'])->name('credentials.index');
-    Route::get('/credentials/create', [App\Http\Controllers\Admin\CredentialController::class, 'create'])->name('credentials.create');
-    Route::post('/credentials', [App\Http\Controllers\Admin\CredentialController::class, 'store'])->name('credentials.store');
-    Route::get('/credentials/{credential}/edit', [App\Http\Controllers\Admin\CredentialController::class, 'edit'])->name('credentials.edit');
-    Route::put('/credentials/{credential}', [App\Http\Controllers\Admin\CredentialController::class, 'update'])->name('credentials.update');
+    Route::get('/integrations', [App\Http\Controllers\Admin\IntegrationSettingsController::class, 'index'])->name('integrations.index');
+
+    Route::get('/providers', fn () => redirect()->route('admin.integrations.index'))->name('providers.index');
+    Route::get('/accounts', fn () => redirect()->route('admin.integrations.index'))->name('accounts.index');
+    Route::get('/ai-models', fn () => redirect()->route('admin.integrations.index')->withFragment('ai-models'))->name('ai-models.index');
+    Route::get('/merchants', fn () => redirect()->route('admin.integrations.index')->withFragment('merchants'))->name('merchants.index');
+
+    Route::get('/accounts/create', [App\Http\Controllers\Admin\AccountController::class, 'create'])->name('accounts.create');
+    Route::post('/accounts', [App\Http\Controllers\Admin\AccountController::class, 'store'])->name('accounts.store');
+    Route::get('/accounts/{account}/edit', [App\Http\Controllers\Admin\AccountController::class, 'edit'])->name('accounts.edit');
+    Route::put('/accounts/{account}', [App\Http\Controllers\Admin\AccountController::class, 'update'])->name('accounts.update');
+
+    Route::get('/ai-models/create', [App\Http\Controllers\Admin\AiModelController::class, 'create'])->name('ai-models.create');
+    Route::post('/ai-models', [App\Http\Controllers\Admin\AiModelController::class, 'store'])->name('ai-models.store');
+    Route::get('/ai-models/{ai_model}/edit', [App\Http\Controllers\Admin\AiModelController::class, 'edit'])->name('ai-models.edit');
+    Route::put('/ai-models/{ai_model}', [App\Http\Controllers\Admin\AiModelController::class, 'update'])->name('ai-models.update');
+
+    Route::get('/merchants/create', [App\Http\Controllers\Admin\MerchantController::class, 'create'])->name('merchants.create');
+    Route::post('/merchants', [App\Http\Controllers\Admin\MerchantController::class, 'store'])->name('merchants.store');
+    Route::get('/merchants/{merchant}/edit', [App\Http\Controllers\Admin\MerchantController::class, 'edit'])->name('merchants.edit');
+    Route::put('/merchants/{merchant}', [App\Http\Controllers\Admin\MerchantController::class, 'update'])->name('merchants.update');
 
     Route::get('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.prompt');
     Route::post('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'updatePrompt'])->name('settings.prompt.update');

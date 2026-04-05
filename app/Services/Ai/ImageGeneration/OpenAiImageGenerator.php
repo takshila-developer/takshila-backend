@@ -2,38 +2,39 @@
 
 namespace App\Services\Ai\ImageGeneration;
 
-use App\Models\Credential;
+use App\Models\Account;
+use App\Models\Provider;
 use Illuminate\Support\Facades\Http;
 
 final class OpenAiImageGenerator implements ImageGeneratorInterface
 {
     public function generate(string $prompt, array $options = []): ImageGenerationResult
     {
-        $credentialId = (int) ($options['credential_id'] ?? 0);
+        $accountId = (int) ($options['account_id'] ?? 0);
         $apiKey = null;
-        $credential = null;
+        $account = null;
 
-        if ($credentialId > 0) {
-            $credential = Credential::query()
-                ->where('id', $credentialId)
-                ->where('type', Credential::TYPE_AI_MODEL)
+        if ($accountId > 0) {
+            $account = Account::query()
+                ->where('id', $accountId)
                 ->where('status', true)
+                ->whereHas('provider', fn ($q) => $q->where('code', Provider::CODE_OPENAI))
                 ->first();
-            if ($credential) {
-                $apiKey = Credential::openAiApiKeyFromCredential($credential);
+            if ($account) {
+                $apiKey = $account->getDecryptedCredential('api_key');
             }
         }
 
         if (empty($apiKey)) {
-            $apiKey = Credential::getOpenAiKey();
+            $apiKey = $this->fallbackOpenAiKeyFromEnv();
         }
 
         if (empty($apiKey)) {
             throw new \Exception('OpenAI API key is not configured. Please contact support.');
         }
 
-        if ($credential) {
-            $credential->touchLastUsed();
+        if ($account) {
+            $account->touchLastUsed();
         }
 
         $apiUrl = "https://api.openai.com/v1/images/generations";
@@ -123,5 +124,11 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
 
         throw new \Exception("Unable to generate image after multiple attempts. Please try again in a few moments.");
     }
-}
 
+    private function fallbackOpenAiKeyFromEnv(): ?string
+    {
+        $key = trim((string) env('OPENAI_API_KEY', ''));
+
+        return $key !== '' ? $key : null;
+    }
+}
