@@ -318,6 +318,23 @@ class ImageGenerationController extends Controller
                     'max_retries' => 3,
                     'timeout_seconds' => 90,
                 ]);
+            } elseif ($service === Credential::SERVICE_FLUX || $service === 'bfl') {
+                $modelName = !empty($value['model_name']) ? (string) $value['model_name'] : 'flux-2-pro-preview';
+                $baseUrl = !empty($value['base_url']) ? (string) $value['base_url'] : 'https://api.bfl.ai/v1';
+                $width = isset($value['width']) ? (int) $value['width'] : 1024;
+                $height = isset($value['height']) ? (int) $value['height'] : 1024;
+
+                $result = $generator->generate((string) $data['prompt'], [
+                    'credential_id' => $defaultCred->id,
+                    'model' => $modelName,
+                    'base_url' => $baseUrl,
+                    'width' => $width,
+                    'height' => $height,
+                    'max_poll_seconds' => 300,
+                    'poll_interval_seconds' => 0.5,
+                    'submit_timeout_seconds' => 120,
+                    'poll_timeout_seconds' => 60,
+                ]);
             } else {
                 throw new \Exception('Unsupported default AI provider. Update ImageGeneratorFactory for service: ' . $service);
             }

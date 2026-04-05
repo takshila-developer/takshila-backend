@@ -57,7 +57,7 @@
 
             var aiRow = document.getElementById('ai-model-name-row');
             if (aiRow) {
-                var showAi = (service === 'openai' || service === 'gemini');
+                var showAi = (service === 'openai' || service === 'gemini' || service === 'flux');
                 aiRow.style.display = showAi ? 'block' : 'none';
                 aiRow.querySelectorAll('input, select, textarea').forEach(function (inp) {
                     inp.disabled = !showAi;

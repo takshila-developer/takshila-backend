@@ -2924,13 +2924,83 @@ Content-Type: application/json</pre>
         <div class="mb-12">
             <h2 class="text-2xl font-semibold text-white mb-6">Image Generation API</h2>
 
+            <!-- List AI model credentials -->
+            <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
+                <div class="api-endpoint-header flex items-center justify-between p-6"
+                    onclick="toggleEndpoint('generate-ai-models')">
+                    <div class="flex items-center">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">GET</span>
+                        <h3 class="text-xl font-medium text-white">/api/v1/generate/ai-models</h3>
+                    </div>
+                    <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="generate-ai-models-icon" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7">
+                        </path>
+                    </svg>
+                </div>
+                <div id="generate-ai-models-content" class="api-endpoint-content px-6 pb-6">
+                    <p class="text-gray-400 mb-4">List active AI image credentials (OpenAI, Gemini, Flux, etc.) for the
+                        design-studio model picker. No secrets are returned.</p>
+                    <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Success Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": true,
+    "data": [
+        {
+            "id": 1,
+            "name": "OpenAI — dall-e-3 *"
+        },
+        {
+            "id": 2,
+            "name": "Gemini — gemini-3.1-flash-image-preview"
+        },
+        {
+            "id": 3,
+            "name": "Flux — flux-2-pro-preview"
+        }
+    ]
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <h4 class="text-white font-medium mb-2">Error Response:</h4>
+                        <div class="bg-gray-900 rounded p-4">
+                            <pre class="text-sm">{
+    "success": false,
+    "message": "Could not load AI models"
+}</pre>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
+                        <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
+                        <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
+                            <li>Each item is a row from admin <strong>credentials</strong> with <code
+                                    class="text-blue-100">type = ai_model</code> and <code
+                                    class="text-blue-100">status = active</code>.</li>
+                            <li><code class="text-blue-100">name</code> is a display label: provider label + model id from
+                                stored config (not the credential’s internal name field).</li>
+                            <li>The default model for generation is marked with a trailing <code
+                                    class="text-blue-100">*</code> (same ordering: default first).</li>
+                            <li>To generate with a specific model, send <code class="text-blue-100">credential_id</code>
+                                (or <code class="text-blue-100">ai_model_id</code>) in the body of <code
+                                    class="text-blue-100">POST /api/v1/generate/image</code>.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
             <!-- Generate Image -->
             <div class="bg-gray-800 rounded-lg mb-6 overflow-hidden">
                 <div class="api-endpoint-header flex items-center justify-between p-6"
                     onclick="toggleEndpoint('generate-image')">
                     <div class="flex items-center">
                         <span class="bg-green-600 text-white px-3 py-1 rounded-md text-sm font-medium mr-4">POST</span>
-                        <h3 class="text-xl font-medium text-white">/api/generate/image</h3>
+                        <h3 class="text-xl font-medium text-white">/api/v1/generate/image</h3>
                     </div>
                     <svg class="collapse-icon w-5 h-5 text-gray-400 rotated" id="generate-image-icon" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
@@ -2939,8 +3009,9 @@ Content-Type: application/json</pre>
                     </svg>
                 </div>
                 <div id="generate-image-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Generate AI jewelry image using DALL-E 3 based on jewelry
-                        specifications</p>
+                    <p class="text-gray-400 mb-4">Generate an AI jewelry image from specifications. The backend uses
+                        the default AI model credential unless you pass a specific credential id (see <code
+                            class="text-gray-300">GET /api/v1/generate/ai-models</code>).</p>
                     <p class="text-yellow-400 text-sm mb-4">Requires: Bearer Token</p>
 
                     <div class="mb-4">
@@ -2958,7 +3029,9 @@ Content-Type: application/json</pre>
     "ringDesign": "string (optional)",
     "ringSize": "numeric (optional)",
     "price": "numeric (optional, min:0)",
-    "commission": "numeric (optional, min:0)"
+    "commission": "numeric (optional, min:0)",
+    "credential_id": "integer (optional) — id from GET /api/v1/generate/ai-models",
+    "ai_model_id": "integer (optional) — alias of credential_id"
 }</pre>
                         </div>
                     </div>
@@ -3065,7 +3138,8 @@ Content-Type: application/json</pre>
                     <div class="mt-4 p-4 bg-blue-900/30 rounded border border-blue-700">
                         <p class="text-blue-300 text-sm font-medium mb-2">📝 Notes:</p>
                         <ul class="text-blue-200 text-sm list-disc list-inside space-y-1">
-                            <li>This endpoint uses OpenAI's DALL-E 3 to generate jewelry images</li>
+                            <li>The image provider and model come from admin AI credentials (OpenAI, Gemini, Flux, etc.),
+                                not only DALL-E 3</li>
                             <li>Image generation may take 30-90 seconds</li>
                             <li>The generated product is automatically saved to the user's account</li>
                             <li>The prompt is automatically generated based on the provided specifications</li>

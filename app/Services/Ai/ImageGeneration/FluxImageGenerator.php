@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Services\Ai\ImageGeneration;
+
+use App\Models\Credential;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+final class FluxImageGenerator implements ImageGeneratorInterface
+{
+    public function generate(string $prompt, array $options = []): ImageGenerationResult
+    {
+        $credentialId = (int) ($options['credential_id'] ?? 0);
+        $apiKey = null;
+        $credential = null;
+
+        if ($credentialId > 0) {
+            $credential = Credential::query()
+                ->where('id', $credentialId)
+                ->where('type', Credential::TYPE_AI_MODEL)
+                ->where('status', true)
+                ->first();
+            if ($credential) {
+                $apiKey = Credential::fluxApiKeyFromCredential($credential);
+            }
+        }
+
+        if (empty($apiKey)) {
+            $env = trim((string) env('BFL_API_KEY', ''));
+            $apiKey = $env !== '' ? $env : null;
+        }
+
+        if (empty($apiKey)) {
+            throw new \Exception('BFL / FLUX API key is not configured. Please contact support.');
+        }
+
+        if ($credential) {
+            $credential->touchLastUsed();
+        }
+
+        $modelPath = trim((string) ($options['model'] ?? 'flux-2-pro-preview'), '/');
+        if ($modelPath === '') {
+            $modelPath = 'flux-2-pro-preview';
+        }
+
+        $baseUrl = rtrim((string) ($options['base_url'] ?? 'https://api.bfl.ai/v1'), '/');
+        $submitUrl = $baseUrl . '/' . $modelPath;
+
+        Log::info('FLUX API submit URL', [
+            'submit_url' => $submitUrl,
+            'model' => $modelPath,
+            'credential_id' => $credentialId > 0 ? $credentialId : null,
+        ]);
+
+        $width = (int) ($options['width'] ?? 1440);
+        $height = (int) ($options['height'] ?? 2048);
+        if ($width < 64) {
+            $width = 1440;
+        }
+        if ($height < 64) {
+            $height = 2048;
+        }
+
+        $pollIntervalSec = (float) ($options['poll_interval_seconds'] ?? 0.5);
+        if ($pollIntervalSec < 0.2) {
+            $pollIntervalSec = 0.5;
+        }
+        $maxPollSeconds = (int) ($options['max_poll_seconds'] ?? 300);
+        if ($maxPollSeconds < 10) {
+            $maxPollSeconds = 300;
+        }
+
+        $headers = [
+            'accept' => 'application/json',
+            'x-key' => $apiKey,
+            'Content-Type' => 'application/json',
+        ];
+
+        $submitTimeout = (int) ($options['submit_timeout_seconds'] ?? 120);
+
+        $response = Http::timeout($submitTimeout)
+            ->withHeaders($headers)
+            ->post($submitUrl, [
+                'prompt' => $prompt,
+                'width' => $width,
+                'height' => $height,
+            ]);
+
+        if ($response->failed()) {
+            Log::warning('BFL submit failed', [
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+            throw new \Exception('FLUX image generation could not be started. Please try again.');
+        }
+
+        $submitJson = $response->json();
+        $pollingUrl = $submitJson['polling_url'] ?? null;
+        if (!is_string($pollingUrl) || trim($pollingUrl) === '') {
+            throw new \Exception('FLUX did not return a polling URL. Please try again.');
+        }
+
+        Log::info('FLUX API polling URL', [
+            'polling_url' => $pollingUrl,
+            'request_id' => $submitJson['id'] ?? null,
+        ]);
+
+        $deadline = microtime(true) + $maxPollSeconds;
+        $pollTimeout = (int) ($options['poll_timeout_seconds'] ?? 60);
+
+        while (microtime(true) < $deadline) {
+            usleep((int) round($pollIntervalSec * 1_000_000));
+
+            $poll = Http::timeout($pollTimeout)
+                ->withHeaders([
+                    'accept' => 'application/json',
+                    'x-key' => $apiKey,
+                ])
+                ->get($pollingUrl);
+
+            if ($poll->failed()) {
+                Log::warning('BFL poll failed', ['status' => $poll->status(), 'body' => $poll->body()]);
+                continue;
+            }
+
+            $pollJson = $poll->json();
+            $status = is_array($pollJson) ? ($pollJson['status'] ?? '') : '';
+
+            if ($status === 'Ready') {
+                $sample = $pollJson['result']['sample'] ?? null;
+                if (!is_string($sample) || trim($sample) === '') {
+                    throw new \Exception('FLUX returned no image URL. Please try again.');
+                }
+
+                return new ImageGenerationResult(
+                    provider: 'flux',
+                    model: $modelPath,
+                    imageUrl: $sample
+                );
+            }
+
+            if (in_array($status, ['Error', 'Failed'], true)) {
+                $detail = is_array($pollJson) ? json_encode($pollJson) : (string) $poll->body();
+                Log::warning('BFL generation failed', ['response' => $detail]);
+                throw new \Exception('FLUX image generation failed. Please try again.');
+            }
+        }
+
+        throw new \Exception('FLUX image generation timed out. Please try again.');
+    }
+}

@@ -84,6 +84,7 @@ class CredentialController extends Controller
         return [
             Credential::SERVICE_OPENAI => 'OpenAI',
             Credential::SERVICE_GEMINI => 'Google Gemini',
+            Credential::SERVICE_FLUX => 'Flux (BFL)',
             Credential::SERVICE_STRIPE => 'Stripe',
         ];
     }
@@ -102,6 +103,8 @@ class CredentialController extends Controller
         // Secrets are optional on update (blank means keep).
         $rules['openai_api_key'] = ['nullable', 'string'];
         $rules['gemini_api_key'] = ['nullable', 'string'];
+        $rules['flux_api_key'] = ['nullable', 'string'];
+        $rules['flux_base_url'] = ['nullable', 'string', 'max:500'];
         $rules['stripe_secret_key'] = ['nullable', 'string'];
         $rules['stripe_publishable_key'] = ['nullable', 'string'];
 
@@ -160,6 +163,24 @@ class CredentialController extends Controller
             $modelName = trim((string) ($data['model_name'] ?? ''));
             if ($modelName !== '') {
                 $value['model_name'] = $modelName;
+            }
+        }
+
+        if ($service === Credential::SERVICE_FLUX) {
+            $apiKey = trim((string) ($data['flux_api_key'] ?? ''));
+            if ($apiKey !== '') {
+                $value['api_key'] = Crypt::encryptString($apiKey);
+                $payload['key_hash'] = hash('sha256', $service . ':' . $apiKey);
+            }
+
+            $modelName = trim((string) ($data['model_name'] ?? ''));
+            if ($modelName !== '') {
+                $value['model_name'] = $modelName;
+            }
+
+            $baseUrl = trim((string) ($data['flux_base_url'] ?? ''));
+            if ($baseUrl !== '') {
+                $value['base_url'] = rtrim($baseUrl, '/');
             }
         }
 

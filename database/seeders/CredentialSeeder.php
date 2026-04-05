@@ -13,9 +13,10 @@ class CredentialSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->seedOpenAI();
-        $this->seedGemini();
-        $this->seedStripe();
+        // $this->seedOpenAI();
+        // $this->seedGemini();
+        $this->seedFlux();
+        // $this->seedStripe();
     }
 
     private function seedOpenAI(): void
@@ -70,6 +71,41 @@ class CredentialSeeder extends Seeder
         );
 
         $this->command->info('Gemini credential seeded successfully.');
+    }
+
+    private function seedFlux(): void
+    {
+        $apiKey = trim((string) env('BFL_API_KEY', ''));
+
+        if ($apiKey === '') {
+            $this->command->warn('BFL_API_KEY is not set in .env. Skipping FLUX (BFL) credential seed.');
+            return;
+        }
+
+        $modelName = trim((string) env('BFL_FLUX_MODEL', 'flux-2-pro-preview'));
+        $baseUrl = rtrim(trim((string) env('BFL_API_BASE_URL', 'https://api.bfl.ai/v1')), '/');
+        $width = (int) env('BFL_FLUX_WIDTH', 1024);
+        $height = (int) env('BFL_FLUX_HEIGHT', 1024);
+
+        $value = [
+            'api_key' => Crypt::encryptString($apiKey),
+            'model_name' => $modelName,
+            'base_url' => $baseUrl,
+            'width' => $width,
+            'height' => $height,
+        ];
+
+        Credential::updateOrCreate(
+            ['type' => Credential::TYPE_AI_MODEL, 'service' => Credential::SERVICE_FLUX, 'name' => 'Flux (BFL)'],
+            [
+                'key_hash' => hash('sha256', Credential::SERVICE_FLUX . ':' . $apiKey),
+                'value' => $value,
+                'status' => true,
+                'is_default' => false,
+            ]
+        );
+
+        $this->command->info('FLUX (BFL) credential seeded successfully.');
     }
 
     private function seedStripe(): void

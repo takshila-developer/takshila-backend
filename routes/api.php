@@ -4177,6 +4177,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                     $serviceLabel = match ($service) {
                         Credential::SERVICE_OPENAI => 'OpenAI',
                         Credential::SERVICE_GEMINI => 'Gemini',
+                        Credential::SERVICE_FLUX, 'bfl' => 'Flux',
                         default => $service !== ''
                             ? ucfirst(str_replace('_', ' ', $service))
                             : '',

@@ -4,6 +4,7 @@
     $type = old('type', $credential?->type);
     $value = $credential?->value;
     $currentModelName = is_array($value) ? ($value['model_name'] ?? null) : null;
+    $currentFluxBaseUrl = is_array($value) ? ($value['base_url'] ?? null) : null;
 @endphp
 
 <div class="row">
@@ -59,7 +60,7 @@
                 <label class="form-label">Model name</label>
                 <input type="text" name="model_name" class="form-control"
                     value="{{ old('model_name', $currentModelName) }}"
-                    placeholder="e.g. dall-e-3 or gemini-3.1-flash-image-preview">
+                    placeholder="e.g. dall-e-3, gemini-…, or flux-2-pro-preview">
                 <div class="text-muted small">Stored in <code>value.model_name</code> (image model id).</div>
             </div>
 
@@ -82,6 +83,25 @@
                             placeholder="{{ $isEdit ? 'Leave blank to keep current' : 'Google AI API key' }}"
                             autocomplete="off">
                         <div class="text-muted small">Used with <code>generativelanguage.googleapis.com</code> predict.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="service-flux" class="service-section" data-service="{{ \App\Models\Credential::SERVICE_FLUX }}">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label">BFL API key</label>
+                        <input type="password" name="flux_api_key" class="form-control font-monospace"
+                            placeholder="{{ $isEdit ? 'Leave blank to keep current' : 'x-key from api.bfl.ai' }}"
+                            autocomplete="off">
+                        <div class="text-muted small">Sent as <code>x-key</code> for <code>api.bfl.ai</code> (FLUX).</div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label">API base URL (optional)</label>
+                        <input type="text" name="flux_base_url" class="form-control font-monospace"
+                            value="{{ old('flux_base_url', $currentFluxBaseUrl) }}"
+                            placeholder="https://api.bfl.ai/v1">
+                        <div class="text-muted small">Use regional host if needed (e.g. <code>https://api.eu.bfl.ai/v1</code>).</div>
                     </div>
                 </div>
             </div>

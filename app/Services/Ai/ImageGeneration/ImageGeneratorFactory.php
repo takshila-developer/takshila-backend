@@ -16,6 +16,7 @@ final class ImageGeneratorFactory
         return match ($service) {
             Credential::SERVICE_OPENAI => new OpenAiImageGenerator(),
             Credential::SERVICE_GEMINI, 'google' => new GeminiImageGenerator(),
+            Credential::SERVICE_FLUX, 'bfl' => new FluxImageGenerator(),
             default => throw new \InvalidArgumentException("Unsupported AI image service: {$service}"),
         };
     }
@@ -30,6 +31,10 @@ final class ImageGeneratorFactory
 
         if ($provider === 'gemini' || $provider === 'google') {
             return new GeminiImageGenerator();
+        }
+
+        if ($provider === 'flux' || $provider === 'bfl') {
+            return new FluxImageGenerator();
         }
 
         throw new \InvalidArgumentException("Unsupported image generation provider: {$provider}");

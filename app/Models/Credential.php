@@ -63,6 +63,8 @@ class Credential extends Model
 
     public const SERVICE_OPENAI = 'openai';
     public const SERVICE_GEMINI = 'gemini';
+    /** Black Forest Labs FLUX (api.bfl.ai) */
+    public const SERVICE_FLUX = 'flux';
     public const SERVICE_STRIPE = 'stripe';
 
     // Legacy services kept for backwards-compatibility with older data.
@@ -178,6 +180,16 @@ class Credential extends Model
         }
 
         return static::extractSecretValue($credential, self::VALUE_KEY_GEMINI_API_KEY);
+    }
+
+    public static function fluxApiKeyFromCredential(self $credential): ?string
+    {
+        $s = strtolower((string) $credential->service);
+        if (!in_array($s, [self::SERVICE_FLUX, 'bfl'], true)) {
+            return null;
+        }
+
+        return static::extractSecretValue($credential, 'api_key');
     }
 
     /**
