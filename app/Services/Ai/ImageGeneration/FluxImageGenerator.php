@@ -79,6 +79,7 @@ final class FluxImageGenerator implements ImageGeneratorInterface
 
         $submitTimeout = (int) ($options['submit_timeout_seconds'] ?? 120);
 
+        $t0 = microtime(true);
         $response = Http::timeout($submitTimeout)
             ->withHeaders($headers)
             ->post($submitUrl, [
@@ -86,6 +87,7 @@ final class FluxImageGenerator implements ImageGeneratorInterface
                 'width' => $width,
                 'height' => $height,
             ]);
+        $submitLatencyMs = (int) round((microtime(true) - $t0) * 1000);
 
         if ($response->failed()) {
             Log::warning('BFL submit failed', [
@@ -109,15 +111,19 @@ final class FluxImageGenerator implements ImageGeneratorInterface
         $deadline = microtime(true) + $maxPollSeconds;
         $pollTimeout = (int) ($options['poll_timeout_seconds'] ?? 60);
 
+        $lastPollLatencyMs = null;
+        $lastPollJson = null;
         while (microtime(true) < $deadline) {
             usleep((int) round($pollIntervalSec * 1_000_000));
 
+            $t1 = microtime(true);
             $poll = Http::timeout($pollTimeout)
                 ->withHeaders([
                     'accept' => 'application/json',
                     'x-key' => $apiKey,
                 ])
                 ->get($pollingUrl);
+            $lastPollLatencyMs = (int) round((microtime(true) - $t1) * 1000);
 
             if ($poll->failed()) {
                 Log::warning('BFL poll failed', ['status' => $poll->status(), 'body' => $poll->body()]);
@@ -125,6 +131,7 @@ final class FluxImageGenerator implements ImageGeneratorInterface
             }
 
             $pollJson = $poll->json();
+            $lastPollJson = is_array($pollJson) ? $pollJson : null;
             $status = is_array($pollJson) ? ($pollJson['status'] ?? '') : '';
 
             if ($status === 'Ready') {
@@ -136,7 +143,23 @@ final class FluxImageGenerator implements ImageGeneratorInterface
                 return new ImageGenerationResult(
                     provider: 'flux',
                     model: $modelPath,
-                    imageUrl: $sample
+                    imageUrl: $sample,
+                    imageBinary: null,
+                    request: [
+                        'submit_url' => $submitUrl,
+                        'submit_payload' => [
+                            'prompt' => $prompt,
+                            'width' => $width,
+                            'height' => $height,
+                        ],
+                        'polling_url' => $pollingUrl,
+                    ],
+                    response: [
+                        'submit' => is_array($submitJson) ? $submitJson : null,
+                        'poll' => $lastPollJson,
+                    ],
+                    statusCode: $poll->status(),
+                    latencyMs: ($submitLatencyMs ?? 0) + ($lastPollLatencyMs ?? 0),
                 );
             }
 

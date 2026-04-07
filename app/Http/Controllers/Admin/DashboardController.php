@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Cart;
 use App\Models\ProductEngagement;
 use App\Models\OrderStage;
+use App\Models\ApiUsage;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -199,6 +200,18 @@ class DashboardController extends Controller
             ->where('created_at', '>=', $now->copy()->subDays(7))
             ->sum('amount');
 
+        // AI Image Generation Usage
+        $imageUsage = ApiUsage::query()->where('kind', 'image_generation')->where('success', true);
+        $totalImageGenerations = (clone $imageUsage)->count();
+        $imageGenerationsToday = (clone $imageUsage)->where('created_at', '>=', $startOfToday)->count();
+        $imageGenerationsThisWeek = (clone $imageUsage)->where('created_at', '>=', $startOfWeek)->count();
+        $imageGenerationsThisMonth = (clone $imageUsage)->where('created_at', '>=', $startOfMonth)->count();
+        $imageGenerationsByProvider = (clone $imageUsage)->select('provider_code', DB::raw('count(*) as count'))
+            ->groupBy('provider_code')
+            ->orderByDesc('count')
+            ->pluck('count', 'provider_code')
+            ->toArray();
+
         // Daily revenue for chart (last 7 days)
         $dailyRevenue = [];
         for ($i = 6; $i >= 0; $i--) {
@@ -237,7 +250,10 @@ class DashboardController extends Controller
             // Top lists
             'topActiveUsers', 'mostEngagedUsers', 'topEngagedProducts',
             // Revenue
-            'totalRevenue', 'revenueThisMonth', 'revenueLast7Days', 'dailyRevenue'
+            'totalRevenue', 'revenueThisMonth', 'revenueLast7Days', 'dailyRevenue',
+            // AI usage
+            'totalImageGenerations', 'imageGenerationsToday', 'imageGenerationsThisWeek',
+            'imageGenerationsThisMonth', 'imageGenerationsByProvider'
         ));
     }
 }

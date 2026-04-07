@@ -42,6 +42,7 @@ final class GeminiImageGenerator implements ImageGeneratorInterface
 
         $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
         $url = "{$baseUrl}/{$model}:generateContent?key=" . urlencode($apiKey);
+        $safeUrl = "{$baseUrl}/{$model}:generateContent";
 
         $payload = [
             'contents' => [
@@ -64,11 +65,13 @@ final class GeminiImageGenerator implements ImageGeneratorInterface
 
         for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
             try {
+                $t0 = microtime(true);
                 $response = Http::timeout((int) ($options['timeout_seconds'] ?? 120))
                     ->withHeaders([
                         'Content-Type' => 'application/json',
                     ])
                     ->post($url, $payload);
+                $latencyMs = (int) round((microtime(true) - $t0) * 1000);
 
                 if ($response->failed()) {
                     if ($attempt === $maxRetries) {
@@ -81,11 +84,26 @@ final class GeminiImageGenerator implements ImageGeneratorInterface
                 $responseData = $response->json();
                 $binary = $this->extractImageFromGenerateContent($responseData);
                 if ($binary !== null && $binary !== '') {
+                    $usage = is_array($responseData) ? ($responseData['usageMetadata'] ?? null) : null;
+                    $inputTokens = is_array($usage) && isset($usage['promptTokenCount']) ? (int) $usage['promptTokenCount'] : null;
+                    $outputTokens = is_array($usage) && isset($usage['candidatesTokenCount']) ? (int) $usage['candidatesTokenCount'] : null;
+                    $totalTokens = is_array($usage) && isset($usage['totalTokenCount']) ? (int) $usage['totalTokenCount'] : null;
+
                     return new ImageGenerationResult(
                         provider: 'gemini',
                         model: $model,
                         imageUrl: '',
-                        imageBinary: $binary
+                        imageBinary: $binary,
+                        request: [
+                            'url' => $safeUrl,
+                            'payload' => $payload,
+                        ],
+                        response: is_array($responseData) ? $responseData : null,
+                        statusCode: $response->status(),
+                        latencyMs: $latencyMs,
+                        inputTokens: $inputTokens,
+                        outputTokens: $outputTokens,
+                        totalTokens: $totalTokens,
                     );
                 }
 

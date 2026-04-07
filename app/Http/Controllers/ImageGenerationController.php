@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\GeneratedImage;
 use App\Models\Product;
 use App\Models\Tag;
+use App\Models\ApiUsage;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\OrderMail;
 use Illuminate\Support\Facades\Auth;
@@ -22,6 +23,71 @@ use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
 
 class ImageGenerationController extends Controller
 {
+    /**
+     * Remove secrets and large blobs from API usage payloads.
+     *
+     * @param array<string,mixed>|null $data
+     * @return array<string,mixed>|null
+     */
+    private function sanitizeApiUsageJson(?array $data): ?array
+    {
+        if ($data === null) {
+            return null;
+        }
+
+        $maxStringLen = 2000; // keep payloads readable but bounded
+        $maxDepth = 8;
+
+        $sanitize = function ($value, int $depth) use (&$sanitize, $maxStringLen, $maxDepth) {
+            if ($depth > $maxDepth) {
+                return '[truncated: depth]';
+            }
+
+            if (is_string($value)) {
+                // strip obvious API key query param patterns
+                $value = preg_replace('/([?&]key=)[^&]+/i', '$1[redacted]', $value) ?? $value;
+
+                if (mb_strlen($value) > $maxStringLen) {
+                    return mb_substr($value, 0, $maxStringLen) . '… [truncated]';
+                }
+                return $value;
+            }
+
+            if (is_array($value)) {
+                // remove huge base64/binary carriers commonly used by Gemini responses
+                foreach (['inlineData', 'inline_data'] as $k) {
+                    if (array_key_exists($k, $value)) {
+                        $value[$k] = '[stripped:inlineData]';
+                    }
+                }
+                if (array_key_exists('data', $value) && is_string($value['data']) && mb_strlen($value['data']) > 200) {
+                    $value['data'] = '[stripped:data]';
+                }
+
+                $out = [];
+                $i = 0;
+                foreach ($value as $k => $v) {
+                    $i++;
+                    if ($i > 200) {
+                        $out['[truncated]'] = 'too many items';
+                        break;
+                    }
+                    $out[$k] = $sanitize($v, $depth + 1);
+                }
+                return $out;
+            }
+
+            if (is_bool($value) || is_int($value) || is_float($value) || $value === null) {
+                return $value;
+            }
+
+            return (string) $value;
+        };
+
+        /** @var array<string,mixed> $data */
+        $clean = $sanitize($data, 0);
+        return is_array($clean) ? $clean : null;
+    }
     private function buildAutoTagsFromAttributes(array $metaData): array
     {
         $tags = [];
@@ -293,6 +359,8 @@ class ImageGenerationController extends Controller
             $config = is_array($aiModel->config) ? $aiModel->config : [];
             $generator = ImageGeneratorFactory::makeForProviderCode($providerCode);
             $accountId = $account->id;
+            $modelName = null;
+            $generationResult = null;
 
             if ($providerCode === Provider::CODE_GEMINI || $providerCode === 'google') {
                 $modelName = !empty($config['model_name'])
@@ -311,14 +379,14 @@ class ImageGenerationController extends Controller
                     $geminiOptions['generationConfig'] = $generationConfig;
                 }
 
-                $result = $generator->generate((string) $data['prompt'], $geminiOptions);
+                $generationResult = $generator->generate((string) $data['prompt'], $geminiOptions);
             } elseif ($providerCode === Provider::CODE_OPENAI) {
                 $modelName = !empty($config['model_name'])
                     ? (string) $config['model_name']
                     : (string) $aiModel->name;
                 $modelName = trim($modelName) !== '' ? $modelName : 'dall-e-3';
 
-                $result = $generator->generate((string) $data['prompt'], [
+                $generationResult = $generator->generate((string) $data['prompt'], [
                     'account_id' => $accountId,
                     'model' => $modelName,
                     'size' => '1024x1024',
@@ -337,7 +405,7 @@ class ImageGenerationController extends Controller
                 $width = isset($config['width']) ? (int) $config['width'] : 1024;
                 $height = isset($config['height']) ? (int) $config['height'] : 1024;
 
-                $result = $generator->generate((string) $data['prompt'], [
+                $generationResult = $generator->generate((string) $data['prompt'], [
                     'account_id' => $accountId,
                     'model' => $modelName,
                     'base_url' => $baseUrl,
@@ -352,6 +420,7 @@ class ImageGenerationController extends Controller
                 throw new \Exception('Unsupported AI provider: ' . $providerCode);
             }
 
+            $result = $generationResult;
             $imageContent = null;
             if ($result->imageBinary !== null && $result->imageBinary !== '') {
                 $imageContent = $result->imageBinary;
@@ -424,6 +493,49 @@ class ImageGenerationController extends Controller
                     'price' => $meta_data['price'] ?? 0,
                     'is_community_uploaded' => false,
                 ]);
+
+                try {
+                    $endpoint = null;
+                    if ($providerCode === Provider::CODE_OPENAI) {
+                        $endpoint = 'openai:/v1/images/generations';
+                    } elseif ($providerCode === Provider::CODE_GEMINI || $providerCode === 'google') {
+                        $endpoint = 'gemini:generateContent';
+                    } elseif ($providerCode === Provider::CODE_FLUX || $providerCode === 'bfl') {
+                        $endpoint = 'flux:submit+poll';
+                    }
+
+                    $safeRequest = $this->sanitizeApiUsageJson($result->request);
+                    $safeResponse = $this->sanitizeApiUsageJson($result->response);
+
+                    ApiUsage::create([
+                        'user_id' => Auth::id(),
+                        'ai_model_id' => $aiModel->id ?? null,
+                        'account_id' => $accountId ?? null,
+                        'product_id' => $item->id ?? null,
+                        'kind' => 'image_generation',
+                        'endpoint' => $endpoint,
+                        'provider_code' => $providerCode !== '' ? $providerCode : null,
+                        'model_name' => is_string($modelName) && trim($modelName) !== '' ? $modelName : null,
+                        'prompt_length' => (int) mb_strlen((string) ($data['prompt'] ?? '')),
+                        'images_count' => 1,
+                        'success' => true,
+                        'status_code' => $result->statusCode,
+                        'latency_ms' => $result->latencyMs,
+                        'request_json' => $safeRequest,
+                        'response_json' => $safeResponse,
+                        'input_tokens' => $result->inputTokens,
+                        'output_tokens' => $result->outputTokens,
+                        'total_tokens' => $result->totalTokens,
+                        'cost_usd' => $result->costUsd,
+                    ]);
+                } catch (\Exception $e) {
+                    Log::warning('Failed to record image generation usage', [
+                        'user_id' => Auth::id(),
+                        'ai_model_id' => $aiModel->id ?? null,
+                        'provider_code' => $providerCode ?? null,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
 
                 try {
                     $this->assignAiTagsToProduct($item, (array) $meta_data);

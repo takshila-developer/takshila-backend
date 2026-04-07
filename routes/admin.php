@@ -76,6 +76,12 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.prompt');
     Route::post('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'updatePrompt'])->name('settings.prompt.update');
 
+    // API usage
+    Route::get('/api-usages', [App\Http\Controllers\Admin\ApiUsageController::class, 'index'])->name('api-usages.index');
+    Route::get('/api-usages/{apiUsage}', [App\Http\Controllers\Admin\ApiUsageController::class, 'show'])
+        ->name('api-usages.show')
+        ->whereNumber('apiUsage');
+
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     // More specific routes must come before general routes

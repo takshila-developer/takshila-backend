@@ -12,7 +12,17 @@ final class ImageGenerationResult
         public readonly string $provider,
         public readonly string $model,
         public readonly string $imageUrl = '',
-        public readonly ?string $imageBinary = null
+        public readonly ?string $imageBinary = null,
+        /** @var array<string,mixed>|null */
+        public readonly ?array $request = null,
+        /** @var array<string,mixed>|null */
+        public readonly ?array $response = null,
+        public readonly ?int $statusCode = null,
+        public readonly ?int $latencyMs = null,
+        public readonly ?int $inputTokens = null,
+        public readonly ?int $outputTokens = null,
+        public readonly ?int $totalTokens = null,
+        public readonly ?float $costUsd = null,
     ) {}
 }
 

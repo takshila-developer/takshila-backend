@@ -4173,7 +4173,6 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 ->get()
                 ->map(function ($m) {
                     $config = is_array($m->config) ? $m->config : [];
-                    $modelApiName = trim((string) ($config['model_name'] ?? $m->name));
                     $code = strtolower(trim((string) ($m->provider->code ?? '')));
 
                     $serviceLabel = match ($code) {
@@ -4185,12 +4184,8 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                             : ($m->provider->name ?? ''),
                     };
 
-                    $parts = array_values(array_filter([
-                        $serviceLabel !== '' ? $serviceLabel : null,
-                        $modelApiName !== '' ? $modelApiName : null,
-                    ], static fn ($p) => $p !== null && $p !== ''));
-
-                    $name = implode(' — ', $parts);
+                    // Do not expose the provider's model API name to clients.
+                    $name = trim((string) $serviceLabel);
                     if ($name === '') {
                         $name = 'Model #' . $m->id;
                     }

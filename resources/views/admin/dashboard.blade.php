@@ -438,6 +438,84 @@
         </div>
     </div>
 
+    <!-- AI Image Generation Usage -->
+    @php
+        $aiUsageMax = max(1, $totalImageGenerations ?? 0, $imageGenerationsThisMonth ?? 0, $imageGenerationsThisWeek ?? 0);
+        $topProvider = '';
+        $topProviderCount = 0;
+        if (!empty($imageGenerationsByProvider ?? [])) {
+            $topProvider = (string) array_key_first($imageGenerationsByProvider);
+            $topProviderCount = (int) ($imageGenerationsByProvider[$topProvider] ?? 0);
+        }
+    @endphp
+    <div class="row mb-2">
+        <div class="col-12">
+            <h5 class="mb-3 text-dark fw-semibold">AI Image Generation Usage</h5>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div>
+                            <span class="fw-semibold d-block mb-1 text-dark">Total Generations</span>
+                            <h3 class="card-title mb-0">{{ number_format($totalImageGenerations ?? 0) }}</h3>
+                        </div>
+                    </div>
+                    <div class="progress shadow-sm mt-3" style="height: 10px;">
+                        <div class="progress-bar bg-primary" role="progressbar" style="width: {{ min(100, (($totalImageGenerations ?? 0) / $aiUsageMax) * 100) }}%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div>
+                            <span class="fw-semibold d-block mb-1 text-dark">Today</span>
+                            <h3 class="card-title mb-0">{{ number_format($imageGenerationsToday ?? 0) }}</h3>
+                            <small class="text-muted">This Week: {{ number_format($imageGenerationsThisWeek ?? 0) }}</small>
+                        </div>
+                    </div>
+                    <div class="progress shadow-sm mt-3" style="height: 10px;">
+                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ min(100, (($imageGenerationsThisWeek ?? 0) / $aiUsageMax) * 100) }}%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div>
+                            <span class="fw-semibold d-block mb-1 text-dark">This Month</span>
+                            <h3 class="card-title mb-0">{{ number_format($imageGenerationsThisMonth ?? 0) }}</h3>
+                        </div>
+                    </div>
+                    <div class="progress shadow-sm mt-3" style="height: 10px;">
+                        <div class="progress-bar bg-info" role="progressbar" style="width: {{ min(100, (($imageGenerationsThisMonth ?? 0) / $aiUsageMax) * 100) }}%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div>
+                            <span class="fw-semibold d-block mb-1 text-dark">Top Provider</span>
+                            <h3 class="card-title mb-0">{{ $topProvider !== '' ? strtoupper($topProvider) : 'N/A' }}</h3>
+                            <small class="text-muted">{{ number_format($topProviderCount) }} generations</small>
+                        </div>
+                    </div>
+                    <div class="progress shadow-sm mt-3" style="height: 10px;">
+                        <div class="progress-bar bg-warning" role="progressbar" style="width: {{ min(100, ($topProviderCount / $aiUsageMax) * 100) }}%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
 
 
 

@@ -53,12 +53,14 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
 
         for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
             try {
+                $t0 = microtime(true);
                 $response = Http::timeout((int) ($options['timeout_seconds'] ?? 90))
                     ->withHeaders([
                         'Content-Type' => 'application/json',
                         'Authorization' => "Bearer {$apiKey}",
                     ])
                     ->post($apiUrl, $payload);
+                $latencyMs = (int) round((microtime(true) - $t0) * 1000);
 
                 if ($response->failed()) {
                     if ($attempt === $maxRetries) {
@@ -83,7 +85,15 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                 return new ImageGenerationResult(
                     provider: 'openai',
                     model: $model,
-                    imageUrl: $imageUrl
+                    imageUrl: $imageUrl,
+                    imageBinary: null,
+                    request: [
+                        'url' => $apiUrl,
+                        'payload' => $payload,
+                    ],
+                    response: is_array($responseData) ? $responseData : null,
+                    statusCode: $response->status(),
+                    latencyMs: $latencyMs,
                 );
             } catch (\Illuminate\Http\Client\ConnectionException $e) {
                 if ($attempt === $maxRetries) {

@@ -233,6 +233,9 @@
                         <li>
                             <a href="{{ route('admin.settings.prompt') }}" class="waves-effect"><i class="far fa-file-alt"></i><span>Image Prompt</span></a>
                         </li>
+                        <li>
+                            <a href="{{ route('admin.api-usages.index') }}" class="waves-effect"><i class="mdi mdi-chart-timeline-variant"></i><span>API Usage</span></a>
+                        </li>
                     </ul>
                 </div>
                 <!-- Sidebar -->
