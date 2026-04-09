@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
@@ -86,12 +85,6 @@ class FacebookAuthController extends Controller
                     'success' => false,
                     'message' => 'Your account has been deactivated'
                 ], 401);
-            }
-
-            // Establish a first-party session for SPA cookie auth.
-            Auth::guard('web')->login($user);
-            if ($request->hasSession()) {
-                $request->session()->regenerate();
             }
 
             // Create Sanctum token
