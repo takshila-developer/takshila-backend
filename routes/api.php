@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
-use App\Http\Controllers\Api\Auth\SpaAuthController;
 use App\Http\Controllers\Api\UserProfileController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
@@ -36,12 +35,6 @@ use Stripe\Checkout\Session as StripeSession;
 
 Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register']);
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
-// Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
-Route::post('/spa/login', [SpaAuthController::class, 'login']);
-Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/spa/user', [SpaAuthController::class, 'me']);
-    Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
-});
 
 Route::middleware('auth:sanctum')->prefix('tags')->group(function () {
     Route::post('/create', function (Request $request) {
@@ -412,17 +405,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Logout
     Route::post('/logout', function (Request $request) {
         try {
-            // Backward compatible: revoke token (if any) + end session (if any).
-            $token = $request->user()?->currentAccessToken();
-            if ($token) {
-                $token->delete();
-            }
-
-            Auth::guard('web')->logout();
-            if ($request->hasSession()) {
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-            }
+            $request->user()->currentAccessToken()->delete();
 
             return response()->json([
                 'success' => true,
