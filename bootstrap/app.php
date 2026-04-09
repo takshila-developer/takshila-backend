@@ -29,9 +29,17 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->web([
+        // IMPORTANT:
+        // Don't replace the default "web" middleware stack. Sanctum's SPA cookie auth
+        // relies on the normal cookie + session middleware pipeline.
+        $middleware->web(append: [
             StartSession::class,
         ]);
+
+        // Enable Sanctum SPA cookie authentication for first-party frontends.
+        // This configures the API middleware stack to support sessions + CSRF for stateful domains.
+        $middleware->statefulApi();
+
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,
         ]);
