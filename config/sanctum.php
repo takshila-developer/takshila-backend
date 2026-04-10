@@ -17,7 +17,7 @@ return [
 
     'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
         '%s%s',
-        'localhost,localhost:3000,localhost:5173,127.0.0.1,127.0.0.1:8000,::1,takshila.co,www.takshila.co,takshila.cloud,www.takshila.cloud,',
+        'localhost,localhost:3000,localhost:5173,127.0.0.1,127.0.0.1:8000,::1,takshila.co,www.takshila.co,takshila.cloud,www.takshila.cloud,development-testing.takshila.co,www.development-testing.takshila.co',
         Sanctum::currentApplicationUrlWithPort()
     ))),
 
