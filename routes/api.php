@@ -414,7 +414,9 @@ Route::middleware('auth:sanctum')->group(function () {
         try {
             // Backward compatible: revoke token (if any) + end session (if any).
             $token = $request->user()?->currentAccessToken();
-            if ($token) {
+            // In Sanctum SPA (cookie/session) mode, currentAccessToken() is a TransientToken
+            // which does not support deletion. Only delete if the token is deletable.
+            if ($token && method_exists($token, 'delete')) {
                 $token->delete();
             }
 
