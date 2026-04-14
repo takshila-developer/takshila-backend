@@ -678,7 +678,7 @@ Route::prefix('product')->group(function () {
                         'username' => $item->user->username ?? null,
                         'avatar' => $item->user->avatar ?? null,
                     ],
-                    'description' => $metaData['description'] ?? 'No description provided',
+                    'description' => $metaData['description'] ?? '',
                     'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
                     'images' => collect($images)->map(function ($img) use ($imageUrlService) {
                         return $imageUrlService->getImageUrl($img);
@@ -767,7 +767,7 @@ Route::prefix('product')->group(function () {
             $images = json_decode($product->images, true) ?? [];
 
             // Extract description from meta_data
-            $description = $metaData['description'] ?? 'No description provided';
+            $description = $metaData['description'] ?? '';
 
             // Build share URL pointing to meta tags endpoint
             $apiUrl = env('APP_URL', url('/'));
@@ -3918,7 +3918,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                     'product' => [
                         'id' => $product->id,
                         'name' => $product->name ?? 'Untitled',
-                        'description' => $metaData['description'] ?? 'No description provided',
+                        'description' => $metaData['description'] ?? '',
                         'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
                         'images' => collect($images)->map(function ($img) use ($imageUrlService) {
                             return $imageUrlService->getImageUrl($img);
@@ -4005,7 +4005,7 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                 $images = json_decode($product->images, true) ?? [];
 
                 // Extract description from meta_data
-                $description = $metaData['description'] ?? 'No description provided';
+                $description = $metaData['description'] ?? '';
                 $metaForApi = Product::metaDataForApiResponse($metaData);
 
                 return [

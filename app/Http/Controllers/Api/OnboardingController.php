@@ -77,7 +77,7 @@ class OnboardingController extends Controller
                 'id' => $product->id,
                 'name' => $product->name ?? 'Untitled',
                 'user_name' => $product->user->name ?? 'Unknown User',
-                'description' => $metaData['description'] ?? 'No description provided',
+                'description' => $metaData['description'] ?? '',
                 'image' => $imageUrlService->getProductImageUrl($product),
                 'price' => $product->getDisplayPrice(),
                 'tags' => $product->tags->map(function ($tag) {

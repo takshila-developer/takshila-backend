@@ -70,7 +70,7 @@ class UserProfileController extends Controller
             $productsData = $products->map(function ($product) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $images = json_decode($product->images, true) ?? [];
-                $description = $metaData['description'] ?? 'No description provided';
+                $description = $metaData['description'] ?? '';
                 $metaForApi = Product::metaDataForApiResponse($metaData);
 
                 return [
@@ -217,7 +217,7 @@ class UserProfileController extends Controller
             $productsData = $products->map(function ($product) use ($imageUrlService) {
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $images = json_decode($product->images, true) ?? [];
-                $description = $metaData['description'] ?? 'No description provided';
+                $description = $metaData['description'] ?? '';
                 $metaForApi = Product::metaDataForApiResponse($metaData);
 
                 return [
