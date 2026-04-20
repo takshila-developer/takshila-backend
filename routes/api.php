@@ -3647,6 +3647,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 'quality' => 'nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
                 'diamondShape' => 'nullable|string',
                 'centerStoneCarat' => 'nullable|numeric|min:0',
+                'sideStoneCarat' => 'nullable|numeric|min:0',
                 'totalCaratWeight' => 'nullable|numeric|min:0',
                 'quantity' => 'sometimes|integer|min:1|max:10',
             ]);
@@ -3685,7 +3686,8 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 'quality',
                 'diamondShape',
                 'centerStoneCarat',
-                'totalCaratWeight'
+                'sideStoneCarat',
+                'totalCaratWeight',
             ]);
 
             // Filter out empty values
@@ -3694,6 +3696,17 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
             });
 
             if (!empty($customerSpecs)) {
+                // If center + side are provided, compute total carat weight for pricing
+                $center = array_key_exists('centerStoneCarat', $customerSpecs)
+                    ? floatval($customerSpecs['centerStoneCarat'])
+                    : null;
+                $side = array_key_exists('sideStoneCarat', $customerSpecs)
+                    ? floatval($customerSpecs['sideStoneCarat'])
+                    : null;
+                if (($center !== null) || ($side !== null)) {
+                    $customerSpecs['totalCaratWeight'] = floatval($center ?? 0) + floatval($side ?? 0);
+                }
+
                 // Customer provided selections, calculate price
                 $calculationService = new \App\Services\JewelryCalculationService();
 
@@ -4070,6 +4083,8 @@ Route::prefix('calculate')->group(function () {
                 'ringSize' => 'required|numeric|min:3|max:13.5',
                 'metalType' => 'required|string|in:gold,silver',
                 'stoneType' => 'required|string|in:diamond,moissanite',
+                'centerStoneCarat' => 'sometimes|numeric|min:0',
+                'sideStoneCarat' => 'sometimes|numeric|min:0',
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'royalties' => 'sometimes|numeric|min:0',
             ];
@@ -4089,12 +4104,27 @@ Route::prefix('calculate')->group(function () {
 
             $request->validate($rules);
 
+            // If center+side are provided, prefer computed total
+            $centerStoneCarat = $request->has('centerStoneCarat')
+                ? floatval($request->centerStoneCarat)
+                : null;
+            $sideStoneCarat = $request->has('sideStoneCarat')
+                ? floatval($request->sideStoneCarat)
+                : null;
+            $computedTotalCaratWeight =
+                ($centerStoneCarat !== null || $sideStoneCarat !== null)
+                    ? floatval($centerStoneCarat ?? 0) + floatval($sideStoneCarat ?? 0)
+                    : null;
+            $totalCaratWeight = $computedTotalCaratWeight !== null
+                ? $computedTotalCaratWeight
+                : floatval($request->totalCaratWeight);
+
             // Get calculation data
             $data = [
                 'ringSize' => number_format((float) $request->ringSize, 1, '.', ''),
                 'metalType' => $request->metalType ?? 'gold',
                 'stoneType' => $request->stoneType ?? 'diamond',
-                'totalCaratWeight' => $request->totalCaratWeight,
+                'totalCaratWeight' => $totalCaratWeight,
             ];
 
             // Add quality only if stone type is diamond

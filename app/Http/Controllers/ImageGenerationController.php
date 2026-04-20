@@ -304,6 +304,8 @@ class ImageGenerationController extends Controller
             $diamondShape = $data['diamondShape'] ?? 'Round';
             $centerStoneCarat = $data['centerStoneCarat'] ?? '1';
             $ringDesign = !empty($data['ringDesign']) ? $data['ringDesign'] : '';
+            $sideStoneCaratRaw = $data['sideStoneCarat'] ?? null;
+            $sideStoneCarat = $sideStoneCaratRaw !== null ? floatval($sideStoneCaratRaw) : 0.0;
 
             $metalDescription = strtolower($metalType) === 'gold'
                 ? $goldType . ' ' . $goldKarat . ' Gold'
@@ -315,9 +317,14 @@ class ImageGenerationController extends Controller
                 $qualityLine = "Quality: " . $qualityDisplay . "\n";
             }
 
+            $sideStoneLine = '';
+            if ($sideStoneCarat > 0) {
+                $sideStoneLine = "Side stones: " . rtrim(rtrim(number_format($sideStoneCarat, 2, '.', ''), '0'), '.') . " ct\n";
+            }
+
             return str_replace(
                 ['{metal}', '{stone_type}', '{stone_shape}', '{quality}', '{center_stone_carat}', '{ring_design}'],
-                [$metalDescription, $stoneType, $diamondShape, $qualityLine, $centerStoneCarat, $ringDesign],
+                [$metalDescription, $stoneType, $diamondShape, $qualityLine . $sideStoneLine, $centerStoneCarat, $ringDesign],
                 $template
             );
         } catch (\Exception $e) {

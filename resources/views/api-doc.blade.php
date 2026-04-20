@@ -1855,9 +1855,10 @@ is_community_uploaded: "boolean (optional, default: false)"</pre>
     "metalType": "string (optional, in:gold,silver)",
     "stoneType": "string (optional, in:diamond,moissanite)",
     "ringSize": "number (optional, min:3, max:13.5)",
-    "totalCaratWeight": "number (optional, min:0)",
+    "totalCaratWeight": "number (optional, min:0). If centerStoneCarat + sideStoneCarat are provided, totalCaratWeight is derived.",
     "diamondShape": "string (optional)",
     "centerStoneCarat": "number (optional, min:0)",
+    "sideStoneCarat": "number (optional, min:0)",
     "royalties": "number (optional, min:0)",
     
     // Gold-specific fields (required if metalType is gold)
@@ -1897,9 +1898,10 @@ images[] (array of image files, each max 2MB, formats: jpeg,png,jpg,gif)
                 "goldKarat": "18K",
                 "goldType": "yellow",
                 "quality": "premium",
+                "centerStoneCarat": 1.5,
+                "sideStoneCarat": 1.0,
                 "totalCaratWeight": 2.5,
                 "diamondShape": "round",
-                "centerStoneCarat": 1.5,
                 "royalties": 100,
                 "calculatedPrice": 2500.00,
                 "commission": 125.00,
@@ -2801,7 +2803,9 @@ Content-Type: application/json</pre>
     "ringSize": "numeric (required, min:3, max:13.5)",
     "metalType": "string (required, in:gold,silver)",
     "stoneType": "string (required, in:diamond,moissanite)",
-    "totalCaratWeight": "numeric (required, min:0)",
+    "centerStoneCarat": "numeric (optional, min:0)",
+    "sideStoneCarat": "numeric (optional, min:0)",
+    "totalCaratWeight": "numeric (required, min:0). If centerStoneCarat + sideStoneCarat are provided, totalCaratWeight is derived.",
     "goldKarat": "string (required if metalType=gold, in:10K,14K,18K)",
     "goldType": "string (required if metalType=gold, in:rose,yellow,white)",
     "quality": "string (required if stoneType=diamond, optional if moissanite, in:good,premium,excellent)",
@@ -2820,6 +2824,8 @@ Content-Type: application/json</pre>
     "stoneType": "diamond",
     "goldKarat": "14K",
     "goldType": "yellow",
+    "centerStoneCarat": 1.0,
+    "sideStoneCarat": 0.5,
     "totalCaratWeight": 1.5,
     "quality": "good"
 }</pre>
@@ -2832,6 +2838,8 @@ Content-Type: application/json</pre>
     "stoneType": "moissanite",
     "goldKarat": "18K",
     "goldType": "white",
+    "centerStoneCarat": 1.0,
+    "sideStoneCarat": 1.0,
     "totalCaratWeight": 2.0
 }</pre>
                         </div>
