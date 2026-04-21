@@ -11,6 +11,7 @@ use App\Models\Tag;
 use App\Models\UserTag;
 use App\Services\ImageUrlService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class OnboardingController extends Controller
 {
@@ -127,7 +128,7 @@ class OnboardingController extends Controller
 
         $request->validate([
             'product_ids' => 'required|array',
-            'product_ids.*' => 'required|exists:products,id',
+            'product_ids.*' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
         ], [
             'product_ids.required' => 'Please select at least one product.',
             'product_ids.array' => 'Invalid product selection format.',

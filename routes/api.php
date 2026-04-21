@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
@@ -1152,7 +1153,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     Route::post('/upload', function (Request $request) {
         try {
             $request->validate([
-                'product_id' => 'required|exists:products,id',
+                'product_id' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
                 'name' => 'sometimes|string|max:255',
             ]);
 
@@ -1787,90 +1788,16 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 ], 403);
             }
 
-            // Delete product images from storage
-            $s3Service = new \App\Services\S3StorageService();
-            $images = [];
-            if (is_array($product->images)) {
-                $images = $product->images;
-            } elseif (is_string($product->images)) {
-                $images = json_decode($product->images, true) ?? [];
-            }
-
-            // Helper function to extract storage path from URL or path
-            $extractStoragePath = function ($imageValue) {
-                if (empty($imageValue)) {
-                    return null;
-                }
-
-                // If it's already a path (starts with designs/, uploads/, storage/, etc.)
-                if (preg_match('/^(designs\/|uploads\/|storage\/|orders\/|blogs\/)/', $imageValue)) {
-                    // Remove 'storage/' prefix if present (for local storage paths)
-                    return str_replace('storage/', '', $imageValue);
-                }
-
-                // If it's a URL, extract the path
-                if (str_starts_with($imageValue, 'http')) {
-                    // Extract path from S3 URL (bucket.s3.region.amazonaws.com/path or custom endpoint)
-                    $parsedUrl = parse_url($imageValue);
-                    if (isset($parsedUrl['path'])) {
-                        $path = ltrim($parsedUrl['path'], '/');
-                        // Remove bucket name from path if present
-                        $pathParts = explode('/', $path, 2);
-                        if (count($pathParts) > 1) {
-                            return $pathParts[1];
-                        }
-                        return $path;
-                    }
-
-                    // Try to extract from storage URL pattern
-                    if (preg_match('/\/storage\/(.+)$/', $imageValue, $matches)) {
-                        return $matches[1];
-                    }
-                }
-
-                return $imageValue;
-            };
-
-            // Delete all product images
-            foreach ($images as $imageKey => $imageValue) {
-                $imagePath = $extractStoragePath($imageValue);
-                if ($imagePath) {
-                    try {
-                        $storageType = null;
-                        if (str_starts_with($imageValue, 'http')) {
-                            $isS3Url = str_contains($imageValue, '.s3.') ||
-                                str_contains($imageValue, 'amazonaws.com') ||
-                                str_contains($imageValue, 'digitaloceanspaces.com');
-                            $storageType = $isS3Url ? 's3' : null;
-                        }
-                        $s3Service->deleteFile($imagePath, $storageType);
-                        Log::info('Deleted product image during product deletion', [
-                            'image_key' => $imageKey,
-                            'path' => $imagePath,
-                            'product_id' => $id
-                        ]);
-                    } catch (\Exception $e) {
-                        Log::warning('Failed to delete product image during product deletion', [
-                            'image_key' => $imageKey,
-                            'path' => $imagePath,
-                            'error' => $e->getMessage(),
-                            'product_id' => $id
-                        ]);
-                        // Continue even if deletion fails
-                    }
-                }
-            }
-
-            // Store product info before deletion for response
+            // Store product info before soft delete for response
             $productId = $product->id;
             $productName = $product->name;
 
-            // Delete the product (cascade will handle related records)
+            // Soft delete: keeps the row so related orders and history stay intact
             $product->delete();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Product deleted successfully',
+                'message' => 'Product removed successfully',
                 'data' => [
                     'product' => [
                         'id' => $productId,
@@ -1908,7 +1835,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
             // Validate request - support both cart_id and direct product_id
             $request->validate([
                 'cart_id' => 'required_without:product_id|exists:carts,id',
-                'product_id' => 'required_without:cart_id|exists:products,id',
+                'product_id' => ['required_without:cart_id', Rule::exists('products', 'id')->whereNull('deleted_at')],
                 'customer' => 'required|array',
                 'customer.firstName' => 'required|string|max:255',
                 'customer.lastName' => 'required|string|max:255',
@@ -3638,7 +3565,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
     Route::post('/add', function (Request $request) {
         try {
             $request->validate([
-                'product_id' => 'required|exists:products,id',
+                'product_id' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
                 'metalType' => 'nullable|string|in:gold,silver',
                 'stoneType' => 'nullable|string|in:diamond,moissanite',
                 'goldType' => 'nullable|string|in:rose,yellow,white',

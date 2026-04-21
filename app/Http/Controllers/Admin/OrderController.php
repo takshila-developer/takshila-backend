@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Order;
 use Yajra\DataTables\DataTables;
-use Illuminate\Support\Facades\Storage;
 use App\Services\ImageUrlService;
 class OrderController extends Controller
 {
@@ -338,14 +337,6 @@ class OrderController extends Controller
 
     public function destroy(Order $order)
     {
-        // Delete attachments
-        $attachments = is_array($order->attachments) ? $order->attachments : (is_string($order->attachments) ? json_decode($order->attachments, true) : []);
-        if ($attachments) {
-            foreach ($attachments as $file) {
-                Storage::disk('public')->delete($file);
-            }
-        }
-
         $order->delete();
 
         return response()->json(['success' => true]);

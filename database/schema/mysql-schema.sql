@@ -387,10 +387,11 @@ CREATE TABLE `orders` (
   `updated_at` timestamp NULL DEFAULT NULL,
   `commission` decimal(10,2) NOT NULL DEFAULT 0.00,
   `royalties` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `deleted_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `orders_order_number_unique` (`order_number`),
   KEY `orders_product_id_foreign` (`product_id`),
-  CONSTRAINT `orders_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+  CONSTRAINT `orders_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `password_reset_tokens`;
@@ -475,6 +476,7 @@ CREATE TABLE `products` (
   `is_community_uploaded` tinyint(1) NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -678,3 +680,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (36,'2026_04_02_120
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (37,'2026_04_02_120003_create_merchants_table',25);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (39,'2026_04_02_120004_drop_credentials_table',26);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (40,'2026_04_07_000000_create_api_usages_table',27);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (41,'2026_04_22_120000_add_soft_deletes_to_products_and_orders',28);
