@@ -63,7 +63,7 @@ class OnboardingController extends Controller
         // Get products that are active and community uploaded
         $products = Product::where('is_active', true)
             ->where('is_community_uploaded', true)
-            ->with(['user', 'tags'])
+            ->with(['user', 'tags', 'productType'])
             ->withEngagementStats()
             ->latest()
             ->paginate($perPage, ['*'], 'page', $page);
@@ -91,6 +91,7 @@ class OnboardingController extends Controller
                 }),
                 'likes_count' => $product->getLikesCount(),
                 'average_rating' => $product->getAverageRating(),
+                'product_type' => Product::productTypeForApi($product->productType),
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
             ];
         });

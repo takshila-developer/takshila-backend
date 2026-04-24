@@ -1834,412 +1834,261 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     Route::post('/place', function (Request $request) {
         try {
             // Validate request - support both cart_id and direct product_id
-            // $request->validate([
-            //     'cart_id' => 'required_without:product_id|exists:carts,id',
-            //     'product_id' => ['required_without:cart_id', Rule::exists('products', 'id')->whereNull('deleted_at')],
-            //     'customer' => 'required|array',
-            //     'customer.firstName' => 'required|string|max:255',
-            //     'customer.lastName' => 'required|string|max:255',
-            //     'customer.email' => 'required|email|max:255',
-            //     'shipping' => 'required|array',
-            //     'shipping.address' => 'required|string',
-            //     'shipping.city' => 'required|string|max:255',
-            //     'shipping.country' => 'required|string|max:255',
-            //     'shipping.state' => 'required|string|max:255',
-            //     'shipping.zip' => 'required|string|max:20',
-            //     'shipping.address2' => 'nullable|string',
-            //     'same_address' => 'required|boolean',
-            //     'billing' => 'required_if:same_address,false|array',
-            //     'billing.address' => 'required_if:same_address,false|string',
-            //     'billing.city' => 'required_if:same_address,false|string|max:255',
-            //     'billing.country' => 'required_if:same_address,false|string|max:255',
-            //     'billing.state' => 'required_if:same_address,false|string|max:255',
-            //     'billing.zip' => 'required_if:same_address,false|string|max:20',
-            //     'billing.address2' => 'nullable|string',
-            //     'additional_details' => 'nullable|string|max:1000',
-            //     'terms_accepted' => 'required|accepted',
-            //     'create_payment_session' => 'nullable|boolean', // Optional: create Stripe session
-            //     'save_customer_info' => 'nullable|boolean', // Optional: save customer info for future use
-            //     'attachments' => 'nullable|array',
-            //     'attachments.*' => 'file|mimes:jpeg,png,jpg,gif,pdf,doc,docx|max:5120',
-            // ]);
+            $request->validate([
+                'cart_id' => 'required_without:product_id|exists:carts,id',
+                'product_id' => ['required_without:cart_id', Rule::exists('products', 'id')->whereNull('deleted_at')],
+                'customer' => 'required|array',
+                'customer.firstName' => 'required|string|max:255',
+                'customer.lastName' => 'required|string|max:255',
+                'customer.email' => 'required|email|max:255',
+                'shipping' => 'required|array',
+                'shipping.address' => 'required|string',
+                'shipping.city' => 'required|string|max:255',
+                'shipping.country' => 'required|string|max:255',
+                'shipping.state' => 'required|string|max:255',
+                'shipping.zip' => 'required|string|max:20',
+                'shipping.address2' => 'nullable|string',
+                'same_address' => 'required|boolean',
+                'billing' => 'required_if:same_address,false|array',
+                'billing.address' => 'required_if:same_address,false|string',
+                'billing.city' => 'required_if:same_address,false|string|max:255',
+                'billing.country' => 'required_if:same_address,false|string|max:255',
+                'billing.state' => 'required_if:same_address,false|string|max:255',
+                'billing.zip' => 'required_if:same_address,false|string|max:20',
+                'billing.address2' => 'nullable|string',
+                'additional_details' => 'nullable|string|max:1000',
+                'terms_accepted' => 'required|accepted',
+                'create_payment_session' => 'nullable|boolean', // Optional: create Stripe session
+                'save_customer_info' => 'nullable|boolean', // Optional: save customer info for future use
+                'attachments' => 'nullable|array',
+                'attachments.*' => 'file|mimes:jpeg,png,jpg,gif,pdf,doc,docx|max:5120',
+            ]);
 
-            // $userId = Auth::id();
-            // $product = null;
-            // $cartItem = null;
-            // $productOptions = [];
-            // $price = 0;
+            $userId = Auth::id();
+            $product = null;
+            $cartItem = null;
+            $productOptions = [];
+            $price = 0;
 
-            // // Get product and price from cart or direct product
-            // if ($request->has('cart_id')) {
-            //     $cartItem = Cart::with('product')->where('id', $request->cart_id)
-            //         ->where('user_id', $userId)
-            //         ->where('status', 'active')
-            //         ->firstOrFail();
+            // Get product and price from cart or direct product
+            if ($request->has('cart_id')) {
+                $cartItem = Cart::with('product.productType')->where('id', $request->cart_id)
+                    ->where('user_id', $userId)
+                    ->where('status', 'active')
+                    ->firstOrFail();
 
-            //     $product = $cartItem->product;
-            //     $productOptions = $cartItem->product_options ?? [];
-            //     $price = $cartItem->amount;
-            // } else {
-            //     $product = Product::findOrFail($request->product_id);
+                $product = $cartItem->product;
+                $productOptions = $cartItem->product_options ?? [];
+                $price = $cartItem->amount;
+            } else {
+                $product = Product::with('productType')->findOrFail($request->product_id);
 
-            //     // Get product options from meta_data if available
-            //     $metaData = is_string($product->meta_data)
-            //         ? json_decode($product->meta_data, true)
-            //         : ($product->meta_data ?? []);
-            //     $productOptions = $metaData;
-            //     $price = $product->getDisplayPrice();
-            // }
-
-            // // Validate product
-            // if (empty($product->name) || trim($product->name) === '' || trim($product->name) === 'N/A') {
-            //     return response()->json([
-            //         'success' => false,
-            //         'message' => 'Product name is required before placing order'
-            //     ], 422);
-            // }
-
-            // // Handle file uploads (attachments)
-            // $attachmentPaths = [];
-            // if ($request->hasFile('attachments')) {
-            //     $s3Service = new \App\Services\S3StorageService();
-
-            //     foreach ($request->file('attachments') as $index => $file) {
-            //         try {
-            //             $fileName = 'orders/attachments/attachment_' . uniqid() . '_' . time() . '.' . $file->getClientOriginalExtension();
-            //             $storageResult = $s3Service->storeFile($fileName, file_get_contents($file), 'public');
-
-            //             if ($storageResult['success']) {
-            //                 $attachmentPaths[] = $storageResult['path'];
-            //             } else {
-            //                 Log::error('Failed to store order attachment', [
-            //                     'error' => $storageResult['error'],
-            //                     'index' => $index
-            //                 ]);
-            //             }
-            //         } catch (\Exception $e) {
-            //             Log::error('Order attachment storage failed', [
-            //                 'error' => $e->getMessage(),
-            //                 'index' => $index
-            //             ]);
-            //         }
-            //     }
-            // }
-
-            // // Prepare customer info
-            // $customerInfo = [
-            //     'firstName' => $request->input('customer.firstName'),
-            //     'lastName' => $request->input('customer.lastName'),
-            //     'email' => $request->input('customer.email'),
-            // ];
-
-            // // Prepare shipping info
-            // $shippingInfo = [
-            //     'address' => $request->input('shipping.address'),
-            //     'address2' => $request->input('shipping.address2'),
-            //     'city' => $request->input('shipping.city'),
-            //     'country' => $request->input('shipping.country'),
-            //     'state' => $request->input('shipping.state'),
-            //     'zip' => $request->input('shipping.zip'),
-            // ];
-
-            // // Prepare billing info
-            // if ($request->input('same_address')) {
-            //     $billingInfo = $shippingInfo;
-            // } else {
-            //     $billingInfo = [
-            //         'address' => $request->input('billing.address'),
-            //         'address2' => $request->input('billing.address2'),
-            //         'city' => $request->input('billing.city'),
-            //         'country' => $request->input('billing.country'),
-            //         'state' => $request->input('billing.state'),
-            //         'zip' => $request->input('billing.zip'),
-            //     ];
-            // }
-
-            // // Generate unique order number
-            // $orderNumber = 'ORD' . date('Ymd') . strtoupper(uniqid());
-
-            // // Calculate commission and royalties from product options
-            // $commission = isset($productOptions['commission']) ? (float) $productOptions['commission'] : 0;
-            // $royalties = isset($productOptions['royalties']) ? (float) $productOptions['royalties'] : 0;
-
-            // // Create order
-            // $order = Order::create([
-            //     'user_id' => $userId,
-            //     'product_id' => $product->id,
-            //     'customer_info' => $customerInfo,
-            //     'order_info' => $productOptions,
-            //     'shipping_address' => $shippingInfo,
-            //     'billing_address' => $billingInfo,
-            //     'attachments' => $attachmentPaths,
-            //     'additional_details' => $request->input('additional_details'),
-            //     'payment_status' => 'pending',
-            //     'amount' => $price,
-            //     'commission' => $commission,
-            //     'royalties' => $royalties,
-            //     'order_number' => $orderNumber,
-            // ]);
-
-            // // Mark cart item as ordered if it exists
-            // if ($cartItem) {
-            //     $cartItem->update(['status' => 'ordered']);
-            // }
-
-            // // Save customer info if user opted in
-            // if ($request->has('save_customer_info') && $request->input('save_customer_info') == true) {
-            //     // Remove old default if exists
-            //     CustomerInfo::where('user_id', $userId)
-            //         ->where('is_default', true)
-            //         ->update(['is_default' => false]);
-
-            //     // Create or update customer info
-            //     CustomerInfo::updateOrCreate(
-            //         [
-            //             'user_id' => $userId,
-            //             'first_name' => $request->input('customer.firstName'),
-            //             'last_name' => $request->input('customer.lastName'),
-            //             'email' => $request->input('customer.email'),
-            //         ],
-            //         [
-            //             'shipping_address' => $request->input('shipping.address'),
-            //             'shipping_address2' => $request->input('shipping.address2'),
-            //             'shipping_city' => $request->input('shipping.city'),
-            //             'shipping_country' => $request->input('shipping.country'),
-            //             'shipping_state' => $request->input('shipping.state'),
-            //             'shipping_zip' => $request->input('shipping.zip'),
-            //             'billing_address' => $request->input('same_address') ? $request->input('shipping.address') : $request->input('billing.address'),
-            //             'billing_address2' => $request->input('same_address') ? $request->input('shipping.address2') : $request->input('billing.address2'),
-            //             'billing_city' => $request->input('same_address') ? $request->input('shipping.city') : $request->input('billing.city'),
-            //             'billing_country' => $request->input('same_address') ? $request->input('shipping.country') : $request->input('billing.country'),
-            //             'billing_state' => $request->input('same_address') ? $request->input('shipping.state') : $request->input('billing.state'),
-            //             'billing_zip' => $request->input('same_address') ? $request->input('shipping.zip') : $request->input('billing.zip'),
-            //             'same_address' => $request->input('same_address', true),
-            //             'is_default' => true,
-            //         ]
-            //     );
-            // }
-
-            // // Create Stripe payment session if requested
-            // $paymentSession = null;
-            // if ($request->input('create_payment_session', false)) {
-            //     try {
-            //         Stripe::setApiKey(Account::getStripeSecret());
-
-            //         $checkoutSession = StripeSession::create([
-            //             'payment_method_types' => ['card'],
-            //             'line_items' => [
-            //                 [
-            //                     'price_data' => [
-            //                         'currency' => 'usd',
-            //                         'unit_amount' => $price * 100,
-            //                         'product_data' => [
-            //                             'name' => $product->name,
-            //                         ],
-            //                     ],
-            //                     'quantity' => 1,
-            //                 ]
-            //             ],
-            //             'mode' => 'payment',
-            //             'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
-            //             'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
-            //             'metadata' => [
-            //                 'order_id' => $order->id,
-            //             ],
-            //             'customer_email' => $customerInfo['email'],
-            //         ]);
-
-            //         $paymentSession = [
-            //             'session_id' => $checkoutSession->id,
-            //             'url' => $checkoutSession->url,
-            //         ];
-            //     } catch (\Exception $e) {
-            //         Log::error('Failed to create Stripe session', [
-            //             'order_id' => $order->id,
-            //             'error' => $e->getMessage()
-            //         ]);
-            //     }
-            // }
-
-            // // Load relationships
-            // $order->load('product', 'user');
-
-            // return response()->json([
-            //     'success' => true,
-            //     'message' => 'Order placed successfully',
-            //     'data' => [
-            //         'order' => [
-            //             'id' => $order->id,
-            //             'order_number' => $order->order_number,
-            //             'product' => [
-            //                 'id' => $product->id,
-            //                 'name' => $product->name,
-            //             ],
-            //             'amount' => $order->amount,
-            //             'commission' => $order->commission,
-            //             'royalties' => $order->royalties,
-            //             'payment_status' => $order->payment_status,
-            //             'customer_info' => $customerInfo,
-            //             'shipping_address' => $shippingInfo,
-            //             'billing_address' => $billingInfo,
-            //             'created_at' => $order->created_at->format('Y-m-d H:i:s'),
-            //         ],
-            //         'payment_session' => $paymentSession,
-            //     ]
-            // ], 201);
- $request->validate([
-            'cart_ids' => 'required|array|min:1',
-            'cart_ids.*' => 'exists:carts,id',
-            'customer' => 'required|array',
-            'customer.firstName' => 'required|string|max:255',
-            'customer.lastName' => 'required|string|max:255',
-            'customer.email' => 'required|email|max:255',
-            'shipping' => 'required|array',
-            'same_address' => 'required|boolean',
-            'billing' => 'required_if:same_address,false|array',
-            'terms_accepted' => 'required|accepted',
-            'attachments' => 'nullable|array',
-            'attachments.*' => 'file|mimes:jpeg,png,jpg,gif,pdf,doc,docx|max:5120',
-            'create_payment_session' => 'nullable|boolean',
-            'save_customer_info' => 'nullable|boolean',
-        ]);
-
-        $userId = Auth::id();
-
-        $cartItems = Cart::with('product')
-            ->whereIn('id', $request->cart_ids)
-            ->where('user_id', $userId)
-            ->where('status', 'active')
-            ->get();
-
-        if ($cartItems->count() !== count($request->cart_ids)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Some cart items are invalid'
-            ], 422);
-        }
-
-        // ---------- attachments logic SAME ----------
-        $attachmentPaths = [];
-        if ($request->hasFile('attachments')) {
-            $s3Service = new \App\Services\S3StorageService();
-            foreach ($request->file('attachments') as $file) {
-                $fileName = 'orders/attachments/' . uniqid() . '.' . $file->getClientOriginalExtension();
-                $res = $s3Service->storeFile($fileName, file_get_contents($file), 'public');
-                if ($res['success']) $attachmentPaths[] = $res['path'];
+                // Get product options from meta_data if available
+                $metaData = is_string($product->meta_data)
+                    ? json_decode($product->meta_data, true)
+                    : ($product->meta_data ?? []);
+                $productOptions = $metaData;
+                $price = $product->getDisplayPrice();
             }
-        }
 
-        $customerInfo = [
-            'firstName' => $request->customer['firstName'],
-            'lastName' => $request->customer['lastName'],
-            'email' => $request->customer['email'],
-        ];
+            // Validate product
+            if (empty($product->name) || trim($product->name) === '' || trim($product->name) === 'N/A') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product name is required before placing order'
+                ], 422);
+            }
 
-        $shippingInfo = $request->shipping;
-        $billingInfo = $request->same_address ? $shippingInfo : $request->billing;
+            // Handle file uploads (attachments)
+            $attachmentPaths = [];
+            if ($request->hasFile('attachments')) {
+                $s3Service = new \App\Services\S3StorageService();
 
-        $orderNumber = 'ORD' . date('Ymd') . strtoupper(uniqid());
+                foreach ($request->file('attachments') as $index => $file) {
+                    try {
+                        $fileName = 'orders/attachments/attachment_' . uniqid() . '_' . time() . '.' . $file->getClientOriginalExtension();
+                        $storageResult = $s3Service->storeFile($fileName, file_get_contents($file), 'public');
 
-        DB::beginTransaction();
+                        if ($storageResult['success']) {
+                            $attachmentPaths[] = $storageResult['path'];
+                        } else {
+                            Log::error('Failed to store order attachment', [
+                                'error' => $storageResult['error'],
+                                'index' => $index
+                            ]);
+                        }
+                    } catch (\Exception $e) {
+                        Log::error('Order attachment storage failed', [
+                            'error' => $e->getMessage(),
+                            'index' => $index
+                        ]);
+                    }
+                }
+            }
 
-        // ---------- CREATE PARENT ORDER ----------
-        $order = Order::create([
-            'user_id' => $userId,
-            'customer_info' => $customerInfo,
-            'shipping_address' => $shippingInfo,
-            'billing_address' => $billingInfo,
-            'attachments' => $attachmentPaths,
-            'additional_details' => $request->additional_details,
-            'payment_status' => 'pending',
-            'order_number' => $orderNumber,
-            'amount' => 0,
-        ]);
+            // Prepare customer info
+            $customerInfo = [
+                'firstName' => $request->input('customer.firstName'),
+                'lastName' => $request->input('customer.lastName'),
+                'email' => $request->input('customer.email'),
+            ];
 
-        $totalAmount = 0;
+            // Prepare shipping info
+            $shippingInfo = [
+                'address' => $request->input('shipping.address'),
+                'address2' => $request->input('shipping.address2'),
+                'city' => $request->input('shipping.city'),
+                'country' => $request->input('shipping.country'),
+                'state' => $request->input('shipping.state'),
+                'zip' => $request->input('shipping.zip'),
+            ];
 
-        // ---------- CREATE ORDER ITEMS (your old logic per product) ----------
-        foreach ($cartItems as $cartItem) {
+            // Prepare billing info
+            if ($request->input('same_address')) {
+                $billingInfo = $shippingInfo;
+            } else {
+                $billingInfo = [
+                    'address' => $request->input('billing.address'),
+                    'address2' => $request->input('billing.address2'),
+                    'city' => $request->input('billing.city'),
+                    'country' => $request->input('billing.country'),
+                    'state' => $request->input('billing.state'),
+                    'zip' => $request->input('billing.zip'),
+                ];
+            }
 
-            $product = $cartItem->product;
-            $productOptions = $cartItem->product_options ?? [];
+            // Generate unique order number
+            $orderNumber = 'ORD' . date('Ymd') . strtoupper(uniqid());
 
-            $commission = (float) ($productOptions['commission'] ?? 0);
-            $royalties = (float) ($productOptions['royalties'] ?? 0);
-            $price = $cartItem->amount;
+            // Calculate commission and royalties from product options
+            $commission = isset($productOptions['commission']) ? (float) $productOptions['commission'] : 0;
+            $royalties = isset($productOptions['royalties']) ? (float) $productOptions['royalties'] : 0;
 
-            $order->items()->create([
+            // Create order
+            $order = Order::create([
+                'user_id' => $userId,
                 'product_id' => $product->id,
+                'customer_info' => $customerInfo,
                 'order_info' => $productOptions,
+                'shipping_address' => $shippingInfo,
+                'billing_address' => $billingInfo,
+                'attachments' => $attachmentPaths,
+                'additional_details' => $request->input('additional_details'),
+                'payment_status' => 'pending',
+                'amount' => $price,
                 'commission' => $commission,
                 'royalties' => $royalties,
-                'amount' => $price,
-                'tracking_info' => null,
+                'order_number' => $orderNumber,
             ]);
 
-            $totalAmount += $price;
+            // Mark cart item as ordered if it exists
+            if ($cartItem) {
+                $cartItem->update(['status' => 'ordered']);
+            }
 
-            $cartItem->update(['status' => 'ordered']);
-        }
+            // Save customer info if user opted in
+            if ($request->has('save_customer_info') && $request->input('save_customer_info') == true) {
+                // Remove old default if exists
+                CustomerInfo::where('user_id', $userId)
+                    ->where('is_default', true)
+                    ->update(['is_default' => false]);
 
-        // ---------- UPDATE TOTAL ----------
-        $order->update(['amount' => $totalAmount]);
-
-        // ---------- SAME customer save logic ----------
-        if ($request->input('save_customer_info')) {
-            CustomerInfo::where('user_id', $userId)
-                ->where('is_default', true)
-                ->update(['is_default' => false]);
-
-            CustomerInfo::create([
-                'user_id' => $userId,
-                'first_name' => $customerInfo['firstName'],
-                'last_name' => $customerInfo['lastName'],
-                'email' => $customerInfo['email'],
-                'is_default' => true,
-            ]);
-        }
-
-        // ---------- SAME Stripe logic ----------
-        $paymentSession = null;
-        if ($request->input('create_payment_session')) {
-            Stripe::setApiKey(Account::getStripeSecret());
-
-            $checkoutSession = StripeSession::create([
-                'payment_method_types' => ['card'],
-                'line_items' => [[
-                    'price_data' => [
-                        'currency' => 'usd',
-                        'unit_amount' => $totalAmount * 100,
-                        'product_data' => ['name' => 'Order #' . $orderNumber],
+                // Create or update customer info
+                CustomerInfo::updateOrCreate(
+                    [
+                        'user_id' => $userId,
+                        'first_name' => $request->input('customer.firstName'),
+                        'last_name' => $request->input('customer.lastName'),
+                        'email' => $request->input('customer.email'),
                     ],
-                    'quantity' => 1,
-                ]],
-                'mode' => 'payment',
-                'success_url' => url('/api/stripe/callback/success'),
-                'cancel_url' => url('/api/stripe/callback/cancel'),
-                'metadata' => ['order_id' => $order->id],
-                'customer_email' => $customerInfo['email'],
-            ]);
+                    [
+                        'shipping_address' => $request->input('shipping.address'),
+                        'shipping_address2' => $request->input('shipping.address2'),
+                        'shipping_city' => $request->input('shipping.city'),
+                        'shipping_country' => $request->input('shipping.country'),
+                        'shipping_state' => $request->input('shipping.state'),
+                        'shipping_zip' => $request->input('shipping.zip'),
+                        'billing_address' => $request->input('same_address') ? $request->input('shipping.address') : $request->input('billing.address'),
+                        'billing_address2' => $request->input('same_address') ? $request->input('shipping.address2') : $request->input('billing.address2'),
+                        'billing_city' => $request->input('same_address') ? $request->input('shipping.city') : $request->input('billing.city'),
+                        'billing_country' => $request->input('same_address') ? $request->input('shipping.country') : $request->input('billing.country'),
+                        'billing_state' => $request->input('same_address') ? $request->input('shipping.state') : $request->input('billing.state'),
+                        'billing_zip' => $request->input('same_address') ? $request->input('shipping.zip') : $request->input('billing.zip'),
+                        'same_address' => $request->input('same_address', true),
+                        'is_default' => true,
+                    ]
+                );
+            }
 
-            $paymentSession = [
-                'session_id' => $checkoutSession->id,
-                'url' => $checkoutSession->url,
-            ];
-        }
+            // Create Stripe payment session if requested
+            $paymentSession = null;
+            if ($request->input('create_payment_session', false)) {
+                try {
+                    Stripe::setApiKey(Account::getStripeSecret());
 
-        DB::commit();
+                    $checkoutSession = StripeSession::create([
+                        'payment_method_types' => ['card'],
+                        'line_items' => [
+                            [
+                                'price_data' => [
+                                    'currency' => 'usd',
+                                    'unit_amount' => $price * 100,
+                                    'product_data' => [
+                                        'name' => $product->name,
+                                    ],
+                                ],
+                                'quantity' => 1,
+                            ]
+                        ],
+                        'mode' => 'payment',
+                        'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
+                        'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
+                        'metadata' => [
+                            'order_id' => $order->id,
+                        ],
+                        'customer_email' => $customerInfo['email'],
+                    ]);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Order placed successfully',
-            'data' => [
-                'order_id' => $order->id,
-                'order_number' => $order->order_number,
-                'amount' => $order->amount,
-                'payment_session' => $paymentSession,
-            ]
-        ], 201);
+                    $paymentSession = [
+                        'session_id' => $checkoutSession->id,
+                        'url' => $checkoutSession->url,
+                    ];
+                } catch (\Exception $e) {
+                    Log::error('Failed to create Stripe session', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage()
+                    ]);
+                }
+            }
+
+            // Load relationships
+            $order->load(['product.productType', 'user']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Order placed successfully',
+                'data' => [
+                    'order' => [
+                        'id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'product' => [
+                            'id' => $product->id,
+                            'name' => $product->name,
+                            'product_type' => Product::productTypeForApi($product->productType ?? $order->product?->productType),
+                        ],
+                        'amount' => $order->amount,
+                        'commission' => $order->commission,
+                        'royalties' => $order->royalties,
+                        'payment_status' => $order->payment_status,
+                        'customer_info' => $customerInfo,
+                        'shipping_address' => $shippingInfo,
+                        'billing_address' => $billingInfo,
+                        'created_at' => $order->created_at->format('Y-m-d H:i:s'),
+                    ],
+                    'payment_session' => $paymentSession,
+                ]
+            ], 201);
+
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
@@ -2878,7 +2727,7 @@ Route::get('/', function (Request $request) {
 
     try {
         $orders = Order::with([
-                'items.product',
+                'items.product.productType',
                 'items.stages'
             ])
             ->where('user_id', Auth::id())
@@ -2933,6 +2782,7 @@ Route::get('/', function (Request $request) {
                         'id' => $item->product->id,
                         'name' => $item->product->name,
                         'image' => $productImage,
+                        'product_type' => Product::productTypeForApi($item->product->productType),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,

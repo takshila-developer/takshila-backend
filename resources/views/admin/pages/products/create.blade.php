@@ -34,6 +34,15 @@
                                 <input type="text" name="name" class="form-control" required>
                             </div>
 
+                            <div class="mb-3">
+                                <label class="mb-1">Product type</label>
+                                <select name="product_type_id" class="form-control">
+                                    @foreach(($productTypes ?? []) as $type)
+                                        <option value="{{ $type->id }}" @selected($type->slug === 'ring')>{{ $type->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
                             <!-- Meta Data Fields -->
                             <div class="row mb-2">
                                 <div class="col">

@@ -5,6 +5,7 @@ namespace App\Services\Ai\ImageGeneration;
 use App\Models\Account;
 use App\Models\Provider;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 final class OpenAiImageGenerator implements ImageGeneratorInterface
 {
@@ -63,6 +64,34 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                 $latencyMs = (int) round((microtime(true) - $t0) * 1000);
 
                 if ($response->failed()) {
+                    $status = $response->status();
+                    $body = $response->body();
+                    if (is_string($body) && mb_strlen($body) > 8000) {
+                        $body = mb_substr($body, 0, 8000) . '… [truncated]';
+                    }
+
+                    $json = null;
+                    try {
+                        $tmp = $response->json();
+                        $json = is_array($tmp) ? $tmp : null;
+                    } catch (\Throwable $ignored) {
+                        $json = null;
+                    }
+
+                    // Always log the real OpenAI error (status/body) for debugging.
+                    Log::error('OpenAI image generation HTTP failure', [
+                        'attempt' => $attempt,
+                        'max_retries' => $maxRetries,
+                        'status' => $status,
+                        'latency_ms' => $latencyMs,
+                        'model' => $model,
+                        'url' => $apiUrl,
+                        // Avoid logging secrets. Payload includes prompt, which is useful for reproducing.
+                        'payload' => $payload,
+                        'response_json' => $json,
+                        'response_body' => $body,
+                    ]);
+
                     if ($attempt === $maxRetries) {
                         throw new \Exception("Image generation service is currently unavailable. Please try again in a few moments.");
                     }
@@ -96,6 +125,13 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                     latencyMs: $latencyMs,
                 );
             } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                Log::warning('OpenAI image generation connection failure', [
+                    'attempt' => $attempt,
+                    'max_retries' => $maxRetries,
+                    'model' => $model,
+                    'url' => $apiUrl,
+                    'message' => $e->getMessage(),
+                ]);
                 if ($attempt === $maxRetries) {
                     throw new \Exception("Unable to connect to image generation service. Please check your internet connection and try again.");
                 }
@@ -103,6 +139,14 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                 sleep(min(2 * $attempt, 5));
                 continue;
             } catch (\Exception $e) {
+                Log::error('OpenAI image generation unexpected exception', [
+                    'attempt' => $attempt,
+                    'max_retries' => $maxRetries,
+                    'model' => $model,
+                    'url' => $apiUrl,
+                    'message' => $e->getMessage(),
+                    'exception' => get_class($e),
+                ]);
                 if (
                     strpos($e->getMessage(), 'Image generation service') !== false ||
                     strpos($e->getMessage(), 'Unable to connect') !== false ||

@@ -12,9 +12,19 @@ class Setting extends Model
         'status' => 'boolean',
     ];
 
+    /** Fallback when no per-type template exists in settings (or legacy column). */
     public const KEY_IMAGE_PROMPT_TEMPLATE = 'image_generation_prompt_template';
 
     public const GROUP_IMAGE_GENERATION = 'image_generation';
+
+    /**
+     * Settings key for the image prompt template of a product type (stable slug).
+     * Example: image_generation_prompt_template_ring
+     */
+    public static function imagePromptKeyForSlug(string $slug): string
+    {
+        return 'image_generation_prompt_template_' . $slug;
+    }
 
     /**
      * Get a setting value by key. Returns null if not found or inactive.
@@ -35,5 +45,10 @@ class Setting extends Model
             ['key_name' => $key],
             ['value' => $value, 'type' => $type, 'group_name' => $group, 'status' => true]
         );
+    }
+
+    public static function forget(string $key): void
+    {
+        static::query()->where('key_name', $key)->delete();
     }
 }

@@ -40,6 +40,7 @@ class UserProfileController extends Controller
             $includeInactive = filter_var($request->input('include_inactive', false), FILTER_VALIDATE_BOOLEAN);
 
             $productsQuery = Product::where('user_id', $user->id)
+                ->with('productType')
                 ->withEngagementStats();
 
             if (!$includeInactive) {
@@ -86,6 +87,7 @@ class UserProfileController extends Controller
                     'details' => $description,
                     'is_active' => (bool) $product->is_active,
                     'is_community_uploaded' => (bool) $product->is_community_uploaded,
+                    'product_type' => Product::productTypeForApi($product->productType),
                     'likes_count' => $product->getLikesCount(),
                     'comments_count' => $product->getCommentsCount(),
                     'ratings_count' => $product->getRatingsCount(),
@@ -202,6 +204,7 @@ class UserProfileController extends Controller
 
             $productsQuery = Product::where('user_id', $profileUser->id)
                 ->where('is_community_uploaded', true)
+                ->with('productType')
                 ->withEngagementStats();
 
             if (!$includeInactive) {
@@ -233,6 +236,7 @@ class UserProfileController extends Controller
                     'details' => $description,
                     'is_active' => (bool) $product->is_active,
                     'is_community_uploaded' => (bool) $product->is_community_uploaded,
+                    'product_type' => Product::productTypeForApi($product->productType),
                     'likes_count' => $product->getLikesCount(),
                     'comments_count' => $product->getCommentsCount(),
                     'ratings_count' => $product->getRatingsCount(),
