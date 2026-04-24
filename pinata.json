@@ -1,0 +1,8 @@
+{
+    "name": "Takshila NFT #1",
+    "description": "My first NFT",
+    "image": "https://gateway.pinata.cloud/ipfs/bafkreihrvldtq4pl467o7wdn5g6kuwcqfq5nt6o6fp2noy5dlzggpomdmi",
+    "attributes": [
+      { "trait_type": "Background", "value": "Blue" }
+    ]
+  }

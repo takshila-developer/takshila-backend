@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Product;
+use App\Models\ProductType;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -85,7 +86,13 @@ class ProductController extends Controller
 
     public function create(Request $request)
     {
-        return view('admin.pages.products.create');
+        $productTypes = ProductType::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.pages.products.create', compact('productTypes'));
 
     }
 
@@ -98,6 +105,7 @@ class ProductController extends Controller
             'price' => 'nullable|numeric',
             'is_active' => 'boolean',
             'is_community_uploaded' => 'boolean',
+            'product_type_id' => 'nullable|integer|exists:product_types,id',
         ]);
 
         if ($validator->fails()) {
@@ -144,9 +152,15 @@ class ProductController extends Controller
             }
         }
 
+        $typeId = $request->input('product_type_id');
+        if ($typeId === null || $typeId === '') {
+            $typeId = ProductType::where('slug', 'ring')->value('id');
+        }
+
         Product::create([
             'name' => $request->name,
             'user_id' => Auth::id(),
+            'product_type_id' => $typeId,
             'meta_data' => json_encode($request->meta_data),
             'images' => json_encode($images),
             'price' => $request->price,

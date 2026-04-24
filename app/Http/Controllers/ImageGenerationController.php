@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\GeneratedImage;
 use App\Models\Product;
+use App\Models\ProductType;
 use App\Models\Tag;
 use App\Models\ApiUsage;
 use Illuminate\Support\Facades\Mail;
@@ -277,12 +278,24 @@ class ImageGenerationController extends Controller
 
 
     /**
-     * Construct the prompt from request data using template from settings.
+     * Construct the prompt from settings: per-type key image_generation_prompt_template_{slug}, then legacy column, then global.
      */
     private function designPrompt(array $data): string
     {
         try {
-            $template = Setting::get(Setting::KEY_IMAGE_PROMPT_TEMPLATE);
+            $productType = ProductType::resolveFromImageGenerationPayload($data, true);
+            $slug = $productType?->slug ?? 'ring';
+
+            $template = Setting::get(Setting::imagePromptKeyForSlug($slug));
+            if (empty($template) && $productType) {
+                $legacy = is_string($productType->image_prompt_template)
+                    ? trim($productType->image_prompt_template)
+                    : '';
+                $template = $legacy !== '' ? $legacy : null;
+            }
+            if (empty($template)) {
+                $template = Setting::get(Setting::KEY_IMAGE_PROMPT_TEMPLATE);
+            }
 
             if (empty($template)) {
                 throw new \Exception('Image generation prompt template is not configured. Please contact support.');
@@ -322,9 +335,32 @@ class ImageGenerationController extends Controller
                 $sideStoneLine = "Side stones: " . rtrim(rtrim(number_format($sideStoneCarat, 2, '.', ''), '0'), '.') . " ct\n";
             }
 
+            $productTypeName = $productType?->name ?? 'Ring';
+            $productTypeSlug = $productType?->slug ?? 'ring';
+
             return str_replace(
-                ['{metal}', '{stone_type}', '{stone_shape}', '{quality}', '{center_stone_carat}', '{ring_design}'],
-                [$metalDescription, $stoneType, $diamondShape, $qualityLine . $sideStoneLine, $centerStoneCarat, $ringDesign],
+                [
+                    '{metal}',
+                    '{stone_type}',
+                    '{stone_shape}',
+                    '{quality}',
+                    '{center_stone_carat}',
+                    '{ring_design}',
+                    '{design_details}',
+                    '{product_type}',
+                    '{product_type_slug}',
+                ],
+                [
+                    $metalDescription,
+                    $stoneType,
+                    $diamondShape,
+                    $qualityLine . $sideStoneLine,
+                    $centerStoneCarat,
+                    $ringDesign,
+                    $ringDesign,
+                    $productTypeName,
+                    $productTypeSlug,
+                ],
                 $template
             );
         } catch (\Exception $e) {
@@ -491,10 +527,14 @@ class ImageGenerationController extends Controller
                 'image_1' => $storageResult['url'], // Store full URL (S3 or local) including base path
             ];
 
+            $resolvedType = ProductType::resolveFromImageGenerationPayload($meta_data, true);
+            $productTypeId = $resolvedType?->id ?? ProductType::where('slug', 'ring')->value('id');
+
             try {
                 $item = Product::create([
                     'name' => 'N/A',
                     'user_id' => Auth::id(),
+                    'product_type_id' => $productTypeId,
                     'meta_data' => json_encode($meta_data), // Only store description
                     'images' => json_encode($images),
                     'price' => $meta_data['price'] ?? 0,

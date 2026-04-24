@@ -442,6 +442,30 @@ Route::middleware('auth:sanctum')->group(function () {
 
 });
 
+// Public catalog: jewelry product types (for design studio, filters)
+Route::get('/product-types', function () {
+    try {
+        $types = \App\Models\ProductType::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'slug', 'name', 'parent_id', 'sort_order']);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'product_types' => $types,
+            ],
+        ]);
+    } catch (\Exception $e) {
+        Log::error('product-types list: ' . $e->getMessage());
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to load product types',
+        ], 500);
+    }
+});
 
 // Public Product Routes
 Route::prefix('product')->group(function () {
@@ -598,6 +622,10 @@ Route::prefix('product')->group(function () {
     // Get all products (paginated)
     Route::get('/', function (Request $request) {
         try {
+            $request->validate([
+                'product_type_id' => 'sometimes|integer|exists:product_types,id',
+            ]);
+
             $perPage = $request->get('per_page', 12);
             $page = $request->get('page', 1);
 
@@ -606,7 +634,11 @@ Route::prefix('product')->group(function () {
             $productsQuery = Product::query()
                 ->where('is_community_uploaded', true)
                 ->where('is_active', true)
-                ->with('user');
+                ->with(['user', 'productType']);
+
+            if ($request->filled('product_type_id')) {
+                $productsQuery->where('product_type_id', (int) $request->input('product_type_id'));
+            }
 
             if ($user) {
                 $preferenceSubQuery = DB::table('product_tags as pt')
@@ -687,6 +719,7 @@ Route::prefix('product')->group(function () {
                         return $imageUrlService->getImageUrl($img);
                     })->values()->all(),
                     'price' => $item->getDisplayPrice(),
+                    'product_type' => Product::productTypeForApi($item->productType),
                     'meta_data' => $metaForApi,
                     'likes_count' => $item->getLikesCount(),
                     'comments_count' => $item->getCommentsCount(),
@@ -727,7 +760,7 @@ Route::prefix('product')->group(function () {
     // Get single product details with reviews and likes
     Route::get('/{id}', function ($id) {
         try {
-            $product = Product::with('user')
+            $product = Product::with(['user', 'productType'])
                 ->withEngagementStats()
                 ->findOrFail($id);
 
@@ -795,6 +828,7 @@ Route::prefix('product')->group(function () {
                 'meta_data' => $metaForApi,
                 'attributes' => $metaForApi,
                 'details' => $description,
+                'product_type' => Product::productTypeForApi($product->productType),
                 'likes_count' => $product->getLikesCount(),
                 'comments_count' => $product->getCommentsCount(),
                 'ratings_count' => $product->getRatingsCount(),
@@ -1157,7 +1191,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'name' => 'sometimes|string|max:255',
             ]);
 
-            $product = Product::findOrFail($request->product_id);
+            $product = Product::with('productType')->findOrFail($request->product_id);
 
             // Check if user owns the product
             if ($product->user_id !== Auth::id()) {
@@ -1189,6 +1223,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'id' => $product->id,
                         'name' => $product->name,
                         'is_community_uploaded' => $product->is_community_uploaded,
+                        'product_type' => Product::productTypeForApi($product->productType),
                     ]
                 ]
             ]);
@@ -1216,7 +1251,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     // Remove product
     Route::post('/{id}/remove', function ($id) {
         try {
-            $product = Product::findOrFail($id);
+            $product = Product::with('productType')->findOrFail($id);
 
             // Check if user owns the product
             if ($product->user_id !== Auth::id()) {
@@ -1238,6 +1273,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'id' => $product->id,
                         'name' => $product->name,
                         'is_community_uploaded' => $product->is_community_uploaded,
+                        'product_type' => Product::productTypeForApi($product->productType),
                     ]
                 ]
             ]);
@@ -1266,6 +1302,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
                 'meta_data' => 'sometimes|array',
                 'is_community_uploaded' => 'sometimes|boolean',
+                'product_type_id' => ['nullable', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
+                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
             ]);
 
             $images = [];
@@ -1304,9 +1342,12 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $metaData = $request->meta_data ?? [];
             $metaData['description'] = $request->description;
 
+            $typeId = Product::resolveProductTypeIdFromRequest($request, true);
+
             $product = Product::create([
                 'name' => $request->name,
                 'user_id' => Auth::id(),
+                'product_type_id' => $typeId,
                 'meta_data' => json_encode($metaData),
                 'images' => json_encode($images),
                 'price' => $request->price,
@@ -1326,6 +1367,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'image' => $imageUrlService->getImageUrl($decodedImages['image_1'] ?? 'default.jpg'),
                         'price' => $product->price,
                         'is_community_uploaded' => $product->is_community_uploaded,
+                        'product_type' => Product::productTypeForApi($product->loadMissing('productType')->productType),
                         'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                     ]
                 ]
@@ -1371,6 +1413,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'goldKarat' => 'nullable|string|in:10K,14K,18K',
                 'goldType' => 'nullable|string|in:rose,yellow,white',
                 'quality' => 'nullable|string|in:good,premium,excellent',
+                'product_type_id' => ['nullable', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
+                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
             ];
 
             $request->validate($rules, [
@@ -1427,6 +1471,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             // Update meta_data fields if provided
             $metaDataFields = [
                 'ringSize',
+                'weight',
+                'lengthInches',
                 'metalType',
                 'stoneType',
                 'goldKarat',
@@ -1446,6 +1492,13 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     } else {
                         $metaData[$field] = $request->$field;
                     }
+                }
+            }
+
+            if ($request->filled('product_type_slug') || $request->filled('product_type_id')) {
+                $typeId = Product::resolveProductTypeIdFromRequest($request, false);
+                if ($typeId !== null) {
+                    $product->product_type_id = $typeId;
                 }
             }
 
@@ -1745,6 +1798,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'meta_data' => Product::metaDataForApiResponse($metaData),
                         'images' => $responseImages,
                         'price' => $product->price,
+                        'product_type' => Product::productTypeForApi($product->loadMissing('productType')->productType),
                         'updated_at' => $product->updated_at->format('Y-m-d H:i:s'),
                     ]
                 ]
@@ -1871,7 +1925,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
 
             // Get product and price from cart or direct product
             if ($request->has('cart_id')) {
-                $cartItem = Cart::with('product')->where('id', $request->cart_id)
+                $cartItem = Cart::with('product.productType')->where('id', $request->cart_id)
                     ->where('user_id', $userId)
                     ->where('status', 'active')
                     ->firstOrFail();
@@ -1880,7 +1934,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                 $productOptions = $cartItem->product_options ?? [];
                 $price = $cartItem->amount;
             } else {
-                $product = Product::findOrFail($request->product_id);
+                $product = Product::with('productType')->findOrFail($request->product_id);
 
                 // Get product options from meta_data if available
                 $metaData = is_string($product->meta_data)
@@ -2061,7 +2115,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
             }
 
             // Load relationships
-            $order->load('product', 'user');
+            $order->load(['product.productType', 'user']);
 
             return response()->json([
                 'success' => true,
@@ -2073,6 +2127,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                         'product' => [
                             'id' => $product->id,
                             'name' => $product->name,
+                            'product_type' => Product::productTypeForApi($product->productType ?? $order->product?->productType),
                         ],
                         'amount' => $order->amount,
                         'commission' => $order->commission,
@@ -2631,7 +2686,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     // Get order details
     Route::get('/{id}', function ($id) {
         try {
-            $order = Order::with('product', 'user', 'orderStages')
+            $order = Order::with(['product.productType', 'user', 'orderStages'])
                 ->where('id', $id)
                 ->where('user_id', Auth::id())
                 ->firstOrFail();
@@ -2682,6 +2737,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                             'id' => $order->product->id,
                             'name' => $order->product->name,
                             'image' => $productImage,
+                            'product_type' => Product::productTypeForApi($order->product->productType),
                         ],
                         'amount' => $order->amount,
                         'commission' => $order->commission,
@@ -2723,7 +2779,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     // Get all orders for authenticated user
     Route::get('/', function (Request $request) {
         try {
-            $orders = Order::with('product', 'orderStages')
+            $orders = Order::with(['product.productType', 'orderStages'])
                 ->where('user_id', Auth::id())
                 ->orderBy('created_at', 'desc')
                 ->paginate($request->input('per_page', 15));
@@ -2779,6 +2835,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
                         'id' => $order->product->id,
                         'name' => $order->product->name,
                         'image' => $productImage,
+                        'product_type' => Product::productTypeForApi($order->product->productType),
                     ],
                     'amount' => $order->amount,
                     'payment_status' => $order->payment_status,
@@ -3795,6 +3852,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                         'name' => $product->name,
                         'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
                         'price' => $calculatedPrice,
+                        'product_type' => Product::productTypeForApi($product->loadMissing('productType')->productType),
                     ]
                 ]
             ], 201);
@@ -3826,7 +3884,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
             $user = $request->user();
 
             // Get all active cart items for the authenticated user
-            $cartItems = \App\Models\Cart::with('product')
+            $cartItems = \App\Models\Cart::with('product.productType')
                 ->where('user_id', $user->id)
                 ->where('status', 'active')
                 ->latest()
@@ -3867,6 +3925,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                         })->values()->all(),
                         'price' => $product->getDisplayPrice(),
                         'is_community_uploaded' => $product->is_community_uploaded ?? false,
+                        'product_type' => Product::productTypeForApi($product->productType),
                     ]
                 ];
             })->filter()->values(); // Remove null values and reindex
@@ -3924,6 +3983,7 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             // Get all products for the authenticated user
             $products = Product::where('user_id', $user->id)
                 ->where('is_active', true)
+                ->with('productType')
                 ->withEngagementStats()
                 ->latest()
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -3962,6 +4022,7 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                     'meta_data' => $metaForApi,
                     'details' => $description,
                     'is_community_uploaded' => $product->is_community_uploaded,
+                    'product_type' => Product::productTypeForApi($product->productType),
                     'likes_count' => $product->getLikesCount(),
                     'comments_count' => $product->getCommentsCount(),
                     'ratings_count' => $product->getRatingsCount(),
@@ -4206,6 +4267,8 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'ringSize' => 'sometimes|numeric',
                 'price' => 'sometimes|numeric|min:0',
                 'commission' => 'sometimes|numeric|min:0',
+                'product_type_id' => ['nullable', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
+                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
             ]);
 
             // Validate carat weights
@@ -4249,6 +4312,8 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'price' => $request->price ?? 0,
                 'commission' => $request->commission ?? 0,
                 'credential_id' => $credentialId !== null && $credentialId !== '' ? (int) $credentialId : null,
+                'product_type_id' => $request->input('product_type_id'),
+                'product_type_slug' => $request->input('product_type_slug'),
             ];
 
             // Create a request with JSON content (as controller expects)
@@ -4291,6 +4356,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                             'price' => $product->getDisplayPrice(),
                             'meta_data' => $metaForApi,
                             'is_community_uploaded' => $product->is_community_uploaded,
+                            'product_type' => Product::productTypeForApi($product->loadMissing('productType')->productType),
                             'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                         ],
                         'prompt' => $responseData['prompt'] ?? null,

@@ -22,6 +22,7 @@ class Product extends Model
         'details', //text field for product details
         'product_type',
         'product_category',
+        'product_type_id',
         'hotmeter_score',
         'likes_count',
         'avg_rating',
@@ -34,6 +35,11 @@ class Product extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function productType()
+    {
+        return $this->belongsTo(ProductType::class);
     }
 
     /**
@@ -84,6 +90,11 @@ class Product extends Model
      */
     public function calculateDynamicPrice()
     {
+        $this->loadMissing('productType');
+        if ($this->productType && $this->productType->slug !== 'ring') {
+            return (float) ($this->price ?? 0);
+        }
+
         // Decode meta_data
         $metaData = is_string($this->meta_data)
             ? json_decode($this->meta_data, true)
@@ -261,6 +272,53 @@ class Product extends Model
         unset($metaData['prompt']);
 
         return $metaData;
+    }
+
+    /**
+     * @return array{id: int, slug: string, name: string}|null
+     */
+    public static function productTypeForApi(?ProductType $type): ?array
+    {
+        if (!$type) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $type->id,
+            'slug' => (string) $type->slug,
+            'name' => (string) $type->name,
+        ];
+    }
+
+    /**
+     * Resolve active product type id from product_type_slug or product_type_id.
+     * When $defaultToRing is true and neither is valid, returns ring type id if seeded.
+     */
+    public static function resolveProductTypeIdFromRequest(\Illuminate\Http\Request $request, bool $defaultToRing = true): ?int
+    {
+        $slug = $request->input('product_type_slug');
+        if (is_string($slug) && trim($slug) !== '') {
+            $id = ProductType::where('slug', trim($slug))->where('is_active', true)->value('id');
+
+            return $id ? (int) $id : null;
+        }
+
+        if ($request->filled('product_type_id')) {
+            $id = (int) $request->input('product_type_id');
+            if (ProductType::where('id', $id)->where('is_active', true)->exists()) {
+                return $id;
+            }
+
+            return null;
+        }
+
+        if ($defaultToRing) {
+            $id = ProductType::where('slug', 'ring')->value('id');
+
+            return $id ? (int) $id : null;
+        }
+
+        return null;
     }
 
     /**
