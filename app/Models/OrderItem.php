@@ -12,7 +12,7 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id',
         'product_id',
-        'price',
+        'amount',
         'commission',
         'royalties',
         'order_info',
@@ -22,6 +22,7 @@ class OrderItem extends Model
     protected $casts = [
         'order_info' => 'array',
         'tracking_info' => 'array',
+        'amount' => 'decimal:2',
         'commission' => 'decimal:2',
         'royalties' => 'decimal:2',
     ];
