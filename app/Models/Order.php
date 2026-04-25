@@ -43,6 +43,17 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function product()
+    {
+        return $this->hasManyThrough(
+            Product::class,
+            OrderItem::class,
+            'order_id',    // FK on order_items referencing orders
+            'id',          // PK on products
+            'id',          // PK on orders
+            'product_id'   // FK on order_items referencing products
+        )->withTrashed();
+    }
     /**
      * Update order status and send notification email
      */
