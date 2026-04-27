@@ -218,6 +218,9 @@
                             <a href="{{ route('admin.products.index') }}" class="waves-effect"><i class="mdi mdi-package-variant"></i><span>Products</span></a>
                         </li>
                         <li>
+                            <a href="{{ route('admin.product-types.index') }}" class="waves-effect"><i class="mdi mdi-shape-outline"></i><span>Product Types</span></a>
+                        </li>
+                        <li>
                             <a href="{{ route('admin.orders.index') }}" class="waves-effect"><i class="mdi mdi-cart-outline"></i><span>Orders</span></a>
                         </li>
                         <li>
