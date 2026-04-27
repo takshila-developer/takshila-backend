@@ -127,8 +127,102 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        // Not implemented (complex rollback not needed for this refactor)
-    }
+public function down(): void
+{
+    /*
+    |--------------------------------------------------------------------------
+    | STEP 1 — Re-add removed columns to orders
+    |--------------------------------------------------------------------------
+    */
+    Schema::table('orders', function (Blueprint $table) {
+        $table->unsignedBigInteger('product_id')->nullable()->after('id');
+
+        $table->string('order_number')->nullable();
+        $table->decimal('amount', 10, 2)->nullable();
+        $table->decimal('commission', 10, 2)->nullable();
+        $table->decimal('royalties', 10, 2)->nullable();
+
+        $table->json('order_info')->nullable();
+        $table->json('tracking_info')->nullable();
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | STEP 2 — Restore data from order_items → orders
+    |--------------------------------------------------------------------------
+    */
+    DB::statement("
+        UPDATE orders o
+        JOIN order_items oi ON oi.order_id = o.id
+        SET
+            o.product_id   = oi.product_id,
+            o.order_number = oi.order_number,
+            o.amount       = oi.amount,
+            o.commission   = oi.commission,
+            o.royalties    = oi.royalties,
+            o.order_info   = oi.order_info,
+            o.tracking_info= oi.tracking_info
+    ");
+
+    /*
+    |--------------------------------------------------------------------------
+    | STEP 3 — Recreate FK on orders.product_id
+    |--------------------------------------------------------------------------
+    */
+    Schema::table('orders', function (Blueprint $table) {
+        $table->foreign('product_id')
+            ->references('id')
+            ->on('products')
+            ->onDelete('cascade');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | STEP 4 — Add order_id back to order_stages
+    |--------------------------------------------------------------------------
+    */
+    Schema::table('order_stages', function (Blueprint $table) {
+        $table->unsignedBigInteger('order_id')->nullable()->after('id');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | STEP 5 — Restore stages from order_items → orders
+    |--------------------------------------------------------------------------
+    */
+    DB::statement("
+        UPDATE order_stages os
+        JOIN order_items oi ON oi.id = os.order_item_id
+        SET os.order_id = oi.order_id
+    ");
+
+    /*
+    |--------------------------------------------------------------------------
+    | STEP 6 — Restore FK to orders
+    |--------------------------------------------------------------------------
+    */
+    Schema::table('order_stages', function (Blueprint $table) {
+        $table->foreign('order_id')
+            ->references('id')
+            ->on('orders')
+            ->onDelete('cascade');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | STEP 7 — Drop FK and column order_item_id
+    |--------------------------------------------------------------------------
+    */
+    Schema::table('order_stages', function (Blueprint $table) {
+        $table->dropForeign(['order_item_id']);
+        $table->dropColumn('order_item_id');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | STEP 8 — Drop order_items table
+    |--------------------------------------------------------------------------
+    */
+    Schema::dropIfExists('order_items');
+}
 };
