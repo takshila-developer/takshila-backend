@@ -45,21 +45,9 @@ class Product extends Model
     /**
      * Get the orders for the product.
      */
-    public function orderItems()
-    {
-        return $this->hasMany(OrderItem::class);
-    }
-
     public function orders()
     {
-        return $this->hasManyThrough(
-            Order::class,
-            OrderItem::class,
-            'product_id', // FK on order_items
-            'id',         // PK on orders
-            'id',         // PK on products
-            'order_id'    // FK on order_items to orders
-        );
+        return $this->hasMany(Order::class);
     }
 
     /**

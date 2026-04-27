@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class OrderStage extends Model
 {
     protected $fillable = [
-        'order_item_id',
+        'order_id',
         'stage',
         'status',
         'started_at',
@@ -22,9 +22,9 @@ class OrderStage extends Model
         'is_active' => 'boolean'
     ];
 
-     public function item(): BelongsTo
+    public function order(): BelongsTo
     {
-        return $this->belongsTo(OrderItem::class, 'order_item_id');
+        return $this->belongsTo(Order::class);
     }
 
     public function submissions(): HasMany
