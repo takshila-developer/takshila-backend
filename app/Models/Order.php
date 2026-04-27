@@ -49,7 +49,14 @@ class Order extends Model
 
     public function product()
     {
-        return $this->belongsTo(Product::class)->withTrashed();
+        return $this->hasManyThrough(
+            Product::class,
+            OrderItem::class,
+            'order_id',    // FK on order_items referencing orders
+            'id' ,          // PK on products
+            'id',          // PK on orders
+            'product_id'   // FK on order_items referencing products
+        )->withTrashed();
     }
 
     /**
