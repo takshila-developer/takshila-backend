@@ -14,9 +14,8 @@ class Order extends Model
 
     protected $fillable = [
         'user_id',
-        'product_id',
         'customer_info',
-        'order_info',
+        'order_number',
         'shipping_address',
         'billing_address',
         'attachments',
@@ -24,27 +23,24 @@ class Order extends Model
         'payment_status',
         'stripe_payment_id',
         'amount',
-        'order_number',
-        'commission',
-        'royalties',
-        'tracking_number',
-        'tracking_info',
     ];
 
     protected $casts = [
         'customer_info' => 'array',
-        'order_info' => 'array',
         'shipping_address' => 'array',
         'billing_address' => 'array',
         'attachments' => 'array',
-        'tracking_info' => 'array',
-        'commission' => 'decimal:2',
-        'royalties' => 'decimal:2',
+
     ];
 
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function items()
+    {
+        return $this->hasMany(OrderItem::class);
     }
 
     public function product()
@@ -53,12 +49,11 @@ class Order extends Model
             Product::class,
             OrderItem::class,
             'order_id',    // FK on order_items referencing orders
-            'id' ,          // PK on products
+            'id',          // PK on products
             'id',          // PK on orders
             'product_id'   // FK on order_items referencing products
         )->withTrashed();
     }
-
     /**
      * Update order status and send notification email
      */
