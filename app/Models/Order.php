@@ -49,7 +49,7 @@ class Order extends Model
             Product::class,
             OrderItem::class,
             'order_id',    // FK on order_items referencing orders
-            'id',          // PK on products
+            'id' ,          // PK on products
             'id',          // PK on orders
             'product_id'   // FK on order_items referencing products
         )->withTrashed();
