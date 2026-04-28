@@ -2980,13 +2980,15 @@ Route::post('/place', function (Request $request) {
     // Get order details
     Route::get('/{id}', function ($id) {
         try {
-            $order = Order::with(['product.productType', 'user', 'orderStages'])
+            $order = Order::with([
+                    'items.product.productType',
+                    'items.stages'
+                ])
                 ->where('id', $id)
                 ->where('user_id', Auth::id())
                 ->firstOrFail();
 
             $imageUrlService = new ImageUrlService();
-            $productImage = $imageUrlService->getProductImageUrl($order->product);
 
             // Define all order stages in sequence
             $allStages = [
@@ -2999,27 +3001,49 @@ Route::post('/place', function (Request $request) {
                 'delivered',
             ];
 
-            // Get order stages
-            $orderStages = $order->orderStages->keyBy('stage');
-            $currentStage = $order->orderStages()->where('is_active', true)->first();
-            $currentStageName = $currentStage ? $currentStage->stage : null;
+            // Build items data with progress for each item
+            $itemsData = $order->items->map(function ($item) use ($imageUrlService, $allStages) {
+                $productImage = $imageUrlService->getProductImageUrl($item->product);
 
-            // Build progress array
-            $progress = [];
-            foreach ($allStages as $stage) {
-                $stageData = $orderStages->get($stage);
-                $isCompleted = $stageData && $stageData->completed_at !== null;
-                $isCurrent = $currentStageName === $stage;
+                // Get order item stages
+                $stages = $item->stages->keyBy('stage');
+                $currentStage = $item->stages()->where('is_active', true)->first();
+                $currentStageName = $currentStage ? $currentStage->stage : null;
 
-                $progress[] = [
-                    'stage' => $stage,
-                    'label' => ucfirst(str_replace('_', ' ', $stage)),
-                    'is_completed' => $isCompleted,
-                    'is_current' => $isCurrent,
-                    'started_at' => $stageData ? ($stageData->started_at ? $stageData->started_at->format('Y-m-d H:i:s') : null) : null,
-                    'completed_at' => $stageData && $stageData->completed_at ? $stageData->completed_at->format('Y-m-d H:i:s') : null,
+                // Build progress array for this item
+                $progress = [];
+                foreach ($allStages as $stage) {
+                    $stageData = $stages->get($stage);
+                    $isCompleted = $stageData && $stageData->completed_at !== null;
+                    $isCurrent = $currentStageName === $stage;
+
+                    $progress[] = [
+                        'stage' => $stage,
+                        'label' => ucfirst(str_replace('_', ' ', $stage)),
+                        'is_completed' => $isCompleted,
+                        'is_current' => $isCurrent,
+                        'started_at' => $stageData ? ($stageData->started_at ? $stageData->started_at->format('Y-m-d H:i:s') : null) : null,
+                        'completed_at' => $stageData && $stageData->completed_at ? $stageData->completed_at->format('Y-m-d H:i:s') : null,
+                    ];
+                }
+
+                return [
+                    'item_id' => $item->id,
+                    'order_number' => $item->order_number,
+                    'product' => [
+                        'id' => $item->product->id,
+                        'name' => $item->product->name,
+                        'image' => $productImage,
+                        'product_type' => Product::productTypeForApi($item->product->productType),
+                    ],
+                    'amount' => $item->amount,
+                    'commission' => $item->commission,
+                    'royalties' => $item->royalties,
+                    'order_info' => $item->order_info,
+                    'tracking_info' => $item->tracking_info,
+                    'progress' => $progress,
                 ];
-            }
+            });
 
             return response()->json([
                 'success' => true,
@@ -3027,12 +3051,7 @@ Route::post('/place', function (Request $request) {
                     'order' => [
                         'id' => $order->id,
                         'order_number' => $order->order_number,
-                        'product' => [
-                            'id' => $order->product->id,
-                            'name' => $order->product->name,
-                            'image' => $productImage,
-                            'product_type' => Product::productTypeForApi($order->product->productType),
-                        ],
+                        'items' => $itemsData,
                         'amount' => $order->amount,
                         'commission' => $order->commission,
                         'royalties' => $order->royalties,
@@ -3049,7 +3068,6 @@ Route::post('/place', function (Request $request) {
                         'additional_details' => $order->additional_details,
                         'tracking_number' => $order->tracking_number,
                         'tracking_info' => $order->tracking_info,
-                        'progress' => $progress,
                         'created_at' => $order->created_at->format('Y-m-d H:i:s'),
                         'updated_at' => $order->updated_at->format('Y-m-d H:i:s'),
                     ]
@@ -3756,9 +3774,7 @@ Route::middleware('auth:sanctum')->group(function () {
                         'price_data' => [
                             'currency' => 'usd',
                             'unit_amount' => $order->amount * 100,
-                            'product_data' => [
-                                'product_data' => ['name' => 'Order #' . $orderNumber],
-                            ],
+                            'product_data' => ['name' => 'Order #' . $order -> order_number],
                         ],
                         'quantity' => 1,
                     ]
