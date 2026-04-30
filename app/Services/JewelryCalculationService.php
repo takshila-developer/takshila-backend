@@ -102,6 +102,7 @@ class JewelryCalculationService
         try {
             // Extract input data
             $ringSize = $data['ringSize'] ?? 0;
+            $inputWeight = isset($data['weight']) ? (float) $data['weight'] : null;
             $metalType = $data['metalType'] ?? 'gold';
             $stoneType = $data['stoneType'] ?? 'diamond';
             $goldKarat = $data['goldKarat'] ?? '';
@@ -109,8 +110,9 @@ class JewelryCalculationService
             $totalCaratWeight = $data['totalCaratWeight'] ?? 0;
             $quality = $data['quality'] ?? 'good';
 
-            // Get weight of the ring based on the ring size
+            // Use explicit weight for non-ring products; fallback to ring-size mapping.
             $ringSizeWeight = $this->ringSizeWeights[$ringSize] ?? 0;
+            $effectiveWeight = ($inputWeight !== null && $inputWeight > 0) ? $inputWeight : (float) $ringSizeWeight;
 
             // Initialize costs
             $metalCost = 0;
@@ -143,14 +145,14 @@ class JewelryCalculationService
             if ($metalType === 'gold') {
                 // Gold calculation
                 $goldPurityPercentage = ($this->goldPurity[$goldKarat][$goldType] ?? 0) / 100;
-                $goldWeight = $ringSizeWeight * $goldPurityPercentage;
+                $goldWeight = $effectiveWeight * $goldPurityPercentage;
                 $metalCost = ($this->jewelryCosts['metal'] ?? 108.00) * $goldWeight;
                 $rodiumCost = $this->jewelryCosts['rodium'] ?? 150.00;
-                $workingChargesCost = $ringSizeWeight * ($this->jewelryCosts['workingCharges'] ?? 15.00);
+                $workingChargesCost = $effectiveWeight * ($this->jewelryCosts['workingCharges'] ?? 15.00);
             } elseif ($metalType === 'silver') {
                 // Silver calculation
-                $metalCost = $ringSizeWeight * ($this->jewelryCosts['metalSilver'] ?? 2.00);
-                $workingChargesCost = $ringSizeWeight * ($this->jewelryCosts['workingChargesSilver'] ?? 5.00);
+                $metalCost = $effectiveWeight * ($this->jewelryCosts['metalSilver'] ?? 2.00);
+                $workingChargesCost = $effectiveWeight * ($this->jewelryCosts['workingChargesSilver'] ?? 5.00);
                 $rodiumCost = $this->jewelryCosts['rodiumSilver'] ?? 40.00;
             }
 

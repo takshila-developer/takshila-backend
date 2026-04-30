@@ -1399,6 +1399,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'delete_images.*' => 'nullable|string',
                 'replace_all_images' => 'nullable|boolean',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
+                'weight' => 'nullable|numeric|min:0',
                 'metalType' => 'nullable|string|in:gold,silver',
                 'stoneType' => 'nullable|string|in:diamond,moissanite',
                 'totalCaratWeight' => 'nullable|numeric|min:0',
@@ -1702,7 +1703,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             }
 
             // Recalculate price if meta_data fields that affect price were updated
-            $priceAffectingFields = ['ringSize', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'quality', 'totalCaratWeight'];
+            $priceAffectingFields = ['ringSize', 'weight', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'quality', 'totalCaratWeight'];
             $shouldRecalculatePrice = false;
 
             foreach ($priceAffectingFields as $field) {
@@ -1714,7 +1715,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
             if ($shouldRecalculatePrice) {
                 // Check if we have required fields for calculation
-                $hasRequiredFields = isset($metaData['ringSize'])
+                $hasRequiredFields = (isset($metaData['ringSize']) || isset($metaData['weight']))
                     && isset($metaData['metalType'])
                     && isset($metaData['stoneType'])
                     && isset($metaData['totalCaratWeight']);
@@ -1730,15 +1731,17 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 if ($hasRequiredFields) {
                     $calculationService = new \App\Services\JewelryCalculationService();
 
-                    // Ensure ring size is in decimal format
-                    $ringSize = number_format((float) $metaData['ringSize'], 1, '.', '');
-
                     $calculationData = [
-                        'ringSize' => $ringSize,
                         'metalType' => $metaData['metalType'] ?? 'gold',
                         'stoneType' => $metaData['stoneType'] ?? 'diamond',
                         'totalCaratWeight' => floatval($metaData['totalCaratWeight']),
                     ];
+                    if (isset($metaData['weight'])) {
+                        $calculationData['weight'] = floatval($metaData['weight']);
+                    }
+                    if (isset($metaData['ringSize'])) {
+                        $calculationData['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
+                    }
 
                     // Add quality only if stone type is diamond
                     if ($calculationData['stoneType'] === 'diamond') {
@@ -3953,6 +3956,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 'goldType' => 'nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'nullable|string|in:10K,14K,18K',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
+                'weight' => 'nullable|numeric|min:0',
                 'quality' => 'nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
                 'diamondShape' => 'nullable|string',
                 'centerStoneCarat' => 'nullable|numeric|min:0',
@@ -3992,6 +3996,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 'goldType',
                 'goldKarat',
                 'ringSize',
+                'weight',
                 'quality',
                 'diamondShape',
                 'centerStoneCarat',
@@ -4019,17 +4024,17 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 // Customer provided selections, calculate price
                 $calculationService = new \App\Services\JewelryCalculationService();
 
-                // Ensure ring size is in decimal format (e.g., "3.0", "7.5")
-                $ringSize = isset($customerSpecs['ringSize'])
-                    ? number_format((float) $customerSpecs['ringSize'], 1, '.', '')
-                    : '1.0';
-
                 $calculationData = [
-                    'ringSize' => $ringSize,
                     'metalType' => $customerSpecs['metalType'] ?? 'gold',
                     'stoneType' => $customerSpecs['stoneType'] ?? 'diamond',
                     'totalCaratWeight' => floatval($customerSpecs['totalCaratWeight'] ?? 1.0),
                 ];
+                if (isset($customerSpecs['weight'])) {
+                    $calculationData['weight'] = floatval($customerSpecs['weight']);
+                }
+                if (isset($customerSpecs['ringSize'])) {
+                    $calculationData['ringSize'] = number_format((float) $customerSpecs['ringSize'], 1, '.', '');
+                }
 
                 // Add quality only if stone type is diamond
                 if (($calculationData['stoneType'] ?? 'diamond') === 'diamond') {
@@ -4064,7 +4069,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                 $metaData = json_decode($product->meta_data, true) ?? [];
 
                 // Check if we have the required fields for calculation
-                $hasRequiredFields = isset($metaData['ringSize'])
+                $hasRequiredFields = (isset($metaData['ringSize']) || isset($metaData['weight']))
                     && isset($metaData['metalType'])
                     && isset($metaData['stoneType'])
                     && isset($metaData['totalCaratWeight']);
@@ -4085,15 +4090,17 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                     // Recalculate price to get fresh cost breakdown
                     $calculationService = new \App\Services\JewelryCalculationService();
 
-                    // Ensure ring size is in decimal format (e.g., "3.0", "7.5")
-                    $ringSize = number_format((float) $metaData['ringSize'], 1, '.', '');
-
                     $calculationData = [
-                        'ringSize' => $ringSize,
                         'metalType' => $metaData['metalType'] ?? 'gold',
                         'stoneType' => $metaData['stoneType'] ?? 'diamond',
                         'totalCaratWeight' => floatval($metaData['totalCaratWeight']),
                     ];
+                    if (isset($metaData['weight'])) {
+                        $calculationData['weight'] = floatval($metaData['weight']);
+                    }
+                    if (isset($metaData['ringSize'])) {
+                        $calculationData['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
+                    }
 
                     // Add quality only if stone type is diamond
                     if ($calculationData['stoneType'] === 'diamond') {
@@ -4437,7 +4444,8 @@ Route::prefix('calculate')->group(function () {
         try {
             // Validate request
             $rules = [
-                'ringSize' => 'required|numeric|min:3|max:13.5',
+                'ringSize' => 'sometimes|numeric|min:3|max:13.5',
+                'weight' => 'sometimes|numeric|min:0',
                 'metalType' => 'required|string|in:gold,silver',
                 'stoneType' => 'required|string|in:diamond,moissanite',
                 'centerStoneCarat' => 'sometimes|numeric|min:0',
@@ -4460,6 +4468,16 @@ Route::prefix('calculate')->group(function () {
             }
 
             $request->validate($rules);
+            if (!$request->has('ringSize') && !$request->has('weight')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Validation failed',
+                    'errors' => [
+                        'ringSize' => ['ringSize or weight is required'],
+                        'weight' => ['ringSize or weight is required'],
+                    ],
+                ], 422);
+            }
 
             // If center+side are provided, prefer computed total
             $centerStoneCarat = $request->has('centerStoneCarat')
@@ -4478,11 +4496,16 @@ Route::prefix('calculate')->group(function () {
 
             // Get calculation data
             $data = [
-                'ringSize' => number_format((float) $request->ringSize, 1, '.', ''),
                 'metalType' => $request->metalType ?? 'gold',
                 'stoneType' => $request->stoneType ?? 'diamond',
                 'totalCaratWeight' => $totalCaratWeight,
             ];
+            if ($request->has('weight')) {
+                $data['weight'] = floatval($request->weight);
+            }
+            if ($request->has('ringSize')) {
+                $data['ringSize'] = number_format((float) $request->ringSize, 1, '.', '');
+            }
 
             // Add quality only if stone type is diamond
             if ($data['stoneType'] === 'diamond') {
