@@ -3321,12 +3321,23 @@ Route::post('/place', function (Request $request) {
 Route::get('/', function (Request $request) {
 
     try {
-        $orders = Order::with([
+        $statusFilter = $request->input('status', 'all');
+
+        $query = Order::query()->with([
                 'items.product.productType',
                 'items.stages'
             ])
-            ->where('user_id', Auth::id())
-            ->orderBy('created_at', 'desc')
+            ->where('user_id', Auth::id());
+
+        // Filter by status if provided and not 'all'
+        if ($statusFilter === 'delivered') {
+            $query->whereHas('items.stages', function ($subQuery) {
+                $subQuery->where('stage', 'delivered')
+                    ->whereNotNull('completed_at');
+            });
+        }
+
+        $orders = $query->orderBy('created_at', 'desc')
             ->paginate($request->input('per_page', 15));
 
         $imageUrlService = new ImageUrlService();
@@ -3402,7 +3413,7 @@ Route::get('/', function (Request $request) {
                 'items' => $itemsData,
             ];
         });
-
+                    Log::info('Fetched orders for user');
         return response()->json([
             'success' => true,
             'data' => [
