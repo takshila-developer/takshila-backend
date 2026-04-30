@@ -2157,13 +2157,189 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     //         ], 500);
     //     }
     // });
-   
+ 
+Route::post('/create-checkout-session', function (Request $request) {
+    try {
+        $request->validate([
+            'cart_ids' => 'required|array|min:1',
+            'cart_ids.*' => 'exists:carts,id',
+        ]);
+
+        $user = auth()->user();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized'
+            ], 401);
+        }
+
+        // Verify all cart_ids belong to the user
+        $carts = Cart::whereIn('id', $request->cart_ids)
+            ->where('user_id', $user->id)
+            ->get();
+
+        if ($carts->count() !== count($request->cart_ids)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Some cart items not found or do not belong to you'
+            ], 422);
+        }
+
+        // Mark any existing INITIATED sessions as FAILED
+        \App\Models\CheckoutSession::where('user_id', $user->id)
+            ->where('status', 'INITIATED')
+            ->update(['status' => 'FAILED']);
+
+        // Calculate total amount
+        $totalAmount = $carts->sum('amount');
+        $currency = $carts->first()->currency ?? 'USD';
+
+        // Create checkout session
+        $checkoutSession = \App\Models\CheckoutSession::create([
+            'user_id' => $user->id,
+            'status' => 'INITIATED',
+            'total_amount' => $totalAmount,
+            'currency' => $currency,
+            'expires_at' => now()->addMinutes(20),
+        ]);
+
+        // Create checkout items for each cart
+        foreach ($carts as $cart) {
+            \App\Models\CheckoutItem::create([
+                'checkout_session_id' => $checkoutSession->id,
+                'cart_id' => $cart->id,
+                'order_info' => [
+                    'product_id' => $cart->product_id,
+                    'product_options' => $cart->product_options,
+                    'product_name' => $cart->product?->name ?? null,
+                ],
+                'quantity' => $cart->quantity,
+                'item_total' => $cart->amount,
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Proceeding to checkout',
+            'data' => [
+                'checkout_session_id' => $checkoutSession->id,
+                'status' => $checkoutSession->status,
+                'total_amount' => $checkoutSession->total_amount,
+                'currency' => $checkoutSession->currency,
+                'expires_at' => $checkoutSession->expires_at,
+                'items_count' => $carts->count(),
+            ]
+        ], 201);
+
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Validation failed',
+            'errors' => $e->errors()
+        ], 422);
+    } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Cart item not found'
+        ], 404);
+    } catch (\Exception $e) {
+        \Log::error('Failed to create checkout session', [
+            'error' => $e->getMessage(),            
+            'trace' => $e->getTraceAsString()
+        ]);
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to create checkout session: ' . $e->getMessage()
+        ], 500);
+    }
+});
+
+Route::get('/checkout-session', function (Request $request) {
+    try {
+        $user = auth()->user();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized'
+            ], 401);
+        }
+
+        // Get the INITIATED checkout session for the user
+        $checkoutSession = \App\Models\CheckoutSession::where('user_id', $user->id)
+            ->where('status', 'INITIATED')
+            ->first();
+
+        if (!$checkoutSession) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active checkout session found'
+            ], 404);
+        }
+
+        // Get checkout items with cart details
+        $items = \App\Models\CheckoutItem::where('checkout_session_id', $checkoutSession->id)
+            ->with(['cart.product'])
+            ->get();
+
+        $imageUrlService = new ImageUrlService();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Checkout session retrieved successfully',
+            'data' => [
+                'checkout_session_id' => $checkoutSession->id,
+                'status' => $checkoutSession->status,
+                'total_amount' => $checkoutSession->total_amount,
+                'currency' => $checkoutSession->currency,
+                'expires_at' => $checkoutSession->expires_at,
+                'items' => $items->map(function ($item) use ($imageUrlService) {
+                    $product = $item->cart->product ?? null;
+                    $images = [];
+                    
+                    if ($product) {
+                        $productImages = is_string($product->images) 
+                            ? json_decode($product->images, true) 
+                            : ($product->images ?? []);
+                        
+                        if (is_array($productImages)) {
+                            $images = collect($productImages)->map(function ($img) use ($imageUrlService) {
+                                return $imageUrlService->getImageUrl($img);
+                            })->values()->all();
+                        }
+                    }
+
+                    return [
+                        'id' => $item->id,
+                        'cart_id' => $item->cart_id,
+                        'product_id' => $item->order_info['product_id'] ?? null,
+                        'product_name' => $item->order_info['product_name'] ?? null,
+                        'product_options' => $item->order_info['product_options'] ?? null,
+                        'quantity' => $item->quantity,
+                        'item_total' => $item->item_total,
+                        'images' => $images,
+                    ];
+                }),
+                'items_count' => $items->count(),
+            ]
+        ], 200);
+
+    } catch (\Exception $e) {
+        \Log::error('Failed to get checkout session', [
+            'error' => $e->getMessage(),            
+            'trace' => $e->getTraceAsString()
+        ]);
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to get checkout session: ' . $e->getMessage()
+        ], 500);
+    }
+});
 
 Route::post('/place', function (Request $request) {
     try {
         $request->validate([
-            'cart_ids'                => 'required|array|min:1',
-            'cart_ids.*'              => 'exists:carts,id',
+            'checkout_item_ids'                => 'required|array|min:1',
+            'checkout_item_ids.*'              => 'exists:checkout_items,id',
 
             'customer'                => 'required|array',
             'customer.firstName'      => 'required|string|max:255',
@@ -2198,28 +2374,73 @@ Route::post('/place', function (Request $request) {
 
         $userId = Auth::id();
 
-        // Fetch all requested active cart items belonging to this user
-        $cartItems = Cart::with('product.productType')
-            ->whereIn('id', $request->cart_ids)
-            ->where('user_id', $userId)
-            ->where('status', 'active')
+        // Fetch checkout items and verify they belong to the user
+        $checkoutItems = \App\Models\CheckoutItem::whereIn('id', $request->checkout_item_ids)
+            ->with(['cart.product.productType', 'session'])
             ->get();
 
-        // Make sure every requested cart_id was found and is valid
-        if ($cartItems->count() !== count($request->cart_ids)) {
+        // Make sure every requested checkout_item_id was found and is valid
+        if ($checkoutItems->count() !== count($request->checkout_item_ids)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Some cart items are invalid or do not belong to you',
+                'message' => 'Some checkout items are invalid or do not belong to you',
             ], 422);
         }
 
-        // Validate each product has a usable name (mirrors API 1 check)
-        foreach ($cartItems as $cartItem) {
+        // Verify all items belong to the same checkout session and session is valid
+        $checkoutSession = null;
+        foreach ($checkoutItems as $item) {
+            if (!$item->session) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Checkout session not found for item: ' . $item->id,
+                ], 422);
+            }
+            
+            if ($checkoutSession === null) {
+                $checkoutSession = $item->session;
+            } elseif ($checkoutSession->id !== $item->checkout_session_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'All checkout items must belong to the same checkout session',
+                ], 422);
+            }
+        }
+
+        // Check if checkout session is expired
+        if ($checkoutSession->expires_at && now()->greaterThan($checkoutSession->expires_at)) {
+            // Mark session as expired
+            $checkoutSession->update(['status' => 'EXPIRED']);
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Checkout session has expired. Please start a new checkout.',
+            ], 422);
+        }
+
+        // Check if session is still valid
+        if ($checkoutSession->status !== 'INITIATED') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Checkout session is no longer valid. Please start a new checkout.',
+            ], 422);
+        }
+
+        // Validate each product has a usable name
+        foreach ($checkoutItems as $checkoutItem) {
+            $cartItem = $checkoutItem->cart;
+            if (!$cartItem || !$cartItem->product) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Product not found for checkout item: {$checkoutItem->id}",
+                ], 422);
+            }
+            
             $name = $cartItem->product->name ?? '';
             if (empty($name) || trim($name) === '' || trim($name) === 'N/A') {
                 return response()->json([
                     'success' => false,
-                    'message' => "Product name is required before placing order (cart id: {$cartItem->id})",
+                    'message' => "Product name is required before placing order (checkout item id: {$checkoutItem->id})",
                 ], 422);
             }
         }
@@ -2301,8 +2522,9 @@ Route::post('/place', function (Request $request) {
         $firstProduct = null;
         $orderItemsData = []; // collected for the response
 
-        // Create one order item per cart row
-        foreach ($cartItems as $cartItem) {
+        // Create one order item per checkout item
+        foreach ($checkoutItems as $checkoutItem) {
+            $cartItem = $checkoutItem->cart;
             $product        = $cartItem->product;
             $productOptions = $cartItem->product_options ?? [];
             $price          = $cartItem->amount;
@@ -2319,6 +2541,7 @@ Route::post('/place', function (Request $request) {
                 'tracking_info' => null,
             ]);
 
+            // Mark cart item as ordered
             $cartItem->update(['status' => 'ordered']);
 
             $totalAmount += $price;
@@ -2339,6 +2562,9 @@ Route::post('/place', function (Request $request) {
 
         // Persist the correct total on the parent order
         $order->update(['amount' => $totalAmount]);
+
+        // Mark checkout session as completed
+        $checkoutSession->update(['status' => 'COMPLETED']);
 
         // Optionally save customer info for future use
         if ($request->input('save_customer_info')) {
