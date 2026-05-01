@@ -35,13 +35,13 @@ jobs:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.0
         env:
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          MYSQL_ROOT_PWD: ${{ secrets.DB_ROOT_PASSWORD }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           password: ${{ secrets.SSH_PASSWORD }}
           port: ${{ secrets.SSH_PORT }}
-          envs: DB_PASSWORD
+          envs: MYSQL_ROOT_PWD
           script: |
             cd /var/www/development.takshila.cloud
             git pull origin development
@@ -51,10 +51,11 @@ jobs:
             fi
 
             if [ "${{ needs.detect-changes.outputs.database }}" = "true" ]; then
-              MYSQL_PWD="$DB_PASSWORD" mysqldump -u root --single-transaction --routines --triggers ai_takshila_dev | gzip > /var/www/database_backups/db.takshila.cloud/backup_$(date +%Y%m%d_%H%M%S).sql.gz
+              MYSQL_PWD="$MYSQL_ROOT_PWD" mysqldump -u root --single-transaction --routines --triggers ai_takshila_dev | gzip > /var/www/database_backups/db.takshila.cloud/backup_$(date +%Y%m%d_%H%M%S).sql.gz
               php artisan migrate --force
             fi
 
             if [ "${{ needs.detect-changes.outputs.api }}" = "true" ]; then
+              php artisan config:clear
               php artisan optimize:clear
             fi
