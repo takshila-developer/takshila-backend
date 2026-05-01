@@ -3413,7 +3413,6 @@ Route::get('/', function (Request $request) {
                 'items' => $itemsData,
             ];
         });
-                    Log::info('Fetched orders for user');
         return response()->json([
             'success' => true,
             'data' => [
