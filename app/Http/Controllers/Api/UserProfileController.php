@@ -78,40 +78,54 @@ class UserProfileController extends Controller
             })
             ->paginate($perPage, ['*'], 'page', $page);
 
-        $ordersData = $orders->map(function ($order) use ($imageUrlService) {
-            $itemsData = $order->items->map(function ($item) use ($imageUrlService) {
-                $product = $item->product;
-                $images = $product ? json_decode($product->images, true) ?? [] : [];
+            $userLikedProductIds = [];
+            $userRatings = [];
+            $userRatedProductIds = [];
 
-                return [
-                    'id' => $item->id,
-                    'product_id' => $item->product_id,
-                    'product_name' => $product?->name ?? 'Deleted Product',
-                    'product_image' => $product ? $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg') : null,
-                    'amount' => (float) $item->amount,
-                    'commission' => (float) $item->commission,
-                    'royalties' => (float) $item->royalties,
-                    'order_info' => $item->order_info,
-                    'tracking_info' => $item->tracking_info,
-                    'created_at' => $item->created_at->format('Y-m-d H:i:s'),
-                ];
+           
+            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'like')
+                    ->pluck('product_id')
+                    ->toArray();
+            $userRatings = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'rating')
+                    ->pluck('rating', 'product_id')
+                    ->toArray();
+            $userRatedProductIds = array_keys($userRatings);
+
+            $itemsData = $orders->flatMap(function ($order) use ($imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
+                return $order->items->map(function ($item) use ($order, $imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
+                    // $product = $item->product->withEngagementStats();
+                    $product = Product::withEngagementStats()
+                        ->where('is_community_uploaded', true)
+                        ->with('productType')
+                        ->findOrFail($item->product_id);
+                    $images = json_decode($product->images, true) ?? [];
+
+                    return [
+                        'id' => $item->id,
+                        'order_id' => $order->id,
+                        'order_number' => $order->order_number,
+                        'product_id' => $item->product_id,
+                        'name' => $product?->name ?? 'Deleted Product',
+                        'images' => collect($images)->map(function ($img) use ($imageUrlService) {
+                                            return $imageUrlService->getImageUrl($img);
+                                        })->values()->all(),
+                        'image' => $product
+                            ? $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg')
+                            : null,
+                        'likes_count' => $product->getLikesCount(),
+                        'comments_count' => $product->getCommentsCount(),
+                        'ratings_count' => $product->getRatingsCount(),
+                        'average_rating' => $product->getAverageRating(),
+                        'is_liked' => in_array($product->id, $userLikedProductIds),
+                        'is_rated' => in_array($product->id, $userRatedProductIds),
+                        'user_rating' => $userRatings[$product->id] ?? null,
+                        'meta_data' => $item->order_info,
+                        'created_at' => $item->created_at->format('Y-m-d H:i:s'),
+                    ];
+                });
             });
-
-            return [
-                'id' => $order->id,
-                'order_number' => $order->order_number,
-                'customer_info' => $order->customer_info,
-                'shipping_address' => $order->shipping_address,
-                'billing_address' => $order->billing_address,
-                'attachments' => $order->attachments,
-                'additional_details' => $order->additional_details,
-                'payment_status' => $order->payment_status,
-                'tracking_number' => $order->tracking_number,
-                'amount' => (float) $order->amount,
-                'items' => $itemsData,
-                'created_at' => $order->created_at->format('Y-m-d H:i:s'),
-            ];
-        });
 
         $ordersCount = Order::where('user_id', $user->id)->count();
 
@@ -141,7 +155,7 @@ class UserProfileController extends Controller
                 ],
                 'category' => 'collections',
                 'orders_count' => $ordersCount,
-                'orders' => $ordersData,
+                'orders' => $itemsData,
                 'pagination' => [
                     'current_page' => $orders->currentPage(),
                     'last_page' => $orders->lastPage(),
@@ -160,34 +174,65 @@ class UserProfileController extends Controller
     private function getWishlistData(Request $request, $user, ImageUrlService $imageUrlService, int $perPage, int $page): JsonResponse
     {
         $carts = Cart::where('user_id', $user->id)
-            ->with(['product', 'product.productType'])
+                        ->with(['product' =>function ($q) {
+                $q->withEngagementStats()->with('productType');
+            }])
             ->where('status', 'active') // Only active wishlist items
             ->latest('created_at')
+            ->whereHas('product', function ($q) {
+                $q->where('is_community_uploaded', 1);
+            })
             ->paginate($perPage, ['*'], 'page', $page);
+            
+            $userLikedProductIds = [];
+            $userRatings = [];
+            $userRatedProductIds = [];
 
-        $cartsData = $carts->map(function ($cart) use ($imageUrlService) {
-            $product = $cart->product;
-            $images = $product ? json_decode($product->images, true) ?? [] : [];
-            $metaData = $product ? json_decode($product->meta_data, true) ?? [] : [];
+           
+            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'like')
+                    ->pluck('product_id')
+                    ->toArray();
+            $userRatings = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'rating')
+                    ->pluck('rating', 'product_id')
+                    ->toArray();
+            $userRatedProductIds = array_keys($userRatings);
 
+            $cartsData = $carts->map(function ($cart) use ($imageUrlService,$userLikedProductIds, $userRatedProductIds, $userRatings) {
+                $product = $cart->product;
+
+                $images = json_decode($product->images, true) ?? [];
+                $metaData = $product ? json_decode($product->meta_data, true) ?? [] : [];
+            
             return [
                 'id' => $cart->id,
                 'product_id' => $cart->product_id,
                 'name' => $product?->name ?? 'Deleted Product',
                 'image' => $product ? $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg') : null,
-                'product_options' => $cart->product_options,
+                'images'=> collect($images)->map(function ($img) use ($imageUrlService) {
+                    return $imageUrlService->getImageUrl($img);
+                })->values()->all(),
+                'meta_data' => $cart->product_options,
                 'quantity' => $cart->quantity,
                 'amount' => (float) $cart->amount,
                 'status' => $cart->status,
                 'coupon_code' => $cart->coupon_code,
                 'currency' => $cart->currency,
+                'likes_count' => $product->getLikesCount(),
+                'comments_count' => $product->getCommentsCount(),
+                'ratings_count' => $product->getRatingsCount(),
+                'average_rating' => $product->getAverageRating(),
+                'is_liked' => in_array($product->id, $userLikedProductIds),
+                'is_rated' => in_array($product->id, $userRatedProductIds),
+                'user_rating' => $userRatings[$product->id] ?? null,
                 'is_gift' => (bool) $cart->is_gift,
                 'notes' => $cart->notes,
                 'created_at' => $cart->created_at->format('Y-m-d H:i:s'),
             ];
         });
 
-        $wishlistCount = Cart::where('user_id', $user->id)->count();
+        $wishlistCount = Cart::where('user_id', $user->id)->where('status','active')->count();
 
         return response()->json([
             'success' => true,
@@ -231,9 +276,11 @@ class UserProfileController extends Controller
     /**
      * Get products data for authenticated user profile.
      */
-    private function getProductsData(Request $request, $user, ImageUrlService $imageUrlService, int $perPage, int $page, bool $includeInactive, bool $isAuthenticated): JsonResponse
+    private function getProductsData(Request $request, $profileUser, ImageUrlService $imageUrlService, int $perPage, int $page, bool $includeInactive, bool $isAuthenticated): JsonResponse
     {
-        $productsQuery = Product::where('user_id', $user->id)
+
+        $user=$request->user();
+        $productsQuery = Product::where('user_id', $profileUser->id)
             ->where('is_community_uploaded', true)
             ->with('productType')
             ->withEngagementStats();
@@ -292,7 +339,7 @@ class UserProfileController extends Controller
             ];
         });
 
-        $countsBase = Product::where('user_id', $user->id);
+        $countsBase = Product::where('user_id', $profileUser->id);
         if (!$includeInactive) {
             $countsBase->where('is_active', true);
         }
@@ -302,25 +349,25 @@ class UserProfileController extends Controller
         $productCountsNonCommunity = (clone $countsBase)->where('is_community_uploaded', false)->count();
 
         $userData = [
-            'id' => $user->id,
-            'name' => $user->name,
-            'username' => $user->username,
-            'email' => $user->email,
-            'phone' => $user->phone,
-            'dob' => $user->dob ? $user->dob->format('Y-m-d') : null,
-            'school' => $user->school,
-            'avatar' => $user->avatar ? $imageUrlService->getImageUrl($user->avatar) : null,
-            'banner' => $user->banner ? $imageUrlService->getImageUrl($user->banner) : null,
-            'bio' => $user->bio,
-            'intro_video' => $user->intro_video ? $imageUrlService->getImageUrl($user->intro_video) : null,
-            'social_links' => $user->social_links,
-            'active' => (bool) $user->active,
-            'email_verified_at' => $user->email_verified_at,
-            'has_google' => !empty($user->google_id),
-            'has_facebook' => !empty($user->facebook_id),
-            'is_onboarded' => (bool) $user->is_onboarded,
-            'onboarding_completed_at' => $user->onboarding_completed_at,
-            'created_at' => $user->created_at,
+            'id' => $profileUser->id,
+            'name' => $profileUser->name,
+            'username' => $profileUser->username,
+            'email' => $profileUser->email,
+            'phone' => $profileUser->phone,
+            'dob' => $profileUser->dob ? $profileUser->dob->format('Y-m-d') : null,
+            'school' => $profileUser->school,
+            'avatar' => $profileUser->avatar ? $imageUrlService->getImageUrl($profileUser->avatar) : null,
+            'banner' => $profileUser->banner ? $imageUrlService->getImageUrl($profileUser->banner) : null,
+            'bio' => $profileUser->bio,
+            'intro_video' => $profileUser->intro_video ? $imageUrlService->getImageUrl($profileUser->intro_video) : null,
+            'social_links' => $profileUser->social_links,
+            'active' => (bool) $profileUser->active,
+            'email_verified_at' => $profileUser->email_verified_at,
+            'has_google' => !empty($profileUser->google_id),
+            'has_facebook' => !empty($profileUser->facebook_id),
+            'is_onboarded' => (bool) $profileUser->is_onboarded,
+            'onboarding_completed_at' => $profileUser->onboarding_completed_at,
+            'created_at' => $profileUser->created_at,
         ];
 
         return response()->json([
@@ -388,12 +435,14 @@ class UserProfileController extends Controller
             }
 
             $imageUrlService = new ImageUrlService();
+            $user = $request->user();
+            $isAuthenticated= isset($user) ;
 
             // Return data based on category
             return match ($category) {
-                'collections' => $this->getPublicOrdersData($request, $profileUser, $imageUrlService, $perPage, $page),
-                'wishlist' => $this->getPublicWishlistData($request, $profileUser, $imageUrlService, $perPage, $page),
-                default => $this->getProductsData($request, $profileUser, $imageUrlService, $perPage, $page, $includeInactive, false),
+                'collections' => $this->getPublicOrdersData($request, $profileUser, $imageUrlService, $perPage, $page,$isAuthenticated),
+                'wishlist' => $this->getPublicWishlistData($request, $profileUser, $imageUrlService, $perPage, $page,$isAuthenticated),
+                default => $this->getProductsData($request, $profileUser, $imageUrlService, $perPage, $page, $includeInactive, $isAuthenticated),
             };
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -416,50 +465,67 @@ class UserProfileController extends Controller
     /**
      * Get orders data for public user profile (using username).
      */
-    private function getPublicOrdersData(Request $request, $profileUser, ImageUrlService $imageUrlService, int $perPage, int $page): JsonResponse
+    private function getPublicOrdersData(Request $request, $profileUser, ImageUrlService $imageUrlService, int $perPage, int $page,$isAuthenticated): JsonResponse
     {
+        $user=$request->user();
         // Fetch orders data for public user using their unique username
         $orders = Order::where('user_id', $profileUser->id)
             ->with(['items.product', 'items.product.productType'])
             ->latest('created_at')
+            ->whereHas('items.stages', function ($query) {
+                $query->where('stage', 'delivered')
+                ->whereNotNull('completed_at'); // Only completed orders
+            })
             ->paginate($perPage, ['*'], 'page', $page);
+            $userLikedProductIds = [];
+            $userRatings = [];
+            $userRatedProductIds = [];
 
-        $ordersData = $orders->map(function ($order) use ($imageUrlService) {
-            $itemsData = $order->items->map(function ($item) use ($imageUrlService) {
-                $product = $item->product;
-                $images = $product ? json_decode($product->images, true) ?? [] : [];
+        if($isAuthenticated){
+            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'like')
+                    ->pluck('product_id')
+                    ->toArray();
+            $userRatings = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'rating')
+                    ->pluck('rating', 'product_id')
+                    ->toArray();
+            $userRatedProductIds = array_keys($userRatings);
+        }
+        $itemsData = $orders->flatMap(function ($order) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
+            return $order->items->map(function ($item) use ($order, $imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
+                $product = Product::withEngagementStats()
+                        ->where('is_community_uploaded', true)
+                        ->with('productType')
+                        ->findOrFail($item->product_id);
+                $images = json_decode($product->images, true) ?? [];
 
                 return [
                     'id' => $item->id,
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
                     'product_id' => $item->product_id,
-                    'product_name' => $product?->name ?? 'Deleted Product',
-                    'product_image' => $product ? $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg') : null,
-                    'amount' => (float) $item->amount,
-                    'commission' => (float) $item->commission,
-                    'royalties' => (float) $item->royalties,
-                    'order_info' => $item->order_info,
-                    'tracking_info' => $item->tracking_info,
+                    'name' => $product?->name ?? 'Deleted Product',
+                    'images' => collect($images)->map(function ($img) use ($imageUrlService) {
+                                            return $imageUrlService->getImageUrl($img);
+                                        })->values()->all(),
+                    'image' => $product
+                        ? $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg')
+                        : null,
+                    'likes_count' => $product->getLikesCount(),
+                    'comments_count' => $product->getCommentsCount(),
+                    'ratings_count' => $product->getRatingsCount(),
+                    'average_rating' => $product->getAverageRating(),
+                    'is_liked' => in_array($product->id, $userLikedProductIds),
+                    'is_rated' => in_array($product->id, $userRatedProductIds),
+                    'user_rating' => $userRatings[$product->id] ?? null,
+                    'meta_data' => $item->order_info,
                     'created_at' => $item->created_at->format('Y-m-d H:i:s'),
                 ];
             });
-
-            return [
-                'id' => $order->id,
-                'order_number' => $order->order_number,
-                'customer_info' => $order->customer_info,
-                'shipping_address' => $order->shipping_address,
-                'billing_address' => $order->billing_address,
-                'attachments' => $order->attachments,
-                'additional_details' => $order->additional_details,
-                'payment_status' => $order->payment_status,
-                'tracking_number' => $order->tracking_number,
-                'amount' => (float) $order->amount,
-                'items' => $itemsData,
-                'created_at' => $order->created_at->format('Y-m-d H:i:s'),
-            ];
         });
 
-        $ordersCount = Order::where('user_id', $profileUser->id)->count();
+        $ordersCount = $orders->count();
 
         return response()->json([
             'success' => true,
@@ -478,7 +544,7 @@ class UserProfileController extends Controller
                 ],
                 'category' => 'collections',
                 'orders_count' => $ordersCount,
-                'orders' => $ordersData,
+                'orders' => $itemsData,
                 'pagination' => [
                     'current_page' => $orders->currentPage(),
                     'last_page' => $orders->lastPage(),
@@ -494,37 +560,67 @@ class UserProfileController extends Controller
     /**
      * Get wishlist data for public user profile (using username).
      */
-    private function getPublicWishlistData(Request $request, $profileUser, ImageUrlService $imageUrlService, int $perPage, int $page): JsonResponse
+    private function getPublicWishlistData(Request $request, $profileUser, ImageUrlService $imageUrlService, int $perPage, int $page, $isAuthenticated): JsonResponse
     {
-        // Fetch wishlist data for public user using their unique username
+        $user=$request->user();
         $carts = Cart::where('user_id', $profileUser->id)
-            ->with(['product', 'product.productType'])
-            ->latest('created_at')
+                        ->with(['product' =>function ($q) {
+                $q->withEngagementStats()->with('productType');
+            }])
             ->where('status', 'active') // Only active wishlist items
+            ->latest('created_at')
+            ->whereHas('product', function ($q) {
+                $q->where('is_community_uploaded', 1);
+            })
             ->paginate($perPage, ['*'], 'page', $page);
+            
+            $userLikedProductIds = [];
+            $userRatings = [];
+            $userRatedProductIds = [];
 
-        $cartsData = $carts->map(function ($cart) use ($imageUrlService) {
-            $product = $cart->product;
-            $images = $product ? json_decode($product->images, true) ?? [] : [];
+           if($isAuthenticated){
+            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'like')
+                    ->pluck('product_id')
+                    ->toArray();
+            $userRatings = ProductEngagement::where('user_id', $user->id)
+                    ->where('type', 'rating')
+                    ->pluck('rating', 'product_id')
+                    ->toArray();
+            $userRatedProductIds = array_keys($userRatings);
+        }
+            $cartsData = $carts->map(function ($cart) use ($imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
+                $product = $cart->product;
+                $images = json_decode($product->images, true) ?? [];
 
-            return [
-                'id' => $cart->id,
-                'product_id' => $cart->product_id,
-                'name' => $product?->name ?? 'Deleted Product',
-                'image' => $product ? $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg') : null,
-                'product_options' => $cart->product_options,
-                'quantity' => $cart->quantity,
-                'amount' => (float) $cart->amount,
-                'status' => $cart->status,
-                'coupon_code' => $cart->coupon_code,
-                'currency' => $cart->currency,
-                'is_gift' => (bool) $cart->is_gift,
-                'notes' => $cart->notes,
-                'created_at' => $cart->created_at->format('Y-m-d H:i:s'),
-            ];
+                return [
+                    'id' => $cart->id,
+                    'product_id' => $cart->product_id,
+                    'name' => $product?->name ?? 'Deleted Product',
+                    'image' => $product ? $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg') : null,
+                    'images' => collect($images)->map(function ($img) use ($imageUrlService) {
+                        return $imageUrlService->getImageUrl($img);
+                    })->values()->all(),
+                    'meta_data' => $cart->product_options,
+                    'quantity' => $cart->quantity,
+                    'amount' => (float) $cart->amount,
+                    'status' => $cart->status,
+                    'coupon_code' => $cart->coupon_code,
+                    'currency' => $cart->currency,
+                    'likes_count' => $product->getLikesCount(),
+                    'comments_count' => $product->getCommentsCount(),
+                    'ratings_count' => $product->getRatingsCount(),
+                    'average_rating' => $product->getAverageRating(),
+                    'is_liked' => in_array($product->id, $userLikedProductIds),
+                    'is_rated' => in_array($product->id, $userRatedProductIds),
+                    'user_rating' => $userRatings[$product->id] ?? null,
+                    'is_gift' => (bool) $cart->is_gift,
+                    'notes' => $cart->notes,
+                    'created_at' => $cart->created_at->format('Y-m-d H:i:s'),
+                ];
         });
 
-        $wishlistCount = Cart::where('user_id', $profileUser->id)->count();
+        $wishlistCount = Cart::where('user_id', $profileUser->id)->where('status','active')->count();
 
         return response()->json([
             'success' => true,
