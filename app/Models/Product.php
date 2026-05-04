@@ -43,6 +43,91 @@ class Product extends Model
     }
 
     /**
+     * Lowercase tokens for matching legacy `product_type` / `product_category` text when
+     * `product_type_id` is null (e.g. FK cleared on product type delete). Keep aligned with
+     * database/migrations/2026_04_22_150001_add_product_type_id_to_products_table.php.
+     *
+     * @return list<string>
+     */
+    public static function searchTokensForProductTypeSlug(string $slug): array
+    {
+        static $slugToTexts = null;
+
+        if ($slugToTexts === null) {
+            $textToSlug = [
+                'ring' => 'ring',
+                'rings' => 'ring',
+                'earring' => 'earrings',
+                'earrings' => 'earrings',
+                'necklace' => 'necklace',
+                'pendant' => 'pendant',
+                'pendents' => 'pendant',
+                'bracelet' => 'bracelet',
+                'cufflinks' => 'cufflinks',
+                'cufflink' => 'cufflinks',
+                'anklet' => 'anklet',
+                'anklets' => 'anklet',
+                'brooch' => 'brooch',
+                'brooches' => 'brooch',
+                'brouches' => 'brooch',
+                'charm' => 'charm',
+                'charms' => 'charm',
+                'small item' => 'small_item',
+                'small_item' => 'small_item',
+                'chain' => 'chain_belt_item',
+                'belt' => 'chain_belt_item',
+                'chain_belt_item' => 'chain_belt_item',
+                'chain/belt items' => 'chain_belt_item',
+            ];
+
+            $slugToTexts = [];
+            foreach ($textToSlug as $text => $targetSlug) {
+                $normalized = strtolower(trim($text));
+                $slugToTexts[$targetSlug] ??= [];
+                $slugToTexts[$targetSlug][] = $normalized;
+            }
+        }
+
+        $slugLower = strtolower(trim($slug));
+        $tokens = array_merge([$slugLower], $slugToTexts[$slugLower] ?? []);
+
+        return array_values(array_unique($tokens));
+    }
+
+    /**
+     * Filter by canonical product type id, including rows with a null FK that still match
+     * legacy text columns.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     */
+    public function scopeWhereMatchesProductTypeFilter($query, int $typeId): void
+    {
+        $type = ProductType::query()->whereKey($typeId)->first();
+        if (!$type) {
+            $query->whereRaw('0 = 1');
+
+            return;
+        }
+
+        $tokens = self::searchTokensForProductTypeSlug((string) $type->slug);
+
+        $query->where(function ($q) use ($typeId, $tokens) {
+            $q->where('products.product_type_id', $typeId)
+                ->orWhere(function ($q2) use ($tokens) {
+                    $q2->whereNull('products.product_type_id')
+                        ->where(function ($q3) use ($tokens) {
+                            foreach ($tokens as $t) {
+                                $q3->orWhereRaw(
+                                    '(LOWER(TRIM(COALESCE(products.product_type, ""))) = ? OR LOWER(TRIM(COALESCE(products.product_category, ""))) = ?)',
+                                    [$t, $t]
+                                );
+                            }
+                        });
+                });
+        });
+    }
+
+    /**
      * Get the orders for the product.
      */
     public function orderItems()

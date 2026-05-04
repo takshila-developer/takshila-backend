@@ -4597,7 +4597,7 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             $products = Product::where('user_id', $user->id)
                 ->where('is_active', true)
                 ->when($request->filled('product_type_id'), function ($query) use ($request) {
-                    $query->where('product_type_id', (int) $request->input('product_type_id'));
+                    $query->whereMatchesProductTypeFilter((int) $request->input('product_type_id'));
                 })
                 ->with('productType')
                 ->withEngagementStats()
