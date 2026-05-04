@@ -532,7 +532,7 @@ class ImageGenerationController extends Controller
 
             try {
                 $item = Product::create([
-                    'name' => 'N/A',
+                    'name' => '',
                     'user_id' => Auth::id(),
                     'product_type_id' => $productTypeId,
                     'meta_data' => json_encode($meta_data), // Only store description

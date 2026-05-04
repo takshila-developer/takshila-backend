@@ -1941,7 +1941,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     //         }
 
     //         // Validate product
-    //         if (empty($product->name) || trim($product->name) === '' || trim($product->name) === 'N/A') {
+    //         if (empty($product->name) || trim($product->name) === '' || trim($product->name) === '') {
     //             return response()->json([
     //                 'success' => false,
     //                 'message' => 'Product name is required before placing order'
@@ -2440,7 +2440,7 @@ Route::post('/place', function (Request $request) {
             }
             
             $name = $cartItem->product->name ?? '';
-            if (empty($name) || trim($name) === '' || trim($name) === 'N/A') {
+            if (empty($name) || trim($name) === '' || trim($name) === '') {
                 return response()->json([
                     'success' => false,
                     'message' => "Product name is required before placing order (checkout item id: {$checkoutItem->id})",
