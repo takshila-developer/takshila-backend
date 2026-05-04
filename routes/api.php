@@ -4593,9 +4593,12 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             $perPage = $request->get('per_page', 12);
             $page = $request->get('page', 1);
 
-            // Get all products for the authenticated user
+            // Get all products for the authenticated user (optional product_type_id filter)
             $products = Product::where('user_id', $user->id)
                 ->where('is_active', true)
+                ->when($request->filled('product_type_id'), function ($query) use ($request) {
+                    $query->where('product_type_id', (int) $request->input('product_type_id'));
+                })
                 ->with('productType')
                 ->withEngagementStats()
                 ->latest()
