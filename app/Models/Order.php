@@ -45,6 +45,18 @@ class Order extends Model
 
     public function product()
     {
+        return $this->hasOneThrough(
+            Product::class,
+            OrderItem::class,
+            'order_id',    // FK on order_items referencing orders
+            'id',          // PK on products
+            'id',          // PK on orders
+            'product_id'   // FK on order_items referencing products
+        )->withTrashed();
+    }
+
+    public function products()
+    {
         return $this->hasManyThrough(
             Product::class,
             OrderItem::class,
@@ -127,7 +139,14 @@ class Order extends Model
 
     public function orderStages()
     {
-        return $this->hasMany(OrderStage::class);
+        return $this->hasManyThrough(
+            OrderStage::class,
+            OrderItem::class,
+            'order_id',      // FK on order_items referencing orders
+            'order_item_id', // FK on order_stages referencing order_items
+            'id',            // PK on orders
+            'id'             // PK on order_items
+        );
     }
 
     public function submissions()
@@ -147,13 +166,15 @@ class Order extends Model
                 'is_active' => false,
             ]);
 
-        // Create a new stage
-        $this->orderStages()->create([
-            'stage' => $newStatus,
-            'status' => 'in_progress',
-            'started_at' => $now,
-            'is_active' => true,
-        ]);
+        // Create a new stage for each order item (post orders_expansion migration flow)
+        $this->items()->each(function (OrderItem $item) use ($newStatus, $now) {
+            $item->stages()->create([
+                'stage' => $newStatus,
+                'status' => 'in_progress',
+                'started_at' => $now,
+                'is_active' => true,
+            ]);
+        });
     }
 
 }

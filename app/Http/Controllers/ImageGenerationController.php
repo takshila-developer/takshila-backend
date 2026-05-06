@@ -119,9 +119,18 @@ class ImageGenerationController extends Controller
         return $tags;
     }
 
-    private function assignAiTagsToProduct(Product $product, array $metaData): void
+    private function assignAiTagsToProduct(Product $product, array $metaData, ?ProductType $productType = null): void
     {
         $tagDefs = $this->buildAutoTagsFromAttributes($metaData);
+        if ($productType) {
+            $typeName = trim((string) $productType->name);
+            if ($typeName !== '') {
+                $tagDefs[] = [
+                    'name' => $typeName,
+                    'category' => 'Product Type',
+                ];
+            }
+        }
         if (empty($tagDefs)) {
             return;
         }
@@ -585,7 +594,7 @@ class ImageGenerationController extends Controller
                 }
 
                 try {
-                    $this->assignAiTagsToProduct($item, (array) $meta_data);
+                    $this->assignAiTagsToProduct($item, (array) $meta_data, $resolvedType);
                 } catch (\Exception $e) {
                     Log::error('Failed to auto-assign AI tags to generated product', [
                         'product_id' => $item->id,
