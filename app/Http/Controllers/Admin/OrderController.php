@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Order;
+use App\Models\OrderItem;
 use Yajra\DataTables\DataTables;
 use App\Services\ImageUrlService;
 class OrderController extends Controller
@@ -12,24 +13,21 @@ class OrderController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $orders = Order::with(['user', 'product.user'])->latest();
+            $orders = Order::with('items')->withCount('items')->latest();
 
             return DataTables::of($orders)
-                ->addColumn('order_number', fn($order) => $order->order_number)
-                ->addColumn('product_owner', function ($order) {
-                    if ($order->product && $order->product->user) {
-                        return $order->product->user->name . ' (' . $order->product->user->email . ')';
-                    }
-                    return 'N/A';
+                ->addColumn('primary_order_id', function ($order) {
+                    return '<a href="' . route('admin.orders.items', $order->id) . '">' . e($order->order_number) . '</a>';
                 })
                 ->addColumn('customer', function ($order) {
                     $info = is_array($order->customer_info) ? $order->customer_info : json_decode($order->customer_info, true);
                     return trim(($info['firstName'] ?? '') . ' ' . ($info['lastName'] ?? ''));
                 })
-                ->addColumn('product', fn($order) => $order->product->name ?? 'N/A')
-                ->addColumn('amount', fn($order) => $order->amount)
-                ->addColumn('commission', fn($order) => $order->commission)
-                ->addColumn('royalties', fn($order) => $order->royalties)
+                ->addColumn('customer_email', function ($order) {
+                    $info = is_array($order->customer_info) ? $order->customer_info : json_decode($order->customer_info, true);
+                    return $info['email'] ?? 'N/A';
+                })
+                ->addColumn('items_count', fn($order) => $order->items_count)
                 ->addColumn('payment_status', function ($order) {
                     $status = strtolower($order->payment_status);
                     $badgeClass = 'secondary';
@@ -56,10 +54,9 @@ class OrderController extends Controller
                     return '<span class="badge bg-' . $badgeClass . '">' . ucfirst($order->payment_status) . '</span>';
                 })
                 ->addColumn('action', function ($order) {
-                    return '<button class="btn btn-sm btn-info view-details" data-id="' . $order->id . '">View</button> ' .
-                        '<a href="' . route('admin.orders.manage', $order->id) . '" class="btn btn-sm btn-success">Manage Order</a>';
+                    return '<a href="' . route('admin.orders.items', $order->id) . '" class="btn btn-sm btn-success">View Order Items</a>';
                 })
-                ->rawColumns(['payment_status', 'action'])
+                ->rawColumns(['primary_order_id', 'payment_status', 'action'])
                 ->make(true);
         }
 
@@ -139,11 +136,42 @@ class OrderController extends Controller
         ]);
     }
 
-
-    public function manage(Order $order)
+    public function items(Request $request, Order $order)
     {
-        $order->load('user', 'product.user', 'orderStages', 'submissions.orderStage');
+        if ($request->ajax()) {
+            $items = $order->items()->with('product.user')->latest();
+
+            return DataTables::of($items)
+                ->addColumn('order_item_id', fn($item) => $item->order_item_number)
+                ->addColumn('product_name', fn($item) => $item->product->name ?? 'N/A')
+                ->addColumn('product_owner', function ($item) {
+                    if ($item->product && $item->product->user) {
+                        return $item->product->user->name . ' (' . $item->product->user->email . ')';
+                    }
+
+                    return 'N/A';
+                })
+                ->addColumn('amount', fn($item) => $item->amount ?? 0)
+                ->addColumn('commission', fn($item) => $item->commission ?? 0)
+                ->addColumn('royalties', fn($item) => $item->royalties ?? 0)
+                ->addColumn('action', function ($item) {
+                    return '<a href="' . route('admin.order-items.manage', $item->id) . '" class="btn btn-sm btn-primary">Manage Order Item</a>';
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
+
+        return view('admin.pages.orders.items', compact('order'));
+    }
+
+
+    public function manage(OrderItem $orderItem)
+    {
+        $orderItem->load('order.user', 'order.items.product.user', 'product.user', 'stages', 'submissions.orderStage');
+        $order = $orderItem->order;
         $imageUrlService = new ImageUrlService();
+        $orderItems = $order->items->sortBy('id')->values();
+        $selectedOrderItem = $orderItem;
 
         // Handle JSON decoding
         $customer = is_array($order->customer_info) ? $order->customer_info : (is_string($order->customer_info) ? json_decode($order->customer_info, true) : []);
@@ -164,8 +192,8 @@ class OrderController extends Controller
 
         // Get product images
         $images = [];
-        if ($order->product) {
-            $rawImages = is_array($order->product->images ?? null) ? $order->product->images : (is_string($order->product->images ?? null) ? json_decode($order->product->images, true) : []);
+        if ($selectedOrderItem->product) {
+            $rawImages = is_array($selectedOrderItem->product->images ?? null) ? $selectedOrderItem->product->images : (is_string($selectedOrderItem->product->images ?? null) ? json_decode($selectedOrderItem->product->images, true) : []);
             if (!empty($rawImages)) {
                 foreach ($rawImages as $key => $imagePath) {
                     $images[$key] = $imageUrlService->getImageUrl($imagePath);
@@ -185,16 +213,16 @@ class OrderController extends Controller
         ];
 
         // Get current stage
-        $currentStage = $order->orderStages()->where('is_active', true)->first();
+        $currentStage = $selectedOrderItem->stages()->where('is_active', true)->first();
         $currentStageName = $currentStage ? $currentStage->stage : null;
 
         // Get all completed stages
-        $completedStages = $order->orderStages()->where('is_active', false)->pluck('stage')->toArray();
+        $completedStages = $selectedOrderItem->stages()->where('is_active', false)->pluck('stage')->toArray();
 
         // Get submissions grouped by type
         $submissions = [];
         foreach (['cad', 'diamond_sourced', 'ring_status', 'certification'] as $type) {
-            $submissions[$type] = $order->submissions()
+            $submissions[$type] = $selectedOrderItem->submissions()
                 ->where('type', $type)
                 ->with('orderStage')
                 ->orderBy('version', 'desc')
@@ -228,9 +256,9 @@ class OrderController extends Controller
 
         // Check which stages have submissions (for stages that don't require explicit completion)
         $stagesWithSubmissions = [];
-        $diamondSourcedSubmission = $order->submissions()->where('type', 'diamond_sourced')->exists();
-        $ringStatusSubmission = $order->submissions()->where('type', 'ring_status')->exists();
-        $certificationSubmission = $order->submissions()->where('type', 'certification')->exists();
+        $diamondSourcedSubmission = $selectedOrderItem->submissions()->where('type', 'diamond_sourced')->exists();
+        $ringStatusSubmission = $selectedOrderItem->submissions()->where('type', 'ring_status')->exists();
+        $certificationSubmission = $selectedOrderItem->submissions()->where('type', 'certification')->exists();
 
         if ($diamondSourcedSubmission) {
             $stagesWithSubmissions[] = 'diamond_sourced';
@@ -247,12 +275,12 @@ class OrderController extends Controller
         foreach ($stages as $stageKey => $stageInfo) {
             // Special handling for CAD: Only completed if there's an approved submission
             if ($stageKey === 'cad_approved') {
-                $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
-                $hasApprovedCad = $order->submissions()
+                $cadStage = $selectedOrderItem->stages()->where('stage', 'cad_approved')->first();
+                $hasApprovedCad = $selectedOrderItem->submissions()
                     ->where('type', 'cad')
                     ->where('status', 'approved')
                     ->exists();
-                $hasPendingCad = $order->submissions()
+                $hasPendingCad = $selectedOrderItem->submissions()
                     ->where('type', 'cad')
                     ->whereIn('status', ['under_review', 'pending'])
                     ->exists();
@@ -284,9 +312,9 @@ class OrderController extends Controller
                     $canAccess = false;
                 } else {
                     // Check if CAD exists and is approved
-                    $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
+                    $cadStage = $selectedOrderItem->stages()->where('stage', 'cad_approved')->first();
                     if ($cadStage) {
-                        $cadApproved = $order->submissions()
+                        $cadApproved = $selectedOrderItem->submissions()
                             ->where('type', 'cad')
                             ->where('status', 'approved')
                             ->exists();
@@ -316,12 +344,14 @@ class OrderController extends Controller
                 'is_completed' => $isCompleted,
                 'is_current' => $isCurrent,
                 'can_access' => $canAccess,
-                'stage_data' => $order->orderStages()->where('stage', $stageKey)->first(),
+                'stage_data' => $selectedOrderItem->stages()->where('stage', $stageKey)->first(),
             ];
         }
 
         return view('admin.pages.orders.manage', compact(
             'order',
+            'orderItems',
+            'selectedOrderItem',
             'customer',
             'shipping',
             'billing',

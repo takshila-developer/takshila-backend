@@ -26,7 +26,7 @@
         }
 
         $.ajax({
-            url: `/admin/orders/${orderId}/completed`,
+            url: `/admin/order-items/${orderItemId}/completed`,
             method: 'POST',
             data: {
                 _token: csrfToken

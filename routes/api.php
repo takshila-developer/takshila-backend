@@ -2257,6 +2257,241 @@ Route::post('/create-checkout-session', function (Request $request) {
     }
 });
 
+Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
+    Route::get('/{id}/stages/{stage}', function ($id, $stage) {
+        try {
+            $validStages = [
+                'order_placed',
+                'cad_approved',
+                'diamond_sourced',
+                'ring_in_production',
+                'certification',
+                'shipping',
+                'delivered',
+            ];
+
+            if (!in_array($stage, $validStages)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid stage name.'
+                ], 422);
+            }
+
+            $orderItem = OrderItem::with(['order', 'stages', 'submissions'])
+                ->where('id', $id)
+                ->whereHas('order', function ($query) {
+                    $query->where('user_id', Auth::id());
+                })
+                ->firstOrFail();
+
+            $order = $orderItem->order;
+            $imageUrlService = new ImageUrlService();
+            $stageRecord = $orderItem->stages->firstWhere('stage', $stage);
+
+            $stageData = [
+                'stage' => $stage,
+                'label' => ucfirst(str_replace('_', ' ', $stage)),
+                'status' => $stageRecord ? ($stageRecord->is_active ? 'in_progress' : 'completed') : 'pending',
+                'is_current' => (bool) ($stageRecord?->is_active),
+                'started_at' => $stageRecord?->started_at?->toIso8601String(),
+                'completed_at' => $stageRecord?->completed_at?->toIso8601String(),
+            ];
+
+            $formatSubmissionFiles = function ($files) use ($imageUrlService) {
+                $files = is_string($files) ? (json_decode($files, true) ?? []) : ($files ?? []);
+                if (!is_array($files)) {
+                    return [];
+                }
+
+                return collect($files)->map(function ($file) use ($imageUrlService) {
+                    if (is_string($file)) {
+                        $file = ['path' => $file];
+                    }
+
+                    if (!isset($file['url']) && isset($file['path'])) {
+                        $file['url'] = $imageUrlService->getImageUrl($file['path']);
+                    }
+                    if (!isset($file['name']) && isset($file['path'])) {
+                        $file['name'] = basename($file['path']);
+                    }
+                    if (!isset($file['extension']) && isset($file['path'])) {
+                        $file['extension'] = pathinfo($file['path'], PATHINFO_EXTENSION);
+                    }
+
+                    return $file;
+                })->values()->all();
+            };
+
+            if ($stage === 'cad_approved') {
+                $cadSubmissions = $orderItem->submissions()
+                    ->where('type', 'cad')
+                    ->orderBy('version', 'desc')
+                    ->get()
+                    ->map(function ($submission) use ($formatSubmissionFiles) {
+                        return [
+                            'id' => $submission->id,
+                            'version' => $submission->version,
+                            'status' => $submission->status,
+                            'notes' => $submission->notes,
+                            'feedback' => $submission->feedback,
+                            'files' => $formatSubmissionFiles($submission->files),
+                            'submitted_at' => $submission->submitted_at?->toIso8601String(),
+                            'reviewed_at' => $submission->reviewed_at?->toIso8601String(),
+                            'can_approve' => in_array($submission->status, ['pending', 'under_review']),
+                        ];
+                    })
+                    ->values();
+
+                $stageData['submissions'] = $cadSubmissions;
+                $stageData['submissions_count'] = $cadSubmissions->count();
+            } elseif (in_array($stage, ['diamond_sourced', 'ring_in_production', 'certification'])) {
+                $submissionType = $stage === 'ring_in_production' ? 'ring_status' : $stage;
+                $latestSubmission = $orderItem->submissions()
+                    ->where('type', $submissionType)
+                    ->orderBy('version', 'desc')
+                    ->first();
+
+                if ($latestSubmission) {
+                    $stageData['submission'] = [
+                        'id' => $latestSubmission->id,
+                        'version' => $latestSubmission->version,
+                        'notes' => $latestSubmission->notes,
+                        'files' => $formatSubmissionFiles($latestSubmission->files),
+                        'submitted_at' => $latestSubmission->submitted_at?->toIso8601String(),
+                    ];
+                }
+            } elseif (in_array($stage, ['shipping', 'delivered'])) {
+                $trackingInfo = is_array($orderItem->tracking_info) ? $orderItem->tracking_info : (json_decode($orderItem->tracking_info ?? '[]', true) ?: []);
+                $shippingAddress = is_array($order->shipping_address) ? $order->shipping_address : (json_decode($order->shipping_address ?? '[]', true) ?: []);
+
+                $stageData['details'] = [
+                    'tracking_number' => $trackingInfo['tracking_number'] ?? null,
+                    'tracking_details' => $trackingInfo['tracking_details'] ?? null,
+                    'shipping_status' => $stage === 'delivered' ? 'Delivered to customer' : 'Preparing for shipment',
+                    'estimated_delivery' => null,
+                    'shipping_address' => $shippingAddress,
+                    'delivery_notes' => null,
+                ];
+            } elseif ($stage === 'order_placed') {
+                $stageData['details'] = [
+                    'order_amount' => (float) ($orderItem->amount ?? 0),
+                    'order_number' => $orderItem->order_number ?? $order->order_number,
+                ];
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'order_item_id' => $orderItem->id,
+                    'order_number' => $orderItem->order_number ?? $order->order_number,
+                    'stage' => $stageData,
+                ]
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order item not found'
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch stage details',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    });
+
+    Route::post('/{id}/submissions/{submissionId}/approve', function ($id, $submissionId) {
+        try {
+            $orderItem = OrderItem::with('order')
+                ->where('id', $id)
+                ->whereHas('order', function ($query) {
+                    $query->where('user_id', Auth::id());
+                })
+                ->firstOrFail();
+
+            $submission = OrderSubmission::where('id', $submissionId)
+                ->where('order_item_id', $id)
+                ->where('type', 'cad')
+                ->whereIn('status', ['pending', 'under_review'])
+                ->firstOrFail();
+
+            $submission->update([
+                'status' => 'approved',
+                'reviewed_at' => now(),
+            ]);
+
+            $cadStage = $orderItem->stages()
+                ->where('stage', 'cad_approved')
+                ->where('id', $submission->order_stage_id)
+                ->first();
+
+            if ($cadStage) {
+                $cadStage->update([
+                    'status' => 'approved',
+                    'is_active' => false,
+                    'started_at' => $cadStage->started_at ?? now(),
+                    'completed_at' => now(),
+                ]);
+            }
+
+            OrderSubmission::where('order_item_id', $id)
+                ->where('order_stage_id', $submission->order_stage_id)
+                ->where('type', 'cad')
+                ->where('id', '!=', $submissionId)
+                ->whereIn('status', ['pending', 'under_review'])
+                ->update(['status' => 'rejected']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'CAD submission approved successfully',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to approve submission: ' . $e->getMessage()
+            ], 500);
+        }
+    });
+
+    Route::post('/{id}/submissions/{submissionId}/reject', function (Request $request, $id, $submissionId) {
+        $request->validate([
+            'feedback' => 'required|string|max:1000',
+        ]);
+
+        try {
+            $orderItem = OrderItem::with('order')
+                ->where('id', $id)
+                ->whereHas('order', function ($query) {
+                    $query->where('user_id', Auth::id());
+                })
+                ->firstOrFail();
+
+            $submission = OrderSubmission::where('id', $submissionId)
+                ->where('order_item_id', $id)
+                ->where('type', 'cad')
+                ->whereIn('status', ['pending', 'under_review'])
+                ->firstOrFail();
+
+            $submission->update([
+                'status' => 'rejected',
+                'feedback' => $request->feedback,
+                'reviewed_at' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'CAD submission rejected.',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to reject submission: ' . $e->getMessage()
+            ], 500);
+        }
+    });
+});
+
 Route::get('/checkout-session', function (Request $request) {
     try {
         $user = auth()->user();
@@ -2537,6 +2772,7 @@ Route::post('/place', function (Request $request) {
 
             $order->items()->create([
                 'product_id'    => $product->id,
+                'order_number'  => $orderNumber,
                 'order_info'    => $productOptions,
                 'commission'    => $commission,
                 'royalties'     => $royalties,
@@ -3450,7 +3686,9 @@ Route::get('/', function (Request $request) {
             }
 
             $submission = OrderSubmission::where('id', $submissionId)
-                ->where('order_id', $id)
+                ->whereHas('item', function ($query) use ($id) {
+                    $query->where('order_id', $id);
+                })
                 ->where('type', 'cad')
                 ->whereIn('status', ['pending', 'under_review'])
                 ->firstOrFail();
@@ -3478,7 +3716,9 @@ Route::get('/', function (Request $request) {
             }
 
             // Mark all other pending/under_review submissions for this stage as rejected
-            OrderSubmission::where('order_id', $id)
+            OrderSubmission::whereHas('item', function ($query) use ($id) {
+                    $query->where('order_id', $id);
+                })
                 ->where('order_stage_id', $submission->order_stage_id)
                 ->where('type', 'cad')
                 ->where('id', '!=', $submissionId)
@@ -3537,7 +3777,9 @@ Route::get('/', function (Request $request) {
             }
 
             $submission = OrderSubmission::where('id', $submissionId)
-                ->where('order_id', $id)
+                ->whereHas('item', function ($query) use ($id) {
+                    $query->where('order_id', $id);
+                })
                 ->where('type', 'cad')
                 ->whereIn('status', ['pending', 'under_review'])
                 ->firstOrFail();

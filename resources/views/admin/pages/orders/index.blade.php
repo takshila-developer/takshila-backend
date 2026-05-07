@@ -11,13 +11,10 @@
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Order No</th>
-                            <th>Product Owner</th>
+                            <th>Primary Order ID</th>
                             <th>Customer</th>
-                            <th>Product</th>
-                            <th>Amount ($)</th>
-                            <th>Commission ($)</th>
-                            <th>Royalties ($)</th>
+                            <th>Customer Email</th>
+                            <th>Items</th>
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -465,12 +462,8 @@
                         name: 'id'
                     },
                     {
-                        data: 'order_number',
-                        name: 'order_number'
-                    },
-                    {
-                        data: 'product_owner',
-                        name: 'product_owner',
+                        data: 'primary_order_id',
+                        name: 'primary_order_id',
                         orderable: false,
                         searchable: false
                     },
@@ -479,29 +472,12 @@
                         name: 'customer'
                     },
                     {
-                        data: 'product',
-                        name: 'product'
+                        data: 'customer_email',
+                        name: 'customer_email'
                     },
                     {
-                        data: 'amount',
-                        name: 'amount',
-                        render: function(data) {
-                            return '$' + data;
-                        }
-                    },
-                    {
-                        data: 'commission',
-                        name: 'commission',
-                        render: function(data) {
-                            return '$' + data;
-                        }
-                    },
-                    {
-                        data: 'royalties',
-                        name: 'royalties',
-                        render: function(data) {
-                            return '$' + data;
-                        }
+                        data: 'items_count',
+                        name: 'items_count'
                     },
                     {
                         data: 'payment_status',

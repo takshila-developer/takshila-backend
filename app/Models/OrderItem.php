@@ -9,9 +9,14 @@ class OrderItem extends Model
 {
     // use SoftDeletes;
 
+    protected $appends = [
+        'order_item_number',
+    ];
+
     protected $fillable = [
         'order_id',
         'product_id',
+        'order_number',
         'amount',
         'commission',
         'royalties',
@@ -40,5 +45,17 @@ class OrderItem extends Model
     public function stages()
     {
         return $this->hasMany(OrderStage::class, 'order_item_id');
+    }
+
+    public function submissions()
+    {
+        return $this->hasMany(OrderSubmission::class, 'order_item_id');
+    }
+
+    public function getOrderItemNumberAttribute(): string
+    {
+        $primaryOrderId = $this->order_number ?? $this->order?->order_number ?? (string) $this->order_id;
+
+        return $primaryOrderId . '-' . $this->id;
     }
 }

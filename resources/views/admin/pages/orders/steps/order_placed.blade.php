@@ -13,7 +13,7 @@
                 </tr>
                 <tr>
                     <td><strong>Amount:</strong></td>
-                    <td>${{ number_format($order->amount, 2) }}</td>
+                    <td>${{ number_format($selectedOrderItem->amount ?? 0, 2) }}</td>
                 </tr>
                 <tr>
                     <td><strong>Payment Status:</strong></td>
@@ -51,11 +51,26 @@
 
         <div class="col-md-6">
             <h6 class="mb-3 text-dark">Product Information</h6>
-            @if ($order->product)
-                <p><strong>Name:</strong> {{ $order->product->name }}</p>
-                @if ($order->product->user)
-                    <p><strong>Designer:</strong> {{ $order->product->user->name }}</p>
+            @if ($selectedOrderItem && $selectedOrderItem->product)
+                <p><strong>Order Item ID:</strong> {{ $selectedOrderItem->order_item_number }}</p>
+                <p><strong>Name:</strong> {{ $selectedOrderItem->product->name }}</p>
+                @if ($selectedOrderItem->product->user)
+                    <p><strong>Designer:</strong> {{ $selectedOrderItem->product->user->name }}</p>
                 @endif
+            @endif
+
+            @if (!empty($orderItems) && $orderItems->count() > 1)
+                <h6 class="mb-3 mt-4 text-dark">All Items In This Order</h6>
+                <ul class="mb-0">
+                    @foreach ($orderItems as $item)
+                        <li>
+                            <a href="{{ route('admin.order-items.manage', $item->id) }}">
+                                {{ $item->order_item_number }}
+                            </a>
+                            - {{ $item->product->name ?? 'N/A' }}
+                        </li>
+                    @endforeach
+                </ul>
             @endif
 
             @if (!empty($attachmentUrls))

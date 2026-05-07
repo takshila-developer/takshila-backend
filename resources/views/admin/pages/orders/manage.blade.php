@@ -6,10 +6,15 @@
         <div class="row align-items-center mb-4">
             <div class="col">
                 <h4 class="fw-bold mb-1 text-dark">Order Management</h4>
-                <p class="text-muted mb-0">Order #{{ $order->order_number }}</p>
+                <p class="text-muted mb-0">
+                    Primary Order ID: {{ $selectedOrderItem->order_number ?? $order->order_number }}
+                    @if ($selectedOrderItem)
+                        | Order Item ID: {{ $selectedOrderItem->order_item_number }}
+                    @endif
+                </p>
             </div>
             <div class="col-auto">
-                <a href="{{ route('admin.orders.index') }}" class="btn btn-primary">
+                <a href="{{ route('admin.orders.items', $order->id) }}" class="btn btn-primary">
                     <i class="fas fa-arrow-left me-1"></i> Back to Orders
                 </a>
             </div>
@@ -29,12 +34,12 @@
                         <h6 class="text-dark mb-1">Product</h6>
                         @if (!empty($images) && isset($images['image_1']))
                             <div class="mb-2">
-                                <img src="{{ $images['image_1'] }}" alt="{{ $order->product->name ?? 'Product' }}" 
+                                <img src="{{ $images['image_1'] }}" alt="{{ $selectedOrderItem?->product?->name ?? 'Product' }}" 
                                      class="img-thumbnail" style="max-width: 120px; max-height: 120px; object-fit: cover; border: 1px solid #495057;">
                             </div>
                         @endif
-                        <p class="mb-0 text-dark">{{ $order->product->name ?? 'N/A' }}</p>
-                        <small class="text-dark">Amount: ${{ number_format($order->amount, 2) }}</small>
+                        <p class="mb-0 text-dark">{{ $selectedOrderItem?->product?->name ?? 'N/A' }}</p>
+                        <small class="text-dark">Amount: ${{ number_format($selectedOrderItem->amount ?? 0, 2) }}</small>
                     </div>
                     <div class="col-md-3">
                         <h6 class="text-dark mb-1">Payment Status</h6>
@@ -263,7 +268,7 @@
 @section('script')
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
-        const orderId = {{ $order->id }};
+        const orderItemId = {{ $selectedOrderItem->id }};
         const csrfToken = '{{ csrf_token() }}';
 
         // Handle status update
@@ -273,7 +278,7 @@
             }
 
             $.ajax({
-                url: `/admin/orders/${orderId}/status`,
+                url: `/admin/order-items/${orderItemId}/status`,
                 method: 'POST',
                 data: {
                     status: status,
@@ -334,7 +339,7 @@
             btn.disabled = true;
 
             $.ajax({
-                url: `/admin/orders/${orderId}/submissions/cad`,
+                url: `/admin/order-items/${orderItemId}/submissions/cad`,
                 method: 'POST',
                 data: formData,
                 processData: false,
@@ -414,7 +419,7 @@
                 type === 'ringStatus' ? 'ring-status' : 'certification';
 
             $.ajax({
-                url: `/admin/orders/${orderId}/submissions/${endpoint}`,
+                url: `/admin/order-items/${orderItemId}/submissions/${endpoint}`,
                 method: 'POST',
                 data: formData,
                 processData: false,

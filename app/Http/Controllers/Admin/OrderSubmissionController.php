@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\OrderStage;
 use App\Models\OrderSubmission;
 use Illuminate\Http\Request;
@@ -16,7 +16,7 @@ class OrderSubmissionController extends Controller
     /**
      * Submit CAD files for an order stage
      */
-    public function submitCad(Request $request, $orderId)
+    public function submitCad(Request $request, $orderItemId)
     {
         // Custom validation for files including STL
         $request->validate([
@@ -37,10 +37,10 @@ class OrderSubmissionController extends Controller
         ]);
 
         try {
-            $order = Order::findOrFail($orderId);
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
 
             // Check if order_placed stage exists (CAD can be submitted after order is placed)
-            $orderPlacedStage = $order->orderStages()
+            $orderPlacedStage = $orderItem->stages()
                 ->where('stage', 'order_placed')
                 ->where('is_active', false) // Completed
                 ->first();
@@ -53,13 +53,13 @@ class OrderSubmissionController extends Controller
             }
 
             // Get or create CAD approved stage (but keep it as pending until customer approves)
-            $cadStage = $order->orderStages()
+            $cadStage = $orderItem->stages()
                 ->where('stage', 'cad_approved')
                 ->first();
 
             if (!$cadStage) {
                 // Create CAD stage but mark as pending (not active yet)
-                $cadStage = $order->orderStages()->create([
+                $cadStage = $orderItem->stages()->create([
                     'stage' => 'cad_approved',
                     'status' => 'pending',
                     'started_at' => now(),
@@ -68,7 +68,7 @@ class OrderSubmissionController extends Controller
             }
 
             // Get the latest version number for this stage
-            $latestSubmission = OrderSubmission::where('order_id', $orderId)
+            $latestSubmission = OrderSubmission::where('order_item_id', $orderItemId)
                 ->where('order_stage_id', $cadStage->id)
                 ->where('type', 'cad')
                 ->orderBy('version', 'desc')
@@ -83,7 +83,7 @@ class OrderSubmissionController extends Controller
 
             foreach ($request->file('files') as $file) {
                 try {
-                    $fileName = 'orders/' . $orderId . '/cad/v' . $nextVersion . '/' . uniqid() . '.' . $file->getClientOriginalExtension();
+                    $fileName = 'orders/' . $orderItem->order_number . '/items/' . $orderItemId . '/cad/v' . $nextVersion . '/' . uniqid() . '.' . $file->getClientOriginalExtension();
                     $fileContent = file_get_contents($file->getRealPath());
 
                     $storageResult = $s3Service->storeFile($fileName, $fileContent, 'public');
@@ -101,7 +101,7 @@ class OrderSubmissionController extends Controller
                     }
                 } catch (\Exception $e) {
                     Log::error('CAD file upload failed', [
-                        'order_id' => $orderId,
+                        'order_item_id' => $orderItemId,
                         'error' => $e->getMessage()
                     ]);
                     return response()->json([
@@ -113,7 +113,7 @@ class OrderSubmissionController extends Controller
 
             // Create submission with "under_review" status
             $submission = OrderSubmission::create([
-                'order_id' => $orderId,
+                'order_item_id' => $orderItemId,
                 'order_stage_id' => $cadStage->id,
                 'type' => 'cad',
                 'version' => $nextVersion,
@@ -131,7 +131,7 @@ class OrderSubmissionController extends Controller
 
         } catch (\Exception $e) {
             Log::error('Failed to submit CAD files', [
-                'order_id' => $orderId,
+                'order_item_id' => $orderItemId,
                 'error' => $e->getMessage()
             ]);
 
@@ -145,32 +145,32 @@ class OrderSubmissionController extends Controller
     /**
      * Submit Diamond Sourced content (text, video, or audio)
      */
-    public function submitDiamondSourced(Request $request, $orderId)
+    public function submitDiamondSourced(Request $request, $orderItemId)
     {
-        return $this->submitContent($request, $orderId, 'diamond_sourced');
+        return $this->submitContent($request, $orderItemId, 'diamond_sourced');
     }
 
     /**
      * Submit Ring Status content (text, video, or audio)
      */
-    public function submitRingStatus(Request $request, $orderId)
+    public function submitRingStatus(Request $request, $orderItemId)
     {
-        return $this->submitContent($request, $orderId, 'ring_status');
+        return $this->submitContent($request, $orderItemId, 'ring_status');
     }
 
     /**
      * Submit Certification content (text, video, or audio)
      */
-    public function submitCertification(Request $request, $orderId)
+    public function submitCertification(Request $request, $orderItemId)
     {
-        return $this->submitContent($request, $orderId, 'certification');
+        return $this->submitContent($request, $orderItemId, 'certification');
     }
 
     /**
      * Generic method to submit content (text, video, or audio) for a stage
      * Now allows text + multiple files (images/videos) at the same time
      */
-    private function submitContent(Request $request, $orderId, $type)
+    private function submitContent(Request $request, $orderItemId, $type)
     {
         // Validate: at least one of text or files must be provided
         $request->validate([
@@ -207,7 +207,7 @@ class OrderSubmissionController extends Controller
         }
 
         try {
-            $order = Order::findOrFail($orderId);
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
 
             // Map type to stage name
             $stageMap = [
@@ -219,13 +219,13 @@ class OrderSubmissionController extends Controller
             $stageName = $stageMap[$type] ?? $type;
 
             // Get or create the stage
-            $stage = $order->orderStages()
+            $stage = $orderItem->stages()
                 ->where('stage', $stageName)
                 ->first();
 
             if (!$stage) {
                 // Create stage if it doesn't exist
-                $stage = $order->orderStages()->create([
+                $stage = $orderItem->stages()->create([
                     'stage' => $stageName,
                     'status' => 'in_progress',
                     'started_at' => now(),
@@ -234,7 +234,7 @@ class OrderSubmissionController extends Controller
             }
 
             // Get the latest version number for this stage
-            $latestSubmission = OrderSubmission::where('order_id', $orderId)
+            $latestSubmission = OrderSubmission::where('order_item_id', $orderItemId)
                 ->where('order_stage_id', $stage->id)
                 ->where('type', $type)
                 ->orderBy('version', 'desc')
@@ -261,7 +261,7 @@ class OrderSubmissionController extends Controller
                         } else {
                             $fileType = 'image';
                         }
-                        $fileName = 'orders/' . $orderId . '/' . $type . '/v' . $nextVersion . '/' . uniqid() . '.' . $extension;
+                        $fileName = 'orders/' . $orderItem->order_number . '/items/' . $orderItemId . '/' . $type . '/v' . $nextVersion . '/' . uniqid() . '.' . $extension;
                         $fileContent = file_get_contents($file->getRealPath());
 
                         $storageResult = $s3Service->storeFile($fileName, $fileContent, 'public');
@@ -280,7 +280,7 @@ class OrderSubmissionController extends Controller
                         }
                     } catch (\Exception $e) {
                         Log::error($type . ' file upload failed', [
-                            'order_id' => $orderId,
+                            'order_item_id' => $orderItemId,
                             'error' => $e->getMessage()
                         ]);
                         return response()->json([
@@ -293,7 +293,7 @@ class OrderSubmissionController extends Controller
 
             // Create submission with text and/or files
             $submission = OrderSubmission::create([
-                'order_id' => $orderId,
+                'order_item_id' => $orderItemId,
                 'order_stage_id' => $stage->id,
                 'type' => $type,
                 'version' => $nextVersion,
@@ -320,7 +320,7 @@ class OrderSubmissionController extends Controller
 
         } catch (\Exception $e) {
             Log::error('Failed to submit ' . $type, [
-                'order_id' => $orderId,
+                'order_item_id' => $orderItemId,
                 'error' => $e->getMessage()
             ]);
 
@@ -334,12 +334,12 @@ class OrderSubmissionController extends Controller
     /**
      * Get submissions for an order stage
      */
-    public function getSubmissions($orderId, $stageType = 'cad')
+    public function getSubmissions($orderItemId, $stageType = 'cad')
     {
         try {
-            $order = Order::findOrFail($orderId);
+            $orderItem = OrderItem::findOrFail($orderItemId);
 
-            $submissions = OrderSubmission::where('order_id', $orderId)
+            $submissions = OrderSubmission::where('order_item_id', $orderItemId)
                 ->where('type', $stageType)
                 ->orderBy('version', 'desc')
                 ->with('orderStage')

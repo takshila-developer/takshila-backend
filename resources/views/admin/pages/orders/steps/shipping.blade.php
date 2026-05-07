@@ -47,7 +47,7 @@
         const trackingDetails = document.getElementById('trackingDetailsInput').value;
 
         $.ajax({
-            url: `/admin/orders/${orderId}/shipped`,
+            url: `/admin/order-items/${orderItemId}/shipped`,
             method: 'POST',
             data: {
                 tracking_number: trackingNumber,

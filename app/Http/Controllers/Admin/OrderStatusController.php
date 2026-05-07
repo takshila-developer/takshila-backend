@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
+use App\Models\OrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -12,7 +12,7 @@ class OrderStatusController extends Controller
     /**
      * Validate if a status transition is allowed
      */
-    private function isValidStatusTransition($order, $newStatus)
+    private function isValidStatusTransition($orderItem, $newStatus)
     {
         // Define required previous stages for each status
         $requiredStages = [
@@ -27,10 +27,10 @@ class OrderStatusController extends Controller
 
         // Special check: Cannot proceed to diamond_sourced if CAD is required but not approved
         if ($newStatus === 'diamond_sourced') {
-            $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
+            $cadStage = $orderItem->stages()->where('stage', 'cad_approved')->first();
             if ($cadStage && !$cadStage->is_active) {
                 // CAD stage exists but is not active - check if there's an approved submission
-                $approvedCad = $order->submissions()
+                $approvedCad = $orderItem->submissions()
                     ->where('type', 'cad')
                     ->where('status', 'approved')
                     ->exists();
@@ -43,13 +43,13 @@ class OrderStatusController extends Controller
         }
 
         // Get completed stages
-        $completedStages = $order->orderStages()
+        $completedStages = $orderItem->stages()
             ->where('is_active', false)
             ->pluck('stage')
             ->toArray();
 
         // Get current active stage
-        $currentStage = $order->orderStages()
+        $currentStage = $orderItem->stages()
             ->where('is_active', true)
             ->first();
 
@@ -69,10 +69,10 @@ class OrderStatusController extends Controller
             if (in_array($reqStage, $completedStages)) {
                 // Special check for diamond_sourced: if CAD exists, it must be approved
                 if ($newStatus === 'diamond_sourced' && $reqStage === 'order_placed') {
-                    $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
+                    $cadStage = $orderItem->stages()->where('stage', 'cad_approved')->first();
                     if ($cadStage) {
                         // CAD stage exists - check if approved
-                        $approvedCad = $order->submissions()
+                        $approvedCad = $orderItem->submissions()
                             ->where('type', 'cad')
                             ->where('status', 'approved')
                             ->exists();
@@ -92,7 +92,7 @@ class OrderStatusController extends Controller
     /**
      * Update order status using the order stages system
      */
-    public function updateStatus(Request $request, $orderId)
+    public function updateStatus(Request $request, $orderItemId)
     {
         $request->validate([
             'status' => 'required|in:order_placed,diamond_sourced,ring_in_production,certification,shipping,delivered',
@@ -107,11 +107,11 @@ class OrderStatusController extends Controller
         }
 
         try {
-            $order = Order::findOrFail($orderId);
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
 
             // Special handling for order_placed: if there's already an active order_placed stage, just complete it
             if ($request->status === 'order_placed') {
-                $existingOrderPlaced = $order->orderStages()
+                $existingOrderPlaced = $orderItem->stages()
                     ->where('stage', 'order_placed')
                     ->where('is_active', true)
                     ->first();
@@ -127,13 +127,13 @@ class OrderStatusController extends Controller
                     return response()->json([
                         'success' => true,
                         'message' => 'Order confirmed successfully',
-                        'order' => $order->fresh('orderStages')
+                        'item' => $orderItem->fresh('stages')
                     ]);
                 }
             }
 
             // Validate status transition
-            if (!$this->isValidStatusTransition($order, $request->status)) {
+            if (!$this->isValidStatusTransition($orderItem, $request->status)) {
                 $requiredStages = [
                     'diamond_sourced' => 'Order Placed',
                     'ring_in_production' => 'Diamond Sourced',
@@ -146,9 +146,9 @@ class OrderStatusController extends Controller
 
                 // Special message for CAD approval requirement
                 if ($request->status === 'diamond_sourced') {
-                    $cadStage = $order->orderStages()->where('stage', 'cad_approved')->first();
+                    $cadStage = $orderItem->stages()->where('stage', 'cad_approved')->first();
                     if ($cadStage) {
-                        $approvedCad = $order->submissions()
+                        $approvedCad = $orderItem->submissions()
                             ->where('type', 'cad')
                             ->where('status', 'approved')
                             ->exists();
@@ -168,16 +168,33 @@ class OrderStatusController extends Controller
                 ], 400);
             }
 
-            $order->updateOrderStatus($request->status);
+            $now = now();
+
+            $orderItem->stages()
+                ->where('is_active', true)
+                ->update([
+                    'completed_at' => $now,
+                    'is_active' => false,
+                    'status' => 'completed',
+                ]);
+
+            $isDelivered = $request->status === 'delivered';
+            $orderItem->stages()->create([
+                'stage' => $request->status,
+                'status' => $isDelivered ? 'completed' : 'in_progress',
+                'started_at' => $now,
+                'completed_at' => $isDelivered ? $now : null,
+                'is_active' => !$isDelivered,
+            ]);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Order status updated successfully',
-                'order' => $order->fresh('orderStages')
+                'item' => $orderItem->fresh('stages')
             ]);
         } catch (\Exception $e) {
             Log::error('Failed to update order status', [
-                'order_id' => $orderId,
+                'order_item_id' => $orderItemId,
                 'error' => $e->getMessage()
             ]);
 
@@ -191,7 +208,7 @@ class OrderStatusController extends Controller
     /**
      * Mark order as CAD Approved (deprecated - use submitCad instead)
      */
-    public function markAsProcessing($orderId)
+    public function markAsProcessing($orderItemId)
     {
         return response()->json([
             'success' => false,
@@ -202,7 +219,7 @@ class OrderStatusController extends Controller
     /**
      * Mark order as shipped
      */
-    public function markAsShipped(Request $request, $orderId)
+    public function markAsShipped(Request $request, $orderItemId)
     {
         $request->validate([
             'tracking_number' => 'nullable|string|max:255',
@@ -210,10 +227,20 @@ class OrderStatusController extends Controller
         ]);
 
         try {
-            $order = Order::findOrFail($orderId);
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
 
-            // Update shipping status
-            $order->updateOrderStatus('shipping');
+            $now = now();
+            $orderItem->stages()->where('is_active', true)->update([
+                'completed_at' => $now,
+                'is_active' => false,
+                'status' => 'completed',
+            ]);
+            $orderItem->stages()->create([
+                'stage' => 'shipping',
+                'status' => 'in_progress',
+                'started_at' => $now,
+                'is_active' => true,
+            ]);
 
             // Prepare tracking info
             $trackingInfo = [];
@@ -226,16 +253,27 @@ class OrderStatusController extends Controller
 
             // Update tracking_info column only
             if (!empty($trackingInfo)) {
-                $order->update(['tracking_info' => $trackingInfo]);
+                $orderItem->update(['tracking_info' => $trackingInfo]);
             }
 
             // Automatically proceed to delivered after marking as shipped
-            $order->updateOrderStatus('delivered');
+            $orderItem->stages()->where('is_active', true)->update([
+                'completed_at' => now(),
+                'is_active' => false,
+                'status' => 'completed',
+            ]);
+            $orderItem->stages()->create([
+                'stage' => 'delivered',
+                'status' => 'completed',
+                'started_at' => now(),
+                'completed_at' => now(),
+                'is_active' => false,
+            ]);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Order marked as shipped and delivered',
-                'order' => $order->fresh('orderStages')
+                'item' => $orderItem->fresh('stages')
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -248,16 +286,27 @@ class OrderStatusController extends Controller
     /**
      * Mark order as completed (delivered)
      */
-    public function markAsCompleted($orderId)
+    public function markAsCompleted($orderItemId)
     {
         try {
-            $order = Order::findOrFail($orderId);
-            $order->updateOrderStatus('delivered');
+            $orderItem = OrderItem::findOrFail($orderItemId);
+            $orderItem->stages()->where('is_active', true)->update([
+                'completed_at' => now(),
+                'is_active' => false,
+                'status' => 'completed',
+            ]);
+            $orderItem->stages()->create([
+                'stage' => 'delivered',
+                'status' => 'completed',
+                'started_at' => now(),
+                'completed_at' => now(),
+                'is_active' => false,
+            ]);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Order marked as delivered',
-                'order' => $order->fresh('orderStages')
+                'item' => $orderItem->fresh('stages')
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -270,16 +319,16 @@ class OrderStatusController extends Controller
     /**
      * Mark order as cancelled (deprecated - using old payment_status system)
      */
-    public function markAsCancelled($orderId)
+    public function markAsCancelled($orderItemId)
     {
         try {
-            $order = Order::findOrFail($orderId);
-            $order->update(['payment_status' => 'cancelled']);
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
+            $orderItem->order->update(['payment_status' => 'cancelled']);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Order marked as cancelled',
-                'order' => $order
+                'item' => $orderItem
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -292,11 +341,11 @@ class OrderStatusController extends Controller
     /**
      * Send status update email manually
      */
-    public function sendStatusEmail($orderId)
+    public function sendStatusEmail($orderItemId)
     {
         try {
-            $order = Order::findOrFail($orderId);
-            $order->sendStatusUpdateEmail();
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
+            $orderItem->order->sendStatusUpdateEmail();
 
             return response()->json([
                 'success' => true,

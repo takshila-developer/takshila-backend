@@ -93,23 +93,24 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     // More specific routes must come before general routes
-    Route::get('/orders/{order}/manage', [OrderController::class, 'manage'])->name('orders.manage');
+    Route::get('/orders/{order}/items', [OrderController::class, 'items'])->name('orders.items');
+    Route::get('/order-items/{orderItem}/manage', [OrderController::class, 'manage'])->name('order-items.manage');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 
     // Order Status Management Routes
-    Route::post('/orders/{orderId}/status', [OrderStatusController::class, 'updateStatus'])->name('orders.status.update');
-    Route::post('/orders/{orderId}/processing', [OrderStatusController::class, 'markAsProcessing'])->name('orders.mark.processing');
-    Route::post('/orders/{orderId}/shipped', [OrderStatusController::class, 'markAsShipped'])->name('orders.mark.shipped');
-    Route::post('/orders/{orderId}/completed', [OrderStatusController::class, 'markAsCompleted'])->name('orders.mark.completed');
-    Route::post('/orders/{orderId}/cancelled', [OrderStatusController::class, 'markAsCancelled'])->name('orders.mark.cancelled');
-    Route::post('/orders/{orderId}/send-status-email', [OrderStatusController::class, 'sendStatusEmail'])->name('orders.send.status.email');
+    Route::post('/order-items/{orderItemId}/status', [OrderStatusController::class, 'updateStatus'])->name('order-items.status.update');
+    Route::post('/order-items/{orderItemId}/processing', [OrderStatusController::class, 'markAsProcessing'])->name('order-items.mark.processing');
+    Route::post('/order-items/{orderItemId}/shipped', [OrderStatusController::class, 'markAsShipped'])->name('order-items.mark.shipped');
+    Route::post('/order-items/{orderItemId}/completed', [OrderStatusController::class, 'markAsCompleted'])->name('order-items.mark.completed');
+    Route::post('/order-items/{orderItemId}/cancelled', [OrderStatusController::class, 'markAsCancelled'])->name('order-items.mark.cancelled');
+    Route::post('/order-items/{orderItemId}/send-status-email', [OrderStatusController::class, 'sendStatusEmail'])->name('order-items.send.status.email');
 
     // Order Submission Routes
-    Route::post('/orders/{orderId}/submissions/cad', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCad'])->name('orders.submissions.cad');
-    Route::post('/orders/{orderId}/submissions/diamond-sourced', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDiamondSourced'])->name('orders.submissions.diamond-sourced');
-    Route::post('/orders/{orderId}/submissions/ring-status', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitRingStatus'])->name('orders.submissions.ring-status');
-    Route::post('/orders/{orderId}/submissions/certification', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCertification'])->name('orders.submissions.certification');
-    Route::get('/orders/{orderId}/submissions/{stageType?}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'getSubmissions'])->name('orders.submissions.get');
+    Route::post('/order-items/{orderItemId}/submissions/cad', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCad'])->name('order-items.submissions.cad');
+    Route::post('/order-items/{orderItemId}/submissions/diamond-sourced', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDiamondSourced'])->name('order-items.submissions.diamond-sourced');
+    Route::post('/order-items/{orderItemId}/submissions/ring-status', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitRingStatus'])->name('order-items.submissions.ring-status');
+    Route::post('/order-items/{orderItemId}/submissions/certification', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCertification'])->name('order-items.submissions.certification');
+    Route::get('/order-items/{orderItemId}/submissions/{stageType?}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'getSubmissions'])->name('order-items.submissions.get');
 
     // Blog Routes
     Route::get('/blogs', [App\Http\Controllers\Admin\BlogController::class, 'index'])->name('blogs.index');

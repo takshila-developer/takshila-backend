@@ -184,7 +184,7 @@
                                         @foreach ($orders as $order)
                                             <tr>
                                                 <td>
-                                                    <a href="{{ route('admin.orders.manage', $order) }}" class="text-primary">
+                                                    <a href="{{ route('admin.orders.items', $order) }}" class="text-primary">
                                                         {{ $order->order_number }}
                                                     </a>
                                                 </td>

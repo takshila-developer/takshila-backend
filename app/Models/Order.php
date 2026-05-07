@@ -151,7 +151,14 @@ class Order extends Model
 
     public function submissions()
     {
-        return $this->hasMany(OrderSubmission::class);
+        return $this->hasManyThrough(
+            OrderSubmission::class,
+            OrderItem::class,
+            'order_id',
+            'order_item_id',
+            'id',
+            'id'
+        );
     }
 
     public function updateOrderStatus($newStatus)
