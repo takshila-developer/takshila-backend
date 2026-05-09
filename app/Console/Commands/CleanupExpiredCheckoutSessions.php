@@ -24,6 +24,7 @@ class CleanupExpiredCheckoutSessions extends Command
     /**
      * Execute the console command.
      */
+    // 0 2 * * * cd /var/www/development.takshila.cloud && /usr/bin/php artisan checkout-sessions:cleanup >> /var/www/development.takshila.cloud/storage/logs/cron.log 2>&1
     public function handle(): int
     {
         $deletedCount = CheckoutSession::query()

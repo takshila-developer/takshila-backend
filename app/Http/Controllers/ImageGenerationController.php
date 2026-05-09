@@ -20,6 +20,7 @@ use App\Models\Provider;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
+use App\Services\ProductTaggingService;
 
 
 class ImageGenerationController extends Controller
@@ -594,6 +595,21 @@ class ImageGenerationController extends Controller
                 }
 
                 try {
+                    try {
+                        /** @var ProductTaggingService $taggingService */
+                        $taggingService = app(ProductTaggingService::class);
+                        $taggingService->assignTagsFromPrompt(
+                            $item,
+                            (string) ($data['prompt'] ?? '')
+                        );
+                    } catch (\Exception $e) {
+                        Log::warning('External tagging service failed; continuing with local tagging', [
+                            'product_id' => $item->id,
+                            'user_id' => Auth::id(),
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+
                     $this->assignAiTagsToProduct($item, (array) $meta_data, $resolvedType);
                 } catch (\Exception $e) {
                     Log::error('Failed to auto-assign AI tags to generated product', [

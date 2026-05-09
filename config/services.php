@@ -66,4 +66,10 @@ return [
 
     'api_base_url' => env('API_BASE_URL', env('APP_URL')),
 
+    'product_tagging' => [
+        'enabled' => env('PRODUCT_TAGGING_ENABLED', false),
+        'endpoint' => env('PRODUCT_TAGGING_ENDPOINT', 'http://127.0.0.1:8001/tags'),
+        'timeout' => env('PRODUCT_TAGGING_TIMEOUT', 10),
+    ],
+
 ];
