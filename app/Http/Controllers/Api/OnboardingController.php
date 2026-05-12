@@ -57,16 +57,29 @@ class OnboardingController extends Controller
             ], 400);
         }
 
+        $request->validate([
+            'per_page' => 'sometimes|integer|min:1|max:50',
+            'page' => 'sometimes|integer|min:1',
+            'product_type_id' => ['sometimes', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
+            'product_type_slug' => ['sometimes', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
+        ]);
+
         $perPage = $request->input('per_page', 12);
         $page = $request->input('page', 1);
 
         // Get products that are active and community uploaded
-        $products = Product::where('is_active', true)
+        $query = Product::where('is_active', true)
             ->where('is_community_uploaded', true)
             ->with(['user', 'tags', 'productType'])
             ->withEngagementStats()
-            ->latest()
-            ->paginate($perPage, ['*'], 'page', $page);
+            ->latest();
+
+        $typeId = Product::resolveProductTypeIdFromRequest($request, false);
+        if ($typeId !== null) {
+            $query->whereMatchesProductTypeFilter($typeId);
+        }
+
+        $products = $query->paginate($perPage, ['*'], 'page', $page);
 
         $imageUrlService = new ImageUrlService();
         
@@ -167,7 +180,7 @@ class OnboardingController extends Controller
         $user = Auth::user();
 
         $selections = OnboardingSelection::where('user_id', $user->id)
-            ->with('product')
+            ->with(['product.productType'])
             ->orderBy('selection_order')
             ->get();
 
@@ -185,6 +198,7 @@ class OnboardingController extends Controller
                 'name' => $product->name ?? 'Untitled',
                 'image' => $imageUrlService->getProductImageUrl($product),
                 'selection_order' => $selection->selection_order,
+                'product_type' => Product::productTypeForApi($product->productType),
             ];
         })->filter();
 

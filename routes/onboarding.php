@@ -25,7 +25,8 @@ Route::middleware('auth:sanctum')->prefix('onboarding')->group(function () {
      * GET /api/v1/onboarding/products
      * 
      * Returns paginated list of products for user to select from
-     * Query params: per_page (default: 12), page (default: 1)
+     * Query params: per_page (default: 12), page (default: 1),
+     * optional product_type_id or product_type_slug (active types only) to filter by jewelry type
      */
     Route::get('/products', [OnboardingController::class, 'getProducts'])->name('api.onboarding.products');
     
