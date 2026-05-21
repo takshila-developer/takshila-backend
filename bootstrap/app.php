@@ -26,6 +26,11 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('api/v1')
                 ->middleware('api')
                 ->group(base_path('routes/onboarding.php'));
+
+            // Artisan dashboard API (Sanctum — same users table)
+            Route::prefix('api/v1')
+                ->middleware('api')
+                ->group(base_path('routes/artisan.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
