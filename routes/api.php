@@ -1295,6 +1295,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'name' => 'required|string|max:255',
                 'description' => 'required|string',
                 'price' => 'required|numeric|min:0',
+                'images' => 'required|array|min:1',
                 'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
                 'meta_data' => 'sometimes|array',
                 'is_community_uploaded' => 'sometimes|boolean',
