@@ -109,6 +109,29 @@ return new class extends Migration
 
         /*
         |--------------------------------------------------------------------------
+        | STEP 5b — Re-link submissions to new per-item stages (old stage rows deleted)
+        |--------------------------------------------------------------------------
+        */
+        if (Schema::hasTable('order_submissions') && Schema::hasColumn('order_submissions', 'order_id')) {
+            DB::statement("
+                UPDATE order_submissions os
+                INNER JOIN order_items oi ON oi.order_id = os.order_id
+                INNER JOIN order_stages ost ON ost.order_item_id = oi.id
+                    AND ost.stage = CASE os.type
+                        WHEN 'cad' THEN 'cad_approved'
+                        WHEN 'ring_status' THEN 'ring_in_production'
+                        ELSE os.type
+                    END
+                SET os.order_stage_id = ost.id
+                WHERE os.order_stage_id IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM order_stages s WHERE s.id = os.order_stage_id
+                  )
+            ");
+        }
+
+        /*
+        |--------------------------------------------------------------------------
         | STEP 6 — Switch FK from order_id → order_item_id
         |--------------------------------------------------------------------------
         */
