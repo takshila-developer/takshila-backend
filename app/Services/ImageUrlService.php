@@ -76,10 +76,22 @@ class ImageUrlService
         $urls = [];
 
         foreach ($images as $key => $path) {
-            $urls[$key] = $this->getImageUrl($path);
+            $urls[$key] = $this->getImageUrl($this->resolveStoredPath($path));
         }
 
         return $urls;
+    }
+
+    /**
+     * @param  string|array{url?: string, type?: string}  $entry
+     */
+    public function resolveStoredPath(mixed $entry): string
+    {
+        if (is_array($entry)) {
+            return (string) ($entry['url'] ?? '');
+        }
+
+        return is_string($entry) ? $entry : '';
     }
 
     /**
@@ -93,11 +105,17 @@ class ImageUrlService
 
         $images = is_string($product->images) ? json_decode($product->images, true) : $product->images;
 
-        if (!is_array($images) || !isset($images[$imageKey])) {
-            return env('ASSET_URL') . '/assets/images/no-image.jpeg';
+        if (! is_array($images)) {
+            return env('ASSET_URL').'/assets/images/no-image.jpeg';
         }
 
-        return $this->getImageUrl($images[$imageKey]);
+        $entry = $images[$imageKey] ?? $images['media_1'] ?? reset($images);
+
+        if ($entry === false || $entry === null) {
+            return env('ASSET_URL').'/assets/images/no-image.jpeg';
+        }
+
+        return $this->getImageUrl($this->resolveStoredPath($entry));
     }
 
     /**

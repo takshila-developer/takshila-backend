@@ -28,6 +28,7 @@ use App\Models\OrderSubmission;
 use App\Models\Cart;
 use App\Models\CustomerInfo;
 use App\Models\Tag;
+use App\Services\ProductMediaStorage;
 use App\Services\ImageUrlService;
 use App\Services\S3StorageService;
 use App\Models\AiModel;
@@ -714,7 +715,7 @@ Route::prefix('product')->group(function () {
                     'description' => $metaData['description'] ?? '',
                     'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
                     'images' => collect($images)->map(function ($img) use ($imageUrlService) {
-                        return $imageUrlService->getImageUrl($img);
+                        return $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($img));
                     })->values()->all(),
                     'price' => $item->getDisplayPrice(),
                     'product_type' => Product::productTypeForApi($item->productType),
@@ -818,14 +819,23 @@ Route::prefix('product')->group(function () {
                     'avatar' => $product->user->avatar ?? null,
                 ],
                 'description' => $description,
-                'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
-                'images' => collect($images)->map(function ($img) use ($imageUrlService) {
-                    return $imageUrlService->getImageUrl($img);
-                })->values()->all(),
-                'price' => $product->getDisplayPrice(),
+                'image' => $imageUrlService->getProductImageUrl($product),
+                'images' => array_values($imageUrlService->getProductImageUrls($product)),
+                'price' => $product->isCustomListing()
+                    ? (float) ($product->price ?? 0)
+                    : $product->getDisplayPrice(),
                 'meta_data' => $metaForApi,
                 'attributes' => $metaForApi,
                 'details' => $description,
+                'product_category' => $product->product_category,
+                'product_type_label' => $product->product_type,
+                'content_type' => $product->content_type,
+                'product_media_input' => $product->media_input,
+                'content_media_input' => $product->content_media_input,
+                'media_input' => $product->media_input,
+                'content_media' => ProductMediaStorage::urlsForApi(
+                    is_array(($metaData['content_media'] ?? null)) ? $metaData['content_media'] : []
+                ),
                 'product_type' => Product::productTypeForApi($product->productType),
                 'likes_count' => $product->getLikesCount(),
                 'comments_count' => $product->getCommentsCount(),
@@ -1343,6 +1353,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $product = Product::create([
                 'name' => $request->name,
                 'user_id' => Auth::id(),
+                'product_category' => 'jewellery',
                 'product_type_id' => $typeId,
                 'meta_data' => json_encode($metaData),
                 'images' => json_encode($images),
@@ -1412,6 +1423,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'quality' => 'nullable|string|in:good,premium,excellent',
                 'product_type_id' => ['nullable', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
                 'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
+                'product_category' => 'nullable|string|max:255',
             ];
 
             $request->validate($rules, [
@@ -1497,6 +1509,13 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     $product->product_type_id = $typeId;
                 }
             }
+
+            if ($request->has('product_category')) {
+                $product->product_category = $request->filled('product_category')
+                    ? $request->input('product_category')
+                    : null;
+            }
+
             // Handle image management
             $existingImages = [];
             if (is_array($product->images)) {
@@ -2542,7 +2561,7 @@ Route::get('/checkout-session', function (Request $request) {
                         
                         if (is_array($productImages)) {
                             $images = collect($productImages)->map(function ($img) use ($imageUrlService) {
-                                return $imageUrlService->getImageUrl($img);
+                                return $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($img));
                             })->values()->all();
                         }
                     }
@@ -4777,7 +4796,7 @@ Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
                         'description' => $metaData['description'] ?? '',
                         'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
                         'images' => collect($images)->map(function ($img) use ($imageUrlService) {
-                            return $imageUrlService->getImageUrl($img);
+                            return $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($img));
                         })->values()->all(),
                         'price' => $product->getDisplayPrice(),
                         'is_community_uploaded' => $product->is_community_uploaded ?? false,
@@ -4873,14 +4892,16 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                     'id' => $product->id,
                     'name' => $product->name ?? 'Untitled',
                     'description' => $description,
-                    'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
-                    'images' => collect($images)->map(function ($img) use ($imageUrlService) {
-                        return $imageUrlService->getImageUrl($img);
-                    })->values()->all(),
-                    'price' => $product->getDisplayPrice(),
+                    'image' => $imageUrlService->getProductImageUrl($product),
+                    'images' => array_values($imageUrlService->getProductImageUrls($product)),
+                    'price' => $product->isCustomListing()
+                        ? (float) ($product->price ?? 0)
+                        : $product->getDisplayPrice(),
                     'meta_data' => $metaForApi,
                     'details' => $description,
                     'is_community_uploaded' => $product->is_community_uploaded,
+                    'product_category' => $product->product_category,
+                    'product_type_label' => $product->product_type,
                     'product_type' => Product::productTypeForApi($product->productType),
                     'likes_count' => $product->getLikesCount(),
                     'comments_count' => $product->getCommentsCount(),
@@ -5230,7 +5251,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                             'name' => $product->name,
                             'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
                             'images' => collect($images)->map(function ($img) use ($imageUrlService) {
-                                return $imageUrlService->getImageUrl($img);
+                                return $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($img));
                             })->values()->all(),
                             'price' => $product->getDisplayPrice(),
                             'meta_data' => $metaForApi,

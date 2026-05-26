@@ -22,6 +22,9 @@ class Product extends Model
         'details', //text field for product details
         'product_type',
         'product_category',
+        'content_type',
+        'media_input',
+        'content_media_input',
         'product_type_id',
         'hotmeter_score',
         'likes_count',
@@ -40,6 +43,30 @@ class Product extends Model
     public function productType()
     {
         return $this->belongsTo(ProductType::class);
+    }
+
+    public function isCustomListing(): bool
+    {
+        if ($this->product_type_id !== null) {
+            return false;
+        }
+
+        $category = strtolower(trim((string) ($this->product_category ?? '')));
+
+        if ($category === 'jewellery') {
+            return false;
+        }
+
+        if ($category === 'custom') {
+            return true;
+        }
+
+        return filled($this->product_type);
+    }
+
+    public function resolvedListingType(): string
+    {
+        return $this->isCustomListing() ? 'custom' : 'jewellery';
     }
 
     /**
