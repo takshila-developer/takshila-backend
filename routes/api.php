@@ -31,6 +31,8 @@ use App\Models\Tag;
 use App\Services\ProductMediaStorage;
 use App\Services\ImageUrlService;
 use App\Services\S3StorageService;
+use App\Services\PinataService;
+use App\Services\BlockchainApiService;
 use App\Models\AiModel;
 use App\Models\Account;
 use App\Models\Provider;
@@ -4089,6 +4091,56 @@ Route::prefix('stripe/callback')->group(function () {
                     'order_number' => $order->order_number,
                     'session_id' => $sessionId
                 ]);
+
+                // Upload product image to Pinata IPFS and mint NFT on-chain
+                try {
+                    $order->loadMissing('items.product.productType');
+                    $firstItem = $order->items->first();
+
+                    if ($firstItem && $firstItem->product) {
+                        $product     = $firstItem->product;
+                        $jewelryType = $product->productType->name
+                            ?? $product->product_type
+                            ?? 'Jewelry';
+
+                        $imageUrlService = new ImageUrlService();
+                        $imageUrl        = $imageUrlService->getProductImageUrl($product);
+
+                        // Pin the product image on Pinata
+                        $pinata    = new PinataService();
+                        $pinResult = $pinata->uploadImageFromUrl(
+                            $imageUrl,
+                            'order-' . $order->order_number
+                        );
+
+                        if ($pinResult['success']) {
+                            // Mint the NFT via the blockchain API
+                            $nftCustomerInfo = $order->customer_info ?? [];
+                            if (is_string($nftCustomerInfo)) {
+                                $nftCustomerInfo = json_decode($nftCustomerInfo, true) ?? [];
+                            }
+
+                            $blockchain = new BlockchainApiService();
+                            $blockchain->mintOrderNft(
+                                orderId:      $order->order_number,
+                                customerId:   $nftCustomerInfo['email'] ?? '',
+                                customerName: trim(($nftCustomerInfo['firstName'] ?? '') . ' ' . ($nftCustomerInfo['lastName'] ?? '')),
+                                jewelryType:  $jewelryType,
+                                ipfsCid:      $pinResult['cid']
+                            );
+                        } else {
+                            Log::warning('Stripe callback: Pinata upload failed, skipping NFT mint', [
+                                'order_id' => $order->id,
+                                'error'    => $pinResult['error'],
+                            ]);
+                        }
+                    }
+                } catch (\Exception $e) {
+                    Log::error('Stripe callback: IPFS/blockchain step failed', [
+                        'order_id' => $order->id,
+                        'error'    => $e->getMessage(),
+                    ]);
+                }
             }
 
             // Redirect to frontend success page
