@@ -92,6 +92,60 @@ class BlockchainApiService
         }
     }
 
+    /**
+     * Update the status of an existing on-chain order.
+     *
+     * @param  string  $orderId  Order number (e.g. "ORD20260528ABCDEF")
+     * @param  int     $status   Numeric status code (1–7)
+     * @return array{success: bool, data: array|null, error: string|null}
+     */
+    public function updateOrderStatus(string $orderId, int $status): array
+    {
+        try {
+            $this->assertConfigured();
+
+            $response = Http::withHeaders([
+                'x-api-key' => $this->apiKey,
+            ])
+            ->timeout(30)
+            ->patch("{$this->apiUrl}/api/orders/{$orderId}/status", [
+                'chain'  => 'amoy',
+                'status' => $status,
+            ]);
+
+            if (! $response->successful()) {
+                throw new \RuntimeException(
+                    "Blockchain API returned HTTP {$response->status()}: " . $response->body()
+                );
+            }
+
+            Log::info('BlockchainApiService: order status updated', [
+                'order_id' => $orderId,
+                'status'   => $status,
+                'response' => $response->json(),
+            ]);
+
+            return [
+                'success' => true,
+                'data'    => $response->json(),
+                'error'   => null,
+            ];
+
+        } catch (\Exception $e) {
+            Log::error('BlockchainApiService: updateOrderStatus failed', [
+                'order_id' => $orderId,
+                'status'   => $status,
+                'error'    => $e->getMessage(),
+            ]);
+
+            return [
+                'success' => false,
+                'data'    => null,
+                'error'   => $e->getMessage(),
+            ];
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Internals
     // -------------------------------------------------------------------------

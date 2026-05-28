@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\OrderItem;
+use App\Services\BlockchainApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -206,14 +207,43 @@ class OrderStatusController extends Controller
     }
 
     /**
-     * Mark order as CAD Approved (deprecated - use submitCad instead)
+     * Mark order as ring in production (blockchain status 3)
      */
     public function markAsProcessing($orderItemId)
     {
-        return response()->json([
-            'success' => false,
-            'message' => 'Please submit CAD files first. CAD approval is pending until customer approves.'
-        ], 400);
+        try {
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
+
+            $now = now();
+            $orderItem->stages()->where('is_active', true)->update([
+                'completed_at' => $now,
+                'is_active'    => false,
+                'status'       => 'completed',
+            ]);
+            $orderItem->stages()->create([
+                'stage'      => 'ring_in_production',
+                'status'     => 'in_progress',
+                'started_at' => $now,
+                'is_active'  => true,
+            ]);
+
+            try {
+                (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 3);
+            } catch (\Exception $e) {
+                Log::error('Blockchain status update failed (processing)', ['error' => $e->getMessage()]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Order marked as ring in production',
+                'item'    => $orderItem->fresh('stages')
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update order status: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
     /**
@@ -270,6 +300,12 @@ class OrderStatusController extends Controller
                 'is_active' => false,
             ]);
 
+            try {
+                (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 5);
+            } catch (\Exception $e) {
+                Log::error('Blockchain status update failed (shipped)', ['error' => $e->getMessage()]);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Order marked as shipped and delivered',
@@ -289,7 +325,7 @@ class OrderStatusController extends Controller
     public function markAsCompleted($orderItemId)
     {
         try {
-            $orderItem = OrderItem::findOrFail($orderItemId);
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
             $orderItem->stages()->where('is_active', true)->update([
                 'completed_at' => now(),
                 'is_active' => false,
@@ -302,6 +338,12 @@ class OrderStatusController extends Controller
                 'completed_at' => now(),
                 'is_active' => false,
             ]);
+
+            try {
+                (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 6);
+            } catch (\Exception $e) {
+                Log::error('Blockchain status update failed (completed)', ['error' => $e->getMessage()]);
+            }
 
             return response()->json([
                 'success' => true,
@@ -324,6 +366,12 @@ class OrderStatusController extends Controller
         try {
             $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
             $orderItem->order->update(['payment_status' => 'cancelled']);
+
+            try {
+                (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 7);
+            } catch (\Exception $e) {
+                Log::error('Blockchain status update failed (cancelled)', ['error' => $e->getMessage()]);
+            }
 
             return response()->json([
                 'success' => true,
