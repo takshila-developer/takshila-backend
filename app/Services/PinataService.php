@@ -9,21 +9,25 @@ use Illuminate\Support\Facades\Log;
  * Service for uploading files to Pinata IPFS.
  *
  * Required environment variables:
- *   PINATA_API_KEY   – API key from app.pinata.cloud → API Keys (used as Bearer token)
- *   PINATA_GATEWAY   – Optional dedicated gateway host, e.g. https://your-name.mypinata.cloud
- *                      Falls back to the public gateway.
+ *   PINATA_API_KEY    – API Key from app.pinata.cloud → API Keys
+ *   PINATA_API_SECRET – API Secret from app.pinata.cloud → API Keys
+ *   PINATA_GATEWAY    – Optional gateway, e.g. https://gateway.pinata.cloud/ipfs/
+ *
+ * Uses the legacy pinning API (v1) which accepts key+secret headers and never expires.
  */
 class PinataService
 {
     private string $apiKey;
+    private string $apiSecret;
     private string $gateway;
-    // New Files API (v3) – uses the single API key as a Bearer token
-    private string $uploadUrl = 'https://uploads.pinata.cloud/v3/files';
+    // Legacy pinning API – uses pinata_api_key + pinata_secret_api_key headers
+    private string $uploadUrl = 'https://api.pinata.cloud/pinning/pinFileToIPFS';
 
     public function __construct()
     {
-        $this->apiKey  = env('PINATA_API_KEY', '');
-        $this->gateway = rtrim(env('PINATA_GATEWAY', 'https://gateway.pinata.cloud/ipfs/'), '/');
+        $this->apiKey    = env('PINATA_API_KEY', '');
+        $this->apiSecret = env('PINATA_API_SECRET', '');
+        $this->gateway   = rtrim(env('PINATA_GATEWAY', 'https://gateway.pinata.cloud/ipfs/'), '/');
     }
 
     // -------------------------------------------------------------------------
@@ -92,25 +96,28 @@ class PinataService
     // -------------------------------------------------------------------------
 
     /**
-     * Multipart-upload bytes to Pinata's Files API (v3).
+     * Multipart-upload bytes to Pinata's legacy pinning API (v1).
      *
      * @return array{success: bool, cid: string|null, ipfs_url: string|null, error: string|null}
      */
     private function pinFile(string $content, string $fileName, string $pinName): array
     {
-        $response = Http::withToken($this->apiKey)
+        $response = Http::withHeaders([
+                'pinata_api_key'        => $this->apiKey,
+                'pinata_secret_api_key' => $this->apiSecret,
+            ])
             ->timeout(60)
             ->attach('file', $content, $fileName)
             ->post($this->uploadUrl, [
-                'name' => $pinName,
+                'pinataMetadata' => json_encode(['name' => $pinName]),
             ]);
 
         if (! $response->successful()) {
             throw new \RuntimeException('Pinata API error: ' . $response->body());
         }
 
-        // v3 response: { data: { cid: "Qm..." } }
-        $cid = $response->json('data.cid');
+        // v1 response: { IpfsHash: "Qm..." }
+        $cid = $response->json('IpfsHash');
 
         if (empty($cid)) {
             throw new \RuntimeException('Pinata returned no CID. Response: ' . $response->body());
@@ -126,8 +133,8 @@ class PinataService
 
     private function assertConfigured(): void
     {
-        if (empty($this->apiKey)) {
-            throw new \RuntimeException('PINATA_API_KEY is not configured in .env');
+        if (empty($this->apiKey) || empty($this->apiSecret)) {
+            throw new \RuntimeException('PINATA_API_KEY and PINATA_API_SECRET must be configured in .env');
         }
     }
 
