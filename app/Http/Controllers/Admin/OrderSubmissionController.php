@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\OrderItem;
 use App\Models\OrderStage;
 use App\Models\OrderSubmission;
+use App\Services\BlockchainApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use App\Services\S3StorageService;
@@ -122,6 +123,13 @@ class OrderSubmissionController extends Controller
                 'status' => 'under_review', // Changed to under_review
                 'submitted_at' => now(),
             ]);
+
+            // Notify blockchain: CAD submitted = status 1
+            try {
+                (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 1);
+            } catch (\Exception $e) {
+                Log::error('Blockchain status update failed (cad)', ['error' => $e->getMessage()]);
+            }
 
             return response()->json([
                 'success' => true,
@@ -310,6 +318,22 @@ class OrderSubmissionController extends Controller
                     'completed_at' => now(),
                     'status' => 'completed',
                 ]);
+            }
+
+            // Notify blockchain for diamond_sourced (2) and certification (4)
+            $blockchainStatusMap = [
+                'diamond_sourced' => 2,
+                'certification'   => 4,
+            ];
+            if (isset($blockchainStatusMap[$type])) {
+                try {
+                    (new BlockchainApiService())->updateOrderStatus(
+                        $orderItem->order->order_number,
+                        $blockchainStatusMap[$type]
+                    );
+                } catch (\Exception $e) {
+                    Log::error('Blockchain status update failed (' . $type . ')', ['error' => $e->getMessage()]);
+                }
             }
 
             return response()->json([
