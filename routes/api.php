@@ -2280,6 +2280,78 @@ Route::post('/create-checkout-session', function (Request $request) {
 });
 
 Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
+
+    Route::get('/{id}/stages',function($id){
+           try {
+            $item = OrderItem::with(['order', 'stages', 'submissions'])
+                ->where('id', $id)
+                ->whereHas('order', function ($query) {
+                    $query->where('user_id', Auth::id());
+                })
+                ->firstOrFail();
+
+        $imageUrlService = new ImageUrlService();
+
+        $allStages = [
+            'order_placed',
+            'cad_approved',
+            'diamond_sourced',
+            'ring_in_production',
+            'certification',
+            'shipping',
+            'delivered',
+        ];
+
+                $stages = $item->stages->keyBy('stage');
+                $currentStage = $item->stages->where('is_active', true)->first();
+                $currentStageName = $currentStage ? $currentStage->stage : null;
+
+                $progress = [];
+
+                foreach ($allStages as $stage) {
+                    $stageData = $stages->get($stage);
+
+                    $progress[] = [
+                        'stage' => $stage,
+                        'label' => ucfirst(str_replace('_', ' ', $stage)),
+                        'is_completed' => $stageData && $stageData->completed_at !== null,
+                        'is_current' => $currentStageName === $stage,
+                        'started_at' => $stageData && $stageData->started_at
+                            ? $stageData->started_at->format('Y-m-d H:i:s')
+                            : null,
+                        'completed_at' => $stageData && $stageData->completed_at
+                            ? $stageData->completed_at->format('Y-m-d H:i:s')
+                            : null,
+                    ];
+                }
+
+                
+            
+
+           
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'id'=>$item->id,
+                'order_id'=> $item->order_id,
+                'order_number' => $item->order_number,
+                'stages' => $progress,
+                'created_at' => $item->created_at->format('Y-m-d H:i:s'),
+
+              
+            ]
+        ]);
+
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to fetch orders',
+            'error' => $e->getMessage()
+        ], 500);
+    }
+    });
+
     Route::get('/{id}/stages/{stage}', function ($id, $stage) {
         try {
             $validStages = [
