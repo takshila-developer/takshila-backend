@@ -64,20 +64,12 @@ class OrderSubmissionController extends Controller
                 ], 400);
             }
 
-            // Get or create CAD approved stage (but keep it as pending until customer approves)
             $cadStage = $orderItem->stages()
                 ->where('stage', 'cad_approved')
-                ->first();
+                ->firstOrFail();
 
-            if (!$cadStage) {
-                // Create CAD stage but mark as pending (not active yet)
-                $cadStage = $orderItem->stages()->create([
-                    'stage' => 'cad_approved',
-                    'status' => 'pending',
-                    'started_at' => now(),
-                    'is_active' => false, // Not active until customer approves
-                ]);
-            }
+            app(OrderItemTrackingService::class)->markStageInProgress($cadStage);
+            $cadStage->update(['is_active' => false]);
 
             // Get the latest version number for this stage
             $latestSubmission = OrderSubmission::where('order_item_id', $orderItemId)
@@ -237,6 +229,13 @@ class OrderSubmissionController extends Controller
                 ], 400);
             }
 
+            if ($type === 'certification' && ! $pipeline->hasStage('certification')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Certification is not required for this product.',
+                ], 400);
+            }
+
             $stageName = match ($type) {
                 'diamond_sourced' => 'diamond_sourced',
                 'ring_status' => $pipeline->hasStage('in_production') ? 'in_production' : 'ring_in_production',
@@ -244,19 +243,19 @@ class OrderSubmissionController extends Controller
                 default => $type,
             };
 
-            // Get or create the stage
             $stage = $orderItem->stages()
                 ->where('stage', $stageName)
                 ->first();
 
-            if (!$stage) {
-                // Create stage if it doesn't exist
-                $stage = $orderItem->stages()->create([
-                    'stage' => $stageName,
-                    'status' => 'in_progress',
-                    'started_at' => now(),
-                    'is_active' => true,
-                ]);
+            if (! $stage) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This stage was not set up for this order item.',
+                ], 400);
+            }
+
+            if ($stage->status === 'pending') {
+                app(OrderItemTrackingService::class)->markStageInProgress($stage);
             }
 
             // Get the latest version number for this stage
@@ -329,14 +328,7 @@ class OrderSubmissionController extends Controller
                 'submitted_at' => now(),
             ]);
 
-            // Mark the stage as completed since these stages don't require customer approval
-            if ($stage->is_active) {
-                $stage->update([
-                    'is_active' => false,
-                    'completed_at' => now(),
-                    'status' => 'completed',
-                ]);
-            }
+            app(OrderItemTrackingService::class)->completeStage($stage->fresh());
 
             // Notify blockchain for diamond_sourced (2) and certification (4)
             $blockchainStatusMap = [

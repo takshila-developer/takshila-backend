@@ -4,6 +4,8 @@
  * Order tracking pipelines — stages per product type.
  *
  * Keys are stored on order_items.tracking_pipeline.
+ * At order time, all stages for the resolved pipeline are inserted into order_stages
+ * (with sort_order + label). Runtime UI reads order_stages only — not the product.
  * Stage keys match order_stages.stage and submission routing.
  */
 return [

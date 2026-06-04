@@ -10,10 +10,12 @@ class OrderStage extends Model
     protected $fillable = [
         'order_item_id',
         'stage',
+        'sort_order',
+        'label',
         'status',
         'started_at',
         'completed_at',
-        'is_active'
+        'is_active',
     ];
 
     protected $casts = [

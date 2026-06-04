@@ -11,27 +11,60 @@ class OrderTrackingPipeline
     /** @var array<string, mixed> */
     private array $definition;
 
-    public function __construct(public readonly string $key)
-    {
+    /** @var list<string>|null */
+    private ?array $stageKeysFromOrder = null;
+
+    public function __construct(
+        public readonly string $key,
+        private readonly bool $includeCertificationStage = true,
+        ?array $stageKeysFromOrder = null,
+    ) {
         $pipelines = config('order_tracking.pipelines', []);
         if (! isset($pipelines[$key])) {
             throw new InvalidArgumentException("Unknown order tracking pipeline: {$key}");
         }
 
         $this->definition = $pipelines[$key];
+        $this->stageKeysFromOrder = $stageKeysFromOrder !== null && $stageKeysFromOrder !== []
+            ? array_values($stageKeysFromOrder)
+            : null;
     }
 
+    /**
+     * Pipeline for an order item: stage list comes from order_stages (frozen at order time).
+     */
     public static function forOrderItem(OrderItem $orderItem): self
     {
+        $orderItem->loadMissing(['stages']);
+
         $key = $orderItem->tracking_pipeline
             ?: OrderTrackingPipelineResolver::resolveKeyForOrderItem($orderItem);
 
-        return new self($key);
+        $stageKeys = $orderItem->stages
+            ->sortBy(fn ($s) => [$s->sort_order ?? 999, $s->id])
+            ->pluck('stage')
+            ->values()
+            ->all();
+
+        if ($stageKeys !== []) {
+            $includeCertification = in_array('certification', $stageKeys, true);
+
+            return new self($key, $includeCertification, $stageKeys);
+        }
+
+        $orderItem->loadMissing('product');
+
+        return new self($key, (bool) $orderItem->product?->certificationIsRequired());
     }
 
+    /**
+     * Used only when seeding stages at order creation (reads product once).
+     */
     public static function forProduct(?Product $product): self
     {
-        return new self(OrderTrackingPipelineResolver::resolveKeyForProduct($product));
+        $key = OrderTrackingPipelineResolver::resolveKeyForProduct($product);
+
+        return new self($key, (bool) $product?->certificationIsRequired());
     }
 
     public function label(): string
@@ -44,10 +77,20 @@ class OrderTrackingPipeline
      */
     public function stageKeys(): array
     {
+        if ($this->stageKeysFromOrder !== null) {
+            return $this->stageKeysFromOrder;
+        }
+
         $stages = $this->definition['stages'] ?? [];
         uasort($stages, fn ($a, $b) => ($a['order'] ?? 0) <=> ($b['order'] ?? 0));
 
-        return array_keys($stages);
+        $keys = array_keys($stages);
+
+        if (! $this->includeCertificationStage) {
+            $keys = array_values(array_filter($keys, fn (string $key) => $key !== 'certification'));
+        }
+
+        return $keys;
     }
 
     /**
@@ -55,6 +98,10 @@ class OrderTrackingPipeline
      */
     public function stage(string $stageKey): ?array
     {
+        if (! $this->hasStage($stageKey)) {
+            return null;
+        }
+
         $stage = $this->definition['stages'][$stageKey] ?? null;
 
         return $stage ? array_merge($stage, ['key' => $stageKey]) : null;
@@ -62,12 +109,26 @@ class OrderTrackingPipeline
 
     public function hasStage(string $stageKey): bool
     {
+        if ($this->stageKeysFromOrder !== null) {
+            return in_array($stageKey, $this->stageKeysFromOrder, true);
+        }
+
+        if ($stageKey === 'certification' && ! $this->includeCertificationStage) {
+            return false;
+        }
+
         return isset($this->definition['stages'][$stageKey]);
     }
 
-    /**
-     * DB / submission stage name (e.g. catalog uses in_production but ring_status submission maps to ring_in_production).
-     */
+    public function includesCertificationStage(): bool
+    {
+        if ($this->stageKeysFromOrder !== null) {
+            return in_array('certification', $this->stageKeysFromOrder, true);
+        }
+
+        return $this->includeCertificationStage;
+    }
+
     public function submissionStageFor(string $stageKey): string
     {
         $stage = $this->stage($stageKey);
@@ -81,7 +142,8 @@ class OrderTrackingPipeline
     public function submissionTypes(): array
     {
         $types = [];
-        foreach ($this->definition['stages'] ?? [] as $stage) {
+        foreach ($this->stageKeys() as $stageKey) {
+            $stage = $this->stage($stageKey);
             foreach ($stage['submission_types'] ?? [] as $type) {
                 $types[] = $type;
             }
@@ -90,9 +152,6 @@ class OrderTrackingPipeline
         return array_values(array_unique($types));
     }
 
-    /**
-     * Stage key that must be completed before $stageKey is accessible.
-     */
     public function previousStageKey(string $stageKey): ?string
     {
         $keys = $this->stageKeys();

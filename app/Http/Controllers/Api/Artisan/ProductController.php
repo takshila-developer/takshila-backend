@@ -77,6 +77,8 @@ class ProductController extends Controller
 
             $categoryId = Product::resolveCategoryIdFromRequest($request, true);
 
+            $requiresCertification = Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null);
+
             $product = Product::create([
                 'name' => $validated['name'],
                 'user_id' => Auth::id(),
@@ -87,6 +89,7 @@ class ProductController extends Controller
                 )),
                 'price' => $validated['price'],
                 'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
+                'is_certification' => $requiresCertification,
             ]);
 
             $product->syncMediaCollection(Media::COLLECTION_PRODUCT, $productMedia);
@@ -149,11 +152,14 @@ class ProductController extends Controller
                     $product->category_id = $categoryId;
                 }
             }
+            $requiresCertification = Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null);
+
             $product->meta_data = json_encode(array_merge($metaData, $this->jewelleryMetaFromValidated($validated), [
                 'description' => $validated['description'],
             ]));
             $product->price = $validated['price'];
             $product->is_community_uploaded = $request->boolean('is_community_uploaded', $product->is_community_uploaded);
+            $product->is_certification = $requiresCertification;
             $product->save();
 
             $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
@@ -350,10 +356,13 @@ class ProductController extends Controller
         $center = (float) ($validated['centerStoneCarat'] ?? 0);
         $side = (float) ($validated['sideStoneCarat'] ?? 0);
 
+        $requiresCertification = Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null);
+
         return [
             'ringSize' => number_format((float) ($validated['ringSize'] ?? 7), 1, '.', ''),
             'metalType' => $validated['metalType'],
             'stoneType' => $validated['stoneType'],
+            'is_certification' => $requiresCertification ? 1 : 0,
             'goldKarat' => $validated['goldKarat'] ?? '14K',
             'goldType' => $validated['goldType'] ?? 'rose',
             'quality' => $validated['quality'] ?? 'good',
@@ -414,6 +423,7 @@ class ProductController extends Controller
             'has_post' => $storyFields['publish_to_feed'],
             'post_id' => $product->post?->id,
             'is_community_uploaded' => $product->is_community_uploaded,
+            'is_certification' => $product->certificationIsRequired(),
             'created_at' => $product->created_at?->format('Y-m-d H:i:s'),
         ];
     }

@@ -19,6 +19,7 @@ class Product extends Model
         'price',
         'is_active',
         'is_community_uploaded',
+        'is_certification',
         'details', //text field for product details
         'category_id',
         'hotmeter_score',
@@ -29,7 +30,54 @@ class Product extends Model
     protected $casts = [
         'hotmeter_score' => 'float',
         'avg_rating' => 'float',
+        'is_certification' => 'boolean',
+        'is_community_uploaded' => 'boolean',
+        'is_active' => 'boolean',
     ];
+
+    public static function isCertificationRequiredForStoneType(?string $stoneType): bool
+    {
+        return strtolower(trim((string) $stoneType)) === 'diamond';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function decodedMetaData(): array
+    {
+        if (is_string($this->meta_data)) {
+            return json_decode($this->meta_data, true) ?? [];
+        }
+
+        return is_array($this->meta_data) ? $this->meta_data : [];
+    }
+
+    public function certificationIsRequired(): bool
+    {
+        if ((bool) $this->is_certification) {
+            return true;
+        }
+
+        $meta = $this->decodedMetaData();
+
+        if (array_key_exists('is_certification', $meta)) {
+            return (bool) $meta['is_certification'];
+        }
+
+        return self::isCertificationRequiredForStoneType($meta['stoneType'] ?? null);
+    }
+
+    public function syncCertificationFlagFromMeta(): void
+    {
+        $meta = $this->decodedMetaData();
+        $requires = array_key_exists('is_certification', $meta)
+            ? (bool) $meta['is_certification']
+            : self::isCertificationRequiredForStoneType($meta['stoneType'] ?? null);
+
+        $meta['is_certification'] = $requires ? 1 : 0;
+        $this->is_certification = $requires;
+        $this->meta_data = json_encode($meta);
+    }
     public function user()
     {
         return $this->belongsTo(User::class);

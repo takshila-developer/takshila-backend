@@ -231,6 +231,7 @@ class ProductController extends Controller
                 'price' => $pricing['price'],
                 'is_active' => $request->has('is_active'),
                 'is_community_uploaded' => $request->has('is_community_uploaded'),
+                'is_certification' => Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null),
             ]);
 
             $product->syncMediaCollection(Media::COLLECTION_PRODUCT, $productMedia);
@@ -283,6 +284,7 @@ class ProductController extends Controller
                 'price' => $pricing['price'],
                 'is_active' => $request->has('is_active'),
                 'is_community_uploaded' => $request->has('is_community_uploaded'),
+                'is_certification' => Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null),
             ]);
             $product->save();
 

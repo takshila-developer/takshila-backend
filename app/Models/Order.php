@@ -169,27 +169,16 @@ class Order extends Model
             return;
         }
 
-        $now = now();
+        $tracking = app(\App\Services\Order\OrderItemTrackingService::class);
 
-        $this->orderStages()
-            ->where('is_active', true)
-            ->update([
-                'completed_at' => $now,
-                'is_active' => false,
-            ]);
-
-        $this->items()->each(function (OrderItem $item) use ($newStatus, $now) {
+        $this->items()->each(function (OrderItem $item) use ($newStatus, $tracking) {
+            $tracking->initialize($item);
             $pipeline = \App\Services\Order\OrderTrackingPipeline::forOrderItem($item);
             if (! $pipeline->hasStage($newStatus)) {
                 return;
             }
 
-            $item->stages()->create([
-                'stage' => $newStatus,
-                'status' => 'in_progress',
-                'started_at' => $now,
-                'is_active' => true,
-            ]);
+            $tracking->transitionToStage($item, $newStatus, $newStatus === 'delivered');
         });
     }
 

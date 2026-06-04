@@ -26,10 +26,8 @@ class OrderManagePresenter
             ->values();
         $selectedOrderItem = $orderItem;
 
-        if (! $selectedOrderItem->tracking_pipeline) {
-            app(OrderItemTrackingService::class)->initialize($selectedOrderItem);
-            $selectedOrderItem->refresh();
-        }
+        app(OrderItemTrackingService::class)->initialize($selectedOrderItem);
+        $selectedOrderItem->load(['orderedStages', 'stages', 'submissions.orderStage']);
 
         $pipeline = OrderTrackingPipeline::forOrderItem($selectedOrderItem);
         $stepBuilder = new OrderTrackingStepBuilder($pipeline);
@@ -77,9 +75,24 @@ class OrderManagePresenter
                 ->map(fn ($submission) => $this->formatSubmission($submission));
         }
 
-        foreach (['cad', 'diamond_sourced', 'ring_status', 'certification'] as $legacyType) {
+        foreach (array_unique(array_merge(['cad'], $pipeline->submissionTypes())) as $legacyType) {
             if (! isset($submissions[$legacyType])) {
                 $submissions[$legacyType] = collect();
+            }
+        }
+
+        $requiresCertification = $pipeline->includesCertificationStage();
+
+        $stagesForPresenter = [];
+        foreach ($pipeline->stageKeys() as $key) {
+            $record = $selectedOrderItem->stages->firstWhere('stage', $key);
+            $def = $pipeline->stage($key);
+            if ($def) {
+                $stagesForPresenter[$key] = [
+                    'label' => $record?->label ?? $def['label'],
+                    'order' => $record?->sort_order ?? $def['order'],
+                    'view' => $def['view'],
+                ];
             }
         }
 
@@ -95,7 +108,9 @@ class OrderManagePresenter
             'images' => $images,
             'trackingPipeline' => $pipeline->key,
             'trackingPipelineLabel' => $pipeline->label(),
-            'stages' => $pipeline->stagesForPresenter(),
+            'requires_certification' => $requiresCertification,
+            'includes_certification_stage' => $pipeline->includesCertificationStage(),
+            'stages' => $stagesForPresenter,
             'stepOrder' => $stepOrder,
             'availableSteps' => $availableSteps,
             'currentStageName' => $currentStageName,

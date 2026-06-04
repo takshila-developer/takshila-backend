@@ -48,6 +48,13 @@ class OrderItem extends Model
         return $this->hasMany(OrderStage::class, 'order_item_id');
     }
 
+    public function orderedStages()
+    {
+        return $this->hasMany(OrderStage::class, 'order_item_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
     public function submissions()
     {
         return $this->hasMany(OrderSubmission::class, 'order_item_id');

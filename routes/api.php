@@ -3336,12 +3336,14 @@ Route::post('/place', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
+                        'is_certification' => in_array('certification', array_column($progress, 'stage'), true),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
                     'order_info' => $item->order_info,
                     'tracking_info' => $item->tracking_info,
+                    'requires_certification' => in_array('certification', array_column($progress, 'stage'), true),
                     'progress' => $progress,
                 ];
             });
@@ -3436,11 +3438,13 @@ Route::get('/', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
+                        'is_certification' => in_array('certification', array_column($progress, 'stage'), true),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
                     'tracking_info' => $item->tracking_info,
+                    'requires_certification' => in_array('certification', array_column($progress, 'stage'), true),
                     'progress' => $progress,
                 ];
             });
@@ -3516,13 +3520,10 @@ Route::get('/', function (Request $request) {
                 ->first();
 
             if ($cadStage) {
-                // Mark CAD stage as completed (no longer active once customer approves)
                 $cadStage->update([
-                    'status' => 'approved',
-                    'is_active' => false,
                     'started_at' => $cadStage->started_at ?? now(),
-                    'completed_at' => now(),
                 ]);
+                app(\App\Services\Order\OrderItemTrackingService::class)->completeStage($cadStage->fresh());
             }
 
             // Mark all other pending/under_review submissions for this stage as rejected

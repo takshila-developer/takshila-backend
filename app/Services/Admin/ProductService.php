@@ -313,11 +313,14 @@ class ProductService
      */
     private function jewelleryMeta(array $validated, string $slug, float $commission): array
     {
+        $requiresCertification = Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null);
+
         $meta = [
             'description' => $validated['description'],
             'ringSize' => number_format((float) ($validated['ringSize'] ?? 7), 1, '.', ''),
             'metalType' => $validated['metalType'],
             'stoneType' => $validated['stoneType'],
+            'is_certification' => $requiresCertification ? 1 : 0,
             'goldKarat' => $validated['goldKarat'] ?? '14K',
             'goldType' => $validated['goldType'] ?? 'rose',
             'quality' => $this->normalizeQuality($validated['quality'] ?? 'good'),

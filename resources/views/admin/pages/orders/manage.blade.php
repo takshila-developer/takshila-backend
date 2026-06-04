@@ -14,6 +14,9 @@
                     @if (!empty($trackingPipelineLabel))
                         | Workflow: {{ $trackingPipelineLabel }}
                     @endif
+                    @if (!empty($requires_certification))
+                        | <span class="text-info">Certification required</span>
+                    @endif
                 </p>
             </div>
             <div class="col-auto">

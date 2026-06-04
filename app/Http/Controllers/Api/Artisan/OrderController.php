@@ -59,10 +59,8 @@ class OrderController extends Controller
             ->latest()
             ->get()
             ->map(function (OrderItem $item) {
-                $item->loadMissing('product.category.parent');
-                if (! $item->tracking_pipeline) {
-                    $item->tracking_pipeline = \App\Services\Order\OrderTrackingPipelineResolver::resolveKeyForOrderItem($item);
-                }
+                app(\App\Services\Order\OrderItemTrackingService::class)->initialize($item);
+                $item->load('stages');
                 $pipeline = \App\Services\Order\OrderTrackingPipeline::forOrderItem($item);
 
                 return [

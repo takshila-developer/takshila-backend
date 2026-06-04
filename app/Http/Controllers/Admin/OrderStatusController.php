@@ -53,11 +53,7 @@ class OrderStatusController extends Controller
                     ->first();
 
                 if ($existingOrderPlaced) {
-                    $existingOrderPlaced->update([
-                        'is_active' => false,
-                        'completed_at' => now(),
-                        'status' => 'completed',
-                    ]);
+                    $this->trackingService->completeStage($existingOrderPlaced);
 
                     return response()->json([
                         'success' => true,
@@ -84,24 +80,11 @@ class OrderStatusController extends Controller
                 ], 400);
             }
 
-            $now = now();
-
-            $orderItem->stages()
-                ->where('is_active', true)
-                ->update([
-                    'completed_at' => $now,
-                    'is_active' => false,
-                    'status' => 'completed',
-                ]);
-
-            $isDelivered = $newStatus === 'delivered';
-            $orderItem->stages()->create([
-                'stage' => $newStatus,
-                'status' => $isDelivered ? 'completed' : 'in_progress',
-                'started_at' => $now,
-                'completed_at' => $isDelivered ? $now : null,
-                'is_active' => ! $isDelivered,
-            ]);
+            $this->trackingService->transitionToStage(
+                $orderItem,
+                $newStatus,
+                $newStatus === 'delivered'
+            );
 
             return response()->json([
                 'success' => true,
@@ -127,22 +110,13 @@ class OrderStatusController extends Controller
     public function markAsProcessing($orderItemId)
     {
         try {
-            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
+            $orderItem = OrderItem::with(['order', 'product.category.parent', 'stages'])->findOrFail($orderItemId);
+            $this->trackingService->initialize($orderItem);
+            $orderItem->refresh();
             $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
             $stage = $pipeline->hasStage('ring_in_production') ? 'ring_in_production' : 'in_production';
 
-            $now = now();
-            $orderItem->stages()->where('is_active', true)->update([
-                'completed_at' => $now,
-                'is_active' => false,
-                'status' => 'completed',
-            ]);
-            $orderItem->stages()->create([
-                'stage' => $stage,
-                'status' => 'in_progress',
-                'started_at' => $now,
-                'is_active' => true,
-            ]);
+            $this->trackingService->transitionToStage($orderItem, $stage);
 
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 3);
@@ -175,6 +149,8 @@ class OrderStatusController extends Controller
 
         try {
             $orderItem = OrderItem::with(['order', 'stages'])->findOrFail($orderItemId);
+            $this->trackingService->initialize($orderItem);
+            $orderItem->refresh();
             $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
             $stepBuilder = new OrderTrackingStepBuilder($pipeline);
 
@@ -195,18 +171,7 @@ class OrderStatusController extends Controller
                 ], 400);
             }
 
-            $now = now();
-            $orderItem->stages()->where('is_active', true)->update([
-                'completed_at' => $now,
-                'is_active' => false,
-                'status' => 'completed',
-            ]);
-            $orderItem->stages()->create([
-                'stage' => 'shipping',
-                'status' => 'in_progress',
-                'started_at' => $now,
-                'is_active' => true,
-            ]);
+            $this->trackingService->transitionToStage($orderItem, 'shipping');
 
             $trackingInfo = [];
             if ($request->tracking_number) {
@@ -221,18 +186,7 @@ class OrderStatusController extends Controller
             }
 
             if ($pipeline->hasStage('delivered')) {
-                $orderItem->stages()->where('is_active', true)->update([
-                    'completed_at' => now(),
-                    'is_active' => false,
-                    'status' => 'completed',
-                ]);
-                $orderItem->stages()->create([
-                    'stage' => 'delivered',
-                    'status' => 'completed',
-                    'started_at' => now(),
-                    'completed_at' => now(),
-                    'is_active' => false,
-                ]);
+                $this->trackingService->transitionToStage($orderItem, 'delivered', true);
             }
 
             try {
@@ -260,7 +214,9 @@ class OrderStatusController extends Controller
     public function markAsCompleted($orderItemId)
     {
         try {
-            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
+            $orderItem = OrderItem::with(['order', 'stages'])->findOrFail($orderItemId);
+            $this->trackingService->initialize($orderItem);
+            $orderItem->refresh();
             $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
 
             if (! $pipeline->hasStage('delivered')) {
@@ -270,18 +226,7 @@ class OrderStatusController extends Controller
                 ], 400);
             }
 
-            $orderItem->stages()->where('is_active', true)->update([
-                'completed_at' => now(),
-                'is_active' => false,
-                'status' => 'completed',
-            ]);
-            $orderItem->stages()->create([
-                'stage' => 'delivered',
-                'status' => 'completed',
-                'started_at' => now(),
-                'completed_at' => now(),
-                'is_active' => false,
-            ]);
+            $this->trackingService->transitionToStage($orderItem, 'delivered', true);
 
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 6);

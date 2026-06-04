@@ -18,12 +18,10 @@ class OrderCustomerTrackingPresenter
      */
     public function buildProgress(OrderItem $orderItem): array
     {
-        $orderItem->loadMissing(['stages', 'submissions', 'product.category.parent']);
+        $orderItem->loadMissing(['orderedStages', 'submissions']);
 
-        if (! $orderItem->tracking_pipeline) {
-            $this->trackingService->initialize($orderItem);
-            $orderItem->load(['stages', 'submissions']);
-        }
+        $this->trackingService->initialize($orderItem);
+        $orderItem->load(['orderedStages', 'submissions']);
 
         $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
         $steps = (new OrderTrackingStepBuilder($pipeline))->buildForItem($orderItem);
@@ -53,7 +51,8 @@ class OrderCustomerTrackingPresenter
             $progress[] = [
                 'stage' => $stageKey,
                 'view' => $def['view'] ?? $stageKey,
-                'label' => $def['label'] ?? ucfirst(str_replace('_', ' ', $stageKey)),
+                'label' => $stageRecord?->label ?? $def['label'] ?? ucfirst(str_replace('_', ' ', $stageKey)),
+                'status' => $stageRecord?->status ?? 'pending',
                 'tracking_pipeline' => $pipeline->key,
                 'is_completed' => (bool) $step['is_completed'],
                 'is_current' => (bool) $step['is_current'],
@@ -74,18 +73,16 @@ class OrderCustomerTrackingPresenter
      */
     public function buildStageDetail(OrderItem $orderItem, string $stageKey): array
     {
-        $orderItem->loadMissing(['order', 'stages', 'submissions', 'product.category.parent']);
+        $orderItem->loadMissing(['order', 'orderedStages', 'submissions']);
 
-        if (! $orderItem->tracking_pipeline) {
-            $this->trackingService->initialize($orderItem);
-            $orderItem->load(['stages', 'submissions']);
-        }
+        $this->trackingService->initialize($orderItem);
+        $orderItem->load(['orderedStages', 'submissions']);
 
         $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
 
         if (! $pipeline->hasStage($stageKey)) {
             throw new \InvalidArgumentException(
-                'Invalid stage for this product. Valid stages: '.implode(', ', $pipeline->stageKeys())
+                'Invalid stage for this order item. Valid stages: '.implode(', ', $pipeline->stageKeys())
             );
         }
 
@@ -96,9 +93,9 @@ class OrderCustomerTrackingPresenter
         $stageData = [
             'stage' => $stageKey,
             'view' => $def['view'] ?? $stageKey,
-            'label' => $def['label'] ?? ucfirst(str_replace('_', ' ', $stageKey)),
+            'label' => $stageRecord?->label ?? $def['label'] ?? ucfirst(str_replace('_', ' ', $stageKey)),
+            'status' => $stageRecord?->status ?? 'pending',
             'tracking_pipeline' => $pipeline->key,
-            'status' => $stageRecord ? ($stageRecord->is_active ? 'in_progress' : 'completed') : 'pending',
             'is_current' => (bool) ($stageRecord?->is_active),
             'started_at' => $stageRecord?->started_at?->toIso8601String(),
             'completed_at' => $stageRecord?->completed_at?->toIso8601String(),
@@ -168,18 +165,14 @@ class OrderCustomerTrackingPresenter
 
     public function assertStageAllowed(OrderItem $orderItem, string $stageKey): void
     {
-        $orderItem->loadMissing(['product.category.parent']);
-
-        if (! $orderItem->tracking_pipeline) {
-            $this->trackingService->initialize($orderItem);
-            $orderItem->refresh();
-        }
+        $this->trackingService->initialize($orderItem);
+        $orderItem->refresh();
 
         $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
 
         if (! $pipeline->hasStage($stageKey)) {
             throw new \InvalidArgumentException(
-                'Invalid stage for this product. Valid stages: '.implode(', ', $pipeline->stageKeys())
+                'Invalid stage for this order item. Valid stages: '.implode(', ', $pipeline->stageKeys())
             );
         }
     }
@@ -189,12 +182,8 @@ class OrderCustomerTrackingPresenter
      */
     public function validStageKeys(OrderItem $orderItem): array
     {
-        $orderItem->loadMissing(['product.category.parent']);
-
-        if (! $orderItem->tracking_pipeline) {
-            $this->trackingService->initialize($orderItem);
-            $orderItem->refresh();
-        }
+        $this->trackingService->initialize($orderItem);
+        $orderItem->refresh();
 
         return OrderTrackingPipeline::forOrderItem($orderItem)->stageKeys();
     }

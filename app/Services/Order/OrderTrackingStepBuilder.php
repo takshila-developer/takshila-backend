@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Models\OrderItem;
+use App\Models\OrderStage;
 
 class OrderTrackingStepBuilder
 {
@@ -15,15 +16,10 @@ class OrderTrackingStepBuilder
      */
     public function buildForItem(OrderItem $orderItem): array
     {
-        $orderItem->loadMissing('stages', 'submissions');
+        $orderItem->loadMissing(['stages', 'submissions']);
 
         $currentStage = $orderItem->stages->firstWhere('is_active', true);
         $currentStageName = $currentStage?->stage;
-        $completedStages = $orderItem->stages
-            ->where('is_active', false)
-            ->whereNotNull('completed_at')
-            ->pluck('stage')
-            ->all();
 
         $steps = [];
 
@@ -33,37 +29,20 @@ class OrderTrackingStepBuilder
                 continue;
             }
 
+            /** @var OrderStage|null $stageRecord */
             $stageRecord = $orderItem->stages->firstWhere('stage', $stageKey);
             $previousKey = $this->pipeline->previousStageKey($stageKey);
 
-            $isCompleted = $this->isStageCompleted(
-                $orderItem,
-                $stageKey,
-                $completedStages,
-                $stageRecord
-            );
-
-            $isCurrent = $this->isStageCurrent(
-                $orderItem,
-                $stageKey,
-                $currentStageName,
-                $isCompleted,
-                $stageRecord
-            );
-
-            $canAccess = $this->canAccessStage(
-                $orderItem,
-                $stageKey,
-                $previousKey,
-                $completedStages,
-                $isCompleted
-            );
+            $isCompleted = $this->isStageCompleted($orderItem, $stageKey, $stageRecord);
+            $isCurrent = $this->isStageCurrent($orderItem, $stageKey, $currentStageName, $isCompleted, $stageRecord);
+            $canAccess = $this->canAccessStage($orderItem, $stageKey, $previousKey, $isCompleted);
 
             $steps[$stageKey] = [
                 'key' => $stageKey,
-                'label' => $def['label'],
-                'order' => $def['order'],
+                'label' => $stageRecord?->label ?? $def['label'],
+                'order' => $stageRecord?->sort_order ?? $def['order'],
                 'view' => $def['view'],
+                'status' => $stageRecord?->status ?? 'pending',
                 'is_completed' => $isCompleted,
                 'is_current' => $isCurrent,
                 'can_access' => $canAccess,
@@ -74,15 +53,15 @@ class OrderTrackingStepBuilder
         return $steps;
     }
 
-    /**
-     * @param  list<string>  $completedStages
-     */
     private function isStageCompleted(
         OrderItem $orderItem,
         string $stageKey,
-        array $completedStages,
-        $stageRecord
+        ?OrderStage $stageRecord,
     ): bool {
+        if ($stageRecord?->status === 'completed' || $stageRecord?->completed_at !== null) {
+            return true;
+        }
+
         if ($stageKey === 'cad_approved') {
             return $orderItem->submissions
                 ->where('type', 'cad')
@@ -99,13 +78,7 @@ class OrderTrackingStepBuilder
             }
         }
 
-        if (in_array($stageKey, $completedStages, true)) {
-            return true;
-        }
-
-        return $stageRecord
-            && ! $stageRecord->is_active
-            && $stageRecord->completed_at !== null;
+        return false;
     }
 
     private function isStageCurrent(
@@ -113,7 +86,7 @@ class OrderTrackingStepBuilder
         string $stageKey,
         ?string $currentStageName,
         bool $isCompleted,
-        $stageRecord
+        ?OrderStage $stageRecord,
     ): bool {
         if ($isCompleted) {
             return false;
@@ -125,21 +98,21 @@ class OrderTrackingStepBuilder
                 ->whereIn('status', ['under_review', 'pending'])
                 ->isNotEmpty();
 
-            return $hasPendingCad || ($stageRecord && ($stageRecord->is_active || $currentStageName === $stageKey));
+            return $hasPendingCad
+                || ($stageRecord && ($stageRecord->is_active || $stageRecord->status === 'in_progress'))
+                || $currentStageName === $stageKey;
         }
 
-        return $currentStageName === $stageKey;
+        return $currentStageName === $stageKey
+            || ($stageRecord?->is_active ?? false)
+            || ($stageRecord?->status === 'in_progress');
     }
 
-    /**
-     * @param  list<string>  $completedStages
-     */
     private function canAccessStage(
         OrderItem $orderItem,
         string $stageKey,
         ?string $previousKey,
-        array $completedStages,
-        bool $isCompleted
+        bool $isCompleted,
     ): bool {
         if ($stageKey === 'order_placed') {
             return true;
@@ -153,22 +126,16 @@ class OrderTrackingStepBuilder
             return true;
         }
 
-        if (! $this->isStageCompleted($orderItem, $previousKey, $completedStages, $orderItem->stages->firstWhere('stage', $previousKey))) {
+        $previousRecord = $orderItem->stages->firstWhere('stage', $previousKey);
+        if (! $this->isStageCompleted($orderItem, $previousKey, $previousRecord)) {
             return false;
         }
 
         if ($stageKey === 'diamond_sourced' && $this->pipeline->hasStage('cad_approved')) {
-            $cadStage = $orderItem->stages->firstWhere('stage', 'cad_approved');
-            if ($cadStage) {
-                return $orderItem->submissions
-                    ->where('type', 'cad')
-                    ->where('status', 'approved')
-                    ->isNotEmpty();
-            }
-        }
-
-        if ($stageKey === 'delivered') {
-            return in_array('shipping', $completedStages, true) || $orderItem->stages->firstWhere('stage', 'shipping');
+            return $orderItem->submissions
+                ->where('type', 'cad')
+                ->where('status', 'approved')
+                ->isNotEmpty();
         }
 
         return true;
