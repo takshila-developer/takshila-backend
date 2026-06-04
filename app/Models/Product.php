@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediableMedia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
@@ -9,23 +10,17 @@ use App\Services\JewelryCalculationService;
 
 class Product extends Model
 {
-    use SoftDeletes;
+    use HasMediableMedia, SoftDeletes;
 
     protected $fillable = [
         'name',
         'user_id',
         'meta_data', //data store in json format
-        'images', //data store in json format
         'price',
         'is_active',
         'is_community_uploaded',
         'details', //text field for product details
-        'product_type',
-        'product_category',
-        'content_type',
-        'media_input',
-        'content_media_input',
-        'product_type_id',
+        'category_id',
         'hotmeter_score',
         'likes_count',
         'avg_rating',
@@ -40,28 +35,64 @@ class Product extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function productType()
+    public function category()
     {
-        return $this->belongsTo(ProductType::class);
+        return $this->belongsTo(Category::class);
+    }
+
+    public function post()
+    {
+        return $this->hasOne(Post::class);
+    }
+
+    public function resolvedRootCategory(): ?Category
+    {
+        $this->loadMissing('category.parent');
+        if (! $this->category) {
+            return null;
+        }
+
+        $node = $this->category;
+        while ($node->parent_id !== null) {
+            $node->loadMissing('parent');
+            $node = $node->parent;
+            if (! $node) {
+                return null;
+            }
+        }
+
+        return $node;
+    }
+
+    public function resolvedRootCategorySlug(): ?string
+    {
+        return $this->resolvedRootCategory()?->slug;
+    }
+
+    public function resolvedProductTypeLabel(): ?string
+    {
+        $this->loadMissing('category');
+
+        return $this->category?->name;
     }
 
     public function isCustomListing(): bool
     {
-        if ($this->product_type_id !== null) {
+        $this->loadMissing('category.parent');
+        if ($this->category && $this->category->isJewelleryLeaf()) {
             return false;
         }
 
-        $category = strtolower(trim((string) ($this->product_category ?? '')));
-
-        if ($category === 'jewellery') {
+        $rootSlug = strtolower(trim((string) ($this->resolvedRootCategorySlug() ?? '')));
+        if ($rootSlug === 'jewellery') {
             return false;
         }
 
-        if ($category === 'custom') {
+        if ($this->category && $this->category->isCatalogLeaf()) {
             return true;
         }
 
-        return filled($this->product_type);
+        return $rootSlug !== '' && $rootSlug !== 'jewellery';
     }
 
     public function resolvedListingType(): string
@@ -70,88 +101,55 @@ class Product extends Model
     }
 
     /**
-     * Lowercase tokens for matching legacy `product_type` / `product_category` text when
-     * `product_type_id` is null (e.g. FK cleared on product type delete). Keep aligned with
-     * database/migrations/2026_04_22_150001_add_product_type_id_to_products_table.php.
-     *
-     * @return list<string>
-     */
-    public static function searchTokensForProductTypeSlug(string $slug): array
-    {
-        static $slugToTexts = null;
-
-        if ($slugToTexts === null) {
-            $textToSlug = [
-                'ring' => 'ring',
-                'rings' => 'ring',
-                'earring' => 'earrings',
-                'earrings' => 'earrings',
-                'necklace' => 'necklace',
-                'pendant' => 'pendant',
-                'pendents' => 'pendant',
-                'bracelet' => 'bracelet',
-                'cufflinks' => 'cufflinks',
-                'cufflink' => 'cufflinks',
-                'anklet' => 'anklet',
-                'anklets' => 'anklet',
-                'brooch' => 'brooch',
-                'brooches' => 'brooch',
-                'brouches' => 'brooch',
-                'charm' => 'charm',
-                'charms' => 'charm',
-                'small item' => 'small_item',
-                'small_item' => 'small_item',
-                'chain' => 'chain_belt_item',
-                'belt' => 'chain_belt_item',
-                'chain_belt_item' => 'chain_belt_item',
-                'chain/belt items' => 'chain_belt_item',
-            ];
-
-            $slugToTexts = [];
-            foreach ($textToSlug as $text => $targetSlug) {
-                $normalized = strtolower(trim($text));
-                $slugToTexts[$targetSlug] ??= [];
-                $slugToTexts[$targetSlug][] = $normalized;
-            }
-        }
-
-        $slugLower = strtolower(trim($slug));
-        $tokens = array_merge([$slugLower], $slugToTexts[$slugLower] ?? []);
-
-        return array_values(array_unique($tokens));
-    }
-
-    /**
-     * Filter by canonical product type id, including rows with a null FK that still match
-     * legacy text columns.
+     * Filter by category id (leaf).
      *
      * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
      */
-    public function scopeWhereMatchesProductTypeFilter($query, int $typeId): void
+    public function scopeWhereMatchesCategoryFilter($query, int $categoryId): void
     {
-        $type = ProductType::query()->whereKey($typeId)->first();
-        if (!$type) {
+        $query->where('products.category_id', $categoryId);
+    }
+
+    /** @deprecated Use scopeWhereMatchesCategoryFilter */
+    public function scopeWhereMatchesProductTypeFilter($query, int $categoryId): void
+    {
+        $query->whereMatchesCategoryFilter($categoryId);
+    }
+
+    /**
+     * Filter products belonging to a root category (any leaf under that root).
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     */
+    public function scopeWhereMatchesRootCategoryFilter($query, int $rootCategoryId): void
+    {
+        $root = Category::query()
+            ->active()
+            ->whereKey($rootCategoryId)
+            ->whereNull('parent_id')
+            ->first();
+
+        if (! $root) {
             $query->whereRaw('0 = 1');
 
             return;
         }
 
-        $tokens = self::searchTokensForProductTypeSlug((string) $type->slug);
+        $childIds = Category::query()
+            ->active()
+            ->where('parent_id', $rootCategoryId)
+            ->pluck('id')
+            ->all();
 
-        $query->where(function ($q) use ($typeId, $tokens) {
-            $q->where('products.product_type_id', $typeId)
-                ->orWhere(function ($q2) use ($tokens) {
-                    $q2->whereNull('products.product_type_id')
-                        ->where(function ($q3) use ($tokens) {
-                            foreach ($tokens as $t) {
-                                $q3->orWhereRaw(
-                                    '(LOWER(TRIM(COALESCE(products.product_type, ""))) = ? OR LOWER(TRIM(COALESCE(products.product_category, ""))) = ?)',
-                                    [$t, $t]
-                                );
-                            }
-                        });
-                });
-        });
+        $rootSlug = strtolower((string) $root->slug);
+
+        if ($childIds === []) {
+            $query->whereRaw('0 = 1');
+
+            return;
+        }
+
+        $query->whereIn('products.category_id', $childIds);
     }
 
     /**
@@ -214,8 +212,8 @@ class Product extends Model
      */
     public function calculateDynamicPrice()
     {
-        $this->loadMissing('productType');
-        if ($this->productType && $this->productType->slug !== 'ring') {
+        $this->loadMissing('category');
+        if ($this->category && $this->category->slug !== 'ring') {
             return (float) ($this->price ?? 0);
         }
 
@@ -393,7 +391,7 @@ class Product extends Model
      */
     public static function metaDataForApiResponse(array $metaData): array
     {
-        unset($metaData['prompt']);
+        unset($metaData['prompt'], $metaData['content_media']);
 
         return $metaData;
     }
@@ -401,48 +399,26 @@ class Product extends Model
     /**
      * @return array{id: int, slug: string, name: string}|null
      */
-    public static function productTypeForApi(?ProductType $type): ?array
+    /** Jewellery leaf category for API (backward-compatible key: product_type). */
+    public static function productTypeForApi(?Category $category): ?array
     {
-        if (!$type) {
-            return null;
-        }
-
-        return [
-            'id' => (int) $type->id,
-            'slug' => (string) $type->slug,
-            'name' => (string) $type->name,
-        ];
+        return Category::forApi($category);
     }
 
-    /**
-     * Resolve active product type id from product_type_slug or product_type_id.
-     * When $defaultToRing is true and neither is valid, returns ring type id if seeded.
-     */
+    public static function categoryForApi(?Category $category): ?array
+    {
+        return Category::forApi($category);
+    }
+
+    public static function resolveCategoryIdFromRequest(\Illuminate\Http\Request $request, bool $defaultToRing = true): ?int
+    {
+        return Category::resolveIdFromRequest($request, $defaultToRing);
+    }
+
+    /** @deprecated Use resolveCategoryIdFromRequest */
     public static function resolveProductTypeIdFromRequest(\Illuminate\Http\Request $request, bool $defaultToRing = true): ?int
     {
-        $slug = $request->input('product_type_slug');
-        if (is_string($slug) && trim($slug) !== '') {
-            $id = ProductType::where('slug', trim($slug))->where('is_active', true)->value('id');
-
-            return $id ? (int) $id : null;
-        }
-
-        if ($request->filled('product_type_id')) {
-            $id = (int) $request->input('product_type_id');
-            if (ProductType::where('id', $id)->where('is_active', true)->exists()) {
-                return $id;
-            }
-
-            return null;
-        }
-
-        if ($defaultToRing) {
-            $id = ProductType::where('slug', 'ring')->value('id');
-
-            return $id ? (int) $id : null;
-        }
-
-        return null;
+        return self::resolveCategoryIdFromRequest($request, $defaultToRing);
     }
 
     /**
@@ -492,5 +468,70 @@ class Product extends Model
     public function onboardingSelections()
     {
         return $this->hasMany(OnboardingSelection::class);
+    }
+
+    /**
+     * Feed-facing content lives on the related post (not on products).
+     *
+     * @return array{content_type: ?string, content_media_input: ?string, content_media: list<string>, content_media_raw: array<string, mixed>}
+     */
+    public function feedContentForApi(): array
+    {
+        $post = $this->relationLoaded('post') ? $this->post : $this->post()->with('mediaItems')->first();
+        if ($post?->is_published) {
+            $post->loadMissing('mediaItems');
+            $raw = $post->getLegacyMediaMap(Media::COLLECTION_CONTENT);
+            $entries = \App\Services\ProductMediaStorage::entriesForApi($raw);
+            $firstType = $entries[0]['type'] ?? null;
+
+            return [
+                'product_story' => $post->caption,
+                'content_type' => $post->content_type,
+                'content_media_input' => $firstType,
+                'content_media' => array_column($entries, 'url'),
+                'content_media_entries' => $entries,
+                'content_media_raw' => $raw,
+                'publish_to_feed' => true,
+            ];
+        }
+
+        $meta = is_string($this->meta_data)
+            ? (json_decode($this->meta_data, true) ?? [])
+            : ($this->meta_data ?? []);
+        $raw = is_array($meta['story_media'] ?? null) ? $meta['story_media'] : [];
+        $entries = \App\Services\ProductMediaStorage::entriesForApi($raw);
+        $firstType = $entries[0]['type'] ?? ($meta['story_media_input'] ?? null);
+
+        return [
+            'product_story' => $meta['story'] ?? null,
+            'content_type' => isset($meta['content_type'])
+                ? \App\Support\StoryContentType::normalize($meta['content_type'])
+                : null,
+            'content_media_input' => $firstType,
+            'content_media' => array_column($entries, 'url'),
+            'content_media_entries' => $entries,
+            'content_media_raw' => $raw,
+            'publish_to_feed' => false,
+        ];
+    }
+
+    /**
+     * Story fields for list/detail API payloads (meta story or published post caption).
+     *
+     * @return array{product_story: ?string, content_media: list<string>, content_media_entries: list<array<string, mixed>>}
+     */
+    public function storyFieldsForApi(): array
+    {
+        $feed = $this->feedContentForApi();
+
+        return [
+            'product_story' => $feed['product_story'] ?? null,
+            'content_type' => $feed['content_type'] ?? null,
+            'content_type_label' => isset($feed['content_type'])
+                ? \App\Support\StoryContentType::label($feed['content_type'])
+                : null,
+            'content_media' => $feed['content_media'] ?? [],
+            'content_media_entries' => $feed['content_media_entries'] ?? [],
+        ];
     }
 }

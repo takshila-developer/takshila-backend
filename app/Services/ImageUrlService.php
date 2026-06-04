@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Product;
 use Illuminate\Support\Facades\Log;
 
 class ImageUrlService
@@ -87,29 +88,27 @@ class ImageUrlService
      */
     public function resolveStoredPath(mixed $entry): string
     {
-        if (is_array($entry)) {
-            return (string) ($entry['url'] ?? '');
-        }
-
-        return is_string($entry) ? $entry : '';
+        return ProductMediaStorage::entryUrl($entry);
     }
 
     /**
-     * Get image URL from product images JSON
+     * Get image URL from product listing media.
      */
     public function getProductImageUrl($product, string $imageKey = 'image_1'): string
     {
-        if (!$product) {
+        if (! $product) {
             return env('ASSET_URL') . '/assets/images/no-image.jpeg';
         }
 
-        $images = is_string($product->images) ? json_decode($product->images, true) : $product->images;
+        $media = $product instanceof Product
+            ? $product->getMedia()
+            : (is_array($product->images ?? null) ? $product->images : []);
 
-        if (! is_array($images)) {
+        if (! is_array($media) || $media === []) {
             return env('ASSET_URL').'/assets/images/no-image.jpeg';
         }
 
-        $entry = $images[$imageKey] ?? $images['media_1'] ?? reset($images);
+        $entry = $media[$imageKey] ?? $media['media_1'] ?? reset($media);
 
         if ($entry === false || $entry === null) {
             return env('ASSET_URL').'/assets/images/no-image.jpeg';
@@ -119,20 +118,22 @@ class ImageUrlService
     }
 
     /**
-     * Get all image URLs from product
+     * Get all listing media URLs from product.
      */
     public function getProductImageUrls($product): array
     {
-        if (!$product) {
+        if (! $product) {
             return ['image_1' => env('ASSET_URL') . '/assets/images/no-image.jpeg'];
         }
 
-        $images = is_string($product->images) ? json_decode($product->images, true) : $product->images;
+        $media = $product instanceof Product
+            ? $product->getMedia()
+            : (is_array($product->images ?? null) ? $product->images : []);
 
-        if (!is_array($images)) {
+        if (! is_array($media) || $media === []) {
             return ['image_1' => env('ASSET_URL') . '/assets/images/no-image.jpeg'];
         }
 
-        return $this->getImageUrls($images);
+        return $this->getImageUrls($media);
     }
 }

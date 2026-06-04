@@ -9,8 +9,10 @@ use App\Models\OrderSubmission;
 use App\Services\BlockchainApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use App\Services\S3StorageService;
 use App\Services\ImageUrlService;
+use App\Services\Order\OrderItemTrackingService;
+use App\Services\Order\OrderTrackingPipeline;
+use App\Services\S3StorageService;
 
 class OrderSubmissionController extends Controller
 {
@@ -38,7 +40,16 @@ class OrderSubmissionController extends Controller
         ]);
 
         try {
-            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
+            $orderItem = OrderItem::with(['order', 'product.category.parent'])->findOrFail($orderItemId);
+            app(OrderItemTrackingService::class)->initialize($orderItem);
+            $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
+
+            if (! $pipeline->hasStage('cad_approved')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'CAD submission is not required for this product type.',
+                ], 400);
+            }
 
             // Check if order_placed stage exists (CAD can be submitted after order is placed)
             $orderPlacedStage = $orderItem->stages()
@@ -215,16 +226,23 @@ class OrderSubmissionController extends Controller
         }
 
         try {
-            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
+            $orderItem = OrderItem::with(['order', 'product.category.parent'])->findOrFail($orderItemId);
+            app(OrderItemTrackingService::class)->initialize($orderItem);
+            $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
 
-            // Map type to stage name
-            $stageMap = [
+            if (! in_array($type, $pipeline->submissionTypes(), true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This submission type is not part of the tracking workflow for this product.',
+                ], 400);
+            }
+
+            $stageName = match ($type) {
                 'diamond_sourced' => 'diamond_sourced',
-                'ring_status' => 'ring_in_production',
+                'ring_status' => $pipeline->hasStage('in_production') ? 'in_production' : 'ring_in_production',
                 'certification' => 'certification',
-            ];
-
-            $stageName = $stageMap[$type] ?? $type;
+                default => $type,
+            };
 
             // Get or create the stage
             $stage = $orderItem->stages()

@@ -211,7 +211,8 @@
                             <div class="row g-3">
                                 @foreach ($products as $product)
                                     @php
-                                        $images = is_string($product->images) ? json_decode($product->images, true) : $product->images;
+                                        $product->loadMissing('mediaItems');
+                                        $images = $product->getLegacyMediaMap(\App\Models\Media::COLLECTION_PRODUCT);
                                         $imgPath = $images['image_1'] ?? null;
                                     @endphp
                                     <div class="col-6 col-md-4 col-lg-3">

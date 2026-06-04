@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OrderStatusController;
-use App\Http\Controllers\Admin\ProductTypeController;
+use App\Http\Controllers\Admin\CategoryController;
 
 Route::get('/login', [App\Http\Controllers\Admin\AuthController::class, 'showLoginForm'])->name('login.form');
 Route::post('/login', [App\Http\Controllers\Admin\AuthController::class, 'login'])->name('login');
@@ -77,12 +77,13 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.prompt');
     Route::post('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'updatePrompt'])->name('settings.prompt.update');
 
-    // Product types
-    Route::get('/product-types', [ProductTypeController::class, 'index'])->name('product-types.index');
-    Route::post('/product-types', [ProductTypeController::class, 'store'])->name('product-types.store');
-    Route::post('/product-types/{productType}', [ProductTypeController::class, 'update'])->name('product-types.update');
-    Route::delete('/product-types/{productType}', [ProductTypeController::class, 'destroy'])->name('product-types.destroy');
-    Route::post('/product-types/{productType}/toggle-active', [ProductTypeController::class, 'toggleActive'])->name('product-types.toggle-active');
+    // Categories
+    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+    Route::get('/categories/parent-options', [CategoryController::class, 'parentOptions'])->name('categories.parent-options');
+    Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
+    Route::post('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+    Route::post('/categories/{category}/toggle-active', [CategoryController::class, 'toggleActive'])->name('categories.toggle-active');
 
     // API usage
     Route::get('/api-usages', [App\Http\Controllers\Admin\ApiUsageController::class, 'index'])->name('api-usages.index');

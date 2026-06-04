@@ -11,6 +11,9 @@
                     @if ($selectedOrderItem)
                         | Order Item ID: {{ $selectedOrderItem->order_item_number }}
                     @endif
+                    @if (!empty($trackingPipelineLabel))
+                        | Workflow: {{ $trackingPipelineLabel }}
+                    @endif
                 </p>
             </div>
             <div class="col-auto">
@@ -66,19 +69,7 @@
         <div class="card text-dark">
             <div class="card-body">
                 <div class="order-steps-container">
-                    @php
-                        $stepOrder = [
-                            'order_placed',
-                            'cad_approved',
-                            'diamond_sourced',
-                            'ring_in_production',
-                            'certification',
-                            'shipping',
-                            'delivered',
-                        ];
-                    @endphp
-
-                    @foreach ($stepOrder as $index => $stepKey)
+                    @foreach ($stepOrder ?? [] as $index => $stepKey)
                         @php
                             $step = $availableSteps[$stepKey] ?? null;
                             if (!$step) {
@@ -136,21 +127,11 @@
                             </div>
 
                             <div class="step-content">
-                                @if ($stepKey === 'order_placed')
-                                    @include('admin.pages.orders.steps.order_placed')
-                                @elseif($stepKey === 'cad_approved')
-                                    @include('admin.pages.orders.steps.cad_approved')
-                                @elseif($stepKey === 'diamond_sourced')
-                                    @include('admin.pages.orders.steps.diamond_sourced')
-                                @elseif($stepKey === 'ring_in_production')
-                                    @include('admin.pages.orders.steps.ring_in_production')
-                                @elseif($stepKey === 'certification')
-                                    @include('admin.pages.orders.steps.certification')
-                                @elseif($stepKey === 'shipping')
-                                    @include('admin.pages.orders.steps.shipping')
-                                @elseif($stepKey === 'delivered')
-                                    @include('admin.pages.orders.steps.delivered')
-                                @endif
+                                @php
+                                    $stepView = $step['view'] ?? $stepKey;
+                                    $stepTitle = $step['label'] ?? $stepKey;
+                                @endphp
+                                @includeIf('admin.pages.orders.steps.' . $stepView, ['stepTitle' => $stepTitle])
                             </div>
                         </div>
                     @endforeach

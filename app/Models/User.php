@@ -240,4 +240,9 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(OnboardingSelection::class);
     }
+
+    public function posts()
+    {
+        return $this->hasMany(Post::class);
+    }
 }

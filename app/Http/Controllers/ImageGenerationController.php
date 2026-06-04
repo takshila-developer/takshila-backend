@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\GeneratedImage;
 use App\Models\Product;
-use App\Models\ProductType;
+use App\Models\Category;
 use App\Models\Tag;
 use App\Models\ApiUsage;
 use Illuminate\Support\Facades\Mail;
@@ -120,11 +120,11 @@ class ImageGenerationController extends Controller
         return $tags;
     }
 
-    private function assignAiTagsToProduct(Product $product, array $metaData, ?ProductType $productType = null): void
+    private function assignAiTagsToProduct(Product $product, array $metaData, ?Category $category = null): void
     {
         $tagDefs = $this->buildAutoTagsFromAttributes($metaData);
-        if ($productType) {
-            $typeName = trim((string) $productType->name);
+        if ($category) {
+            $typeName = trim((string) $category->name);
             if ($typeName !== '') {
                 $tagDefs[] = [
                     'name' => $typeName,
@@ -293,13 +293,13 @@ class ImageGenerationController extends Controller
     private function designPrompt(array $data): string
     {
         try {
-            $productType = ProductType::resolveFromImageGenerationPayload($data, true);
-            $slug = $productType?->slug ?? 'ring';
+            $category = Category::resolveFromPayload($data, true);
+            $slug = $category?->slug ?? 'ring';
 
             $template = Setting::get(Setting::imagePromptKeyForSlug($slug));
-            if (empty($template) && $productType) {
-                $legacy = is_string($productType->image_prompt_template)
-                    ? trim($productType->image_prompt_template)
+            if (empty($template) && $category) {
+                $legacy = is_string($category->image_prompt_template)
+                    ? trim($category->image_prompt_template)
                     : '';
                 $template = $legacy !== '' ? $legacy : null;
             }
@@ -345,8 +345,8 @@ class ImageGenerationController extends Controller
                 $sideStoneLine = "Side stones: " . rtrim(rtrim(number_format($sideStoneCarat, 2, '.', ''), '0'), '.') . " ct\n";
             }
 
-            $productTypeName = $productType?->name ?? 'Ring';
-            $productTypeSlug = $productType?->slug ?? 'ring';
+            $productTypeName = $category?->name ?? 'Ring';
+            $productTypeSlug = $category?->slug ?? 'ring';
 
             return str_replace(
                 [
@@ -537,18 +537,21 @@ class ImageGenerationController extends Controller
                 'image_1' => $storageResult['url'], // Store full URL (S3 or local) including base path
             ];
 
-            $resolvedType = ProductType::resolveFromImageGenerationPayload($meta_data, true);
-            $productTypeId = $resolvedType?->id ?? ProductType::where('slug', 'ring')->value('id');
+            $resolvedCategory = Category::resolveFromPayload($meta_data, true);
+            $categoryId = $resolvedCategory?->id ?? Category::defaultRingId();
 
             try {
                 $item = Product::create([
                     'name' => '',
                     'user_id' => Auth::id(),
-                    'product_type_id' => $productTypeId,
+                    'category_id' => $categoryId,
                     'meta_data' => json_encode($meta_data), // Only store description
-                    'images' => json_encode($images),
                     'price' => $meta_data['price'] ?? 0,
                     'is_community_uploaded' => false,
+                ]);
+
+                $item->syncMediaCollection(\App\Models\Media::COLLECTION_PRODUCT, [
+                    'image_1' => ['url' => $images['image_1'], 'type' => 'image'],
                 ]);
 
                 try {
@@ -610,7 +613,7 @@ class ImageGenerationController extends Controller
                         ]);
                     }
 
-                    $this->assignAiTagsToProduct($item, (array) $meta_data, $resolvedType);
+                    $this->assignAiTagsToProduct($item, (array) $meta_data, $resolvedCategory);
                 } catch (\Exception $e) {
                     Log::error('Failed to auto-assign AI tags to generated product', [
                         'product_id' => $item->id,

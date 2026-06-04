@@ -16,6 +16,7 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id',
         'product_id',
+        'tracking_pipeline',
         'order_number',
         'amount',
         'commission',

@@ -163,9 +163,14 @@ class Order extends Model
 
     public function updateOrderStatus($newStatus)
     {
+        if ($newStatus === 'order_placed') {
+            app(\App\Services\Order\OrderItemTrackingService::class)->initializeOrder($this);
+
+            return;
+        }
+
         $now = now();
 
-        // End the current stage
         $this->orderStages()
             ->where('is_active', true)
             ->update([
@@ -173,8 +178,12 @@ class Order extends Model
                 'is_active' => false,
             ]);
 
-        // Create a new stage for each order item (post orders_expansion migration flow)
         $this->items()->each(function (OrderItem $item) use ($newStatus, $now) {
+            $pipeline = \App\Services\Order\OrderTrackingPipeline::forOrderItem($item);
+            if (! $pipeline->hasStage($newStatus)) {
+                return;
+            }
+
             $item->stages()->create([
                 'stage' => $newStatus,
                 'status' => 'in_progress',

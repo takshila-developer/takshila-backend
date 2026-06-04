@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api\Artisan;
 
 use App\Http\Controllers\Controller;
+use App\Models\Media;
 use App\Models\Product;
+use App\Services\Artisan\PostService;
+use App\Support\StoryContentType;
 use App\Services\ImageUrlService;
 use App\Services\ProductMediaStorage;
 use Illuminate\Http\JsonResponse;
@@ -15,52 +18,37 @@ use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
+    public function __construct(
+        private readonly PostService $postService,
+    ) {}
+
     public function storeCustom(Request $request): JsonResponse
     {
         try {
             $validated = $this->validateCustomProduct($request, requireProductMedia: true);
 
-            $mediaStorage = new ProductMediaStorage();
-            $productMedia = $mediaStorage->storeMany(
-                $request->file('product_media', []),
-                $validated['product_media_input']
-            );
+            $mediaStorage = new ProductMediaStorage;
+            $productMedia = $this->storeProductMedia($request, $mediaStorage, $validated);
+            $storyMedia = $this->postService->storeStoryMedia($request, $validated);
 
-            $contentMedia = [];
-            if ($request->hasFile('content_media')) {
-                $contentMedia = $mediaStorage->storeManyWithPrefix(
-                    $request->file('content_media', []),
-                    $validated['content_media_input'] ?? 'image',
-                    'content'
-                );
-            }
-
-            $metaData = [
-                'description' => $validated['description'] ?? '',
-                'content_media' => $contentMedia,
-            ];
+            $categoryId = Product::resolveCategoryIdFromRequest($request, true);
 
             $product = Product::create([
                 'name' => $validated['name'],
                 'user_id' => Auth::id(),
-                'product_category' => filled($validated['product_category'] ?? null) ? $validated['product_category'] : null,
-                'product_type' => $validated['product_type'],
-                'product_type_id' => null,
-                'content_type' => filled($validated['content_type'] ?? null) ? $validated['content_type'] : null,
-                'media_input' => $validated['product_media_input'],
-                'content_media_input' => $contentMedia !== [] ? ($validated['content_media_input'] ?? 'image') : null,
-                'meta_data' => json_encode($metaData),
-                'images' => json_encode($productMedia),
+                'category_id' => $categoryId,
+                'meta_data' => json_encode(['description' => $validated['description'] ?? '']),
                 'price' => $validated['price'],
-                'is_community_uploaded' => $request->boolean('is_community_uploaded', true),
+                'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
             ]);
+
+            $product->syncMediaCollection(Media::COLLECTION_PRODUCT, $productMedia);
+            $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Custom product created successfully.',
-                'data' => [
-                    'product' => $this->productPayload($product),
-                ],
+                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems']))],
             ], 201);
         } catch (ValidationException $e) {
             return response()->json([
@@ -69,10 +57,7 @@ class ProductController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
-            Log::error('Custom product create failed', [
-                'error' => $e->getMessage(),
-                'user_id' => Auth::id(),
-            ]);
+            Log::error('Custom product create failed', ['error' => $e->getMessage(), 'user_id' => Auth::id()]);
 
             return response()->json([
                 'success' => false,
@@ -81,73 +66,37 @@ class ProductController extends Controller
         }
     }
 
-    public function updateCustom(Request $request, int $id): JsonResponse
+    public function storeJewellery(Request $request): JsonResponse
     {
         try {
-            $product = Product::findOrFail($id);
+            $validated = $this->validateJewelleryProduct($request, requireProductMedia: true);
 
-            if ($product->user_id !== Auth::id()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'You do not have permission to update this product',
-                ], 403);
-            }
+            $mediaStorage = new ProductMediaStorage;
+            $productMedia = $this->storeProductMedia($request, $mediaStorage, $validated);
+            $storyMedia = $this->postService->storeStoryMedia($request, $validated);
 
-            if (! $product->isCustomListing()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'This product is not a custom listing.',
-                ], 422);
-            }
+            $categoryId = Product::resolveCategoryIdFromRequest($request, true);
 
-            $validated = $this->validateCustomProduct($request, requireProductMedia: false);
+            $product = Product::create([
+                'name' => $validated['name'],
+                'user_id' => Auth::id(),
+                'category_id' => $categoryId,
+                'meta_data' => json_encode(array_merge(
+                    $this->jewelleryMetaFromValidated($validated),
+                    ['description' => $validated['description']]
+                )),
+                'price' => $validated['price'],
+                'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
+            ]);
 
-            $mediaStorage = new ProductMediaStorage();
-
-            if ($request->hasFile('product_media')) {
-                $product->images = json_encode($mediaStorage->storeMany(
-                    $request->file('product_media', []),
-                    $validated['product_media_input']
-                ));
-            }
-
-            $metaData = is_string($product->meta_data)
-                ? (json_decode($product->meta_data, true) ?? [])
-                : (is_array($product->meta_data) ? $product->meta_data : []);
-
-            if ($request->hasFile('content_media')) {
-                $metaData['content_media'] = $mediaStorage->storeManyWithPrefix(
-                    $request->file('content_media', []),
-                    $validated['content_media_input'] ?? 'image',
-                    'content'
-                );
-                $product->content_media_input = $validated['content_media_input'] ?? 'image';
-            }
-
-            $metaData['description'] = $validated['description'] ?? '';
-
-            $product->name = $validated['name'];
-            $product->product_type = $validated['product_type'];
-            $product->content_type = filled($validated['content_type'] ?? null) ? $validated['content_type'] : null;
-            $product->product_category = filled($validated['product_category'] ?? null) ? $validated['product_category'] : null;
-            $product->media_input = $validated['product_media_input'];
-            if (! $request->hasFile('content_media')) {
-                $product->content_media_input = filled($validated['content_media_input'] ?? null)
-                    ? $validated['content_media_input']
-                    : $product->content_media_input;
-            }
-            $product->meta_data = json_encode($metaData);
-            $product->price = $validated['price'];
-            $product->is_community_uploaded = $request->boolean('is_community_uploaded', $product->is_community_uploaded);
-            $product->save();
+            $product->syncMediaCollection(Media::COLLECTION_PRODUCT, $productMedia);
+            $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
 
             return response()->json([
                 'success' => true,
-                'message' => 'Custom product updated successfully.',
-                'data' => [
-                    'product' => $this->productPayload($product->fresh()),
-                ],
-            ]);
+                'message' => 'Jewellery product created successfully.',
+                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems']))],
+            ], 201);
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
@@ -155,57 +104,205 @@ class ProductController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
-            Log::error('Custom product update failed', [
-                'error' => $e->getMessage(),
-                'product_id' => $id,
-                'user_id' => Auth::id(),
-            ]);
+            Log::error('Jewellery product create failed', ['error' => $e->getMessage(), 'user_id' => Auth::id()]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to update custom product: '.$e->getMessage(),
+                'message' => 'Failed to create jewellery product: '.$e->getMessage(),
             ], 500);
+        }
+    }
+
+    public function updateJewellery(Request $request, int $id): JsonResponse
+    {
+        try {
+            $product = Product::with(['post.mediaItems', 'mediaItems'])->findOrFail($id);
+
+            if ($product->user_id !== Auth::id()) {
+                return response()->json(['success' => false, 'message' => 'You do not have permission to update this product'], 403);
+            }
+
+            if ($product->isCustomListing()) {
+                return response()->json(['success' => false, 'message' => 'This product is not a jewellery listing.'], 422);
+            }
+
+            $validated = $this->validateJewelleryProduct($request, requireProductMedia: false);
+            $mediaStorage = new ProductMediaStorage;
+
+            if ($request->hasFile('product_media')) {
+                $product->syncMediaCollection(
+                    Media::COLLECTION_PRODUCT,
+                    $this->storeProductMedia($request, $mediaStorage, $validated)
+                );
+            }
+
+            $storyMedia = $this->postService->storeStoryMedia($request, $validated);
+
+            $metaData = is_string($product->meta_data)
+                ? (json_decode($product->meta_data, true) ?? [])
+                : (is_array($product->meta_data) ? $product->meta_data : []);
+
+            $product->name = $validated['name'];
+            if ($request->filled('category_slug') || $request->filled('category_id')) {
+                $categoryId = Product::resolveCategoryIdFromRequest($request, false);
+                if ($categoryId !== null) {
+                    $product->category_id = $categoryId;
+                }
+            }
+            $product->meta_data = json_encode(array_merge($metaData, $this->jewelleryMetaFromValidated($validated), [
+                'description' => $validated['description'],
+            ]));
+            $product->price = $validated['price'];
+            $product->is_community_uploaded = $request->boolean('is_community_uploaded', $product->is_community_uploaded);
+            $product->save();
+
+            $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Jewellery product updated successfully.',
+                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems']))],
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json(['success' => false, 'message' => 'Validation failed', 'errors' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            Log::error('Jewellery product update failed', ['error' => $e->getMessage(), 'product_id' => $id, 'user_id' => Auth::id()]);
+
+            return response()->json(['success' => false, 'message' => 'Failed to update jewellery product: '.$e->getMessage()], 500);
+        }
+    }
+
+    public function updateCustom(Request $request, int $id): JsonResponse
+    {
+        try {
+            $product = Product::with(['post.mediaItems', 'mediaItems'])->findOrFail($id);
+
+            if ($product->user_id !== Auth::id()) {
+                return response()->json(['success' => false, 'message' => 'You do not have permission to update this product'], 403);
+            }
+
+            if (! $product->isCustomListing()) {
+                return response()->json(['success' => false, 'message' => 'This product is not a custom listing.'], 422);
+            }
+
+            $validated = $this->validateCustomProduct($request, requireProductMedia: false);
+            $mediaStorage = new ProductMediaStorage;
+
+            if ($request->hasFile('product_media')) {
+                $product->syncMediaCollection(
+                    Media::COLLECTION_PRODUCT,
+                    $this->storeProductMedia($request, $mediaStorage, $validated)
+                );
+            }
+
+            $storyMedia = $this->postService->storeStoryMedia($request, $validated);
+
+            $metaData = is_string($product->meta_data)
+                ? (json_decode($product->meta_data, true) ?? [])
+                : (is_array($product->meta_data) ? $product->meta_data : []);
+            $metaData['description'] = $validated['description'] ?? '';
+
+            $product->name = $validated['name'];
+            if ($request->filled('category_slug') || $request->filled('category_id')) {
+                $categoryId = Product::resolveCategoryIdFromRequest($request, false);
+                if ($categoryId !== null) {
+                    $product->category_id = $categoryId;
+                }
+            }
+            $product->meta_data = json_encode($metaData);
+            $product->price = $validated['price'];
+            $product->is_community_uploaded = $request->boolean('is_community_uploaded', $product->is_community_uploaded);
+            $product->save();
+
+            $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Custom product updated successfully.',
+                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems']))],
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json(['success' => false, 'message' => 'Validation failed', 'errors' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            Log::error('Custom product update failed', ['error' => $e->getMessage(), 'product_id' => $id, 'user_id' => Auth::id()]);
+
+            return response()->json(['success' => false, 'message' => 'Failed to update custom product: '.$e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, array{url: string, type: string}>
+     */
+    private function storeProductMedia(Request $request, ProductMediaStorage $mediaStorage, array $validated): array
+    {
+        if (! $request->hasFile('product_media')) {
+            return [];
+        }
+
+        $type = $validated['product_media_input'] ?? 'auto';
+
+        return $mediaStorage->storeMany($request->file('product_media', []), $type);
+    }
+
+    private function applyProductMediaFileRules(array &$rules, Request $request, string $field, string $inputKey): void
+    {
+        $imageMimes = 'jpeg,png,jpg,gif,webp';
+        $videoMimes = 'mp4,mov,quicktime,webm,avi';
+        $input = $request->input($inputKey, 'auto');
+
+        if ($input === 'video') {
+            $rules[$field.'.*'] = ['file', 'mimes:'.$videoMimes, 'max:102400'];
+        } elseif ($input === 'image') {
+            $rules[$field.'.*'] = ['file', 'image', 'mimes:'.$imageMimes, 'max:10240'];
+        } else {
+            $rules[$field.'.*'] = ['file', 'mimes:'.$imageMimes.','.$videoMimes, 'max:102400'];
         }
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function validateCustomProduct(
-        Request $request,
-        bool $requireProductMedia,
-    ): array {
-        $imageMimes = 'jpeg,png,jpg,gif,webp';
-        $videoMimes = 'mp4,mov,quicktime,webm,avi';
-
+    private function validateJewelleryProduct(Request $request, bool $requireProductMedia): array
+    {
         $rules = [
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
-            'product_type' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'max:5000'],
             'price' => ['required', 'numeric', 'min:0'],
-            'content_type' => ['nullable', 'string', 'max:255'],
-            'product_category' => ['nullable', 'string', 'max:255'],
-            'product_media_input' => ['required', Rule::in(['image', 'video'])],
-            'content_media_input' => ['nullable', Rule::in(['image', 'video'])],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+            'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
+            'product_story' => ['nullable', 'string', 'max:5000'],
+            'story_content_type' => ['nullable', 'string', Rule::in(StoryContentType::keys())],
+            'product_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
+            'story_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
+            'content_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
             'is_community_uploaded' => ['sometimes', 'boolean'],
+            'publish_to_feed' => ['sometimes', 'boolean'],
+            'create_post' => ['sometimes', 'boolean'],
+            'story_media' => ['nullable', 'array'],
             'content_media' => ['nullable', 'array'],
+            'goldType' => ['nullable', 'string', 'in:rose,yellow,white'],
+            'goldKarat' => ['nullable', 'string', 'in:10K,14K,18K'],
+            'metalType' => ['required', 'string', 'in:gold,silver'],
+            'stoneType' => ['required', 'string', 'in:diamond,moissanite'],
+            'diamondShape' => ['nullable', 'string', 'max:64'],
+            'quality' => ['nullable', 'string', 'in:good,premium,excellent'],
+            'centerStoneCarat' => ['nullable', 'numeric', 'min:0'],
+            'sideStoneCarat' => ['nullable', 'numeric', 'min:0'],
+            'ringSize' => ['nullable', 'numeric', 'min:0'],
+            'weight' => ['nullable', 'numeric', 'min:0'],
+            'lengthInches' => ['nullable', 'numeric', 'min:0'],
+            'royalties' => ['nullable', 'numeric', 'min:0'],
+            'commission' => ['nullable', 'numeric', 'min:0'],
         ];
 
         $rules['product_media'] = $requireProductMedia
             ? ['required', 'array', 'min:1']
             : ['nullable', 'array'];
 
-        if ($request->input('product_media_input') === 'video') {
-            $rules['product_media.*'] = ['file', 'mimes:'.$videoMimes, 'max:102400'];
-        } else {
-            $rules['product_media.*'] = ['file', 'image', 'mimes:'.$imageMimes, 'max:10240'];
-        }
-
-        if ($request->input('content_media_input') === 'video') {
-            $rules['content_media.*'] = ['file', 'mimes:'.$videoMimes, 'max:102400'];
-        } else {
-            $rules['content_media.*'] = ['file', 'image', 'mimes:'.$imageMimes, 'max:10240'];
-        }
+        $this->applyProductMediaFileRules($rules, $request, 'product_media', 'product_media_input');
+        $this->postService->applyStoryMediaFileRules($rules, $request, 'story_media', 'story_media_input');
+        $this->postService->applyStoryMediaFileRules($rules, $request, 'content_media', 'content_media_input');
 
         return $request->validate($rules);
     }
@@ -213,40 +310,109 @@ class ProductController extends Controller
     /**
      * @return array<string, mixed>
      */
+    private function validateCustomProduct(Request $request, bool $requireProductMedia): array
+    {
+        $rules = [
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'price' => ['required', 'numeric', 'min:0'],
+            'product_story' => ['nullable', 'string', 'max:5000'],
+            'story_content_type' => ['nullable', 'string', Rule::in(StoryContentType::keys())],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+            'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
+            'product_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
+            'story_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
+            'content_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
+            'is_community_uploaded' => ['sometimes', 'boolean'],
+            'publish_to_feed' => ['sometimes', 'boolean'],
+            'create_post' => ['sometimes', 'boolean'],
+            'story_media' => ['nullable', 'array'],
+            'content_media' => ['nullable', 'array'],
+        ];
+
+        $rules['product_media'] = $requireProductMedia
+            ? ['required', 'array', 'min:1']
+            : ['nullable', 'array'];
+
+        $this->applyProductMediaFileRules($rules, $request, 'product_media', 'product_media_input');
+        $this->postService->applyStoryMediaFileRules($rules, $request, 'story_media', 'story_media_input');
+        $this->postService->applyStoryMediaFileRules($rules, $request, 'content_media', 'content_media_input');
+
+        return $request->validate($rules);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function jewelleryMetaFromValidated(array $validated): array
+    {
+        $center = (float) ($validated['centerStoneCarat'] ?? 0);
+        $side = (float) ($validated['sideStoneCarat'] ?? 0);
+
+        return [
+            'ringSize' => number_format((float) ($validated['ringSize'] ?? 7), 1, '.', ''),
+            'metalType' => $validated['metalType'],
+            'stoneType' => $validated['stoneType'],
+            'goldKarat' => $validated['goldKarat'] ?? '14K',
+            'goldType' => $validated['goldType'] ?? 'rose',
+            'quality' => $validated['quality'] ?? 'good',
+            'diamondShape' => $validated['diamondShape'] ?? 'Round',
+            'centerStoneCarat' => $center,
+            'sideStoneCarat' => $side,
+            'totalCaratWeight' => $center + $side,
+            'weight' => $validated['weight'] ?? null,
+            'lengthInches' => $validated['lengthInches'] ?? null,
+            'royalties' => $validated['royalties'] ?? 0,
+            'commission' => $validated['commission'] ?? 0,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function productPayload(Product $product): array
     {
-        $imageUrlService = new ImageUrlService();
-        $decodedImages = is_string($product->images)
-            ? (json_decode($product->images, true) ?? [])
-            : ($product->images ?? []);
+        $imageUrlService = new ImageUrlService;
+        $product->loadMissing(['post.mediaItems', 'mediaItems', 'category']);
 
         $meta = is_string($product->meta_data)
             ? (json_decode($product->meta_data, true) ?? [])
             : ($product->meta_data ?? []);
 
-        $contentMediaRaw = is_array($meta['content_media'] ?? null) ? $meta['content_media'] : [];
-        $productMediaUrls = ProductMediaStorage::urlsForApi($decodedImages);
-        $contentMediaUrls = ProductMediaStorage::urlsForApi($contentMediaRaw);
-
-        $firstPath = ProductMediaStorage::entryUrl(
-            $decodedImages['media_1'] ?? $decodedImages['image_1'] ?? reset($decodedImages)
-        );
+        $listing = ProductMediaStorage::entriesForApi($product->getLegacyMediaMap(Media::COLLECTION_PRODUCT));
+        $feed = $product->feedContentForApi();
+        $firstListing = $listing[0] ?? null;
+        $storyFields = PostService::storyFieldsForForm($product);
 
         return [
             'id' => $product->id,
             'name' => $product->name,
             'description' => $meta['description'] ?? '',
-            'image' => $imageUrlService->getImageUrl($firstPath ?: 'default.jpg'),
-            'images' => $productMediaUrls,
-            'content_media' => $contentMediaUrls,
+            'meta_data' => Product::metaDataForApiResponse($meta),
+            'image' => $firstListing
+                ? $firstListing['url']
+                : $imageUrlService->getProductImageUrl($product),
+            'images' => array_column($listing, 'url'),
+            'media' => $listing,
+            'product_story' => $storyFields['product_story'],
+            'story_content_type' => $storyFields['story_content_type'],
+            'story_content_type_label' => $storyFields['story_content_type_label'],
+            'story_media' => $feed['content_media'],
+            'content_media' => $feed['content_media'],
+            'content_media_entries' => $feed['content_media_entries'] ?? [],
             'price' => $product->price,
-            'product_category' => $product->product_category,
-            'product_type' => $product->product_type,
-            'product_type_label' => $product->product_type,
-            'content_type' => $product->content_type,
-            'product_media_input' => $product->media_input,
-            'content_media_input' => $product->content_media_input,
-            'media_input' => $product->media_input,
+            'product_category' => $product->resolvedRootCategorySlug(),
+            'category' => Product::categoryForApi($product->category),
+            'product_type' => Product::productTypeForApi($product->category),
+            'product_type_label' => $product->resolvedProductTypeLabel(),
+            'product_media_input' => $firstListing['type'] ?? 'image',
+            'story_media_input' => $storyFields['story_media_input'],
+            'content_media_input' => $feed['content_media_input'],
+            'publish_to_feed' => $storyFields['publish_to_feed'],
+            'create_post' => $storyFields['publish_to_feed'],
+            'has_post' => $storyFields['publish_to_feed'],
+            'post_id' => $product->post?->id,
             'is_community_uploaded' => $product->is_community_uploaded,
             'created_at' => $product->created_at?->format('Y-m-d H:i:s'),
         ];
