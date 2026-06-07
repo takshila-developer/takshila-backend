@@ -7,6 +7,7 @@
 use App\Http\Controllers\Api\Artisan\AuthController;
 use App\Http\Controllers\Api\Artisan\CategoryController;
 use App\Http\Controllers\Api\Artisan\OrderController;
+use App\Http\Controllers\Api\Artisan\OrderProductionStageController;
 use App\Http\Controllers\Api\Artisan\OrderStatusController;
 use App\Http\Controllers\Api\Artisan\OrderSubmissionController;
 use App\Http\Controllers\Api\Artisan\PostController;
@@ -54,6 +55,12 @@ Route::prefix('artisan')->group(function () {
         Route::post('/order-items/{orderItemId}/submissions/diamond-sourced', [OrderSubmissionController::class, 'submitDiamondSourced'])->whereNumber('orderItemId');
         Route::post('/order-items/{orderItemId}/submissions/ring-status', [OrderSubmissionController::class, 'submitRingStatus'])->whereNumber('orderItemId');
         Route::post('/order-items/{orderItemId}/submissions/certification', [OrderSubmissionController::class, 'submitCertification'])->whereNumber('orderItemId');
+        Route::post('/order-items/{orderItemId}/submissions/final-product', [OrderSubmissionController::class, 'submitFinalProduct'])->whereNumber('orderItemId');
+        Route::post('/order-items/{orderItemId}/submissions/product-verified', [OrderSubmissionController::class, 'submitProductVerified'])->whereNumber('orderItemId');
+        Route::post('/order-items/{orderItemId}/submissions/shipping', [OrderSubmissionController::class, 'submitShipping'])->whereNumber('orderItemId');
+        Route::post('/order-items/{orderItemId}/submissions/delivered', [OrderSubmissionController::class, 'submitDelivered'])->whereNumber('orderItemId');
+        Route::post('/order-items/{orderItemId}/submissions/production-stages/{orderStageId}', [OrderSubmissionController::class, 'submitProductionStage'])->whereNumber(['orderItemId', 'orderStageId']);
+        Route::post('/order-items/{orderItemId}/production-stages', [OrderProductionStageController::class, 'store'])->whereNumber('orderItemId');
         Route::get('/order-items/{orderItemId}/submissions/{stageType?}', [OrderSubmissionController::class, 'getSubmissions'])->whereNumber('orderItemId');
     });
 });

@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Models\OrderItem;
+use App\Models\OrderStage;
 use App\Services\ImageUrlService;
 
 class OrderManagePresenter
@@ -60,13 +61,29 @@ class OrderManagePresenter
         }
 
         $availableSteps = $stepBuilder->buildForItem($selectedOrderItem);
-        $stepOrder = $pipeline->stageKeys();
+        $displayBuilder = new OrderTrackingDisplayBuilder;
+        $stepOrder = $displayBuilder->orderedStageKeys($selectedOrderItem, $pipeline);
 
-        $currentStage = $selectedOrderItem->stages()->where('is_active', true)->first();
-        $currentStageName = $currentStage ? $currentStage->stage : null;
+        $trackingService = app(OrderItemTrackingService::class);
+        $productionGateOpen = $trackingService->isProductionGateOpen($selectedOrderItem);
+
+        $finalRecord = $selectedOrderItem->stages->first(
+            fn (OrderStage $s) => ! $s->isCustomProduction() && $s->systemKey() === OrderStage::KEY_FINAL_PRODUCT
+        );
+        $finalKey = $finalRecord?->stage ?? OrderStage::KEY_FINAL_PRODUCT;
+
+        $canAddProductionStage = $productionGateOpen
+            && ! ($availableSteps[$finalKey]['is_completed'] ?? false);
+
+        $manageSections = $displayBuilder->buildManageSections(
+            $selectedOrderItem,
+            $pipeline,
+            $availableSteps,
+            $canAddProductionStage,
+        );
 
         $submissions = [];
-        foreach ($pipeline->submissionTypes() as $type) {
+        foreach ($pipeline->submissionTypesForOrderItem($selectedOrderItem) as $type) {
             $submissions[$type] = $selectedOrderItem->submissions()
                 ->where('type', $type)
                 ->with('orderStage')
@@ -75,26 +92,43 @@ class OrderManagePresenter
                 ->map(fn ($submission) => $this->formatSubmission($submission));
         }
 
-        foreach (array_unique(array_merge(['cad'], $pipeline->submissionTypes())) as $legacyType) {
+        foreach (['cad', 'final_product', 'product_verified', 'shipping', 'delivered'] as $legacyType) {
             if (! isset($submissions[$legacyType])) {
                 $submissions[$legacyType] = collect();
             }
         }
+        foreach ($selectedOrderItem->stages as $stageRecord) {
+            if ($stageRecord->isCustomProduction()) {
+                $type = $stageRecord->submissionType();
+                if (! isset($submissions[$type])) {
+                    $submissions[$type] = $selectedOrderItem->submissions()
+                        ->where('type', $type)
+                        ->orderBy('version', 'desc')
+                        ->get()
+                        ->map(fn ($submission) => $this->formatSubmission($submission));
+                }
+            }
+        }
+        $submissions['certification'] = $submissions['product_verified'];
 
         $requiresCertification = $pipeline->includesCertificationStage();
 
         $stagesForPresenter = [];
         foreach ($pipeline->stageKeys() as $key) {
             $record = $selectedOrderItem->stages->firstWhere('stage', $key);
-            $def = $pipeline->stage($key);
-            if ($def) {
-                $stagesForPresenter[$key] = [
-                    'label' => $record?->label ?? $def['label'],
-                    'order' => $record?->sort_order ?? $def['order'],
-                    'view' => $def['view'],
-                ];
+            if (! $record) {
+                continue;
             }
+            $meta = OrderStageMetadata::forRecord($record, $pipeline);
+            $stagesForPresenter[$key] = [
+                'label' => $meta['label'],
+                'order' => $meta['order'],
+                'view' => $meta['view'],
+            ];
         }
+
+        $currentStage = $selectedOrderItem->stages()->where('is_active', true)->first();
+        $currentStageName = $currentStage ? $currentStage->stage : null;
 
         return [
             'order' => $order,
@@ -112,9 +146,11 @@ class OrderManagePresenter
             'includes_certification_stage' => $pipeline->includesCertificationStage(),
             'stages' => $stagesForPresenter,
             'stepOrder' => $stepOrder,
+            'manageSections' => $manageSections,
             'availableSteps' => $availableSteps,
             'currentStageName' => $currentStageName,
             'submissions' => $submissions,
+            'canAddProductionStage' => $canAddProductionStage,
             'imageUrlService' => $this->imageUrls,
         ];
     }

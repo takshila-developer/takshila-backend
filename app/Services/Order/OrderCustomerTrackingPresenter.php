@@ -4,6 +4,7 @@ namespace App\Services\Order;
 
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderStage;
 use App\Services\ImageUrlService;
 
 class OrderCustomerTrackingPresenter
@@ -24,48 +25,8 @@ class OrderCustomerTrackingPresenter
         $orderItem->load(['orderedStages', 'submissions']);
 
         $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
-        $steps = (new OrderTrackingStepBuilder($pipeline))->buildForItem($orderItem);
 
-        $progress = [];
-
-        foreach ($pipeline->stageKeys() as $stageKey) {
-            $step = $steps[$stageKey] ?? null;
-            if (! $step) {
-                continue;
-            }
-
-            $def = $pipeline->stage($stageKey);
-            /** @var \App\Models\OrderStage|null $stageRecord */
-            $stageRecord = $step['stage_data'];
-            $startedAt = $stageRecord?->started_at;
-            $submissionTypes = $def['submission_types'] ?? [];
-
-            if (! $startedAt && $submissionTypes !== []) {
-                $firstSubmission = $orderItem->submissions
-                    ->whereIn('type', $submissionTypes)
-                    ->sortByDesc('submitted_at')
-                    ->first();
-                $startedAt = $firstSubmission?->submitted_at;
-            }
-
-            $progress[] = [
-                'stage' => $stageKey,
-                'view' => $def['view'] ?? $stageKey,
-                'label' => $stageRecord?->label ?? $def['label'] ?? ucfirst(str_replace('_', ' ', $stageKey)),
-                'status' => $stageRecord?->status ?? 'pending',
-                'tracking_pipeline' => $pipeline->key,
-                'is_completed' => (bool) $step['is_completed'],
-                'is_current' => (bool) $step['is_current'],
-                'started_at' => $startedAt
-                    ? $startedAt->format('Y-m-d H:i:s')
-                    : null,
-                'completed_at' => $stageRecord?->completed_at
-                    ? $stageRecord->completed_at->format('Y-m-d H:i:s')
-                    : null,
-            ];
-        }
-
-        return $progress;
+        return (new OrderTrackingDisplayBuilder)->buildCustomerProgress($orderItem, $pipeline);
     }
 
     /**
@@ -80,15 +41,22 @@ class OrderCustomerTrackingPresenter
 
         $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
 
+        if ($stageKey === OrderTrackingDisplayBuilder::SECTION_IN_PRODUCTION) {
+            throw new \InvalidArgumentException(
+                'Open a specific production step. Valid stages: '.implode(', ', $pipeline->stageKeys())
+            );
+        }
+
         if (! $pipeline->hasStage($stageKey)) {
             throw new \InvalidArgumentException(
                 'Invalid stage for this order item. Valid stages: '.implode(', ', $pipeline->stageKeys())
             );
         }
 
-        $def = $pipeline->stage($stageKey);
-        $order = $orderItem->order;
         $stageRecord = $orderItem->stages->firstWhere('stage', $stageKey);
+        $def = $stageRecord
+            ? OrderStageMetadata::forRecord($stageRecord, $pipeline)
+            : ($pipeline->stage($stageKey) ?? []);
 
         $stageData = [
             'stage' => $stageKey,
@@ -101,16 +69,18 @@ class OrderCustomerTrackingPresenter
             'completed_at' => $stageRecord?->completed_at?->toIso8601String(),
         ];
 
-        if ($stageKey === 'order_placed') {
+        $systemKey = $stageRecord?->systemKey() ?? OrderStage::normalizeSystemKey($stageKey) ?? $stageKey;
+
+        if (in_array($systemKey, [OrderStage::KEY_ORDER_CONFIRMED, 'order_placed'], true)) {
             $stageData['details'] = [
                 'order_amount' => (float) ($orderItem->amount ?? 0),
-                'order_number' => $orderItem->order_number ?? $order->order_number,
+                'order_number' => $orderItem->order_number ?? $orderItem->order->order_number,
             ];
 
             return $stageData;
         }
 
-        if ($stageKey === 'cad_approved') {
+        if (in_array($systemKey, [OrderStage::KEY_PRODUCT_APPROVAL, 'cad_approved', 'product_approval'], true)) {
             $cadSubmissions = $orderItem->submissions()
                 ->where('type', 'cad')
                 ->orderBy('version', 'desc')
@@ -134,10 +104,10 @@ class OrderCustomerTrackingPresenter
             return $stageData;
         }
 
-        $submissionTypes = $def['submission_types'] ?? [];
-        if ($submissionTypes !== []) {
+        if ($stageRecord && ($def['submission_types'] ?? []) !== [] || $stageRecord->isCustomProduction()) {
+            $type = $stageRecord->submissionType();
             $latestSubmission = $orderItem->submissions()
-                ->whereIn('type', $submissionTypes)
+                ->where('type', $type)
                 ->orderBy('version', 'desc')
                 ->first();
 
@@ -151,11 +121,15 @@ class OrderCustomerTrackingPresenter
                 ];
             }
 
+            if (in_array($systemKey, [OrderStage::KEY_SHIPPING, OrderStage::KEY_DELIVERED], true)) {
+                $stageData['details'] = $this->shippingDetails($orderItem, $orderItem->order, $systemKey);
+            }
+
             return $stageData;
         }
 
-        if (in_array($stageKey, ['shipping', 'delivered'], true)) {
-            $stageData['details'] = $this->shippingDetails($orderItem, $order, $stageKey);
+        if (in_array($systemKey, [OrderStage::KEY_SHIPPING, OrderStage::KEY_DELIVERED], true)) {
+            $stageData['details'] = $this->shippingDetails($orderItem, $orderItem->order, $systemKey);
 
             return $stageData;
         }
@@ -244,7 +218,7 @@ class OrderCustomerTrackingPresenter
         return [
             'tracking_number' => $trackingInfo['tracking_number'] ?? $order->tracking_number ?? null,
             'tracking_details' => $trackingInfo['tracking_details'] ?? null,
-            'shipping_status' => $stageKey === 'delivered' ? 'Delivered to customer' : 'Preparing for shipment',
+            'shipping_status' => $stageKey === OrderStage::KEY_DELIVERED ? 'Delivered to customer' : 'Preparing for shipment',
             'estimated_delivery' => null,
             'shipping_address' => $shippingAddress,
             'delivery_notes' => null,

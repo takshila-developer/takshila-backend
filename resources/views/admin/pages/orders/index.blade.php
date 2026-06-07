@@ -806,7 +806,7 @@
                     // Show/hide CAD submission section if order is placed (can submit CAD files)
                     // Also show if CAD stage exists (even if approved, admin can upload new versions if rejected)
                     const isOrderPlaced = completedStatuses.includes('order_placed');
-                    const hasCadStage = orderStages.some(s => s.stage === 'cad_approved');
+                    const hasCadStage = orderStages.some(s => ['product_approved', 'product_approval', 'cad_approved'].includes(s.stage));
 
                     if (isOrderPlaced || hasCadStage) {
                         $('#cadSubmissionSection').show();
@@ -817,7 +817,7 @@
 
                     // Show/hide Diamond Sourced section
                     const hasDiamondStage = orderStages.some(s => s.stage === 'diamond_sourced');
-                    if (hasDiamondStage || completedStatuses.includes('cad_approved')) {
+                    if (hasDiamondStage || completedStatuses.includes('cad_approved') || completedStatuses.includes('product_approved') || completedStatuses.includes('product_approval')) {
                         $('#diamondSourcedSubmissionSection').show();
                         loadSubmissions(currentOrderId, 'diamond_sourced');
                     } else {

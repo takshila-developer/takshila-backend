@@ -2253,17 +2253,14 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
             ]);
 
             $cadStage = $orderItem->stages()
-                ->where('stage', 'cad_approved')
                 ->where('id', $submission->order_stage_id)
                 ->first();
 
             if ($cadStage) {
-                $cadStage->update([
-                    'status' => 'approved',
-                    'is_active' => false,
-                    'started_at' => $cadStage->started_at ?? now(),
-                    'completed_at' => now(),
-                ]);
+                if (! $cadStage->started_at) {
+                    $cadStage->update(['started_at' => now()]);
+                }
+                app(\App\Services\Order\OrderItemTrackingService::class)->completeStage($cadStage->fresh());
             }
 
             OrderSubmission::where('order_item_id', $id)
@@ -2275,7 +2272,7 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
 
             return response()->json([
                 'success' => true,
-                'message' => 'CAD submission approved successfully',
+                'message' => 'Product approved submission approved successfully',
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -2312,7 +2309,7 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
 
             return response()->json([
                 'success' => true,
-                'message' => 'CAD submission rejected.',
+                'message' => 'Product approved submission rejected.',
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -2799,7 +2796,9 @@ Route::post('/place', function (Request $request) {
             // Define all possible stages with their labels
             $stageDefinitions = [
                 'order_placed' => 'Order Status',
-                'cad_approved' => 'CAD Approved',
+                'cad_approved' => 'Product Approved',
+                'product_approval' => 'Product Approved',
+                'product_approved' => 'Product Approved',
                 'diamond_sourced' => 'Diamond Sourced',
                 'ring_in_production' => 'Ring Status',
                 'certification' => 'Certification',
@@ -3076,7 +3075,9 @@ Route::post('/place', function (Request $request) {
             // Define stage labels
             $stageDefinitions = [
                 'order_placed' => 'Order Status',
-                'cad_approved' => 'CAD Approved',
+                'cad_approved' => 'Product Approved',
+                'product_approval' => 'Product Approved',
+                'product_approved' => 'Product Approved',
                 'diamond_sourced' => 'Diamond Sourced',
                 'ring_in_production' => 'Ring Status',
                 'certification' => 'Certification',
@@ -3336,14 +3337,16 @@ Route::post('/place', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
-                        'is_certification' => in_array('certification', array_column($progress, 'stage'), true),
+                        'is_certification' => in_array('product_verified', array_column($progress, 'stage'), true)
+                            || in_array('certification', array_column($progress, 'stage'), true),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
                     'order_info' => $item->order_info,
                     'tracking_info' => $item->tracking_info,
-                    'requires_certification' => in_array('certification', array_column($progress, 'stage'), true),
+                    'requires_certification' => in_array('product_verified', array_column($progress, 'stage'), true)
+                        || in_array('certification', array_column($progress, 'stage'), true),
                     'progress' => $progress,
                 ];
             });
@@ -3438,13 +3441,15 @@ Route::get('/', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
-                        'is_certification' => in_array('certification', array_column($progress, 'stage'), true),
+                        'is_certification' => in_array('product_verified', array_column($progress, 'stage'), true)
+                            || in_array('certification', array_column($progress, 'stage'), true),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
                     'tracking_info' => $item->tracking_info,
-                    'requires_certification' => in_array('certification', array_column($progress, 'stage'), true),
+                    'requires_certification' => in_array('product_verified', array_column($progress, 'stage'), true)
+                        || in_array('certification', array_column($progress, 'stage'), true),
                     'progress' => $progress,
                 ];
             });
@@ -3538,7 +3543,7 @@ Route::get('/', function (Request $request) {
 
             return response()->json([
                 'success' => true,
-                'message' => 'CAD submission approved successfully',
+                'message' => 'Product approved submission approved successfully',
                 'data' => [
                     'submission' => [
                         'id' => $submission->id,

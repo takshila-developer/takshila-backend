@@ -2,39 +2,37 @@
 
 namespace App\Services\Order;
 
-use App\Models\OrderItem;
+use App\Models\OrderStage;
 use App\Models\Product;
 
 class OrderTrackingPipelineResolver
 {
-    public static function resolveKeyForOrderItem(OrderItem $orderItem): string
+    public static function resolveKeyForOrderItem($orderItem): string
     {
-        $orderItem->loadMissing('product.category.parent');
-
-        return self::resolveKeyForProduct($orderItem->product);
+        return config('order_tracking.default_pipeline', 'standard');
     }
 
     public static function resolveKeyForProduct(?Product $product): string
     {
+        return config('order_tracking.default_pipeline', 'standard');
+    }
+
+    public static function productRequiresApproval(?Product $product): bool
+    {
         if (! $product) {
-            return config('order_tracking.default_pipeline', 'jewellery_ring');
+            return false;
         }
 
         $product->loadMissing('category.parent');
 
         if ($product->isCustomListing()) {
-            return 'catalog';
+            return false;
         }
 
         if ($product->category?->isJewelleryLeaf()) {
-            return $product->category->slug === 'ring' ? 'jewellery_ring' : 'jewellery';
+            return true;
         }
 
-        $rootSlug = strtolower(trim((string) ($product->resolvedRootCategorySlug() ?? '')));
-        if ($rootSlug === 'jewellery') {
-            return 'jewellery';
-        }
-
-        return 'catalog';
+        return strtolower(trim((string) ($product->resolvedRootCategorySlug() ?? ''))) === 'jewellery';
     }
 }

@@ -1,132 +1,68 @@
 <?php
 
 /**
- * Order tracking pipelines — stages per product type.
- *
- * Keys are stored on order_items.tracking_pipeline.
- * At order time, all stages for the resolved pipeline are inserted into order_stages
- * (with sort_order + label). Runtime UI reads order_stages only — not the product.
- * Stage keys match order_stages.stage and submission routing.
+ * Standard order tracking — stages seeded into order_stages at order time.
+ * Custom production stages (artisan-defined) are inserted between
+ * product_approved and final_product at runtime.
  */
 return [
+    'sort_bands' => [
+        'order_confirmed' => 100,
+        'product_approved' => 200,
+        'custom_production_min' => 300,
+        'custom_production_max' => 399,
+        'final_product' => 400,
+        'product_verified' => 500,
+        'shipping' => 600,
+        'delivered' => 700,
+    ],
+
     'pipelines' => [
-        'jewellery_ring' => [
-            'label' => 'Jewellery (ring)',
+        'standard' => [
+            'label' => 'Standard order tracking',
             'stages' => [
-                'order_placed' => [
-                    'label' => 'Order Placed',
-                    'order' => 1,
-                    'view' => 'order_placed',
+                'order_confirmed' => [
+                    'label' => 'Order Confirmed',
+                    'order' => 100,
+                    'view' => 'order_confirmed',
                     'submission_types' => [],
                 ],
-                'cad_approved' => [
-                    'label' => 'CAD Approved',
-                    'order' => 2,
-                    'view' => 'cad_approved',
+                'product_approved' => [
+                    'label' => 'Product Approved',
+                    'order' => 200,
+                    'view' => 'product_approved',
                     'submission_types' => ['cad'],
                     'requires_customer_approval' => true,
+                    'jewellery_only' => true,
                 ],
-                'diamond_sourced' => [
-                    'label' => 'Diamond Sourced',
-                    'order' => 3,
-                    'view' => 'diamond_sourced',
-                    'submission_types' => ['diamond_sourced'],
+                'final_product' => [
+                    'label' => 'Final Product',
+                    'order' => 400,
+                    'view' => 'final_product',
+                    'submission_types' => ['final_product'],
                 ],
-                'ring_in_production' => [
-                    'label' => 'Ring In Production',
-                    'order' => 4,
-                    'view' => 'ring_in_production',
-                    'submission_types' => ['ring_status'],
-                ],
-                'certification' => [
-                    'label' => 'Certification',
-                    'order' => 5,
-                    'view' => 'certification',
-                    'submission_types' => ['certification'],
+                'product_verified' => [
+                    'label' => 'Product Verified',
+                    'order' => 500,
+                    'view' => 'product_verified',
+                    'submission_types' => ['product_verified'],
+                    'certification_only' => true,
                 ],
                 'shipping' => [
                     'label' => 'Shipping',
-                    'order' => 6,
+                    'order' => 600,
                     'view' => 'shipping',
-                    'submission_types' => [],
+                    'submission_types' => ['shipping'],
                 ],
                 'delivered' => [
                     'label' => 'Delivered',
-                    'order' => 7,
+                    'order' => 700,
                     'view' => 'delivered',
-                    'submission_types' => [],
-                ],
-            ],
-        ],
-
-        'jewellery' => [
-            'label' => 'Jewellery',
-            'stages' => [
-                'order_placed' => [
-                    'label' => 'Order Placed',
-                    'order' => 1,
-                    'view' => 'order_placed',
-                    'submission_types' => [],
-                ],
-                'ring_in_production' => [
-                    'label' => 'In Production',
-                    'order' => 2,
-                    'view' => 'ring_in_production',
-                    'submission_types' => ['ring_status'],
-                ],
-                'certification' => [
-                    'label' => 'Certification',
-                    'order' => 3,
-                    'view' => 'certification',
-                    'submission_types' => ['certification'],
-                ],
-                'shipping' => [
-                    'label' => 'Shipping',
-                    'order' => 4,
-                    'view' => 'shipping',
-                    'submission_types' => [],
-                ],
-                'delivered' => [
-                    'label' => 'Delivered',
-                    'order' => 5,
-                    'view' => 'delivered',
-                    'submission_types' => [],
-                ],
-            ],
-        ],
-
-        'catalog' => [
-            'label' => 'Catalog / custom',
-            'stages' => [
-                'order_placed' => [
-                    'label' => 'Order Placed',
-                    'order' => 1,
-                    'view' => 'order_placed',
-                    'submission_types' => [],
-                ],
-                'in_production' => [
-                    'label' => 'In Production',
-                    'order' => 2,
-                    'view' => 'ring_in_production',
-                    'submission_types' => ['ring_status'],
-                    'submission_stage' => 'in_production',
-                ],
-                'shipping' => [
-                    'label' => 'Shipping',
-                    'order' => 3,
-                    'view' => 'shipping',
-                    'submission_types' => [],
-                ],
-                'delivered' => [
-                    'label' => 'Delivered',
-                    'order' => 4,
-                    'view' => 'delivered',
-                    'submission_types' => [],
+                    'submission_types' => ['delivered'],
                 ],
             ],
         ],
     ],
 
-    /** Fallback when product/category is missing (legacy orders). */
-    'default_pipeline' => 'jewellery_ring',
+    'default_pipeline' => 'standard',
 ];

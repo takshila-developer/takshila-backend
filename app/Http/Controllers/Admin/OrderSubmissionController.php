@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\OrderItem;
 use App\Models\OrderStage;
 use App\Models\OrderSubmission;
-use App\Services\BlockchainApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use App\Services\BlockchainApiService;
 use App\Services\ImageUrlService;
 use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderTrackingPipeline;
@@ -44,28 +44,27 @@ class OrderSubmissionController extends Controller
             app(OrderItemTrackingService::class)->initialize($orderItem);
             $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
 
-            if (! $pipeline->hasStage('cad_approved')) {
+            if (! $pipeline->hasStage(OrderStage::KEY_PRODUCT_APPROVAL)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'CAD submission is not required for this product type.',
+                    'message' => 'Product approval is not required for this product type.',
                 ], 400);
             }
 
-            // Check if order_placed stage exists (CAD can be submitted after order is placed)
-            $orderPlacedStage = $orderItem->stages()
-                ->where('stage', 'order_placed')
-                ->where('is_active', false) // Completed
+            $orderConfirmed = $orderItem->stages()
+                ->whereIn('stage', [OrderStage::KEY_ORDER_CONFIRMED, 'order_placed'])
+                ->where('status', 'completed')
                 ->first();
 
-            if (!$orderPlacedStage) {
+            if (! $orderConfirmed) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Order must be placed before submitting CAD files.'
+                    'message' => 'Order must be confirmed before submitting product approval files.',
                 ], 400);
             }
 
             $cadStage = $orderItem->stages()
-                ->where('stage', 'cad_approved')
+                ->whereIn('stage', [OrderStage::KEY_PRODUCT_APPROVAL, 'cad_approved', 'product_approval'])
                 ->firstOrFail();
 
             app(OrderItemTrackingService::class)->markStageInProgress($cadStage);
@@ -136,7 +135,7 @@ class OrderSubmissionController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'CAD files submitted successfully. Waiting for customer review.',
+                'message' => 'Files submitted successfully. Waiting for customer review.',
                 'submission' => $submission->load('orderStage')
             ]);
 
@@ -153,57 +152,88 @@ class OrderSubmissionController extends Controller
         }
     }
 
-    /**
-     * Submit Diamond Sourced content (text, video, or audio)
-     */
+    public function submitFinalProduct(Request $request, $orderItemId)
+    {
+        return $this->submitContent($request, $orderItemId, 'final_product');
+    }
+
+    public function submitProductVerified(Request $request, $orderItemId)
+    {
+        return $this->submitContent($request, $orderItemId, 'product_verified', allowPdf: true);
+    }
+
+    public function submitShipping(Request $request, $orderItemId)
+    {
+        return $this->submitContent($request, $orderItemId, 'shipping');
+    }
+
+    public function submitDelivered(Request $request, $orderItemId)
+    {
+        return $this->submitContent($request, $orderItemId, 'delivered');
+    }
+
+    public function submitProductionStage(Request $request, $orderItemId, int $orderStageId)
+    {
+        return $this->submitContent($request, $orderItemId, 'production_stage_'.$orderStageId, allowPdf: true);
+    }
+
+    /** @deprecated legacy route */
     public function submitDiamondSourced(Request $request, $orderItemId)
     {
-        return $this->submitContent($request, $orderItemId, 'diamond_sourced');
+        return $this->submitProductionStageByLegacyType($request, $orderItemId, 'diamond_sourced');
     }
 
-    /**
-     * Submit Ring Status content (text, video, or audio)
-     */
+    /** @deprecated legacy route */
     public function submitRingStatus(Request $request, $orderItemId)
     {
-        return $this->submitContent($request, $orderItemId, 'ring_status');
+        return $this->submitProductionStageByLegacyType($request, $orderItemId, 'ring_status');
     }
 
-    /**
-     * Submit Certification content (text, video, or audio)
-     */
+    /** @deprecated legacy route */
     public function submitCertification(Request $request, $orderItemId)
     {
-        return $this->submitContent($request, $orderItemId, 'certification');
+        return $this->submitProductVerified($request, $orderItemId);
     }
 
-    /**
-     * Generic method to submit content (text, video, or audio) for a stage
-     * Now allows text + multiple files (images/videos) at the same time
-     */
-    private function submitContent(Request $request, $orderItemId, $type)
+    private function submitProductionStageByLegacyType(Request $request, $orderItemId, string $legacyType): \Illuminate\Http\JsonResponse
+    {
+        $orderItem = OrderItem::with('stages')->findOrFail($orderItemId);
+        $stage = $orderItem->stages->first(fn (OrderStage $s) => $s->submissionType() === $legacyType
+            || $s->stage === $legacyType);
+
+        if (! $stage) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No matching production stage found. Add a production step first.',
+            ], 400);
+        }
+
+        return $this->submitContent($request, $orderItemId, $stage->submissionType());
+    }
+
+    private function submitContent(Request $request, $orderItemId, $type, bool $allowPdf = false)
     {
         // Validate: at least one of text or files must be provided
         $request->validate([
             'content' => 'nullable|string|max:5000',
+            'label' => 'nullable|string|max:120',
             'files' => 'nullable|array|min:1',
             'files.*' => [
                 'file',
                 'max:102400', // 100MB max per file
-                function ($attribute, $value, $fail) use ($type) {
+                function ($attribute, $value, $fail) use ($allowPdf) {
                     $extension = strtolower($value->getClientOriginalExtension());
-                    
-                    // Certification allows PDF in addition to video/image
-                    if ($type === 'certification') {
+
+                    if ($allowPdf) {
                         $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
-                        if (!in_array($extension, $allowedExtensions)) {
-                            $fail('The file must be a video (mp4, mov, avi, mkv, webm), image (jpg, jpeg, png, gif, webp), or PDF file.');
-                        }
                     } else {
                         $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
-                        if (!in_array($extension, $allowedExtensions)) {
-                            $fail('The file must be a video (mp4, mov, avi, mkv, webm) or image (jpg, jpeg, png, gif, webp) file.');
-                        }
+                    }
+
+                    if (! in_array($extension, $allowedExtensions, true)) {
+                        $fail($allowPdf
+                            ? 'The file must be a video, image, or PDF file.'
+                            : 'The file must be a video or image file.');
                     }
                 },
             ],
@@ -222,30 +252,34 @@ class OrderSubmissionController extends Controller
             app(OrderItemTrackingService::class)->initialize($orderItem);
             $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
 
-            if (! in_array($type, $pipeline->submissionTypes(), true)) {
+            if (! in_array($type, $pipeline->submissionTypesForOrderItem($orderItem), true)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'This submission type is not part of the tracking workflow for this product.',
+                    'message' => 'This submission type is not part of the tracking workflow for this order item.',
                 ], 400);
             }
 
-            if ($type === 'certification' && ! $pipeline->hasStage('certification')) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Certification is not required for this product.',
-                ], 400);
+            $stage = $orderItem->stages->first(fn (OrderStage $s) => $s->submissionType() === $type);
+
+            if (! $stage && str_starts_with($type, 'production_stage_')) {
+                $stageId = (int) str_replace('production_stage_', '', $type);
+                $stage = $orderItem->stages->firstWhere('id', $stageId);
             }
 
-            $stageName = match ($type) {
-                'diamond_sourced' => 'diamond_sourced',
-                'ring_status' => $pipeline->hasStage('in_production') ? 'in_production' : 'ring_in_production',
-                'certification' => 'certification',
-                default => $type,
-            };
-
-            $stage = $orderItem->stages()
-                ->where('stage', $stageName)
-                ->first();
+            if (! $stage) {
+                $legacyMap = [
+                    'product_verified' => [OrderStage::KEY_PRODUCT_VERIFIED, 'certification'],
+                    'final_product' => [OrderStage::KEY_FINAL_PRODUCT],
+                    'shipping' => [OrderStage::KEY_SHIPPING],
+                    'delivered' => [OrderStage::KEY_DELIVERED],
+                ];
+                foreach ($legacyMap[$type] ?? [] as $key) {
+                    $stage = $orderItem->stages->firstWhere('stage', $key);
+                    if ($stage) {
+                        break;
+                    }
+                }
+            }
 
             if (! $stage) {
                 return response()->json([
@@ -256,6 +290,10 @@ class OrderSubmissionController extends Controller
 
             if ($stage->status === 'pending') {
                 app(OrderItemTrackingService::class)->markStageInProgress($stage);
+            }
+
+            if ($request->filled('label') && $stage->isCustomProduction()) {
+                $stage->update(['label' => trim($request->input('label'))]);
             }
 
             // Get the latest version number for this stage
@@ -320,7 +358,7 @@ class OrderSubmissionController extends Controller
             $submission = OrderSubmission::create([
                 'order_item_id' => $orderItemId,
                 'order_stage_id' => $stage->id,
-                'type' => $type,
+                'type' => $stage->submissionType(),
                 'version' => $nextVersion,
                 'files' => !empty($uploadedFiles) ? $uploadedFiles : null,
                 'notes' => $contentText,
@@ -332,8 +370,8 @@ class OrderSubmissionController extends Controller
 
             // Notify blockchain for diamond_sourced (2) and certification (4)
             $blockchainStatusMap = [
-                'diamond_sourced' => 2,
-                'certification'   => 4,
+                'product_verified' => 4,
+                'certification' => 4,
             ];
             if (isset($blockchainStatusMap[$type])) {
                 try {
@@ -346,9 +384,13 @@ class OrderSubmissionController extends Controller
                 }
             }
 
+            $stageLabel = $stage->label ?? ucfirst(str_replace('_', ' ', $type));
+
             return response()->json([
                 'success' => true,
-                'message' => ucfirst(str_replace('_', ' ', $type)) . ' content submitted successfully.',
+                'message' => $stage->isCustomProduction()
+                    ? $stageLabel.' submitted successfully.'
+                    : $stageLabel.' content submitted successfully.',
                 'submission' => $submission->load('orderStage')
             ]);
 

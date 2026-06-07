@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\OrderItem;
+use App\Models\OrderStage;
 use App\Services\BlockchainApiService;
 use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderTrackingPipeline;
@@ -46,14 +47,14 @@ class OrderStatusController extends Controller
                 ], 400);
             }
 
-            if ($newStatus === 'order_placed') {
-                $existingOrderPlaced = $orderItem->stages()
-                    ->where('stage', 'order_placed')
+            if ($newStatus === OrderStage::KEY_ORDER_CONFIRMED || $newStatus === 'order_placed') {
+                $existing = $orderItem->stages()
+                    ->whereIn('stage', [OrderStage::KEY_ORDER_CONFIRMED, 'order_placed'])
                     ->where('is_active', true)
                     ->first();
 
-                if ($existingOrderPlaced) {
-                    $this->trackingService->completeStage($existingOrderPlaced);
+                if ($existing) {
+                    $this->trackingService->completeStage($existing);
 
                     return response()->json([
                         'success' => true,
@@ -67,7 +68,14 @@ class OrderStatusController extends Controller
                 $previous = $pipeline->previousStageKey($newStatus);
                 $previousLabel = $previous ? ($pipeline->stage($previous)['label'] ?? $previous) : 'previous stage';
 
-                if ($newStatus === 'diamond_sourced' && $pipeline->hasStage('cad_approved')) {
+                if ($newStatus === OrderStage::KEY_FINAL_PRODUCT && $pipeline->hasStage(OrderStage::KEY_PRODUCT_APPROVAL)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Cannot proceed. Product approval must be completed by the customer first.',
+                    ], 400);
+                }
+
+                if ($newStatus === 'diamond_sourced' && $pipeline->hasStage(OrderStage::KEY_PRODUCT_APPROVAL)) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Cannot proceed. CAD must be approved by the customer before moving to Diamond Sourced.',

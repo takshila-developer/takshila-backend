@@ -111,6 +111,12 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/order-items/{orderItemId}/submissions/diamond-sourced', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDiamondSourced'])->name('order-items.submissions.diamond-sourced');
     Route::post('/order-items/{orderItemId}/submissions/ring-status', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitRingStatus'])->name('order-items.submissions.ring-status');
     Route::post('/order-items/{orderItemId}/submissions/certification', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCertification'])->name('order-items.submissions.certification');
+    Route::post('/order-items/{orderItemId}/submissions/final-product', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitFinalProduct'])->name('order-items.submissions.final-product');
+    Route::post('/order-items/{orderItemId}/submissions/product-verified', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitProductVerified'])->name('order-items.submissions.product-verified');
+    Route::post('/order-items/{orderItemId}/submissions/shipping', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitShipping'])->name('order-items.submissions.shipping');
+    Route::post('/order-items/{orderItemId}/submissions/delivered', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDelivered'])->name('order-items.submissions.delivered');
+    Route::post('/order-items/{orderItemId}/submissions/production-stages/{orderStageId}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitProductionStage'])->whereNumber(['orderItemId', 'orderStageId']);
+    Route::post('/order-items/{orderItemId}/production-stages', [App\Http\Controllers\Admin\OrderProductionStageController::class, 'store'])->whereNumber('orderItemId');
     Route::get('/order-items/{orderItemId}/submissions/{stageType?}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'getSubmissions'])->name('order-items.submissions.get');
 
     // Blog Routes

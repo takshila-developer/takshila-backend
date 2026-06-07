@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Models\OrderItem;
+use App\Models\OrderStage;
 use App\Models\Product;
 use InvalidArgumentException;
 
@@ -16,7 +17,8 @@ class OrderTrackingPipeline
 
     public function __construct(
         public readonly string $key,
-        private readonly bool $includeCertificationStage = true,
+        private readonly bool $includeProductVerified = true,
+        private readonly bool $includeProductApproval = true,
         ?array $stageKeysFromOrder = null,
     ) {
         $pipelines = config('order_tracking.pipelines', []);
@@ -30,9 +32,6 @@ class OrderTrackingPipeline
             : null;
     }
 
-    /**
-     * Pipeline for an order item: stage list comes from order_stages (frozen at order time).
-     */
     public static function forOrderItem(OrderItem $orderItem): self
     {
         $orderItem->loadMissing(['stages']);
@@ -40,31 +39,40 @@ class OrderTrackingPipeline
         $key = $orderItem->tracking_pipeline
             ?: OrderTrackingPipelineResolver::resolveKeyForOrderItem($orderItem);
 
-        $stageKeys = $orderItem->stages
-            ->sortBy(fn ($s) => [$s->sort_order ?? 999, $s->id])
-            ->pluck('stage')
-            ->values()
-            ->all();
+        $stageKeys = self::filterStageKeysFromOrder($orderItem);
 
         if ($stageKeys !== []) {
-            $includeCertification = in_array('certification', $stageKeys, true);
+            $normalized = array_map(
+                fn (string $k) => OrderStage::normalizeSystemKey($k) ?? $k,
+                $stageKeys
+            );
 
-            return new self($key, $includeCertification, $stageKeys);
+            return new self(
+                $key,
+                in_array(OrderStage::KEY_PRODUCT_VERIFIED, $normalized, true)
+                    || in_array('certification', $stageKeys, true),
+                in_array(OrderStage::KEY_PRODUCT_APPROVAL, $normalized, true)
+                    || in_array('cad_approved', $stageKeys, true)
+                    || in_array('product_approval', $stageKeys, true)
+                    || in_array('product_approved', $stageKeys, true),
+                $stageKeys,
+            );
         }
 
         $orderItem->loadMissing('product');
 
-        return new self($key, (bool) $orderItem->product?->certificationIsRequired());
+        return self::forProduct($orderItem->product);
     }
 
-    /**
-     * Used only when seeding stages at order creation (reads product once).
-     */
     public static function forProduct(?Product $product): self
     {
         $key = OrderTrackingPipelineResolver::resolveKeyForProduct($product);
 
-        return new self($key, (bool) $product?->certificationIsRequired());
+        return new self(
+            $key,
+            (bool) $product?->certificationIsRequired(),
+            OrderTrackingPipelineResolver::productRequiresApproval($product),
+        );
     }
 
     public function label(): string
@@ -81,16 +89,43 @@ class OrderTrackingPipeline
             return $this->stageKeysFromOrder;
         }
 
-        $stages = $this->definition['stages'] ?? [];
-        uasort($stages, fn ($a, $b) => ($a['order'] ?? 0) <=> ($b['order'] ?? 0));
+        return $this->plannedSystemStageKeys();
+    }
 
-        $keys = array_keys($stages);
+    /**
+     * System stages only — used when seeding a new order item.
+     *
+     * @return list<string>
+     */
+    public function plannedSystemStageKeys(): array
+    {
+        $keys = [OrderStage::KEY_ORDER_CONFIRMED];
 
-        if (! $this->includeCertificationStage) {
-            $keys = array_values(array_filter($keys, fn (string $key) => $key !== 'certification'));
+        if ($this->includeProductApproval) {
+            $keys[] = OrderStage::KEY_PRODUCT_APPROVAL;
         }
 
+        $keys[] = OrderStage::KEY_FINAL_PRODUCT;
+
+        if ($this->includeProductVerified) {
+            $keys[] = OrderStage::KEY_PRODUCT_VERIFIED;
+        }
+
+        $keys[] = OrderStage::KEY_SHIPPING;
+        $keys[] = OrderStage::KEY_DELIVERED;
+
         return $keys;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function systemStage(string $systemKey): ?array
+    {
+        $systemKey = OrderStage::normalizeSystemKey($systemKey) ?? $systemKey;
+        $stage = $this->definition['stages'][$systemKey] ?? null;
+
+        return $stage ? array_merge($stage, ['key' => $systemKey]) : null;
     }
 
     /**
@@ -102,9 +137,16 @@ class OrderTrackingPipeline
             return null;
         }
 
-        $stage = $this->definition['stages'][$stageKey] ?? null;
+        if (str_starts_with($stageKey, 'production_')) {
+            return [
+                'key' => $stageKey,
+                'label' => 'Production Step',
+                'view' => 'custom_production',
+                'submission_types' => [],
+            ];
+        }
 
-        return $stage ? array_merge($stage, ['key' => $stageKey]) : null;
+        return $this->systemStage($stageKey);
     }
 
     public function hasStage(string $stageKey): bool
@@ -113,38 +155,65 @@ class OrderTrackingPipeline
             return in_array($stageKey, $this->stageKeysFromOrder, true);
         }
 
-        if ($stageKey === 'certification' && ! $this->includeCertificationStage) {
+        $normalized = OrderStage::normalizeSystemKey($stageKey) ?? $stageKey;
+
+        if ($normalized === OrderStage::KEY_PRODUCT_APPROVAL && ! $this->includeProductApproval) {
             return false;
         }
 
-        return isset($this->definition['stages'][$stageKey]);
+        if ($normalized === OrderStage::KEY_PRODUCT_VERIFIED && ! $this->includeProductVerified) {
+            return false;
+        }
+
+        return isset($this->definition['stages'][$normalized]);
+    }
+
+    public function includesProductVerifiedStage(): bool
+    {
+        if ($this->stageKeysFromOrder !== null) {
+            foreach ($this->stageKeysFromOrder as $key) {
+                if (in_array(OrderStage::normalizeSystemKey($key) ?? $key, [OrderStage::KEY_PRODUCT_VERIFIED, 'certification'], true)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return $this->includeProductVerified;
+    }
+
+    public function includesProductApprovalStage(): bool
+    {
+        if ($this->stageKeysFromOrder !== null) {
+            foreach ($this->stageKeysFromOrder as $key) {
+                if (in_array(OrderStage::normalizeSystemKey($key) ?? $key, [OrderStage::KEY_PRODUCT_APPROVAL, 'cad_approved', 'product_approval', 'product_approved'], true)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return $this->includeProductApproval;
     }
 
     public function includesCertificationStage(): bool
     {
-        if ($this->stageKeysFromOrder !== null) {
-            return in_array('certification', $this->stageKeysFromOrder, true);
-        }
-
-        return $this->includeCertificationStage;
-    }
-
-    public function submissionStageFor(string $stageKey): string
-    {
-        $stage = $this->stage($stageKey);
-
-        return (string) ($stage['submission_stage'] ?? $stageKey);
+        return $this->includesProductVerifiedStage();
     }
 
     /**
      * @return list<string>
      */
-    public function submissionTypes(): array
+    public function submissionTypesForOrderItem(OrderItem $orderItem): array
     {
+        $orderItem->loadMissing('stages');
         $types = [];
-        foreach ($this->stageKeys() as $stageKey) {
-            $stage = $this->stage($stageKey);
-            foreach ($stage['submission_types'] ?? [] as $type) {
+
+        foreach ($orderItem->stages as $record) {
+            $meta = OrderStageMetadata::forRecord($record, $this);
+            foreach ($meta['submission_types'] ?? [] as $type) {
                 $types[] = $type;
             }
         }
@@ -166,7 +235,9 @@ class OrderTrackingPipeline
 
     public function requiresCustomerApproval(string $stageKey): bool
     {
-        return (bool) ($this->stage($stageKey)['requires_customer_approval'] ?? false);
+        $normalized = OrderStage::normalizeSystemKey($stageKey) ?? $stageKey;
+
+        return (bool) ($this->systemStage($normalized)['requires_customer_approval'] ?? false);
     }
 
     /**
@@ -180,12 +251,44 @@ class OrderTrackingPipeline
             if ($stage) {
                 $out[$key] = [
                     'label' => $stage['label'],
-                    'order' => $stage['order'],
+                    'order' => $stage['order'] ?? 0,
                     'view' => $stage['view'],
                 ];
             }
         }
 
         return $out;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function filterStageKeysFromOrder(OrderItem $orderItem): array
+    {
+        return $orderItem->stages
+            ->sortBy(fn ($s) => [$s->sort_order ?? 999, $s->id])
+            ->filter(function (OrderStage $stage) {
+                if ($stage->isCustomProduction()) {
+                    return true;
+                }
+
+                if (OrderStage::isDeprecatedSystemStage($stage->stage)) {
+                    return false;
+                }
+
+                $systemKey = $stage->systemKey();
+
+                return in_array($systemKey, [
+                    OrderStage::KEY_ORDER_CONFIRMED,
+                    OrderStage::KEY_PRODUCT_APPROVAL,
+                    OrderStage::KEY_FINAL_PRODUCT,
+                    OrderStage::KEY_PRODUCT_VERIFIED,
+                    OrderStage::KEY_SHIPPING,
+                    OrderStage::KEY_DELIVERED,
+                ], true);
+            })
+            ->pluck('stage')
+            ->values()
+            ->all();
     }
 }

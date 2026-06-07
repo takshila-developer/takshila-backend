@@ -72,17 +72,24 @@
         <div class="card text-dark">
             <div class="card-body">
                 <div class="order-steps-container">
-                    @foreach ($stepOrder ?? [] as $index => $stepKey)
+                    @php $stepNumber = 0; @endphp
+                    @foreach ($manageSections ?? [] as $section)
+                        @if (($section['type'] ?? '') === 'production_hub')
+                            @php $stepNumber++; @endphp
+                            @include('admin.pages.orders.steps.in_production_hub', ['section' => $section])
+                            @continue
+                        @endif
+
                         @php
-                            $step = $availableSteps[$stepKey] ?? null;
+                            $stepKey = $section['key'];
+                            $step = $section['step'] ?? null;
                             if (!$step) {
                                 continue;
                             }
-
+                            $stepNumber++;
                             $isCompleted = $step['is_completed'];
                             $isCurrent = $step['is_current'];
                             $canAccess = $step['can_access'];
-                            $stepNumber = $index + 1;
                         @endphp
 
                         <div class="order-step-card mb-4 {{ !$canAccess && !$isCompleted ? 'step-disabled' : '' }} {{ $isCurrent ? 'step-current' : '' }} {{ $isCompleted ? 'step-completed' : '' }}"
@@ -90,29 +97,23 @@
                             <div class="step-header d-flex align-items-center mb-3">
                                 <div class="step-number flex-shrink-0 mr-3">
                                     @if ($isCompleted)
-                                        <div class="step-icon completed">
-                                            <i class="fas fa-check"></i>
-                                        </div>
+                                        <div class="step-icon completed"><i class="fas fa-check"></i></div>
                                     @elseif($isCurrent)
-                                        <div class="step-icon current">
-                                            <span>{{ $stepNumber }}</span>
-                                        </div>
+                                        <div class="step-icon current"><span>{{ $stepNumber }}</span></div>
                                     @else
-                                        <div class="step-icon pending">
-                                            <span>{{ $stepNumber }}</span>
-                                        </div>
+                                        <div class="step-icon pending"><span>{{ $stepNumber }}</span></div>
                                     @endif
                                 </div>
                                 <div class="step-header-text flex-grow-1 min-w-0">
                                     <h6 class="mb-0 fw-semibold text-dark">{{ $step['label'] }}</h6>
-                                    @if ($step['stage_data'] && $step['stage_data']->started_at)
+                                    @if (!empty($step['stage_data']->started_at ?? null))
                                         <small class="text-muted d-block mt-1">
-                                            Started: {{ $step['stage_data']->started_at->format('M d, Y h:i A') }}
+                                            Started: {{ \Carbon\Carbon::parse($step['stage_data']->started_at)->format('M d, Y h:i A') }}
                                         </small>
                                     @endif
-                                    @if ($isCompleted && $step['stage_data'] && $step['stage_data']->completed_at)
+                                    @if ($isCompleted && !empty($step['stage_data']->completed_at ?? null))
                                         <small class="text-muted d-block mt-1">
-                                            Completed: {{ $step['stage_data']->completed_at->format('M d, Y h:i A') }}
+                                            Completed: {{ \Carbon\Carbon::parse($step['stage_data']->completed_at)->format('M d, Y h:i A') }}
                                         </small>
                                     @endif
                                 </div>
@@ -128,13 +129,12 @@
                                     @endif
                                 </div>
                             </div>
-
                             <div class="step-content">
                                 @php
                                     $stepView = $step['view'] ?? $stepKey;
                                     $stepTitle = $step['label'] ?? $stepKey;
                                 @endphp
-                                @includeIf('admin.pages.orders.steps.' . $stepView, ['stepTitle' => $stepTitle])
+                                @includeIf('admin.pages.orders.steps.' . $stepView, ['stepTitle' => $stepTitle, 'step' => $step])
                             </div>
                         </div>
                     @endforeach
@@ -333,7 +333,7 @@
                         Swal.fire({
                             icon: 'success',
                             title: 'Success!',
-                            text: 'CAD files submitted successfully!',
+                            text: 'Product approved files submitted successfully!',
                             timer: 2000,
                             showConfirmButton: false
                         }).then(() => {
@@ -362,84 +362,83 @@
             });
         }
 
-        // Handle other submissions (diamond, ring status, certification) - NEW: supports text + multiple files
-        function submitContentMultiple(type) {
-            const textInput = document.getElementById(`${type}TextInput`);
-            const filesInput = document.getElementById(`${type}FilesInput`);
+        // Stage content submissions
+        function submitStageContent(submissionKey, endpoint) {
+            const textInput = document.getElementById(`${submissionKey}TextInput`);
+            const filesInput = document.getElementById(`${submissionKey}FilesInput`);
+            const labelInput = document.getElementById(`${submissionKey}LabelInput`);
             const notes = textInput ? textInput.value.trim() : '';
             const files = filesInput ? filesInput.files : null;
-
             if (!notes && (!files || files.length === 0)) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'No Content',
-                    text: 'Please provide at least text content or upload at least one file.'
-                });
+                Swal.fire({ icon: 'warning', title: 'No Content', text: 'Please provide notes or at least one media file.' });
                 return;
             }
-
             const formData = new FormData();
-
-            // Add text content if provided
-            if (notes) {
-                formData.append('content', notes);
-            }
-
-            // Add files if provided
+            if (labelInput && labelInput.value.trim()) formData.append('label', labelInput.value.trim());
+            if (notes) formData.append('content', notes);
             if (files && files.length > 0) {
-                for (let i = 0; i < files.length; i++) {
-                    formData.append('files[]', files[i]);
-                }
+                for (let i = 0; i < files.length; i++) formData.append('files[]', files[i]);
             }
-
             formData.append('_token', csrfToken);
-
-            const btn = document.getElementById(`submit${type.charAt(0).toUpperCase() + type.slice(1)}Btn`);
-            const originalHtml = btn.innerHTML;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Submitting...';
-            btn.disabled = true;
-
-            const endpoint = type === 'diamondSourced' ? 'diamond-sourced' :
-                type === 'ringStatus' ? 'ring-status' : 'certification';
-
             $.ajax({
                 url: `/admin/order-items/${orderItemId}/submissions/${endpoint}`,
+                method: 'POST', data: formData, processData: false, contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({ icon: 'success', title: 'Success!', text: response.message, timer: 2000, showConfirmButton: false })
+                            .then(() => location.reload());
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Failed', text: response.message });
+                    }
+                },
+                error: function(xhr) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to submit content' });
+                }
+            });
+        }
+
+        function addProductionStage() {
+            const label = document.getElementById('newProductionStageLabel')?.value?.trim();
+            if (!label) {
+                Swal.fire({ icon: 'warning', title: 'Label required', text: 'Enter a label for this production step.' });
+                return;
+            }
+            const notes = document.getElementById('newProductionStageNotes')?.value?.trim() || '';
+            const filesInput = document.getElementById('newProductionStageFiles');
+            const formData = new FormData();
+            formData.append('label', label);
+            formData.append('_token', csrfToken);
+            if (notes) formData.append('content', notes);
+            if (filesInput?.files?.length) {
+                for (let i = 0; i < filesInput.files.length; i++) {
+                    formData.append('files[]', filesInput.files[i]);
+                }
+            }
+            $.ajax({
+                url: `/admin/order-items/${orderItemId}/production-stages`,
                 method: 'POST',
                 data: formData,
                 processData: false,
                 contentType: false,
                 success: function(response) {
-                    if (response.success) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Success!',
-                            text: response.message,
-                            timer: 2000,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Failed',
-                            text: response.message || 'Failed to submit content'
-                        });
-                    }
-                    btn.innerHTML = originalHtml;
-                    btn.disabled = false;
+                    if (response.success) location.reload();
+                    else Swal.fire({ icon: 'error', title: 'Error', text: response.message });
                 },
                 error: function(xhr) {
-                    const response = xhr.responseJSON || {};
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: response.message || 'Failed to submit content'
-                    });
-                    btn.innerHTML = originalHtml;
-                    btn.disabled = false;
+                    Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Could not add stage' });
                 }
             });
+        }
+
+        function submitContentMultiple(type) {
+            const map = {
+                certification: 'product-verified',
+                product_verified: 'product-verified',
+                final_product: 'final-product',
+                shipping: 'shipping',
+                delivered: 'delivered',
+            };
+            submitStageContent(type, map[type] || type);
         }
 
         // File preview - alias for CAD step (uses previewFiles)
