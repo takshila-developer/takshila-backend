@@ -17,22 +17,17 @@ class OrderTrackingPipelineResolver
         return config('order_tracking.default_pipeline', 'standard');
     }
 
+    /**
+     * Product Approved + Product Verified steps apply when the product requires certification.
+     */
+    public static function productRequiresCertificationSteps(?Product $product): bool
+    {
+        return (bool) $product?->is_certification;
+    }
+
+    /** @deprecated Use productRequiresCertificationSteps() */
     public static function productRequiresApproval(?Product $product): bool
     {
-        if (! $product) {
-            return false;
-        }
-
-        $product->loadMissing('category.parent');
-
-        if ($product->isCustomListing()) {
-            return false;
-        }
-
-        if ($product->category?->isJewelleryLeaf()) {
-            return true;
-        }
-
-        return strtolower(trim((string) ($product->resolvedRootCategorySlug() ?? ''))) === 'jewellery';
+        return self::productRequiresCertificationSteps($product);
     }
 }

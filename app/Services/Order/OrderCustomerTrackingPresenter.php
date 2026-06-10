@@ -100,6 +100,9 @@ class OrderCustomerTrackingPresenter
 
             $stageData['submissions'] = $cadSubmissions;
             $stageData['submissions_count'] = $cadSubmissions->count();
+            if ($cadSubmissions->isNotEmpty()) {
+                $stageData['submission'] = $cadSubmissions->first();
+            }
 
             return $stageData;
         }

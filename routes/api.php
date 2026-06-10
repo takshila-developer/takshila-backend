@@ -3337,16 +3337,14 @@ Route::post('/place', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
-                        'is_certification' => in_array('product_verified', array_column($progress, 'stage'), true)
-                            || in_array('certification', array_column($progress, 'stage'), true),
+                        'is_certification' => (bool) $item->product->is_certification,
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
                     'order_info' => $item->order_info,
                     'tracking_info' => $item->tracking_info,
-                    'requires_certification' => in_array('product_verified', array_column($progress, 'stage'), true)
-                        || in_array('certification', array_column($progress, 'stage'), true),
+                    'requires_certification' => (bool) $item->product->is_certification,
                     'progress' => $progress,
                 ];
             });
@@ -3441,15 +3439,13 @@ Route::get('/', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
-                        'is_certification' => in_array('product_verified', array_column($progress, 'stage'), true)
-                            || in_array('certification', array_column($progress, 'stage'), true),
+                        'is_certification' => (bool) $item->product->is_certification,
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
                     'tracking_info' => $item->tracking_info,
-                    'requires_certification' => in_array('product_verified', array_column($progress, 'stage'), true)
-                        || in_array('certification', array_column($progress, 'stage'), true),
+                    'requires_certification' => (bool) $item->product->is_certification,
                     'progress' => $progress,
                 ];
             });

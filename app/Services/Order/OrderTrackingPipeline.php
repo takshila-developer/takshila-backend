@@ -34,32 +34,25 @@ class OrderTrackingPipeline
 
     public static function forOrderItem(OrderItem $orderItem): self
     {
-        $orderItem->loadMissing(['stages']);
+        $orderItem->loadMissing(['stages', 'product']);
 
         $key = $orderItem->tracking_pipeline
             ?: OrderTrackingPipelineResolver::resolveKeyForOrderItem($orderItem);
 
-        $stageKeys = self::filterStageKeysFromOrder($orderItem);
+        $requiresCertification = OrderTrackingPipelineResolver::productRequiresCertificationSteps($orderItem->product);
+        $stageKeys = self::filterCertificationStagesFromKeys(
+            self::filterStageKeysFromOrder($orderItem),
+            $requiresCertification,
+        );
 
         if ($stageKeys !== []) {
-            $normalized = array_map(
-                fn (string $k) => OrderStage::normalizeSystemKey($k) ?? $k,
-                $stageKeys
-            );
-
             return new self(
                 $key,
-                in_array(OrderStage::KEY_PRODUCT_VERIFIED, $normalized, true)
-                    || in_array('certification', $stageKeys, true),
-                in_array(OrderStage::KEY_PRODUCT_APPROVAL, $normalized, true)
-                    || in_array('cad_approved', $stageKeys, true)
-                    || in_array('product_approval', $stageKeys, true)
-                    || in_array('product_approved', $stageKeys, true),
+                $requiresCertification,
+                $requiresCertification,
                 $stageKeys,
             );
         }
-
-        $orderItem->loadMissing('product');
 
         return self::forProduct($orderItem->product);
     }
@@ -67,11 +60,12 @@ class OrderTrackingPipeline
     public static function forProduct(?Product $product): self
     {
         $key = OrderTrackingPipelineResolver::resolveKeyForProduct($product);
+        $requiresCertification = OrderTrackingPipelineResolver::productRequiresCertificationSteps($product);
 
         return new self(
             $key,
-            (bool) $product?->certificationIsRequired(),
-            OrderTrackingPipelineResolver::productRequiresApproval($product),
+            $requiresCertification,
+            $requiresCertification,
         );
     }
 
@@ -258,6 +252,26 @@ class OrderTrackingPipeline
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<string>  $stageKeys
+     * @return list<string>
+     */
+    private static function filterCertificationStagesFromKeys(array $stageKeys, bool $requiresCertification): array
+    {
+        if ($requiresCertification) {
+            return $stageKeys;
+        }
+
+        return array_values(array_filter($stageKeys, function (string $key) {
+            $normalized = OrderStage::normalizeSystemKey($key) ?? $key;
+
+            return ! in_array($normalized, [
+                OrderStage::KEY_PRODUCT_APPROVAL,
+                OrderStage::KEY_PRODUCT_VERIFIED,
+            ], true);
+        }));
     }
 
     /**
