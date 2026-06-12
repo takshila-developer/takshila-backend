@@ -276,6 +276,8 @@ Route::middleware('auth:sanctum')->group(function () {
                 'phone' => 'sometimes|nullable|string|max:20',
                 'dob' => 'sometimes|nullable|date',
                 'school' => 'sometimes|nullable|string|max:255',
+                'location' => 'sometimes|nullable|string|max:255',
+                'pronounce' => 'sometimes|nullable|string|max:255',
                 'bio' => 'sometimes|nullable|string|max:2000',
                 'social_links' => 'sometimes|nullable|array',
                 'social_links_json' => 'sometimes|nullable|string',
@@ -307,6 +309,14 @@ Route::middleware('auth:sanctum')->group(function () {
             if ($request->has('school')) {
                 $school = trim((string) $request->input('school'));
                 $updateData['school'] = $school === '' ? null : $school;
+            }
+            if ($request->has('location')) {
+                $location = trim((string) $request->input('location'));
+                $updateData['location'] = $location === '' ? null : $location;
+            }
+            if ($request->has('pronounce')) {
+                $pronounce = trim((string) $request->input('pronounce'));
+                $updateData['pronounce'] = $pronounce === '' ? null : $pronounce;
             }
             if ($request->has('bio')) {
                 $bio = trim((string) $request->input('bio'));
