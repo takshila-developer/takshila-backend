@@ -3309,6 +3309,7 @@ Route::post('/place', function (Request $request) {
     Route::get('/{id}', function ($id) {
         try {
             $order = Order::with([
+                    'items.product.user',
                     'items.product.category.parent',
                     'items.stages',
                     'items.submissions',
@@ -3333,11 +3334,17 @@ Route::post('/place', function (Request $request) {
                         'name' => $item->product->name,
                         'image' => $productImage,
                         'description' => $item->product->description,
+                        'designer_name' => $item->product->user?->name,
                         'product_type' => Product::productTypeForApi($item->product->category),
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
                         'is_certification' => (bool) $item->product->is_certification,
+                        'meta_data' => Product::metaDataForApiResponse(
+                            is_array($item->product->meta_data)
+                                ? $item->product->meta_data
+                                : (json_decode($item->product->meta_data ?? '[]', true) ?: [])
+                        ),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
@@ -3399,6 +3406,7 @@ Route::get('/', function (Request $request) {
         $statusFilter = $request->input('status', 'all');
 
         $query = Order::query()->with([
+                'items.product.user',
                 'items.product.category.parent',
                 'items.stages',
                 'items.submissions',
@@ -3435,15 +3443,22 @@ Route::get('/', function (Request $request) {
                         'name' => $item->product->name,
                         'image' => $productImage,
                         'description' => $item->product->description,
+                        'designer_name' => $item->product->user?->name,
                         'product_type' => Product::productTypeForApi($item->product->category),
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
                         'is_certification' => (bool) $item->product->is_certification,
+                        'meta_data' => Product::metaDataForApiResponse(
+                            is_array($item->product->meta_data)
+                                ? $item->product->meta_data
+                                : (json_decode($item->product->meta_data ?? '[]', true) ?: [])
+                        ),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
+                    'order_info' => $item->order_info,
                     'tracking_info' => $item->tracking_info,
                     'requires_certification' => (bool) $item->product->is_certification,
                     'progress' => $progress,
