@@ -124,7 +124,7 @@ class EngagementService
     private function assertReadable(Model $engageable): void
     {
         if ($engageable instanceof Product) {
-            if (! $engageable->is_community_uploaded || ! $engageable->is_active) {
+            if (! $engageable->is_active) {
                 throw new HttpException(404, 'Product not found or not available');
             }
 

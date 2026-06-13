@@ -18,8 +18,11 @@ class EngagementController extends Controller
         private readonly EngagementService $engagementService,
     ) {}
 
-    public function index(string $engageableType, int $id): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        $engageableType = (string) $request->route('engageableType', EngageableType::PRODUCT);
+        $id = (int) $request->route('id');
+
         try {
             if (! EngageableType::isValid($engageableType)) {
                 return response()->json([
@@ -57,8 +60,11 @@ class EngagementController extends Controller
         }
     }
 
-    public function store(Request $request, string $engageableType, int $id): JsonResponse
+    public function store(Request $request): JsonResponse
     {
+        $engageableType = (string) $request->route('engageableType', EngageableType::PRODUCT);
+        $id = (int) $request->route('id');
+
         try {
             if (! EngageableType::isValid($engageableType)) {
                 return response()->json([
