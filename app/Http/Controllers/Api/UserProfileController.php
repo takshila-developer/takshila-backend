@@ -7,8 +7,9 @@ use App\Models\Cart;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\Product;
-use App\Models\ProductEngagement;
+use App\Models\Engagement;
 use App\Models\User;
+use App\Support\EngageableType;
 use App\Services\ProductMediaStorage;
 use App\Services\ImageUrlService;
 use Illuminate\Http\JsonResponse;
@@ -88,14 +89,8 @@ class UserProfileController extends Controller
             $userRatedProductIds = [];
 
            
-            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'like')
-                    ->pluck('product_id')
-                    ->toArray();
-            $userRatings = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'rating')
-                    ->pluck('rating', 'product_id')
-                    ->toArray();
+            $userLikedProductIds = Engagement::likedIdsForUser($user->id, EngageableType::PRODUCT);
+            $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
 
             $itemsData = $orders->flatMap(function ($order) use ($imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
@@ -193,14 +188,8 @@ class UserProfileController extends Controller
             $userRatedProductIds = [];
 
            
-            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'like')
-                    ->pluck('product_id')
-                    ->toArray();
-            $userRatings = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'rating')
-                    ->pluck('rating', 'product_id')
-                    ->toArray();
+            $userLikedProductIds = Engagement::likedIdsForUser($user->id, EngageableType::PRODUCT);
+            $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
 
             $cartsData = $carts->map(function ($cart) use ($imageUrlService,$userLikedProductIds, $userRatedProductIds, $userRatings) {
@@ -303,14 +292,8 @@ class UserProfileController extends Controller
         $userRatedProductIds = [];
 
         if ($isAuthenticated) {
-            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                ->where('type', 'like')
-                ->pluck('product_id')
-                ->toArray();
-            $userRatings = ProductEngagement::where('user_id', $user->id)
-                ->where('type', 'rating')
-                ->pluck('rating', 'product_id')
-                ->toArray();
+            $userLikedProductIds = Engagement::likedIdsForUser($user->id, EngageableType::PRODUCT);
+            $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
         }
 
@@ -501,14 +484,8 @@ class UserProfileController extends Controller
             $userRatedProductIds = [];
 
         if($isAuthenticated){
-            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'like')
-                    ->pluck('product_id')
-                    ->toArray();
-            $userRatings = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'rating')
-                    ->pluck('rating', 'product_id')
-                    ->toArray();
+            $userLikedProductIds = Engagement::likedIdsForUser($user->id, EngageableType::PRODUCT);
+            $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
         }
         $itemsData = $orders->flatMap(function ($order) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
@@ -597,14 +574,8 @@ class UserProfileController extends Controller
             $userRatedProductIds = [];
 
            if($isAuthenticated){
-            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'like')
-                    ->pluck('product_id')
-                    ->toArray();
-            $userRatings = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'rating')
-                    ->pluck('rating', 'product_id')
-                    ->toArray();
+            $userLikedProductIds = Engagement::likedIdsForUser($user->id, EngageableType::PRODUCT);
+            $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
         }
             $cartsData = $carts->map(function ($cart) use ($imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
@@ -686,11 +657,26 @@ class UserProfileController extends Controller
             ->forFeed()
             ->where('user_id', $profileUser->id)
             ->with(['mediaItems', 'product' => fn ($q) => $q->with(self::PRODUCT_CATEGORY_EAGER)->with('mediaItems')])
+            ->withEngagementStats()
             ->latest('created_at')
             ->paginate($perPage, ['*'], 'page', $page);
 
+        $viewer = auth('sanctum')->user();
+        $userLikedPostIds = $viewer
+            ? Engagement::likedIdsForUser($viewer->id, EngageableType::POST)
+            : [];
+        $userPostRatings = $viewer
+            ? Engagement::ratingsMapForUser($viewer->id, EngageableType::POST)
+            : [];
+
         $postsData = $posts->getCollection()
-            ->map(fn (Post $post) => $this->postForProfileApi($post, $imageUrlService))
+            ->map(fn (Post $post) => $this->postForProfileApi(
+                $post,
+                $imageUrlService,
+                $viewer?->id,
+                $userLikedPostIds,
+                $userPostRatings,
+            ))
             ->values();
 
         $userPayload = $includePrivateFields
@@ -756,8 +742,13 @@ class UserProfileController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function postForProfileApi(Post $post, ImageUrlService $imageUrlService): array
-    {
+    private function postForProfileApi(
+        Post $post,
+        ImageUrlService $imageUrlService,
+        ?int $viewerUserId = null,
+        array $userLikedPostIds = [],
+        array $userPostRatings = [],
+    ): array {
         $post->loadMissing(['mediaItems', 'product.mediaItems', 'product.category.parent']);
         $entries = ProductMediaStorage::entriesForApi(
             $post->getLegacyMediaMap(\App\Models\Media::COLLECTION_CONTENT)
@@ -796,6 +787,13 @@ class UserProfileController extends Controller
                 'product_type' => Product::productTypeForApi($product->category),
                 'category' => Product::categoryForApi($product->category),
             ] : null,
+            'likes_count' => $post->getLikesCount(),
+            'comments_count' => $post->getCommentsCount(),
+            'ratings_count' => $post->getRatingsCount(),
+            'average_rating' => $post->getAverageRating(),
+            'is_liked' => in_array($post->id, $userLikedPostIds, true),
+            'is_rated' => array_key_exists($post->id, $userPostRatings),
+            'user_rating' => $userPostRatings[$post->id] ?? null,
             'created_at' => $post->created_at?->format('Y-m-d H:i:s'),
         ];
     }

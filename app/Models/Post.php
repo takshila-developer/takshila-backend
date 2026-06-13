@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasEngagements;
 use App\Models\Concerns\HasMediableMedia;
 use App\Services\ProductMediaStorage;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Post extends Model
 {
-    use HasMediableMedia, SoftDeletes;
+    use HasEngagements, HasMediableMedia, SoftDeletes;
 
     public const SOURCE_STANDALONE = 'standalone';
 
@@ -145,6 +146,10 @@ class Post extends Model
             'content_type' => $this->content_type,
             'content_media' => array_column($entries, 'url'),
             'content_media_entries' => $entries,
+            'likes_count' => $this->getLikesCount(),
+            'comments_count' => $this->getCommentsCount(),
+            'ratings_count' => $this->getRatingsCount(),
+            'average_rating' => $this->getAverageRating(),
             'is_published' => $this->is_published,
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
         ];

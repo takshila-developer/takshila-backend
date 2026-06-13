@@ -279,6 +279,10 @@ class PostService
             'category_id' => $post->category_id,
             'is_published' => $post->is_published,
             'is_active' => $post->is_active,
+            'likes_count' => $post->getLikesCount(),
+            'comments_count' => $post->getCommentsCount(),
+            'ratings_count' => $post->getRatingsCount(),
+            'average_rating' => $post->getAverageRating(),
             'created_at' => $post->created_at?->format('Y-m-d H:i:s'),
             'product' => $post->product ? [
                 'id' => $post->product->id,
