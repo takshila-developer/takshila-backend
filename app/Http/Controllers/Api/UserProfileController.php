@@ -654,8 +654,17 @@ class UserProfileController extends Controller
         bool $includePrivateFields,
     ): JsonResponse {
         $posts = Post::query()
-            ->forFeed()
             ->where('user_id', $profileUser->id)
+            ->when(
+                $includePrivateFields,
+                fn ($q) => $q->where('is_active', true)->where(function ($inner) {
+                    $inner->where('is_published', true)
+                        ->orWhere(fn ($draft) => $draft
+                            ->where('is_published', false)
+                            ->where('source', Post::SOURCE_STANDALONE));
+                }),
+                fn ($q) => $q->forFeed(),
+            )
             ->with(['mediaItems', 'product' => fn ($q) => $q->with(self::PRODUCT_CATEGORY_EAGER)->with('mediaItems')])
             ->withEngagementStats()
             ->latest('created_at')
@@ -794,6 +803,7 @@ class UserProfileController extends Controller
             'is_liked' => in_array($post->id, $userLikedPostIds, true),
             'is_rated' => array_key_exists($post->id, $userPostRatings),
             'user_rating' => $userPostRatings[$post->id] ?? null,
+            'is_draft' => ! $post->is_published,
             'created_at' => $post->created_at?->format('Y-m-d H:i:s'),
         ];
     }

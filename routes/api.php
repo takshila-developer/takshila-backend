@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
 use App\Http\Controllers\Api\EngagementController;
+use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
@@ -896,6 +897,12 @@ Route::get('/engagements/{engageableType}/{id}', [EngagementController::class, '
     ->whereNumber('id');
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('posts')->group(function () {
+        Route::get('/mine', [FeedPostController::class, 'mine']);
+        Route::post('/', [FeedPostController::class, 'store']);
+        Route::post('/{id}', [FeedPostController::class, 'update'])->whereNumber('id');
+    });
+
     Route::prefix('post')->group(function () {
         Route::post('/{id}/engage', [EngagementController::class, 'store'])
             ->defaults('engageableType', EngageableType::POST)
