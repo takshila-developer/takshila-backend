@@ -2202,133 +2202,180 @@ Route::post('/create-checkout-session', function (Request $request) {
 });
 
 Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
-    Route::get('/{id}/stages/{stage}', function ($id, $stage) {
-        try {
-            $orderItem = OrderItem::with(['order', 'stages', 'submissions', 'product.category.parent'])
-                ->where('id', $id)
-                ->whereHas('order', function ($query) {
-                    $query->where('user_id', Auth::id());
-                })
-                ->firstOrFail();
+    Route::get('/{id}/stages', function ($id) {
+            try {
+                $orderItem = OrderItem::with(['order', 'product.user', 'product.category.parent', 'stages', 'submissions'])
+                    ->where('id', $id)
+                    ->whereHas('order', function ($query) {
+                        $query->where('user_id', Auth::id());
+                    })
+                    ->firstOrFail();
 
-            $presenter = new OrderCustomerTrackingPresenter;
-            $stageData = $presenter->buildStageDetail($orderItem, $stage);
-            $order = $orderItem->order;
+                $imageUrlService = new ImageUrlService();
+                $trackingPresenter = new OrderCustomerTrackingPresenter();
+                $product = $orderItem->product;
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'order_item_id' => $orderItem->id,
-                    'order_number' => $orderItem->order_number ?? $order->order_number,
-                    'stage' => $stageData,
-                ]
-            ]);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 422);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Order item not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch stage details',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
-    });
-
-    Route::post('/{id}/submissions/{submissionId}/approve', function ($id, $submissionId) {
-        try {
-            $orderItem = OrderItem::with('order')
-                ->where('id', $id)
-                ->whereHas('order', function ($query) {
-                    $query->where('user_id', Auth::id());
-                })
-                ->firstOrFail();
-
-            $submission = OrderSubmission::where('id', $submissionId)
-                ->where('order_item_id', $id)
-                ->where('type', 'cad')
-                ->whereIn('status', ['pending', 'under_review'])
-                ->firstOrFail();
-
-            $submission->update([
-                'status' => 'approved',
-                'reviewed_at' => now(),
-            ]);
-
-            $cadStage = $orderItem->stages()
-                ->where('id', $submission->order_stage_id)
-                ->first();
-
-            if ($cadStage) {
-                if (! $cadStage->started_at) {
-                    $cadStage->update(['started_at' => now()]);
-                }
-                app(\App\Services\Order\OrderItemTrackingService::class)->completeStage($cadStage->fresh());
+                return response()->json([
+                    'success' => true,
+                    'data' => [
+                        'order_item_id' => $orderItem->id,
+                        'order_id' => $orderItem->order_id,
+                        'order_number' => $orderItem->order_number,
+                        'product' => $product ? [
+                            'id' => $product->id,
+                            'name' => $product->name,
+                            'image' => $imageUrlService->getProductImageUrl($product),
+                            'description' => $product->description,
+                            'designer_name' => $product->user?->name,
+                            'product_type' => Product::productTypeForApi($product->category),
+                            'category' => Product::categoryForApi($product->category),
+                        ] : null,
+                        'stages' => $trackingPresenter->buildProgress($orderItem),
+                        'created_at' => $orderItem->created_at->format('Y-m-d H:i:s'),
+                        'updated_at' => $orderItem->updated_at ? $orderItem->updated_at->format('Y-m-d H:i:s') : null,
+                    ]
+                ]);
+            } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Order item not found'
+                ], 404);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to fetch order item stages',
+                    'error' => $e->getMessage()
+                ], 500);
             }
+        });
 
-            OrderSubmission::where('order_item_id', $id)
-                ->where('order_stage_id', $submission->order_stage_id)
-                ->where('type', 'cad')
-                ->where('id', '!=', $submissionId)
-                ->whereIn('status', ['pending', 'under_review'])
-                ->update(['status' => 'rejected']);
+        Route::get('/{id}/stages/{stage}', function ($id, $stage) {
+            try {
+                $orderItem = OrderItem::with(['order', 'stages', 'submissions', 'product.category.parent'])
+                    ->where('id', $id)
+                    ->whereHas('order', function ($query) {
+                        $query->where('user_id', Auth::id());
+                    })
+                    ->firstOrFail();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Product approved submission approved successfully',
+                $presenter = new OrderCustomerTrackingPresenter;
+                $stageData = $presenter->buildStageDetail($orderItem, $stage);
+                $order = $orderItem->order;
+
+                return response()->json([
+                    'success' => true,
+                    'data' => [
+                        'order_item_id' => $orderItem->id,
+                        'order_number' => $orderItem->order_number ?? $order->order_number,
+                        'stage' => $stageData,
+                    ]
+                ]);
+            } catch (\InvalidArgumentException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Order item not found'
+                ], 404);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to fetch stage details',
+                    'error' => $e->getMessage(),
+                ], 500);
+            }
+        });
+
+        Route::post('/{id}/submissions/{submissionId}/approve', function ($id, $submissionId) {
+            try {
+                $orderItem = OrderItem::with('order')
+                    ->where('id', $id)
+                    ->whereHas('order', function ($query) {
+                        $query->where('user_id', Auth::id());
+                    })
+                    ->firstOrFail();
+
+                $submission = OrderSubmission::where('id', $submissionId)
+                    ->where('order_item_id', $id)
+                    ->where('type', 'cad')
+                    ->whereIn('status', ['pending', 'under_review'])
+                    ->firstOrFail();
+
+                $submission->update([
+                    'status' => 'approved',
+                    'reviewed_at' => now(),
+                ]);
+
+                $cadStage = $orderItem->stages()
+                    ->where('id', $submission->order_stage_id)
+                    ->first();
+
+                if ($cadStage) {
+                    if (! $cadStage->started_at) {
+                        $cadStage->update(['started_at' => now()]);
+                    }
+                    app(\App\Services\Order\OrderItemTrackingService::class)->completeStage($cadStage->fresh());
+                }
+
+                OrderSubmission::where('order_item_id', $id)
+                    ->where('order_stage_id', $submission->order_stage_id)
+                    ->where('type', 'cad')
+                    ->where('id', '!=', $submissionId)
+                    ->whereIn('status', ['pending', 'under_review'])
+                    ->update(['status' => 'rejected']);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Product approved submission approved successfully',
+                ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to approve submission: ' . $e->getMessage()
+                ], 500);
+            }
+        });
+
+        Route::post('/{id}/submissions/{submissionId}/reject', function (Request $request, $id, $submissionId) {
+            $request->validate([
+                'feedback' => 'required|string|max:1000',
             ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to approve submission: ' . $e->getMessage()
-            ], 500);
-        }
+
+            try {
+                $orderItem = OrderItem::with('order')
+                    ->where('id', $id)
+                    ->whereHas('order', function ($query) {
+                        $query->where('user_id', Auth::id());
+                    })
+                    ->firstOrFail();
+
+                $submission = OrderSubmission::where('id', $submissionId)
+                    ->where('order_item_id', $id)
+                    ->where('type', 'cad')
+                    ->whereIn('status', ['pending', 'under_review'])
+                    ->firstOrFail();
+
+                $submission->update([
+                    'status' => 'rejected',
+                    'feedback' => $request->feedback,
+                    'reviewed_at' => now(),
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Product approved submission rejected.',
+                ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to reject submission: ' . $e->getMessage()
+                ], 500);
+            }
+        });
     });
-
-    Route::post('/{id}/submissions/{submissionId}/reject', function (Request $request, $id, $submissionId) {
-        $request->validate([
-            'feedback' => 'required|string|max:1000',
-        ]);
-
-        try {
-            $orderItem = OrderItem::with('order')
-                ->where('id', $id)
-                ->whereHas('order', function ($query) {
-                    $query->where('user_id', Auth::id());
-                })
-                ->firstOrFail();
-
-            $submission = OrderSubmission::where('id', $submissionId)
-                ->where('order_item_id', $id)
-                ->where('type', 'cad')
-                ->whereIn('status', ['pending', 'under_review'])
-                ->firstOrFail();
-
-            $submission->update([
-                'status' => 'rejected',
-                'feedback' => $request->feedback,
-                'reviewed_at' => now(),
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Product approved submission rejected.',
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to reject submission: ' . $e->getMessage()
-            ], 500);
-        }
-    });
-});
 
 Route::get('/checkout-session', function (Request $request) {
     try {
