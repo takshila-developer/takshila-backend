@@ -163,7 +163,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function reviews()
     {
-        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'rating');
+        return $this->hasMany(\App\Models\Engagement::class)->where('type', 'rating');
     }
 
     /**
@@ -171,7 +171,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function likes()
     {
-        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'like');
+        return $this->hasMany(\App\Models\Engagement::class)->where('type', 'like');
     }
 
     /**
@@ -179,7 +179,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function engagements()
     {
-        return $this->hasMany(\App\Models\ProductEngagement::class);
+        return $this->hasMany(\App\Models\Engagement::class);
     }
 
     /**
@@ -187,7 +187,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function comments()
     {
-        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'comment');
+        return $this->hasMany(\App\Models\Engagement::class)->where('type', 'comment');
     }
 
     /**

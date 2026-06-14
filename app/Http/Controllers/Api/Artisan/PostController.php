@@ -25,6 +25,7 @@ class PostController extends Controller
         $posts = Post::query()
             ->where('user_id', Auth::id())
             ->with(['mediaItems', 'product'])
+            ->withEngagementStats()
             ->latest('created_at')
             ->paginate($perPage);
 

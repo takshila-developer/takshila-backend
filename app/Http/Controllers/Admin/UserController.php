@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Product;
-use App\Models\ProductEngagement;
+use App\Models\Engagement;
 use App\Services\ImageUrlService;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -74,8 +74,8 @@ class UserController extends Controller
     {
         $user->loadCount(['products', 'orders', 'engagements', 'likes', 'comments', 'reviews']);
 
-        $engagements = ProductEngagement::where('user_id', $user->id)
-            ->with('product')
+        $engagements = Engagement::where('user_id', $user->id)
+            ->with('engageable')
             ->latest('created_at')
             ->limit(50)
             ->get();

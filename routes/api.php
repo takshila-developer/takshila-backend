@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
+use App\Http\Controllers\Api\EngagementController;
+use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
@@ -19,9 +21,9 @@ use Illuminate\Support\Facades\Mail;
 use App\Mail\WelcomeMail;
 
 // Product API Routes
-use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\Api\CommunityController as ApiCommunityController;
 use App\Models\Product;
-use App\Models\ProductEngagement;
+use App\Models\Engagement;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderSubmission;
@@ -34,6 +36,7 @@ use App\Services\Order\OrderCustomerTrackingPresenter;
 use App\Services\S3StorageService;
 use App\Services\PinataService;
 use App\Services\BlockchainApiService;
+use App\Support\EngageableType;
 use App\Models\AiModel;
 use App\Models\Account;
 use App\Models\Provider;
@@ -606,255 +609,11 @@ Route::prefix('product')->group(function () {
     });
 
     // Get all engagements (likes, comments, ratings) for a product - public
-    Route::get('/{id}/engagements', function ($id) {
-        try {
-            $product = Product::findOrFail($id);
+    Route::get('/{id}/engagements', [EngagementController::class, 'index'])
+        ->defaults('engageableType', EngageableType::PRODUCT);
 
-            // Get all engagements with user relationship
-            $engagements = ProductEngagement::with('user')
-                ->where('product_id', $id)
-                ->latest()
-                ->get();
-
-            // Separate by type
-            $likes = $engagements->where('type', 'like')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'username' => $engagement->user->username ?? null,
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            $comments = $engagements->where('type', 'comment')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'username' => $engagement->user->username ?? null,
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'comment' => $engagement->comment,
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            $ratings = $engagements->where('type', 'rating')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'username' => $engagement->user->username ?? null,
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'comment' => $engagement->comment,
-                    'rating' => $engagement->rating,
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            // Check if authenticated user has liked
-            $user = auth('sanctum')->user();
-            $userLiked = $user && $engagements->where('type', 'like')
-                ->where('user_id', $user->id)
-                ->isNotEmpty();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'likes' => [
-                        'count' => $likes->count(),
-                        'is_liked' => $userLiked,
-                        'list' => $likes->values(),
-                    ],
-                    'comments' => [
-                        'count' => $comments->count(),
-                        'list' => $comments->values(),
-                    ],
-                    'ratings' => [
-                        'count' => $ratings->count(),
-                        'average' => $ratings->count() > 0 ? round($ratings->avg('rating'), 2) : 0,
-                        'list' => $ratings->values(),
-                    ],
-                ]
-            ]);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch engagements',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Get all products (paginated)
-    Route::get('/', function (Request $request) {
-        try {
-              $request->validate([
-                'category_id' => 'sometimes|integer|exists:categories,id',
-                'product_type_id' => 'sometimes|integer|exists:categories,id',
-                'root_category_id' => 'sometimes|integer|exists:categories,id',
-            ]);
-            $perPage = $request->get('per_page', 12);
-            $page = $request->get('page', 1);
-
-            $user = auth('sanctum')->user();
-
-            $productsQuery = Product::query()
-                ->where('is_community_uploaded', true)
-                ->where('is_active', true)
-                ->with(['user', 'category', 'mediaItems', 'post.mediaItems']);
-
-            $filterCategoryId = $request->filled('category_id')
-                ? (int) $request->input('category_id')
-                : ($request->filled('product_type_id') ? (int) $request->input('product_type_id') : null);
-            $filterRootCategoryId = $request->filled('root_category_id')
-                ? (int) $request->input('root_category_id')
-                : null;
-
-            if ($filterCategoryId) {
-                $productsQuery->whereMatchesCategoryFilter($filterCategoryId);
-            } elseif ($filterRootCategoryId) {
-                $productsQuery->whereMatchesRootCategoryFilter($filterRootCategoryId);
-            }
-
-            if ($user) {
-                $preferenceSubQuery = DB::table('product_tags as pt')
-                    ->join('user_tags as ut', function ($join) use ($user) {
-                        $join->on('ut.tag_id', '=', 'pt.tag_id')
-                            ->where('ut.user_id', '=', $user->id);
-                    })
-                    ->selectRaw('pt.product_id, SUM(ut.weight) as preference_score')
-                    ->groupBy('pt.product_id');
-
-                $productsQuery
-                    ->leftJoinSub($preferenceSubQuery, 'pref', function ($join) {
-                        $join->on('products.id', '=', 'pref.product_id');
-                    })
-                    ->select('products.*')
-                    ->selectRaw('COALESCE(pref.preference_score, 0) as preference_score');
-            }
-
-            $productsQuery->withEngagementStats();
-
-            if ($user) {
-                $productsQuery
-                    ->orderByDesc('preference_score')
-                    ->orderByDesc('products.created_at');
-            } else {
-                $productsQuery
-                    ->orderByDesc('likes_count')
-                    ->orderByDesc('comments_count')
-                    ->orderByDesc('average_rating')
-                    ->orderByDesc('ratings_count')
-                    ->orderByDesc('products.created_at');
-            }
-
-            $generatedImages = $productsQuery->paginate($perPage, ['*'], 'page', $page);
-
-            $imageUrlService = new ImageUrlService();
-
-            // Get authenticated user and their liked/rated products (optimize to avoid N+1 queries)
-            $userLikedProductIds = [];
-            $userRatedProductIds = [];
-            $userRatings = [];
-            if ($user) {
-                $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'like')
-                    ->pluck('product_id')
-                    ->toArray();
-                $userRatings = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'rating')
-                    ->pluck('rating', 'product_id')
-                    ->toArray();
-                $userRatedProductIds = array_keys($userRatings);
-            }
-
-            $apiUrl = env('APP_URL', url('/'));
-
-            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings, $apiUrl) {
-                $metaData = json_decode($item->meta_data, true) ?? [];
-                $metaForApi = Product::metaDataForApiResponse($metaData);
-                $listingMedia = ProductMediaStorage::entriesForApi($item->getLegacyMediaMap(\App\Models\Media::COLLECTION_PRODUCT));
-                $story = $item->storyFieldsForApi();
-
-                // Build share URL pointing to meta tags endpoint
-                $shareMetaUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$item->id}/share-meta";
-                $facebookShareUrl = 'https://www.facebook.com/sharer/sharer.php?u=' . urlencode($shareMetaUrl);
-
-                return [
-                    'id' => $item->id,
-                    'name' => $item->name ?? 'Untitled',
-                    'preference_score' => isset($item->preference_score) ? (float) $item->preference_score : 0,
-                    'user' => [
-                        'id' => $item->user->id ?? null,
-                        'name' => $item->user->name ?? 'Unknown User',
-                        'username' => $item->user->username ?? null,
-                        'avatar' => $item->user->avatar ?? null,
-                    ],
-                    'description' => $metaData['description'] ?? '',
-                    'image' => $imageUrlService->getProductImageUrl($item),
-                    'images' => array_column($listingMedia, 'url'),
-                    'media' => $listingMedia,
-                    'price' => $item->getDisplayPrice(),
-                    'product_category' => $item->resolvedRootCategorySlug(),
-                    'product_type_label' => $item->resolvedProductTypeLabel(),
-                    'is_custom_listing' => $item->isCustomListing(),
-                    'product_type' => Product::productTypeForApi($item->category),
-                    'category' => Product::categoryForApi($item->category),
-                    'meta_data' => $metaForApi,
-                    'product_story' => $story['product_story'],
-                    'content_type' => $story['content_type'] ?? null,
-                    'content_type_label' => $story['content_type_label'] ?? null,
-                    'content_media' => $story['content_media'],
-                    'content_media_entries' => $story['content_media_entries'],
-                    'likes_count' => $item->getLikesCount(),
-                    'comments_count' => $item->getCommentsCount(),
-                    'ratings_count' => $item->getRatingsCount(),
-                    'average_rating' => $item->getAverageRating(),
-                    'is_liked' => in_array($item->id, $userLikedProductIds),
-                    'is_rated' => in_array($item->id, $userRatedProductIds),
-                    'user_rating' => $userRatings[$item->id] ?? null,
-                    'facebook_share_url' => $facebookShareUrl,
-                    'created_at' => $item->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'products' => $data,
-                    'pagination' => [
-                        'current_page' => $generatedImages->currentPage(),
-                        'last_page' => $generatedImages->lastPage(),
-                        'per_page' => $generatedImages->perPage(),
-                        'total' => $generatedImages->total(),
-                        'from' => $generatedImages->firstItem(),
-                        'to' => $generatedImages->lastItem(),
-                    ]
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch products',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
+    // Community feed — products + standalone posts (paginated)
+    Route::get('/', [ApiCommunityController::class, 'index']);
 
     // Get single product details with reviews and likes
     Route::get('/{id}', function ($id) {
@@ -871,8 +630,9 @@ Route::prefix('product')->group(function () {
             // }
 
             // Fetch all comments (both 'comment' and 'rating' types) with user relationship
-            $comments = ProductEngagement::with('user')
-                ->where('product_id', $id)
+            $comments = Engagement::with('user')
+                ->where('engageable_type', EngageableType::PRODUCT)
+                ->where('engageable_id', $id)
                 ->whereIn('type', ['comment', 'rating'])
                 ->latest()
                 ->get()
@@ -976,205 +736,40 @@ Route::prefix('product')->group(function () {
     });
 });
 
+// Public post engagement routes
+Route::prefix('post')->group(function () {
+    Route::get('/{id}/engagements', [EngagementController::class, 'index'])
+        ->defaults('engageableType', EngageableType::POST)
+        ->whereNumber('id');
+});
+
+// Centralized public engagement listing
+Route::get('/engagements/{engageableType}/{id}', [EngagementController::class, 'index'])
+    ->whereIn('engageableType', [EngageableType::PRODUCT, EngageableType::POST])
+    ->whereNumber('id');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('posts')->group(function () {
+        Route::get('/mine', [FeedPostController::class, 'mine']);
+        Route::post('/', [FeedPostController::class, 'store']);
+        Route::post('/{id}', [FeedPostController::class, 'update'])->whereNumber('id');
+    });
+
+    Route::prefix('post')->group(function () {
+        Route::post('/{id}/engage', [EngagementController::class, 'store'])
+            ->defaults('engageableType', EngageableType::POST)
+            ->whereNumber('id');
+    });
+
+    Route::post('/engage', [EngagementController::class, 'storeUnified']);
+});
+
 // Protected Product Routes
 Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
     // Unified engagement endpoint (like, comment, rating)
-    Route::post('/{id}/engage', function (Request $request, $id) {
-        try {
-            // Validate request
-            $request->validate([
-                'type' => 'required|string|in:like,comment,rating',
-                'status' => 'required_if:type,like|nullable',
-                'comment' => 'required_if:type,comment|nullable|string|max:1000',
-                'rating' => 'required_if:type,rating|nullable|numeric|min:0|max:10',
-            ], [
-                'type.required' => 'Engagement type is required',
-                'type.in' => 'Engagement type must be one of: like, comment, rating',
-                'status.required_if' => 'Status is required for like type',
-                'comment.required_if' => 'Comment is required for comment type',
-                'rating.required_if' => 'Rating is required for rating type',
-                'rating.numeric' => 'Rating must be a number',
-                'rating.min' => 'Rating must be at least 0',
-                'rating.max' => 'Rating must be at most 10',
-            ]);
-
-            $type = $request->type;
-            $userId = Auth::id();
-
-            // Verify product exists
-            $product = Product::find($id);
-            if (!$product) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Product not found'
-                ], 404);
-            }
-
-            // Check if product is available for engagement
-            if (!$product->is_community_uploaded || !$product->is_active) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Product not found or not available'
-                ], 404);
-            }
-
-            $response = [];
-            $statusCode = 201; // Default status code
-
-            // Handle different engagement types
-            switch ($type) {
-                case 'like':
-                    // Get status from request (convert to boolean if needed)
-                    $status = filter_var($request->status, FILTER_VALIDATE_BOOLEAN);
-                    
-                    // Check if engagement exists
-                    $engagement = ProductEngagement::where('product_id', $id)
-                        ->where('user_id', $userId)
-                        ->where('type', 'like')
-                        ->first();
-
-                    if ($status) {
-                        // Like: Create or keep the like
-                        if (!$engagement) {
-                            ProductEngagement::create([
-                                'user_id' => $userId,
-                                'product_id' => $id,
-                                'type' => 'like',
-                            ]);
-                            $statusCode = 201; // Create operation
-                        } else {
-                            $statusCode = 200; // Already exists
-                        }
-                        $liked = true;
-                        $message = 'Product liked successfully';
-                    } else {
-                        // Unlike: Remove the like
-                        if ($engagement) {
-                            $engagement->delete();
-                            $statusCode = 200; // Delete operation
-                        } else {
-                            $statusCode = 200; // Already unliked
-                        }
-                        $liked = false;
-                        $message = 'Product unliked successfully';
-                    }
-
-                    // Reload product to get accurate engagement stats
-                    $product = Product::withEngagementStats()->findOrFail($id);
-
-                    $response = [
-                        'success' => true,
-                        'message' => $message,
-                        'data' => [
-                            'type' => 'like',
-                            'liked' => $liked,
-                            'comments_count' => $product->getCommentsCount(),
-                            'ratings_count' => $product->getRatingsCount(),
-                            'likes_count' => $product->getLikesCount(),
-                        ]
-                    ];
-                    break;
-
-                case 'comment':
-                    // Add comment
-                    $engagement = ProductEngagement::create([
-                        'user_id' => $userId,
-                        'product_id' => $id,
-                        'type' => 'comment',
-                        'comment' => $request->comment,
-                    ]);
-
-                    $engagement->load('user');
-
-                    // Reload product to get accurate engagement stats
-                    $product = Product::withEngagementStats()->findOrFail($id);
-
-                    $response = [
-                        'success' => true,
-                        'message' => 'Comment added successfully',
-                        'data' => [
-                            'type' => 'comment',
-                            'comment' => [
-                                'id' => $engagement->id,
-                                'user' => [
-                                    'id' => $engagement->user->id ?? null,
-                                    'name' => $engagement->user->name ?? 'Unknown User',
-                                    'username' => $engagement->user->username ?? null,
-                                    'avatar' => $engagement->user->avatar ?? null,
-                                ],
-                                'comment' => $engagement->comment,
-                                'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                            ],
-                            'comments_count' => $product->getCommentsCount(),
-                            'ratings_count' => $product->getRatingsCount(),
-                            'likes_count' => $product->getLikesCount(),
-                        ]
-                    ];
-                    break;
-
-                case 'rating':
-                    // Add or update rating (one rating per user per product)
-                    $engagement = ProductEngagement::updateOrCreate(
-                        [
-                            'user_id' => $userId,
-                            'product_id' => $id,
-                            'type' => 'rating',
-                        ],
-                        [
-                            'comment' => $request->comment,
-                            'rating' => $request->rating,
-                        ]
-                    );
-
-                    $engagement->load('user');
-
-                    // Reload product to get accurate engagement stats
-                    $product = Product::withEngagementStats()->findOrFail($id);
-
-                    $response = [
-                        'success' => true,
-                        'message' => 'Rating submitted successfully',
-                        'data' => [
-                            'type' => 'rating',
-                            'review' => [
-                                'id' => $engagement->id,
-                                'user' => [
-                                    'id' => $engagement->user->id ?? null,
-                                    'name' => $engagement->user->name ?? 'Unknown User',
-                                    'username' => $engagement->user->username ?? null,
-                                    'avatar' => $engagement->user->avatar ?? null,
-                                ],
-                                'comment' => $engagement->comment,
-                                'rating' => $engagement->rating,
-                                'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                            ],
-                            'comments_count' => $product->getCommentsCount(),
-                            'ratings_count' => $product->getRatingsCount(),
-                            'likes_count' => $product->getLikesCount(),
-                            'average_rating' => $product->getAverageRating(),
-                        ]
-                    ];
-                    break;
-            }
-
-            return response()->json($response, $statusCode);
-
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $e->errors()
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to process engagement: ' . $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Get tags assigned to a product (owner-only)
+    Route::post('/{id}/engage', [EngagementController::class, 'store'])
+        ->defaults('engageableType', EngageableType::PRODUCT);
     Route::get('/{id}/tags', function ($id) {
         try {
             $product = Product::with('tags')->findOrFail($id);
@@ -4792,14 +4387,8 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             $imageUrlService = new ImageUrlService();
 
             // Get user's liked and rated products (optimize to avoid N+1 queries)
-            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                ->where('type', 'like')
-                ->pluck('product_id')
-                ->toArray();
-            $userRatings = ProductEngagement::where('user_id', $user->id)
-                ->where('type', 'rating')
-                ->pluck('rating', 'product_id')
-                ->toArray();
+            $userLikedProductIds = Engagement::likedIdsForUser($user->id, EngageableType::PRODUCT);
+            $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
 
             $productsData = $products->map(function ($product) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {

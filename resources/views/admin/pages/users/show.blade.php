@@ -99,9 +99,9 @@
 
             <!-- Engagements & Products -->
             <div class="col-lg-8">
-                <!-- Product Engagements -->
+                <!-- Engagements -->
                 <div class="card mb-4">
-                    <h5 class="card-header text-dark">Product Engagements</h5>
+                    <h5 class="card-header text-dark">Engagements</h5>
                     <div class="card-body">
                         @if ($engagements->isEmpty())
                             <p class="text-muted mb-0">No engagements yet.</p>
@@ -111,7 +111,7 @@
                                     <thead>
                                         <tr>
                                             <th>Type</th>
-                                            <th>Product</th>
+                                            <th>Target</th>
                                             <th>Details</th>
                                             <th>Date</th>
                                         </tr>
@@ -135,12 +135,16 @@
                                                     @endswitch
                                                 </td>
                                                 <td>
-                                                    @if ($eng->product)
-                                                        <a href="{{ route('admin.products.show', $eng->product->id) }}" class="text-primary">
-                                                            {{ $eng->product->name ?? 'Product #' . $eng->product_id }}
+                                                    @if ($eng->engageable instanceof \App\Models\Product)
+                                                        <a href="{{ route('admin.products.show', $eng->engageable->id) }}" class="text-primary">
+                                                            Product: {{ $eng->engageable->name ?? ('#' . $eng->engageable_id) }}
                                                         </a>
+                                                    @elseif ($eng->engageable instanceof \App\Models\Post)
+                                                        <span class="text-primary">
+                                                            Post: {{ $eng->engageable->title ?? ('#' . $eng->engageable_id) }}
+                                                        </span>
                                                     @else
-                                                        <span class="text-muted">—</span>
+                                                        <span class="text-muted">{{ ucfirst($eng->engageable_type) }} #{{ $eng->engageable_id }}</span>
                                                     @endif
                                                 </td>
                                                 <td class="text-break">

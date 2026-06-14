@@ -2,15 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasEngagements;
 use App\Models\Concerns\HasMediableMedia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\DB;
 use App\Services\JewelryCalculationService;
 
 class Product extends Model
 {
-    use HasMediableMedia, SoftDeletes;
+    use HasEngagements, HasMediableMedia, SoftDeletes;
 
     protected $fillable = [
         'name',
@@ -221,38 +221,6 @@ class Product extends Model
     }
 
     /**
-     * Get the reviews (ratings) for the product.
-     */
-    public function reviews()
-    {
-        return $this->hasMany(ProductEngagement::class)->where('type', 'rating');
-    }
-
-    /**
-     * Get the likes for the product.
-     */
-    public function likes()
-    {
-        return $this->hasMany(ProductEngagement::class)->where('type', 'like');
-    }
-
-    /**
-     * Get all engagements (likes, comments, ratings) for the product.
-     */
-    public function engagements()
-    {
-        return $this->hasMany(ProductEngagement::class);
-    }
-
-    /**
-     * Get comments for the product.
-     */
-    public function comments()
-    {
-        return $this->hasMany(ProductEngagement::class)->where('type', 'comment');
-    }
-
-    /**
      * Calculate product price dynamically based on meta_data attributes
      * This ensures prices always reflect current gold rates and calculation factors
      * 
@@ -326,112 +294,6 @@ class Product extends Model
     }
 
     /**
-     * Get the count of likes for this product
-     * Uses eager loaded count if available, otherwise queries
-     * 
-     * @return int
-     */
-    public function getLikesCount()
-    {
-        // withCount sets this as a dynamic property
-        if (isset($this->likes_count)) {
-            return (int) $this->likes_count;
-        }
-        return $this->likes()->count();
-    }
-
-    /**
-     * Get the count of comments for this product
-     * Only counts 'comment' type engagements (excludes 'rating' type)
-     * Uses eager loaded count if available, otherwise queries
-     * 
-     * @return int
-     */
-    public function getCommentsCount()
-    {
-        // withCount sets this as a dynamic property
-        if (isset($this->comments_count)) {
-            return (int) $this->comments_count;
-        }
-        // Count only 'comment' type (ratings are separate)
-        return $this->comments()->count();
-    }
-
-    /**
-     * Get the average rating for this product
-     * Uses eager loaded average if available, otherwise queries
-     * 
-     * @return float
-     */
-    public function getAverageRating()
-    {
-        // withAvg sets this as a dynamic property
-        if (isset($this->average_rating)) {
-            return $this->average_rating ? round((float) $this->average_rating, 2) : 0;
-        }
-        $avgRating = $this->reviews()->whereNotNull('rating')->avg('rating');
-        return $avgRating ? round((float) $avgRating, 2) : 0;
-    }
-
-    /**
-     * Check if a user has liked this product
-     * 
-     * @param int|null $userId
-     * @return bool
-     */
-    public function isLikedBy($userId = null)
-    {
-        if (!$userId) {
-            return false;
-        }
-        return $this->likes()->where('user_id', $userId)->exists();
-    }
-
-    /**
-     * Get the count of ratings (only 'rating' type) for this product
-     * Uses eager loaded count if available, otherwise queries
-     * 
-     * @return int
-     */
-    public function getRatingsCount()
-    {
-        // withCount sets this as a dynamic property
-        if (isset($this->ratings_count)) {
-            return (int) $this->ratings_count;
-        }
-        return $this->reviews()->count();
-    }
-
-    /**
-     * Check if a user has rated this product
-     * 
-     * @param int|null $userId
-     * @return bool
-     */
-    public function isRatedBy($userId = null)
-    {
-        if (!$userId) {
-            return false;
-        }
-        return $this->reviews()->where('user_id', $userId)->exists();
-    }
-
-    /**
-     * Get the rating value given by a user for this product
-     * 
-     * @param int|null $userId
-     * @return float|null Returns the rating value or null if user hasn't rated
-     */
-    public function getUserRating($userId = null)
-    {
-        if (!$userId) {
-            return null;
-        }
-        $engagement = $this->reviews()->where('user_id', $userId)->first();
-        return $engagement ? (float) $engagement->rating : null;
-    }
-
-    /**
      * Strip internal fields from meta_data before exposing in API JSON (e.g. full image-generation prompt).
      *
      * @param  array<string, mixed>  $metaData
@@ -467,40 +329,6 @@ class Product extends Model
     public static function resolveProductTypeIdFromRequest(\Illuminate\Http\Request $request, bool $defaultToRing = true): ?int
     {
         return self::resolveCategoryIdFromRequest($request, $defaultToRing);
-    }
-
-    /**
-     * Get engagement statistics for this product
-     * Returns an array with likes_count, comments_count, and average_rating
-     * 
-     * @return array
-     */
-    public function getEngagementStats()
-    {
-        return [
-            'likes_count' => $this->getLikesCount(),
-            'comments_count' => $this->getCommentsCount(),
-            'average_rating' => $this->getAverageRating(),
-        ];
-    }
-
-    /**
-     * Scope to eager load engagement counts and average rating
-     * Use this when querying multiple products to avoid N+1 queries
-     * Comments count only includes 'comment' type (ratings are separate)
-     * 
-     * @param \Illuminate\Database\Eloquent\Builder $query
-     * @return \Illuminate\Database\Eloquent\Builder
-     */
-    public function scopeWithEngagementStats($query)
-    {
-        return $query->withCount([
-            'likes as likes_count',
-            'comments as comments_count',
-            'reviews as ratings_count'
-        ])->addSelect([
-                    DB::raw('(SELECT AVG(rating) FROM product_engagements WHERE product_engagements.product_id = products.id AND product_engagements.type = "rating" AND product_engagements.rating IS NOT NULL) as average_rating')
-                ]);
     }
 
     public function tags()

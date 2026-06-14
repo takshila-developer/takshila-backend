@@ -88,12 +88,17 @@ class PostService
     public function storeStandalone(Request $request, array $validated): Post
     {
         $contentMedia = $this->storeStoryMedia($request, $validated);
+        $isPublished = (bool) ($validated['is_published'] ?? $request->boolean('is_published', true));
 
-        if ($contentMedia === []) {
+        if ($isPublished && $contentMedia === []) {
             throw ValidationException::withMessages([
-                'story_media' => ['Story media is required for a feed post.'],
+                'story_media' => ['Media is required to publish a feed post.'],
             ]);
         }
+
+        $contentType = filled($validated['content_type'] ?? null)
+            ? $validated['content_type']
+            : ($validated['content_media_input'] ?? null);
 
         $post = Post::create([
             'user_id' => $request->user()->id,
@@ -102,12 +107,14 @@ class PostService
             'source' => Post::SOURCE_STANDALONE,
             'title' => $validated['title'],
             'caption' => $validated['caption'] ?? null,
-            'content_type' => filled($validated['content_type'] ?? null) ? $validated['content_type'] : null,
-            'is_published' => $request->boolean('is_published', true),
+            'content_type' => $contentType,
+            'is_published' => $isPublished,
             'is_active' => true,
         ]);
 
-        $post->syncMediaCollection(Media::COLLECTION_CONTENT, $contentMedia);
+        if ($contentMedia !== []) {
+            $post->syncMediaCollection(Media::COLLECTION_CONTENT, $contentMedia);
+        }
 
         return $post;
     }
@@ -132,9 +139,13 @@ class PostService
         $post->fill([
             'title' => $validated['title'],
             'caption' => $validated['caption'] ?? null,
-            'content_type' => filled($validated['content_type'] ?? null) ? $validated['content_type'] : null,
+            'content_type' => filled($validated['content_type'] ?? null)
+                ? $validated['content_type']
+                : ($validated['content_media_input'] ?? $post->content_type),
             'category_id' => $validated['category_id'] ?? $post->category_id,
-            'is_published' => $request->boolean('is_published', $post->is_published),
+            'is_published' => array_key_exists('is_published', $validated)
+                ? (bool) $validated['is_published']
+                : $request->boolean('is_published', $post->is_published),
         ]);
         $post->save();
 
@@ -278,7 +289,12 @@ class PostService
             'image' => $thumbnail,
             'category_id' => $post->category_id,
             'is_published' => $post->is_published,
+            'is_draft' => ! $post->is_published,
             'is_active' => $post->is_active,
+            'likes_count' => $post->getLikesCount(),
+            'comments_count' => $post->getCommentsCount(),
+            'ratings_count' => $post->getRatingsCount(),
+            'average_rating' => $post->getAverageRating(),
             'created_at' => $post->created_at?->format('Y-m-d H:i:s'),
             'product' => $post->product ? [
                 'id' => $post->product->id,
