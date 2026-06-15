@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Services\ProductMediaStorage;
+use App\Support\EngageableType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class Media extends Model
 {
@@ -33,8 +35,10 @@ class Media extends Model
      */
     public static function importLegacyMap(string $mediableType, int $mediableId, string $collection, array $legacyMap): void
     {
+        $morphType = self::resolveMorphAlias($mediableType);
+
         self::query()
-            ->where('mediable_type', $mediableType)
+            ->where('mediable_type', $morphType)
             ->where('mediable_id', $mediableId)
             ->where('collection', $collection)
             ->delete();
@@ -47,7 +51,7 @@ class Media extends Model
             }
 
             self::create([
-                'mediable_type' => $mediableType,
+                'mediable_type' => $morphType,
                 'mediable_id' => $mediableId,
                 'collection' => $collection,
                 'sort_order' => $order++,
@@ -55,5 +59,20 @@ class Media extends Model
                 'path' => $path,
             ]);
         }
+    }
+
+    public static function resolveMorphAlias(string $mediableType): string
+    {
+        $alias = array_search($mediableType, Relation::morphMap(), true);
+
+        if ($alias !== false) {
+            return $alias;
+        }
+
+        return match ($mediableType) {
+            Product::class => EngageableType::PRODUCT,
+            Post::class => EngageableType::POST,
+            default => $mediableType,
+        };
     }
 }
