@@ -218,13 +218,52 @@ class OrderCustomerTrackingPresenter
             ? $order->shipping_address
             : (json_decode($order->shipping_address ?? '[]', true) ?: []);
 
+        $orderInfo = is_array($order->order_info)
+            ? $order->order_info
+            : (json_decode($order->order_info ?? '[]', true) ?: []);
+
+        $estimatedDelivery = $order->estimated_delivery
+            ?? $order->delivery_eta
+            ?? ($orderInfo['deliveryDate'] ?? null);
+
+        if ($estimatedDelivery && ! is_string($estimatedDelivery)) {
+            $estimatedDelivery = date('Y-m-d', strtotime((string) $estimatedDelivery));
+        }
+
+        $stageRecord = $orderItem->stages->first(
+            fn (OrderStage $s) => ($s->systemKey() === $stageKey) || ($s->stage === $stageKey)
+        );
+
+        $trackingNumber = $trackingInfo['tracking_number'] ?? $order->tracking_number ?? null;
+
+        if ($stageRecord?->status === 'completed' && $stageKey === OrderStage::KEY_DELIVERED) {
+            $shippingStatus = 'Delivered to customer';
+        } elseif ($trackingNumber) {
+            $shippingStatus = $order->shipping_status ?? 'Shipped';
+        } else {
+            $shippingStatus = $order->shipping_status ?? (
+                $stageKey === OrderStage::KEY_DELIVERED ? 'Delivered to customer' : 'Preparing for shipment'
+            );
+        }
+
+        $submissionType = $stageKey === OrderStage::KEY_DELIVERED ? 'delivered' : 'shipping';
+        $latestSubmission = $orderItem->submissions()
+            ->where('type', $submissionType)
+            ->orderBy('version', 'desc')
+            ->first();
+
+        $deliveryNotes = $latestSubmission?->notes
+            ?? ($orderInfo['deliveryNotes'] ?? null)
+            ?? $order->shipping_notes
+            ?? null;
+
         return [
-            'tracking_number' => $trackingInfo['tracking_number'] ?? $order->tracking_number ?? null,
+            'tracking_number' => $trackingNumber,
             'tracking_details' => $trackingInfo['tracking_details'] ?? null,
-            'shipping_status' => $stageKey === OrderStage::KEY_DELIVERED ? 'Delivered to customer' : 'Preparing for shipment',
-            'estimated_delivery' => null,
+            'shipping_status' => $shippingStatus,
+            'estimated_delivery' => $estimatedDelivery,
             'shipping_address' => $shippingAddress,
-            'delivery_notes' => null,
+            'delivery_notes' => $deliveryNotes,
         ];
     }
 }
