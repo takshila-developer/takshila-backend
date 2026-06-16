@@ -437,14 +437,12 @@ class ImageGenerationController extends Controller
                 $modelName = !empty($config['model_name'])
                     ? (string) $config['model_name']
                     : (string) $aiModel->name;
-                $modelName = trim($modelName) !== '' ? $modelName : 'dall-e-3';
+                $modelName = trim($modelName) !== '' ? $modelName : 'gpt-image-2';
 
                 $generationResult = $generator->generate((string) $data['prompt'], [
                     'account_id' => $accountId,
                     'model' => $modelName,
                     'size' => '1024x1024',
-                    'style' => 'natural',
-                    'quality' => 'hd',
                     'n' => 1,
                     'max_retries' => 3,
                     'timeout_seconds' => 90,

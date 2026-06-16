@@ -43,11 +43,11 @@ class IntegrationSeeder extends Seeder
                 );
 
                 AiModel::updateOrCreate(
-                    ['provider_id' => $openai->id, 'name' => 'dall-e-3', 'type' => AiModel::TYPE_IMAGE],
+                    ['provider_id' => $openai->id, 'name' => 'gpt-image-2', 'type' => AiModel::TYPE_IMAGE],
                     [
                         'account_id' => $acc->id,
                         'config' => [
-                            'model_name' => env('OPENAI_IMAGE_MODEL', env('OPENAI_MODEL_NAME', 'dall-e-3')),
+                            'model_name' => env('OPENAI_IMAGE_MODEL', 'gpt-image-2'),
                         ],
                         'is_default' => true,
                         'status' => true,
