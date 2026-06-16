@@ -8,7 +8,10 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use Yajra\DataTables\DataTables;
 use App\Services\ImageUrlService;
+use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderManagePresenter;
+use App\Services\Order\OrderStageMetadata;
+use App\Services\Order\OrderTrackingPipeline;
 
 class OrderController extends Controller
 {
@@ -67,100 +70,109 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load('user', 'product.user', 'orderStages');
+        $order->load('user', 'items.product.user', 'items.stages');
         $imageUrlService = new ImageUrlService();
+        $trackingService = app(OrderItemTrackingService::class);
 
         $customer = is_array($order->customer_info) ? $order->customer_info : (is_string($order->customer_info) ? json_decode($order->customer_info, true) : []);
         $shipping = is_array($order->shipping_address) ? $order->shipping_address : (is_string($order->shipping_address) ? json_decode($order->shipping_address, true) : []);
         $billing = is_array($order->billing_address) ? $order->billing_address : (is_string($order->billing_address) ? json_decode($order->billing_address, true) : []);
         $attachments = is_array($order->attachments) ? $order->attachments : (is_string($order->attachments) ? json_decode($order->attachments, true) : []);
 
-        // Convert attachment paths to full URLs
         $attachmentUrls = [];
-        if (!empty($attachments)) {
-            foreach ($attachments as $attachment) {
-                $attachmentUrls[] = $imageUrlService->getImageUrl($attachment);
+        foreach ($attachments as $attachment) {
+            if (! is_string($attachment) || $attachment === '') {
+                continue;
             }
+            $attachmentUrls[] = $imageUrlService->getImageUrl($attachment);
         }
 
-        $meta_data = [];
-        $images = [];
-        if ($order->product) {
-            $meta_data = is_array($order->product->meta_data ?? null) ? $order->product->meta_data : (is_string($order->product->meta_data ?? null) ? json_decode($order->product->meta_data, true) : []);
-            $order->product->loadMissing('mediaItems');
-            $rawImages = $order->product->getLegacyMediaMap(\App\Models\Media::COLLECTION_PRODUCT);
+        $items = $order->items->map(function (OrderItem $item) use ($trackingService) {
+            $trackingService->initialize($item);
+            $item->load('stages');
+            $pipeline = OrderTrackingPipeline::forOrderItem($item);
+            $currentStage = $item->stages->firstWhere('is_active', true);
+            $currentStageLabel = 'Not Started';
 
-            // Convert product image paths to full URLs
-            if (! empty($rawImages)) {
-                foreach ($rawImages as $key => $imagePath) {
-                    $images[$key] = $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($imagePath));
-                }
+            if ($currentStage) {
+                $meta = OrderStageMetadata::forRecord($currentStage, $pipeline);
+                $currentStageLabel = $meta['label'] ?? $currentStage->label ?? ucfirst(str_replace('_', ' ', $currentStage->stage));
             }
-        }
 
-        $productOwner = null;
-        if ($order->product && $order->product->user) {
-            $productOwner = [
-                'name' => $order->product->user->name ?? '',
-                'email' => $order->product->user->email ?? '',
-            ];
-        }
-
-        // Get order_info (customized product data)
-        $orderInfo = is_array($order->order_info) ? $order->order_info : (is_string($order->order_info) ? json_decode($order->order_info, true) : []);
-
-        // Get additional_details (plain text column)
-        $additionalDetails = $order->additional_details;
-
-        // Map order stages to match expected format
-        $statusHistory = $order->orderStages->map(function ($stage) {
             return [
-                'status' => $stage->stage,
-                'started_at' => $stage->started_at,
-                'ended_at' => $stage->completed_at,
-                'is_current' => $stage->is_active,
+                'id' => $item->id,
+                'order_item_number' => $item->order_item_number,
+                'product_name' => $item->product?->name ?? 'N/A',
+                'amount' => (float) ($item->amount ?? 0),
+                'tracking_pipeline' => $pipeline->key,
+                'tracking_pipeline_label' => $pipeline->label(),
+                'current_stage' => $currentStage?->stage,
+                'current_stage_label' => $currentStageLabel,
+                'manage_url' => route('admin.order-items.manage', $item->id),
             ];
-        });
+        })->values();
 
         return response()->json([
-            'order' => $order,
+            'order' => [
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'payment_status' => $order->payment_status,
+                'amount' => $order->amount,
+                'created_at' => $order->created_at?->format('Y-m-d H:i:s'),
+                'additional_details' => $order->additional_details,
+            ],
             'customer' => $customer,
             'shipping' => $shipping,
             'billing' => $billing,
             'attachments' => $attachmentUrls,
-            'order_info' => $orderInfo,
-            'additional_details' => $additionalDetails,
-            'product' => [
-                'meta_data' => $meta_data,
-                'images' => $images,
-            ],
-            'product_owner' => $productOwner,
-            'status_history' => $statusHistory,
+            'items' => $items,
         ]);
     }
 
     public function items(Request $request, Order $order)
     {
         if ($request->ajax()) {
-            $items = $order->items()->with('product.user')->latest();
+            $items = $order->items()->with(['product.user', 'stages'])->latest();
+            $trackingService = app(OrderItemTrackingService::class);
 
             return DataTables::of($items)
-                ->addColumn('order_item_id', fn($item) => $item->order_item_number)
-                ->addColumn('product_name', fn($item) => $item->product->name ?? 'N/A')
+                ->addColumn('order_item_id', fn ($item) => $item->order_item_number)
+                ->addColumn('product_name', fn ($item) => $item->product->name ?? 'N/A')
                 ->addColumn('product_owner', function ($item) {
                     if ($item->product && $item->product->user) {
-                        return $item->product->user->name . ' (' . $item->product->user->email . ')';
+                        return $item->product->user->name.' ('.$item->product->user->email.')';
                     }
 
                     return 'N/A';
                 })
-                ->addColumn('amount', fn($item) => $item->amount ?? 0)
-                ->addColumn('commission', fn($item) => $item->commission ?? 0)
-                ->addColumn('royalties', fn($item) => $item->royalties ?? 0)
-                ->addColumn('action', function ($item) {
-                    return '<a href="' . route('admin.order-items.manage', $item->id) . '" class="btn btn-sm btn-primary">Manage Order Item</a>';
+                ->addColumn('current_stage', function ($item) use ($trackingService) {
+                    $trackingService->initialize($item);
+                    $item->load('stages');
+                    $pipeline = OrderTrackingPipeline::forOrderItem($item);
+                    $currentStage = $item->stages->firstWhere('is_active', true);
+
+                    if (! $currentStage) {
+                        return '<span class="badge bg-secondary">Not Started</span>';
+                    }
+
+                    $meta = OrderStageMetadata::forRecord($currentStage, $pipeline);
+                    $label = e($meta['label'] ?? $currentStage->label ?? ucfirst(str_replace('_', ' ', $currentStage->stage)));
+
+                    return '<span class="badge bg-info">'.$label.'</span>';
                 })
-                ->rawColumns(['action'])
+                ->addColumn('tracking_pipeline', function ($item) use ($trackingService) {
+                    $trackingService->initialize($item);
+                    $pipeline = OrderTrackingPipeline::forOrderItem($item);
+
+                    return e($pipeline->label());
+                })
+                ->addColumn('amount', fn ($item) => $item->amount ?? 0)
+                ->addColumn('commission', fn ($item) => $item->commission ?? 0)
+                ->addColumn('royalties', fn ($item) => $item->royalties ?? 0)
+                ->addColumn('action', function ($item) {
+                    return '<a href="'.route('admin.order-items.manage', $item->id).'" class="btn btn-sm btn-primary">Manage Order Item</a>';
+                })
+                ->rawColumns(['current_stage', 'action'])
                 ->make(true);
         }
 

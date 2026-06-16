@@ -193,10 +193,6 @@ class OrderStatusController extends Controller
                 $orderItem->update(['tracking_info' => $trackingInfo]);
             }
 
-            if ($pipeline->hasStage('delivered')) {
-                $this->trackingService->transitionToStage($orderItem, 'delivered', true);
-            }
-
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 5);
             } catch (\Exception $e) {
@@ -205,7 +201,7 @@ class OrderStatusController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Order marked as shipped'.($pipeline->hasStage('delivered') ? ' and delivered' : ''),
+                'message' => 'Order marked as shipped',
                 'item' => $orderItem->fresh('stages'),
             ]);
         } catch (\Exception $e) {

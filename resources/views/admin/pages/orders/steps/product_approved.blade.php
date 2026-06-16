@@ -85,7 +85,7 @@
         @endforeach
     @endif
 
-    @if (!$isCompleted || ($submissions['cad']->count() > 0 && $submissions['cad']->first()['status'] === 'rejected'))
+    @if ((!$isCompleted || ($submissions['cad']->count() > 0 && $submissions['cad']->first()['status'] === 'rejected')) && ($canAccess ?? ($step['can_access'] ?? true)))
         <div class="mt-4 pt-3 border-top border-secondary">
             <h6 class="mb-3 text-dark">Submit Product Approved Files</h6>
             <div class="mb-3">
