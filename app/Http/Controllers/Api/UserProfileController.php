@@ -110,6 +110,7 @@ class UserProfileController extends Controller
                         'name' => $product?->name ?? 'Deleted Product',
                         'images' => $media['images'],
                         'amount'=> $item->amount,
+                        'designer_name'=>$product->user?->name,
                         'image' => $media['image'],
                         'likes_count' => $product->getLikesCount(),
                         'comments_count' => $product->getCommentsCount(),
