@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Cart;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\Product;
+use App\Models\Wishlist;
 use App\Models\Engagement;
 use App\Models\User;
 use App\Support\EngageableType;
@@ -169,15 +169,14 @@ class UserProfileController extends Controller
     }
 
     /**
-     * Get wishlist (carts) data for authenticated user profile.
+     * Get wishlist data for authenticated user profile.
      */
     private function getWishlistData(Request $request, $user, ImageUrlService $imageUrlService, int $perPage, int $page): JsonResponse
     {
-        $carts = Cart::where('user_id', $user->id)
+        $wishlists = Wishlist::where('user_id', $user->id)
                         ->with(['product' =>function ($q) {
                 $q->withEngagementStats()->with(self::PRODUCT_CATEGORY_EAGER);
             }])
-            ->where('status', 'active') // Only active wishlist items
             ->latest('created_at')
             ->whereHas('product', function ($q) {
                 $q->where('is_community_uploaded', 1);
@@ -193,8 +192,8 @@ class UserProfileController extends Controller
             $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
 
-            $cartsData = $carts->map(function ($cart) use ($imageUrlService,$userLikedProductIds, $userRatedProductIds, $userRatings) {
-                $product = $cart->product;
+            $cartsData = $wishlists->map(function ($wishlist) use ($imageUrlService,$userLikedProductIds, $userRatedProductIds, $userRatings) {
+                $product = $wishlist->product;
 
                 $metaData = $product ? json_decode($product->meta_data, true) ?? [] : [];
                 $media = $product
@@ -202,17 +201,13 @@ class UserProfileController extends Controller
                     : ['image' => null, 'images' => []];
 
             return [
-                'id' => $cart->id,
-                'product_id' => $cart->product_id,
+                'id' => $wishlist->id,
+                'product_id' => $wishlist->product_id,
                 'name' => $product?->name ?? 'Deleted Product',
                 'image' => $media['image'],
                 'images' => $media['images'],
-                'meta_data' => $cart->product_options,
-                'quantity' => $cart->quantity,
-                'amount' => (float) $cart->amount,
-                'status' => $cart->status,
-                'coupon_code' => $cart->coupon_code,
-                'currency' => $cart->currency,
+                'meta_data' => $wishlist->product_options,
+                'amount' => (float) $wishlist->amount,
                 'likes_count' => $product->getLikesCount(),
                 'comments_count' => $product->getCommentsCount(),
                 'ratings_count' => $product->getRatingsCount(),
@@ -220,13 +215,11 @@ class UserProfileController extends Controller
                 'is_liked' => in_array($product->id, $userLikedProductIds),
                 'is_rated' => in_array($product->id, $userRatedProductIds),
                 'user_rating' => $userRatings[$product->id] ?? null,
-                'is_gift' => (bool) $cart->is_gift,
-                'notes' => $cart->notes,
-                'created_at' => $cart->created_at->format('Y-m-d H:i:s'),
+                'created_at' => $wishlist->created_at->format('Y-m-d H:i:s'),
             ];
         });
 
-        $wishlistCount = Cart::where('user_id', $user->id)->where('status','active')->count();
+        $wishlistCount = Wishlist::where('user_id', $user->id)->count();
 
         return response()->json([
             'success' => true,
@@ -258,12 +251,12 @@ class UserProfileController extends Controller
                 'wishlist_count' => $wishlistCount,
                 'wishlist' => $cartsData,
                 'pagination' => [
-                    'current_page' => $carts->currentPage(),
-                    'last_page' => $carts->lastPage(),
-                    'per_page' => $carts->perPage(),
-                    'total' => $carts->total(),
-                    'from' => $carts->firstItem(),
-                    'to' => $carts->lastItem(),
+                    'current_page' => $wishlists->currentPage(),
+                    'last_page' => $wishlists->lastPage(),
+                    'per_page' => $wishlists->perPage(),
+                    'total' => $wishlists->total(),
+                    'from' => $wishlists->firstItem(),
+                    'to' => $wishlists->lastItem(),
                 ],
             ],
         ]);
@@ -559,11 +552,10 @@ class UserProfileController extends Controller
     private function getPublicWishlistData(Request $request, $profileUser, ImageUrlService $imageUrlService, int $perPage, int $page, $isAuthenticated): JsonResponse
     {
         $user=$request->user();
-        $carts = Cart::where('user_id', $profileUser->id)
+        $wishlists = Wishlist::where('user_id', $profileUser->id)
                         ->with(['product' =>function ($q) {
                 $q->withEngagementStats()->with(self::PRODUCT_CATEGORY_EAGER);
             }])
-            ->where('status', 'active') // Only active wishlist items
             ->latest('created_at')
             ->whereHas('product', function ($q) {
                 $q->where('is_community_uploaded', 1);
@@ -579,24 +571,20 @@ class UserProfileController extends Controller
             $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
         }
-            $cartsData = $carts->map(function ($cart) use ($imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
-                $product = $cart->product;
+            $cartsData = $wishlists->map(function ($wishlist) use ($imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
+                $product = $wishlist->product;
                 $media = $product
                     ? $this->productMediaForApi($product, $imageUrlService)
                     : ['image' => null, 'images' => []];
 
                 return [
-                    'id' => $cart->id,
-                    'product_id' => $cart->product_id,
+                    'id' => $wishlist->id,
+                    'product_id' => $wishlist->product_id,
                     'name' => $product?->name ?? 'Deleted Product',
                     'image' => $media['image'],
                     'images' => $media['images'],
-                    'meta_data' => $cart->product_options,
-                    'quantity' => $cart->quantity,
-                    'amount' => (float) $cart->amount,
-                    'status' => $cart->status,
-                    'coupon_code' => $cart->coupon_code,
-                    'currency' => $cart->currency,
+                    'meta_data' => $wishlist->product_options,
+                    'amount' => (float) $wishlist->amount,
                     'likes_count' => $product->getLikesCount(),
                     'comments_count' => $product->getCommentsCount(),
                     'ratings_count' => $product->getRatingsCount(),
@@ -604,13 +592,11 @@ class UserProfileController extends Controller
                     'is_liked' => in_array($product->id, $userLikedProductIds),
                     'is_rated' => in_array($product->id, $userRatedProductIds),
                     'user_rating' => $userRatings[$product->id] ?? null,
-                    'is_gift' => (bool) $cart->is_gift,
-                    'notes' => $cart->notes,
-                    'created_at' => $cart->created_at->format('Y-m-d H:i:s'),
+                    'created_at' => $wishlist->created_at->format('Y-m-d H:i:s'),
                 ];
         });
 
-        $wishlistCount = Cart::where('user_id', $profileUser->id)->where('status','active')->count();
+        $wishlistCount = Wishlist::where('user_id', $profileUser->id)->count();
 
         return response()->json([
             'success' => true,
@@ -633,12 +619,12 @@ class UserProfileController extends Controller
                 'wishlist_count' => $wishlistCount,
                 'wishlist' => $cartsData,
                 'pagination' => [
-                    'current_page' => $carts->currentPage(),
-                    'last_page' => $carts->lastPage(),
-                    'per_page' => $carts->perPage(),
-                    'total' => $carts->total(),
-                    'from' => $carts->firstItem(),
-                    'to' => $carts->lastItem(),
+                    'current_page' => $wishlists->currentPage(),
+                    'last_page' => $wishlists->lastPage(),
+                    'per_page' => $wishlists->perPage(),
+                    'total' => $wishlists->total(),
+                    'from' => $wishlists->firstItem(),
+                    'to' => $wishlists->lastItem(),
                 ],
             ],
         ]);

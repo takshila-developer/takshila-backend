@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use Illuminate\Http\Request;
+
+class CartProductOptionsService
+{
+    /**
+     * @return array{product_options: array<string, mixed>, amount: float}
+     */
+    public function resolve(Product $product, Request $request): array
+    {
+        $productOptions = [];
+        $calculatedPrice = $product->getDisplayPrice();
+
+        $customerSpecs = $request->only([
+            'metalType',
+            'stoneType',
+            'goldType',
+            'goldKarat',
+            'ringSize',
+            'weight',
+            'quality',
+            'diamondShape',
+            'centerStoneCarat',
+            'sideStoneCarat',
+            'totalCaratWeight',
+        ]);
+
+        $customerSpecs = array_filter($customerSpecs, fn ($value) => $value !== null && $value !== '');
+
+        if (! empty($customerSpecs)) {
+            $center = array_key_exists('centerStoneCarat', $customerSpecs)
+                ? floatval($customerSpecs['centerStoneCarat'])
+                : null;
+            $side = array_key_exists('sideStoneCarat', $customerSpecs)
+                ? floatval($customerSpecs['sideStoneCarat'])
+                : null;
+            if (($center !== null) || ($side !== null)) {
+                $customerSpecs['totalCaratWeight'] = floatval($center ?? 0) + floatval($side ?? 0);
+            }
+
+            $calculationService = new JewelryCalculationService();
+
+            $calculationData = [
+                'metalType' => $customerSpecs['metalType'] ?? 'gold',
+                'stoneType' => $customerSpecs['stoneType'] ?? 'diamond',
+                'totalCaratWeight' => floatval($customerSpecs['totalCaratWeight'] ?? 1.0),
+            ];
+            if (isset($customerSpecs['weight'])) {
+                $calculationData['weight'] = floatval($customerSpecs['weight']);
+            }
+            if (isset($customerSpecs['ringSize'])) {
+                $calculationData['ringSize'] = number_format((float) $customerSpecs['ringSize'], 1, '.', '');
+            }
+
+            if (($calculationData['stoneType'] ?? 'diamond') === 'diamond') {
+                $calculationData['quality'] = $customerSpecs['quality'] ?? 'good';
+            } else {
+                $calculationData['quality'] = 'good';
+            }
+
+            if ($calculationData['metalType'] === 'gold') {
+                $calculationData['goldKarat'] = $customerSpecs['goldKarat'] ?? '14K';
+                $calculationData['goldType'] = $customerSpecs['goldType'] ?? 'yellow';
+            }
+
+            $calculationResult = $calculationService->calculatePrice($calculationData);
+
+            if ($calculationResult['success']) {
+                $calculatedPrice = $calculationResult['totalPrice'];
+                $productOptions = array_merge($customerSpecs, [
+                    'calculatedPrice' => $calculatedPrice,
+                    'commission' => $calculationResult['commission'],
+                    'qualityCost' => $calculationResult['qualityCost'],
+                    'metalCost' => $calculationResult['metalCost'],
+                    'workingChargesCost' => $calculationResult['workingChargesCost'],
+                    'diamondSettingCost' => $calculationResult['diamondSettingCost'],
+                    'certificationCost' => $calculationResult['certificationCost'],
+                    'shipmentCost' => $calculationResult['shipmentCost'],
+                ]);
+            }
+        } else {
+            $metaData = json_decode($product->meta_data, true) ?? [];
+
+            $hasRequiredFields = (isset($metaData['ringSize']) || isset($metaData['weight']))
+                && isset($metaData['metalType'])
+                && isset($metaData['stoneType'])
+                && isset($metaData['totalCaratWeight']);
+
+            if (($metaData['metalType'] ?? 'gold') === 'gold') {
+                $hasRequiredFields = $hasRequiredFields
+                    && isset($metaData['goldKarat'])
+                    && isset($metaData['goldType']);
+            }
+
+            if (($metaData['stoneType'] ?? 'diamond') === 'diamond') {
+                $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
+            }
+
+            if ($hasRequiredFields) {
+                $calculationService = new JewelryCalculationService();
+
+                $calculationData = [
+                    'metalType' => $metaData['metalType'] ?? 'gold',
+                    'stoneType' => $metaData['stoneType'] ?? 'diamond',
+                    'totalCaratWeight' => floatval($metaData['totalCaratWeight']),
+                ];
+                if (isset($metaData['weight'])) {
+                    $calculationData['weight'] = floatval($metaData['weight']);
+                }
+                if (isset($metaData['ringSize'])) {
+                    $calculationData['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
+                }
+
+                if ($calculationData['stoneType'] === 'diamond') {
+                    $calculationData['quality'] = $metaData['quality'] ?? 'good';
+                } else {
+                    $calculationData['quality'] = 'good';
+                }
+
+                if ($calculationData['metalType'] === 'gold') {
+                    $calculationData['goldKarat'] = $metaData['goldKarat'];
+                    $calculationData['goldType'] = $metaData['goldType'];
+                }
+
+                $calculationResult = $calculationService->calculatePrice($calculationData);
+
+                if ($calculationResult['success']) {
+                    $calculatedPrice = $calculationResult['totalPrice'];
+                    $royalties = $metaData['royalties'] ?? 0;
+                    $calculatedPrice += $royalties;
+
+                    $productOptions = array_merge($metaData, [
+                        'calculatedPrice' => $calculatedPrice,
+                        'commission' => $calculationResult['commission'],
+                        'qualityCost' => $calculationResult['qualityCost'],
+                        'metalCost' => $calculationResult['metalCost'],
+                        'workingChargesCost' => $calculationResult['workingChargesCost'],
+                        'diamondSettingCost' => $calculationResult['diamondSettingCost'],
+                        'certificationCost' => $calculationResult['certificationCost'],
+                        'shipmentCost' => $calculationResult['shipmentCost'],
+                    ]);
+                } else {
+                    $productOptions = $metaData;
+                    $calculatedPrice = $product->price ?? 0;
+                }
+            } else {
+                $productOptions = $metaData;
+                $calculatedPrice = $product->price ?? 0;
+            }
+        }
+
+        return [
+            'product_options' => $productOptions,
+            'amount' => (float) $calculatedPrice,
+        ];
+    }
+}
