@@ -21,17 +21,13 @@ class CategoryController extends Controller
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get()
-            ->map(fn (Category $category) => [
-                'id' => $category->id,
-                'name' => $category->name,
-                'slug' => $category->slug,
-                'parent_id' => $category->parent_id,
+            ->map(fn (Category $category) => array_merge(Category::forApi($category), [
                 'parent_name' => $category->parent?->name,
                 'sort_order' => $category->sort_order,
                 'status' => (bool) $category->status,
                 'products_count' => (int) $category->products_count,
                 'children_count' => (int) $category->children_count,
-            ]);
+            ]));
 
         return response()->json([
             'success' => true,
@@ -131,6 +127,8 @@ class CategoryController extends Controller
             'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'status' => ['nullable', 'boolean'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
+            'remove_image' => ['nullable', 'boolean'],
         ]);
 
         $parentId = filled($data['parent_id'] ?? null) ? (int) $data['parent_id'] : null;
@@ -176,6 +174,15 @@ class CategoryController extends Controller
             'sort_order' => $data['sort_order'] ?? 0,
             'status' => $request->boolean('status'),
         ]);
+
+        if ($request->boolean('remove_image')) {
+            $category->image = null;
+        }
+
+        if ($request->hasFile('image')) {
+            $category->storeUploadedImage($request->file('image'));
+        }
+
         $category->save();
 
         if ($oldSlug && $oldSlug !== $slug) {

@@ -534,7 +534,10 @@ Route::get('/categories', function (Request $request) {
             ->active()
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get(['id', 'slug', 'name', 'parent_id', 'sort_order']);
+            ->get()
+            ->map(fn (\App\Models\Category $category) => \App\Models\Category::forApi($category))
+            ->values()
+            ->all();
 
         return response()->json([
             'success' => true,

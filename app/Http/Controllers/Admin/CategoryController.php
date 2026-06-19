@@ -32,6 +32,8 @@ class CategoryController extends Controller
                     return '<button type="button" class="btn btn-sm toggle-active '.$btnClass.'" data-id="'.$category->id.'">'.$statusText.'</button>';
                 })
                 ->addColumn('action', function (Category $category) {
+                    $imageUrl = $category->imageUrl() ?? '';
+
                     return '
                         <div class="d-flex gap-2">
                             <button type="button" class="btn btn-sm btn-primary edit-category"
@@ -41,6 +43,7 @@ class CategoryController extends Controller
                                 data-parent_id="'.($category->parent_id ?? '').'"
                                 data-sort_order="'.(int) $category->sort_order.'"
                                 data-status="'.($category->status ? 1 : 0).'"
+                                data-image_url="'.e($imageUrl).'"
                             >
                                 <i class="mdi mdi-pencil-outline"></i> Edit
                             </button>
@@ -130,6 +133,8 @@ class CategoryController extends Controller
             'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'status' => ['nullable', 'boolean'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
+            'remove_image' => ['nullable', 'boolean'],
         ]);
 
         $parentId = filled($data['parent_id'] ?? null) ? (int) $data['parent_id'] : null;
@@ -174,6 +179,15 @@ class CategoryController extends Controller
             'sort_order' => $data['sort_order'] ?? 0,
             'status' => $request->boolean('status'),
         ]);
+
+        if ($request->boolean('remove_image')) {
+            $category->image = null;
+        }
+
+        if ($request->hasFile('image')) {
+            $category->storeUploadedImage($request->file('image'));
+        }
+
         $category->save();
 
         if ($oldSlug && $oldSlug !== $slug) {

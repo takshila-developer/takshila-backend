@@ -78,6 +78,14 @@
                                         <label class="custom-control-label" for="create_category_status">Active</label>
                                     </div>
                                 </div>
+                                <div class="form-group col-md-12">
+                                    <label>Image <span class="text-muted">(optional)</span></label>
+                                    <input type="file" name="image" id="create_category_image" class="form-control-file" accept="image/jpeg,image/png,image/jpg,image/gif,image/webp">
+                                    <small class="text-muted">JPEG, PNG, GIF, or WebP. Max 2MB.</small>
+                                    <div id="create_category_image_preview" class="mt-2 d-none">
+                                        <img src="" alt="Preview" class="img-thumbnail" style="max-height: 120px;">
+                                    </div>
+                                </div>
                             </div>
                         </form>
                     </div>
@@ -127,6 +135,22 @@
                                         <label class="custom-control-label" for="edit_category_status">Active</label>
                                     </div>
                                 </div>
+                                <div class="form-group col-md-12">
+                                    <label>Image <span class="text-muted">(optional)</span></label>
+                                    <div id="edit_category_current_image_wrap" class="mb-2 d-none">
+                                        <img id="edit_category_current_image" src="" alt="Current image" class="img-thumbnail" style="max-height: 120px;">
+                                    </div>
+                                    <input type="file" name="image" id="edit_category_image" class="form-control-file" accept="image/jpeg,image/png,image/jpg,image/gif,image/webp">
+                                    <small class="text-muted d-block">JPEG, PNG, GIF, or WebP. Max 2MB. Leave empty to keep the current image.</small>
+                                    <div class="custom-control custom-checkbox mt-2" id="edit_category_remove_image_wrap">
+                                        <input type="hidden" name="remove_image" value="0">
+                                        <input type="checkbox" class="custom-control-input" id="edit_category_remove_image" name="remove_image" value="1">
+                                        <label class="custom-control-label" for="edit_category_remove_image">Remove current image</label>
+                                    </div>
+                                    <div id="edit_category_image_preview" class="mt-2 d-none">
+                                        <img src="" alt="New preview" class="img-thumbnail" style="max-height: 120px;">
+                                    </div>
+                                </div>
                             </div>
                         </form>
                     </div>
@@ -169,6 +193,40 @@
                 });
             };
 
+            const buildCategoryFormData = ($form) => {
+                const formData = new FormData($form[0]);
+                return formData;
+            };
+
+            const previewImageFile = (input, $previewWrap, $previewImg) => {
+                const file = input.files && input.files[0];
+                if (!file) {
+                    $previewWrap.addClass('d-none');
+                    $previewImg.attr('src', '');
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    $previewImg.attr('src', e.target.result);
+                    $previewWrap.removeClass('d-none');
+                };
+                reader.readAsDataURL(file);
+            };
+
+            const resetCreateImagePreview = () => {
+                $('#create_category_image').val('');
+                $('#create_category_image_preview').addClass('d-none').find('img').attr('src', '');
+            };
+
+            const resetEditImageState = () => {
+                $('#edit_category_image').val('');
+                $('#edit_category_remove_image').prop('checked', false);
+                $('#edit_category_image_preview').addClass('d-none').find('img').attr('src', '');
+                $('#edit_category_current_image_wrap').addClass('d-none');
+                $('#edit_category_current_image').attr('src', '');
+                $('#edit_category_remove_image_wrap').addClass('d-none');
+            };
+
             const loadParentOptions = (excludeId, $select, selectedId) => {
                 $.get("{{ route('admin.categories.parent-options') }}", { exclude_id: excludeId || '' })
                     .done((res) => {
@@ -198,11 +256,18 @@
 
             $('#createCategorySubmit').on('click', function() {
                 showErrors('#createCategoryErrors', null);
-                $.post("{{ route('admin.categories.store') }}", $('#createCategoryForm').serialize())
+                $.ajax({
+                    url: "{{ route('admin.categories.store') }}",
+                    type: 'POST',
+                    data: buildCategoryFormData($('#createCategoryForm')),
+                    processData: false,
+                    contentType: false,
+                })
                     .done(() => {
                         $('#createCategoryModal').modal('hide');
                         $('#createCategoryForm')[0].reset();
                         $('#create_category_status').prop('checked', true);
+                        resetCreateImagePreview();
                         table.ajax.reload();
                     })
                     .fail((xhr) => showErrors('#createCategoryErrors', xhr.responseJSON?.errors || {
@@ -210,17 +275,40 @@
                     }));
             });
 
+            $('#create_category_image').on('change', function() {
+                previewImageFile(
+                    this,
+                    $('#create_category_image_preview'),
+                    $('#create_category_image_preview img')
+                );
+            });
+
             $(document).on('click', '.edit-category', function() {
                 showErrors('#editCategoryErrors', null);
+                resetEditImageState();
                 const $btn = $(this);
                 const id = $btn.data('id');
+                const imageUrl = $btn.data('image_url') || '';
                 $('#edit_category_id').val(id);
                 $('#edit_category_name').val($btn.data('name'));
                 $('#edit_category_slug').val($btn.data('slug'));
                 $('#edit_category_sort').val($btn.data('sort_order'));
                 $('#edit_category_status').prop('checked', Number($btn.data('status')) === 1);
+                if (imageUrl) {
+                    $('#edit_category_current_image').attr('src', imageUrl);
+                    $('#edit_category_current_image_wrap').removeClass('d-none');
+                    $('#edit_category_remove_image_wrap').removeClass('d-none');
+                }
                 loadParentOptions(id, $('#edit_category_parent'), $btn.data('parent_id') || '');
                 $('#editCategoryModal').modal('show');
+            });
+
+            $('#edit_category_image').on('change', function() {
+                previewImageFile(
+                    this,
+                    $('#edit_category_image_preview'),
+                    $('#edit_category_image_preview img')
+                );
             });
 
             $('#editCategorySubmit').on('click', function() {
@@ -229,7 +317,9 @@
                 $.ajax({
                     url: "{{ url('/admin/categories') }}/" + id,
                     type: 'POST',
-                    data: $('#editCategoryForm').serialize()
+                    data: buildCategoryFormData($('#editCategoryForm')),
+                    processData: false,
+                    contentType: false,
                 })
                     .done(() => {
                         $('#editCategoryModal').modal('hide');

@@ -35,12 +35,13 @@ class ImageUrlService
                 return $imagePath;
             }
 
-            // If path starts with 'designs/', 'uploads/', 'orders/', or 'blogs/', it might be S3
+            // If path starts with known storage prefixes, it might be S3
             if (
                 str_starts_with($imagePath, 'designs/') ||
                 str_starts_with($imagePath, 'uploads/') ||
                 str_starts_with($imagePath, 'orders/') ||
-                str_starts_with($imagePath, 'blogs/')
+                str_starts_with($imagePath, 'blogs/') ||
+                str_starts_with($imagePath, 'categories/')
             ) {
 
                 // Try to get URL from S3 first

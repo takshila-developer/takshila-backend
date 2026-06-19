@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Services\ImageUrlService;
+use App\Services\S3StorageService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class Category extends Model
 {
@@ -18,6 +22,7 @@ class Category extends Model
         'sort_order',
         'status',
         'image_prompt_template',
+        'image',
     ];
 
     protected function casts(): array
@@ -71,6 +76,30 @@ class Category extends Model
     public function isCatalogLeaf(): bool
     {
         return $this->parent_id !== null;
+    }
+
+    public function imageUrl(): ?string
+    {
+        if (empty($this->image)) {
+            return null;
+        }
+
+        return app(ImageUrlService::class)->getImageUrl((string) $this->image);
+    }
+
+    public function storeUploadedImage(UploadedFile $file): void
+    {
+        $s3Service = new S3StorageService();
+        $fileName = 'categories/category_'.uniqid().'.'.$file->getClientOriginalExtension();
+        $storageResult = $s3Service->storeFile($fileName, file_get_contents($file->getRealPath()), 'public');
+
+        if (! $storageResult['success']) {
+            throw ValidationException::withMessages([
+                'image' => ['Failed to upload image: '.($storageResult['error'] ?? 'Unknown error')],
+            ]);
+        }
+
+        $this->image = $storageResult['path'];
     }
 
     /**
@@ -228,7 +257,7 @@ class Category extends Model
     }
 
     /**
-     * @return array{id: int, slug: string, name: string, parent_id: int|null}
+     * @return array{id: int, slug: string, name: string, parent_id: int|null, image_url: string|null}
      */
     public static function forApi(?self $category): ?array
     {
@@ -244,6 +273,7 @@ class Category extends Model
             'name' => (string) $category->name,
             'parent_id' => $category->parent_id ? (int) $category->parent_id : null,
             'parent_slug' => $category->parent?->slug,
+            'image_url' => $category->imageUrl(),
         ];
     }
 
