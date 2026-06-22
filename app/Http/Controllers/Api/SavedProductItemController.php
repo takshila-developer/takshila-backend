@@ -63,7 +63,9 @@ abstract class SavedProductItemController extends Controller
             return null;
         }
 
+        $product->loadMissing('user', 'category');
         $metaData = json_decode($product->meta_data ?? '{}', true) ?? [];
+        $designer = $product->user;
 
         return [
             'id' => $item->id,
@@ -83,12 +85,21 @@ abstract class SavedProductItemController extends Controller
                 'price' => $product->getDisplayPrice(),
                 'is_community_uploaded' => $product->is_community_uploaded ?? false,
                 'product_type' => Product::productTypeForApi($product->category),
+                'designer' => $designer ? [
+                    'id' => $designer->id,
+                    'name' => $designer->name,
+                    'username' => $designer->username,
+                    'avatar' => $designer->avatar ? $imageUrlService->getImageUrl($designer->avatar) : null,
+                ] : null,
             ],
         ];
     }
 
     protected function formatAddedItem(Model $item, Product $product, float $amount, ImageUrlService $imageUrlService, string $itemKey): array
     {
+        $product->loadMissing('user', 'category');
+        $designer = $product->user;
+
         return [
             'success' => true,
             'message' => $this->addedMessage(),
@@ -106,8 +117,14 @@ abstract class SavedProductItemController extends Controller
                     'id' => $product->id,
                     'name' => $product->name,
                     'image' => $imageUrlService->getProductImageUrl($product),
-                    'product_type' => Product::productTypeForApi($product->loadMissing('category')->category),
+                    'product_type' => Product::productTypeForApi($product->category),
                     'price' => $amount,
+                    'designer' => $designer ? [
+                        'id' => $designer->id,
+                        'name' => $designer->name,
+                        'username' => $designer->username,
+                        'avatar' => $designer->avatar ? $imageUrlService->getImageUrl($designer->avatar) : null,
+                    ] : null,
                 ],
             ],
         ];

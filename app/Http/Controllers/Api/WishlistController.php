@@ -17,7 +17,7 @@ class WishlistController extends SavedProductItemController
     public function index(Request $request): JsonResponse
     {
         try {
-            $wishlistItems = Wishlist::with('product.category')
+            $wishlistItems = Wishlist::with(['product.category', 'product.user'])
                 ->where('user_id', $request->user()->id)
                 ->latest()
                 ->get();
@@ -39,7 +39,7 @@ class WishlistController extends SavedProductItemController
         try {
             $request->validate($this->addRules());
 
-            $product = Product::findOrFail($request->product_id);
+            $product = Product::with(['category', 'user'])->findOrFail($request->product_id);
             if ($response = $this->validateProduct($product)) {
                 return $response;
             }
