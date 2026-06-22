@@ -2060,6 +2060,7 @@ Route::post('/place', function (Request $request) {
             'customer.firstName'      => 'required|string|max:255',
             'customer.lastName'       => 'required|string|max:255',
             'customer.email'          => 'required|email|max:255',
+            'customer.phone'          => 'required|string|max:20',
 
             'shipping'                => 'required|array',
             'shipping.address'        => 'required|string',
@@ -2193,6 +2194,7 @@ Route::post('/place', function (Request $request) {
             'firstName' => $request->input('customer.firstName'),
             'lastName'  => $request->input('customer.lastName'),
             'email'     => $request->input('customer.email'),
+            'phone'     => $request->input('customer.phone'),
         ];
 
         // Prepare shipping info
@@ -2298,6 +2300,7 @@ Route::post('/place', function (Request $request) {
                     'email'      => $customerInfo['email'],
                 ],
                 [
+                    'phone'             => $customerInfo['phone'],
                     'shipping_address'  => $shippingInfo['address'],
                     'shipping_address2' => $shippingInfo['address2'],
                     'shipping_city'     => $shippingInfo['city'],
@@ -3334,6 +3337,7 @@ Route::get('/', function (Request $request) {
                             'firstName' => $savedCustomerInfo->first_name,
                             'lastName' => $savedCustomerInfo->last_name,
                             'email' => $savedCustomerInfo->email,
+                            'phone' => $savedCustomerInfo->phone ?? '',
                         ],
                         'shipping' => [
                             'address' => $savedCustomerInfo->shipping_address ?? '',
@@ -3402,6 +3406,7 @@ Route::get('/', function (Request $request) {
                             'firstName' => $customerInfo['firstName'] ?? '',
                             'lastName' => $customerInfo['lastName'] ?? '',
                             'email' => $customerInfo['email'] ?? $user->email ?? '',
+                            'phone' => $customerInfo['phone'] ?? $user->phone ?? '',
                         ],
                         'shipping' => [
                             'address' => $shippingAddress['address'] ?? '',
@@ -3437,6 +3442,7 @@ Route::get('/', function (Request $request) {
                         'firstName' => $firstName,
                         'lastName' => $lastName,
                         'email' => $user->email ?? '',
+                        'phone' => $user->phone ?? '',
                     ],
                     'shipping' => [
                         'address' => '',
