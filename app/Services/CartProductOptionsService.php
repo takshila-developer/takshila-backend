@@ -70,17 +70,18 @@ class CartProductOptionsService
             $calculationResult = $calculationService->calculatePrice($calculationData);
 
             if ($calculationResult['success']) {
-                $calculatedPrice = $calculationResult['totalPrice'];
-                $productOptions = array_merge($customerSpecs, [
-                    'calculatedPrice' => $calculatedPrice,
-                    'commission' => $calculationResult['commission'],
-                    'qualityCost' => $calculationResult['qualityCost'],
-                    'metalCost' => $calculationResult['metalCost'],
-                    'workingChargesCost' => $calculationResult['workingChargesCost'],
-                    'diamondSettingCost' => $calculationResult['diamondSettingCost'],
-                    'certificationCost' => $calculationResult['certificationCost'],
-                    'shipmentCost' => $calculationResult['shipmentCost'],
-                ]);
+                $royalties = floatval($request->input('royalties', 0));
+                if ($royalties <= 0) {
+                    $metaData = json_decode($product->meta_data, true) ?? [];
+                    $royalties = floatval($metaData['royalties'] ?? 0);
+                }
+
+                $calculatedPrice = $calculationResult['totalPrice'] + $royalties;
+                $productOptions = array_merge(
+                    $customerSpecs,
+                    $this->breakdownFromCalculation($calculationResult, $royalties),
+                    ['calculatedPrice' => $calculatedPrice],
+                );
             }
         } else {
             $metaData = json_decode($product->meta_data, true) ?? [];
@@ -129,20 +130,14 @@ class CartProductOptionsService
                 $calculationResult = $calculationService->calculatePrice($calculationData);
 
                 if ($calculationResult['success']) {
-                    $calculatedPrice = $calculationResult['totalPrice'];
-                    $royalties = $metaData['royalties'] ?? 0;
-                    $calculatedPrice += $royalties;
+                    $royalties = floatval($metaData['royalties'] ?? 0);
+                    $calculatedPrice = $calculationResult['totalPrice'] + $royalties;
 
-                    $productOptions = array_merge($metaData, [
-                        'calculatedPrice' => $calculatedPrice,
-                        'commission' => $calculationResult['commission'],
-                        'qualityCost' => $calculationResult['qualityCost'],
-                        'metalCost' => $calculationResult['metalCost'],
-                        'workingChargesCost' => $calculationResult['workingChargesCost'],
-                        'diamondSettingCost' => $calculationResult['diamondSettingCost'],
-                        'certificationCost' => $calculationResult['certificationCost'],
-                        'shipmentCost' => $calculationResult['shipmentCost'],
-                    ]);
+                    $productOptions = array_merge(
+                        $metaData,
+                        $this->breakdownFromCalculation($calculationResult, $royalties),
+                        ['calculatedPrice' => $calculatedPrice],
+                    );
                 } else {
                     $productOptions = $metaData;
                     $calculatedPrice = $product->price ?? 0;
@@ -156,6 +151,28 @@ class CartProductOptionsService
         return [
             'product_options' => $productOptions,
             'amount' => (float) $calculatedPrice,
+        ];
+    }
+
+    /**
+     * @return array<string, float>
+     */
+    private function breakdownFromCalculation(array $calculationResult, float $royalties = 0): array
+    {
+        $platformFee = round($calculationResult['markupAmount'] - $calculationResult['commission'], 2);
+
+        return [
+            'commission' => $calculationResult['commission'],
+            'royalties' => $royalties,
+            'qualityCost' => $calculationResult['qualityCost'],
+            'metalCost' => $calculationResult['metalCost'],
+            'rodiumCost' => $calculationResult['rodiumCost'],
+            'workingChargesCost' => $calculationResult['workingChargesCost'],
+            'diamondSettingCost' => $calculationResult['diamondSettingCost'],
+            'certificationCost' => $calculationResult['certificationCost'],
+            'shipmentCost' => $calculationResult['shipmentCost'],
+            'markupAmount' => $calculationResult['markupAmount'],
+            'platformFee' => $platformFee,
         ];
     }
 }
