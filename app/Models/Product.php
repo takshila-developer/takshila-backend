@@ -42,6 +42,15 @@ class Product extends Model
                 $product->syncCertificationFlagFromMeta();
             }
         });
+
+        static::saved(function (Product $product) {
+            if (! $product->wasChanged('is_certification') || ! $product->is_certification) {
+                return;
+            }
+
+            app(\App\Services\Order\OrderItemTrackingService::class)
+                ->syncCertificationStagesForProduct($product);
+        });
     }
 
     public static function isCertificationRequiredForStoneType(?string $stoneType): bool

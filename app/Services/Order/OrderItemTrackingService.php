@@ -5,6 +5,7 @@ namespace App\Services\Order;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStage;
+use App\Models\Product;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -54,7 +55,11 @@ class OrderItemTrackingService
     {
         $missing = $this->missingSystemStages($orderItem);
 
-        if ($missing === [] || $dryRun) {
+        if ($missing === []) {
+            return ['missing' => [], 'added' => []];
+        }
+
+        if ($dryRun) {
             return ['missing' => $missing, 'added' => []];
         }
 
@@ -64,6 +69,40 @@ class OrderItemTrackingService
         $added = array_values(array_diff($missing, $stillMissing));
 
         return ['missing' => $missing, 'added' => $added];
+    }
+
+    /**
+     * Backfill certification stages on existing order items after a product's is_certification flips to 1.
+     *
+     * @return list<array{order_item_id: int, order_item_number: string|null, missing: list<string>, added: list<string>}>
+     */
+    public function syncCertificationStagesForProduct(Product $product, bool $dryRun = false): array
+    {
+        if (! OrderTrackingPipelineResolver::productRequiresCertificationSteps($product)) {
+            return [];
+        }
+
+        $results = [];
+
+        $product->orderItems()
+            ->with(['product.category.parent', 'stages'])
+            ->orderBy('id')
+            ->each(function (OrderItem $orderItem) use (&$results, $dryRun) {
+                $sync = $this->syncMissingSystemStages($orderItem, $dryRun);
+
+                if ($sync['missing'] === []) {
+                    return;
+                }
+
+                $results[] = [
+                    'order_item_id' => $orderItem->id,
+                    'order_item_number' => $orderItem->order_item_number,
+                    'missing' => $sync['missing'],
+                    'added' => $dryRun ? $sync['missing'] : $sync['added'],
+                ];
+            });
+
+        return $results;
     }
 
     /**
