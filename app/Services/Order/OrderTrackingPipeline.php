@@ -40,16 +40,29 @@ class OrderTrackingPipeline
             ?: OrderTrackingPipelineResolver::resolveKeyForOrderItem($orderItem);
 
         $requiresCertification = OrderTrackingPipelineResolver::productRequiresCertificationSteps($orderItem->product);
+
+        if ($requiresCertification) {
+            $planned = self::forProduct($orderItem->product)->plannedSystemStageKeys();
+            $stageKeys = self::stageKeysWithCustomProduction($orderItem, $planned);
+
+            return new self(
+                $key,
+                true,
+                true,
+                $stageKeys,
+            );
+        }
+
         $stageKeys = self::filterCertificationStagesFromKeys(
             self::filterStageKeysFromOrder($orderItem),
-            $requiresCertification,
+            false,
         );
 
         if ($stageKeys !== []) {
             return new self(
                 $key,
-                $requiresCertification,
-                $requiresCertification,
+                false,
+                false,
                 $stageKeys,
             );
         }
@@ -252,6 +265,31 @@ class OrderTrackingPipeline
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<string>  $plannedSystemKeys
+     * @return list<string>
+     */
+    private static function stageKeysWithCustomProduction(OrderItem $orderItem, array $plannedSystemKeys): array
+    {
+        $customStages = $orderItem->stages
+            ->filter(fn (OrderStage $stage) => $stage->isCustomProduction())
+            ->sortBy(fn (OrderStage $stage) => [$stage->sort_order ?? 999, $stage->id]);
+
+        $result = [];
+
+        foreach ($plannedSystemKeys as $systemKey) {
+            $result[] = $systemKey;
+
+            if ($systemKey === OrderStage::KEY_PRODUCT_APPROVAL) {
+                foreach ($customStages as $customStage) {
+                    $result[] = $customStage->stage;
+                }
+            }
+        }
+
+        return $result;
     }
 
     /**

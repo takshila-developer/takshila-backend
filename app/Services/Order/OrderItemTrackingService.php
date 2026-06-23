@@ -12,6 +12,7 @@ class OrderItemTrackingService
 {
     public function initialize(OrderItem $orderItem): void
     {
+        $orderItem->unsetRelation('product');
         $orderItem->loadMissing(['product.category.parent', 'stages']);
 
         $pipelineKey = OrderTrackingPipelineResolver::resolveKeyForOrderItem($orderItem);
@@ -24,6 +25,59 @@ class OrderItemTrackingService
         $this->seedSystemStages($orderItem, $pipeline);
         $this->migrateLegacyProductionStages($orderItem);
         $this->autoSkipEmptyLegacyProductionPlaceholders($orderItem);
+    }
+
+    /**
+     * @return list<string> System stage keys that should exist but are missing.
+     */
+    public function missingSystemStages(OrderItem $orderItem): array
+    {
+        $orderItem->unsetRelation('product');
+        $orderItem->loadMissing(['product.category.parent', 'stages']);
+
+        $pipeline = OrderTrackingPipeline::forProduct($orderItem->product);
+        $planned = $pipeline->plannedSystemStageKeys();
+        $existing = $this->existingSystemStageKeys($orderItem);
+
+        return array_values(array_filter(
+            $planned,
+            fn (string $key) => ! in_array($key, $existing, true),
+        ));
+    }
+
+    /**
+     * Add missing system stages for the product's current certification requirements.
+     *
+     * @return array{missing: list<string>, added: list<string>}
+     */
+    public function syncMissingSystemStages(OrderItem $orderItem, bool $dryRun = false): array
+    {
+        $missing = $this->missingSystemStages($orderItem);
+
+        if ($missing === [] || $dryRun) {
+            return ['missing' => $missing, 'added' => []];
+        }
+
+        $this->initialize($orderItem->fresh(['product.category.parent', 'stages']));
+
+        $stillMissing = $this->missingSystemStages($orderItem->fresh(['product.category.parent', 'stages']));
+        $added = array_values(array_diff($missing, $stillMissing));
+
+        return ['missing' => $missing, 'added' => $added];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function existingSystemStageKeys(OrderItem $orderItem): array
+    {
+        return $orderItem->stages
+            ->filter(fn (OrderStage $stage) => ! $stage->isCustomProduction())
+            ->filter(fn (OrderStage $stage) => ! OrderStage::isDeprecatedSystemStage($stage->stage))
+            ->map(fn (OrderStage $stage) => $stage->systemKey() ?? $stage->stage)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     public function initializeOrder(Order $order): void

@@ -35,6 +35,15 @@ class Product extends Model
         'is_active' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Product $product) {
+            if ($product->isDirty('meta_data')) {
+                $product->syncCertificationFlagFromMeta();
+            }
+        });
+    }
+
     public static function isCertificationRequiredForStoneType(?string $stoneType): bool
     {
         return strtolower(trim((string) $stoneType)) === 'diamond';
@@ -58,21 +67,13 @@ class Product extends Model
             return true;
         }
 
-        $meta = $this->decodedMetaData();
-
-        if (array_key_exists('is_certification', $meta)) {
-            return (bool) $meta['is_certification'];
-        }
-
-        return self::isCertificationRequiredForStoneType($meta['stoneType'] ?? null);
+        return self::isCertificationRequiredForStoneType($this->decodedMetaData()['stoneType'] ?? null);
     }
 
     public function syncCertificationFlagFromMeta(): void
     {
         $meta = $this->decodedMetaData();
-        $requires = array_key_exists('is_certification', $meta)
-            ? (bool) $meta['is_certification']
-            : self::isCertificationRequiredForStoneType($meta['stoneType'] ?? null);
+        $requires = self::isCertificationRequiredForStoneType($meta['stoneType'] ?? null);
 
         $meta['is_certification'] = $requires ? 1 : 0;
         $this->is_certification = $requires;

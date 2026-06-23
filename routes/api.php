@@ -2999,7 +2999,7 @@ Route::post('/place', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
-                        'is_certification' => (bool) $item->product->is_certification,
+                        'is_certification' => $item->product->certificationIsRequired(),
                         'meta_data' => Product::metaDataForApiResponse(
                             is_array($item->product->meta_data)
                                 ? $item->product->meta_data
@@ -3011,7 +3011,7 @@ Route::post('/place', function (Request $request) {
                     'royalties' => $item->royalties,
                     'order_info' => $item->order_info,
                     'tracking_info' => $item->tracking_info,
-                    'requires_certification' => (bool) $item->product->is_certification,
+                    'requires_certification' => $item->product->certificationIsRequired(),
                     'progress' => $progress,
                 ];
             });
@@ -3108,7 +3108,7 @@ Route::get('/', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
-                        'is_certification' => (bool) $item->product->is_certification,
+                        'is_certification' => $item->product->certificationIsRequired(),
                         'meta_data' => Product::metaDataForApiResponse(
                             is_array($item->product->meta_data)
                                 ? $item->product->meta_data
@@ -3120,7 +3120,7 @@ Route::get('/', function (Request $request) {
                     'royalties' => $item->royalties,
                     'order_info' => $item->order_info,
                     'tracking_info' => $item->tracking_info,
-                    'requires_certification' => (bool) $item->product->is_certification,
+                    'requires_certification' => $item->product->certificationIsRequired(),
                     'progress' => $progress,
                 ];
             });

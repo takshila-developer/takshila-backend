@@ -22,7 +22,7 @@ class OrderTrackingPipelineResolver
      */
     public static function productRequiresCertificationSteps(?Product $product): bool
     {
-        return (bool) $product?->is_certification;
+        return (bool) $product?->certificationIsRequired();
     }
 
     /** @deprecated Use productRequiresCertificationSteps() */
