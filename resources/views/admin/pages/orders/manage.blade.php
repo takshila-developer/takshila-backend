@@ -21,7 +21,7 @@
             </div>
             <div class="col-auto">
                 <a href="{{ route('admin.orders.items', $order->id) }}" class="btn btn-primary">
-                    <i class="fas fa-arrow-left me-1"></i> Back to Orders
+                    <i class="fas fa-arrow-left me-1"></i> Back to Order Items
                 </a>
             </div>
         </div>

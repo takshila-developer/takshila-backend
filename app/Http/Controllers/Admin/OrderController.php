@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use Yajra\DataTables\DataTables;
 use App\Services\ImageUrlService;
+use App\Services\Order\OrderItemDetailPresenter;
 use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderManagePresenter;
 use App\Services\Order\OrderStageMetadata;
@@ -170,7 +171,11 @@ class OrderController extends Controller
                 ->addColumn('commission', fn ($item) => $item->commission ?? 0)
                 ->addColumn('royalties', fn ($item) => $item->royalties ?? 0)
                 ->addColumn('action', function ($item) {
-                    return '<a href="'.route('admin.order-items.manage', $item->id).'" class="btn btn-sm btn-primary">Manage Order Item</a>';
+                    $detailsUrl = route('admin.order-items.show', $item->id);
+                    $manageUrl = route('admin.order-items.manage', $item->id);
+
+                    return '<a href="'.$detailsUrl.'" class="btn btn-sm btn-info mr-1">View Details</a>'
+                        .'<a href="'.$manageUrl.'" class="btn btn-sm btn-primary">Manage Tracking</a>';
                 })
                 ->rawColumns(['current_stage', 'action'])
                 ->make(true);
@@ -179,6 +184,13 @@ class OrderController extends Controller
         return view('admin.pages.orders.items', compact('order'));
     }
 
+
+    public function showItem(OrderItem $orderItem)
+    {
+        $data = app(OrderItemDetailPresenter::class)->build($orderItem);
+
+        return view('admin.pages.orders.item-show', $data);
+    }
 
     public function manage(OrderItem $orderItem)
     {

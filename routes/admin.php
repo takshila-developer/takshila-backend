@@ -103,6 +103,7 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     // More specific routes must come before general routes
     Route::get('/orders/{order}/items', [OrderController::class, 'items'])->name('orders.items');
+    Route::get('/order-items/{orderItem}/details', [OrderController::class, 'showItem'])->name('order-items.show');
     Route::get('/order-items/{orderItem}/manage', [OrderController::class, 'manage'])->name('order-items.manage');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 
