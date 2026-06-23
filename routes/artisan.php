@@ -6,6 +6,7 @@
 
 use App\Http\Controllers\Api\Artisan\AuthController;
 use App\Http\Controllers\Api\Artisan\CategoryController;
+use App\Http\Controllers\Api\Artisan\OnboardingController as ArtisanOnboardingController;
 use App\Http\Controllers\Api\Artisan\OrderController;
 use App\Http\Controllers\Api\Artisan\OrderProductionStageController;
 use App\Http\Controllers\Api\Artisan\OrderStatusController;
@@ -19,6 +20,12 @@ Route::prefix('artisan')->group(function () {
     Route::post('/spa/login', [AuthController::class, 'spaLogin']);
 
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/onboarding/status', [ArtisanOnboardingController::class, 'status']);
+        Route::get('/onboarding', [ArtisanOnboardingController::class, 'show']);
+        Route::put('/onboarding', [ArtisanOnboardingController::class, 'update']);
+        Route::post('/onboarding/submit', [ArtisanOnboardingController::class, 'submit']);
+        Route::post('/onboarding/portfolio', [ArtisanOnboardingController::class, 'uploadPortfolio']);
+
         Route::get('/user', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/spa/user', [AuthController::class, 'me']);

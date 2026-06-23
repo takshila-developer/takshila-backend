@@ -8,6 +8,7 @@ use Yajra\DataTables\Facades\DataTables;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OrderStatusController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\ArtisanApplicationController;
 
 Route::get('/login', [App\Http\Controllers\Admin\AuthController::class, 'showLoginForm'])->name('login.form');
 Route::post('/login', [App\Http\Controllers\Admin\AuthController::class, 'login'])->name('login');
@@ -23,6 +24,13 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/users/{user}', [App\Http\Controllers\Admin\UserController::class, 'show'])->name('users.show')->where('user', '[0-9]+');
     Route::post('/users', [App\Http\Controllers\Admin\UserController::class, 'userToggleStatus']);
     Route::delete('/users/delete/{id}', [App\Http\Controllers\Admin\UserController::class, 'destroy']);
+
+    Route::get('/artisan-applications', [ArtisanApplicationController::class, 'index'])->name('artisan-applications.index');
+    Route::get('/artisan-applications/{artisanApplication}', [ArtisanApplicationController::class, 'show'])->name('artisan-applications.show')->whereNumber('artisanApplication');
+    Route::post('/artisan-applications/{artisanApplication}/under-review', [ArtisanApplicationController::class, 'markUnderReview'])->name('artisan-applications.under-review')->whereNumber('artisanApplication');
+    Route::post('/artisan-applications/{artisanApplication}/approve', [ArtisanApplicationController::class, 'approve'])->name('artisan-applications.approve')->whereNumber('artisanApplication');
+    Route::post('/artisan-applications/{artisanApplication}/reject', [ArtisanApplicationController::class, 'reject'])->name('artisan-applications.reject')->whereNumber('artisanApplication');
+    Route::post('/artisan-applications/{artisanApplication}/notes', [ArtisanApplicationController::class, 'updateNotes'])->name('artisan-applications.notes')->whereNumber('artisanApplication');
 
     // Show form to create a product
     Route::get('/products/create', [App\Http\Controllers\Admin\ProductController::class, 'create'])->name('products.create');

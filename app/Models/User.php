@@ -41,6 +41,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'social_links',
         'is_onboarded',
         'onboarding_completed_at',
+        'is_artisan',
+        'artisan_approved_at',
         'last_feed_position',
     ];
 
@@ -68,6 +70,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'social_links' => 'array',
             'is_onboarded' => 'boolean',
             'onboarding_completed_at' => 'datetime',
+            'is_artisan' => 'boolean',
+            'artisan_approved_at' => 'datetime',
         ];
     }
 
@@ -96,6 +100,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'social_links' => $this->social_links,
             'is_onboarded' => (bool) $this->is_onboarded,
             'onboarding_completed_at' => $this->onboarding_completed_at,
+            'is_artisan' => (bool) $this->is_artisan,
+            'artisan_approved_at' => $this->artisan_approved_at,
             'last_feed_position' => $this->last_feed_position,
             'active' => (bool) $this->active,
             'email_verified_at' => $this->email_verified_at,
@@ -132,6 +138,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function customerInfos()
     {
         return $this->hasMany(\App\Models\CustomerInfo::class);
+    }
+
+    public function artisanApplications()
+    {
+        return $this->hasMany(ArtisanApplication::class);
     }
 
     /**

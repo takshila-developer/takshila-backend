@@ -41,7 +41,8 @@ class ImageUrlService
                 str_starts_with($imagePath, 'uploads/') ||
                 str_starts_with($imagePath, 'orders/') ||
                 str_starts_with($imagePath, 'blogs/') ||
-                str_starts_with($imagePath, 'categories/')
+                str_starts_with($imagePath, 'categories/') ||
+                str_starts_with($imagePath, 'artisan-applications/')
             ) {
 
                 // Try to get URL from S3 first

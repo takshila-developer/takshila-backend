@@ -65,6 +65,16 @@
                             @endif
                             <p class="mb-1 text-dark"><strong>Joined:</strong> {{ $user->created_at->format('M d, Y') }}</p>
                             <p class="mb-0 text-dark"><strong>Onboarded:</strong> {{ $user->is_onboarded ? 'Yes' : 'No' }}</p>
+                            <p class="mb-0 text-dark"><strong>Artisan:</strong>
+                                @if ($user->is_artisan)
+                                    <span class="badge bg-success">Yes</span>
+                                    @if ($user->artisan_approved_at)
+                                        <span class="text-muted small">({{ $user->artisan_approved_at->format('M d, Y') }})</span>
+                                    @endif
+                                @else
+                                    No
+                                @endif
+                            </p>
                         </div>
                     </div>
                 </div>
