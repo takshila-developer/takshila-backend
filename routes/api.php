@@ -4245,14 +4245,18 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
     // List active image AI models (design studio picker; no secrets)
     Route::get('/ai-models', function () {
         try {
-            $models = AiModel::query()
+            $rows = AiModel::query()
                 ->where('type', AiModel::TYPE_IMAGE)
                 ->where('status', true)
                 ->with('provider')
                 ->orderByDesc('is_default')
                 ->orderBy('id')
-                ->get()
-                ->map(function ($m) {
+                ->get();
+
+            $defaultId = $rows->firstWhere('is_default', true)?->id
+                ?? $rows->first()?->id;
+
+            $models = $rows->map(function ($m) {
                     $config = is_array($m->config) ? $m->config : [];
                     $code = strtolower(trim((string) ($m->provider->code ?? '')));
 
@@ -4277,12 +4281,14 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                     return [
                         'id' => $m->id,
                         'name' => $name,
+                        'is_default' => (bool) $m->is_default,
                     ];
                 });
 
             return response()->json([
                 'success' => true,
                 'data' => $models,
+                'default_id' => $defaultId,
             ]);
         } catch (\Exception $e) {
             Log::error('AI models list error: ' . $e->getMessage());

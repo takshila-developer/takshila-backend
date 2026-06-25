@@ -412,64 +412,40 @@ class ImageGenerationController extends Controller
             $config = is_array($aiModel->config) ? $aiModel->config : [];
             $generator = ImageGeneratorFactory::makeForProviderCode($providerCode);
             $accountId = $account->id;
-            $modelName = null;
-            $generationResult = null;
+            $modelName = trim((string) ($config['model_name'] ?? $aiModel->name));
+            $generationOptions = ['account_id' => $accountId];
 
             if ($providerCode === Provider::CODE_GEMINI || $providerCode === 'google') {
-                $modelName = !empty($config['model_name'])
-                    ? (string) $config['model_name']
-                    : (string) $aiModel->name;
-                $modelName = trim($modelName) !== '' ? $modelName : 'gemini-3.1-flash-image-preview';
-
-                $geminiOptions = [
-                    'account_id' => $accountId,
-                    'model' => $modelName,
-                    'max_retries' => 3,
-                    'timeout_seconds' => 120,
-                ];
+                $generationOptions['model'] = $modelName !== '' ? $modelName : 'gemini-3.1-flash-image-preview';
+                $generationOptions['max_retries'] = (int) ($config['max_retries'] ?? 3);
+                $generationOptions['timeout_seconds'] = (int) ($config['timeout_seconds'] ?? 120);
                 $generationConfig = $config['generationConfig'] ?? $config['generation_config'] ?? null;
                 if (is_array($generationConfig) && $generationConfig !== []) {
-                    $geminiOptions['generationConfig'] = $generationConfig;
+                    $generationOptions['generationConfig'] = $generationConfig;
                 }
-
-                $generationResult = $generator->generate((string) $data['prompt'], $geminiOptions);
             } elseif ($providerCode === Provider::CODE_OPENAI) {
-                $modelName = !empty($config['model_name'])
-                    ? (string) $config['model_name']
-                    : (string) $aiModel->name;
-                $modelName = trim($modelName) !== '' ? $modelName : 'gpt-image-2';
-
-                $generationResult = $generator->generate((string) $data['prompt'], [
-                    'account_id' => $accountId,
-                    'model' => $modelName,
-                    'size' => '1024x1024',
-                    'n' => 1,
-                    'max_retries' => 3,
-                    'timeout_seconds' => 90,
-                ]);
+                $generationOptions['model'] = $modelName !== '' ? $modelName : 'gpt-image-2';
+                $generationOptions['size'] = (string) ($config['size'] ?? '1024x1024');
+                $generationOptions['n'] = (int) ($config['n'] ?? 1);
+                $generationOptions['max_retries'] = (int) ($config['max_retries'] ?? 3);
+                $generationOptions['timeout_seconds'] = (int) ($config['timeout_seconds'] ?? 90);
             } elseif ($providerCode === Provider::CODE_FLUX || $providerCode === 'bfl') {
-                $modelName = !empty($config['model_name'])
-                    ? (string) $config['model_name']
-                    : (string) $aiModel->name;
-                $modelName = trim($modelName) !== '' ? $modelName : 'flux-2-pro-preview';
-                $baseUrl = !empty($config['base_url']) ? (string) $config['base_url'] : 'https://api.bfl.ai/v1';
-                $width = isset($config['width']) ? (int) $config['width'] : 1024;
-                $height = isset($config['height']) ? (int) $config['height'] : 1024;
-
-                $generationResult = $generator->generate((string) $data['prompt'], [
-                    'account_id' => $accountId,
-                    'model' => $modelName,
-                    'base_url' => $baseUrl,
-                    'width' => $width,
-                    'height' => $height,
-                    'max_poll_seconds' => 300,
-                    'poll_interval_seconds' => 0.5,
-                    'submit_timeout_seconds' => 120,
-                    'poll_timeout_seconds' => 60,
-                ]);
+                $generationOptions['model'] = $modelName !== '' ? $modelName : 'flux-2-pro-preview';
+                $generationOptions['base_url'] = !empty($config['base_url'])
+                    ? rtrim((string) $config['base_url'], '/')
+                    : 'https://api.bfl.ai/v1';
+                $generationOptions['width'] = (int) ($config['width'] ?? 1024);
+                $generationOptions['height'] = (int) ($config['height'] ?? 1024);
+                $generationOptions['max_poll_seconds'] = (int) ($config['max_poll_seconds'] ?? 300);
+                $generationOptions['poll_interval_seconds'] = (float) ($config['poll_interval_seconds'] ?? 0.5);
+                $generationOptions['submit_timeout_seconds'] = (int) ($config['submit_timeout_seconds'] ?? 120);
+                $generationOptions['poll_timeout_seconds'] = (int) ($config['poll_timeout_seconds'] ?? 60);
             } else {
                 throw new \Exception('Unsupported AI provider: ' . $providerCode);
             }
+
+            $modelName = (string) $generationOptions['model'];
+            $generationResult = $generator->generate((string) $data['prompt'], $generationOptions);
 
             $result = $generationResult;
             $imageContent = null;
