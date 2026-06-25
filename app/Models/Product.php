@@ -168,6 +168,49 @@ class Product extends Model
         $query->where('products.category_id', $categoryId);
     }
 
+    /**
+     * Filter products matching any of the given leaf category ids.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     * @param  list<int>  $categoryIds
+     */
+    public function scopeWhereMatchesCategoryIdsFilter($query, array $categoryIds): void
+    {
+        $categoryIds = Category::expandIdsWithDescendants($categoryIds);
+
+        if ($categoryIds === []) {
+            return;
+        }
+
+        $query->whereIn('products.category_id', $categoryIds);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public static function categoryIdsFromRequest(\Illuminate\Http\Request $request): array
+    {
+        $ids = [];
+
+        if ($request->filled('category_ids')) {
+            $raw = $request->input('category_ids');
+            if (is_array($raw)) {
+                $ids = array_map('intval', $raw);
+            } else {
+                $ids = array_map('intval', explode(',', (string) $raw));
+            }
+        } elseif ($request->filled('category_id')) {
+            $ids = [(int) $request->input('category_id')];
+        } elseif ($request->filled('product_type_id')) {
+            $ids = [(int) $request->input('product_type_id')];
+        }
+
+        return array_values(array_unique(array_filter(
+            $ids,
+            fn (int $id) => $id > 0
+        )));
+    }
+
     /** @deprecated Use scopeWhereMatchesCategoryFilter */
     public function scopeWhereMatchesProductTypeFilter($query, int $categoryId): void
     {

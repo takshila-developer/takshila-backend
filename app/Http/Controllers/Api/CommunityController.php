@@ -25,6 +25,7 @@ class CommunityController extends Controller
         try {
             $request->validate([
                 'category_id' => 'sometimes|integer|exists:categories,id',
+                'category_ids' => 'sometimes',
                 'product_type_id' => 'sometimes|integer|exists:categories,id',
                 'root_category_id' => 'sometimes|integer|exists:categories,id',
             ]);
@@ -33,22 +34,20 @@ class CommunityController extends Controller
             $page = max(1, (int) $request->get('page', 1));
             $user = auth('sanctum')->user();
 
-            $filterCategoryId = $request->filled('category_id')
-                ? (int) $request->input('category_id')
-                : ($request->filled('product_type_id') ? (int) $request->input('product_type_id') : null);
+            $filterCategoryIds = Product::categoryIdsFromRequest($request);
             $filterRootCategoryId = $request->filled('root_category_id')
                 ? (int) $request->input('root_category_id')
                 : null;
 
-            $includePosts = $filterCategoryId === null && $filterRootCategoryId === null;
+            $includePosts = $filterCategoryIds === [] && $filterRootCategoryId === null;
 
             $productsFeedQuery = Product::query()
                 ->where('is_community_uploaded', true)
                 ->where('is_active', true)
                 ->selectRaw("products.id as id, 'product' as item_type, products.created_at as created_at");
 
-            if ($filterCategoryId) {
-                $productsFeedQuery->whereMatchesCategoryFilter($filterCategoryId);
+            if ($filterCategoryIds !== []) {
+                $productsFeedQuery->whereMatchesCategoryIdsFilter($filterCategoryIds);
             } elseif ($filterRootCategoryId) {
                 $productsFeedQuery->whereMatchesRootCategoryFilter($filterRootCategoryId);
             }

@@ -325,6 +325,33 @@ class Category extends Model
     }
 
     /**
+     * @param  list<int>  $categoryIds
+     * @return list<int>
+     */
+    public static function expandIdsWithDescendants(array $categoryIds): array
+    {
+        $expanded = [];
+
+        foreach ($categoryIds as $rawId) {
+            $id = (int) $rawId;
+            if ($id <= 0) {
+                continue;
+            }
+
+            $category = static::query()->active()->find($id);
+            if (! $category) {
+                continue;
+            }
+
+            foreach ($category->selfAndDescendantIds() as $descendantId) {
+                $expanded[(int) $descendantId] = true;
+            }
+        }
+
+        return array_keys($expanded);
+    }
+
+    /**
      * Flat options for parent &lt;select&gt; with tree indentation.
      *
      * @return list<array{id: int|string, label: string}>

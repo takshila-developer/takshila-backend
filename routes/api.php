@@ -3988,22 +3988,17 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             $perPage = $request->get('per_page', 12);
             $page = $request->get('page', 1);
 
+            $categoryIds = Product::categoryIdsFromRequest($request);
+
             // Get all products for the authenticated user (optional product_type_id filter)
             $products = Product::where('user_id', $user->id)
                 ->where('is_active', true)
                 ->when(
-                    $request->filled('category_id') || $request->filled('product_type_id'),
-                    function ($query) use ($request) {
-                        $filterId = $request->filled('category_id')
-                            ? (int) $request->input('category_id')
-                            : (int) $request->input('product_type_id');
-                        $query->whereMatchesCategoryFilter($filterId);
-                    }
+                    $categoryIds !== [],
+                    fn ($query) => $query->whereMatchesCategoryIdsFilter($categoryIds)
                 )
                 ->when(
-                    $request->filled('root_category_id')
-                        && ! $request->filled('category_id')
-                        && ! $request->filled('product_type_id'),
+                    $request->filled('root_category_id') && $categoryIds === [],
                     function ($query) use ($request) {
                         $query->whereMatchesRootCategoryFilter((int) $request->input('root_category_id'));
                     }
