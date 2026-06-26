@@ -2959,7 +2959,7 @@ Content-Type: application/json</pre>
     "data": [
         {
             "id": 1,
-            "name": "OpenAI — gpt-image-2 *"
+            "name": "OpenAI — dall-e-3 *"
         },
         {
             "id": 2,

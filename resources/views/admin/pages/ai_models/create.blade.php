@@ -25,7 +25,7 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Name (e.g. gpt-image-2)</label>
+                        <label class="form-label">Name (e.g. dall-e-3)</label>
                         <input type="text" name="name" class="form-control" value="{{ old('name') }}" required>
                     </div>
                     <div class="mb-3">
@@ -38,7 +38,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Config JSON (optional)</label>
-                        <textarea name="config_json" class="form-control font-monospace" rows="6" placeholder='{"model_name":"gpt-image-2"}'>{{ old('config_json', '{"model_name":"gpt-image-2"}') }}</textarea>
+                        <textarea name="config_json" class="form-control font-monospace" rows="6" placeholder='{"model_name":"dall-e-3"}'>{{ old('config_json', '{"model_name":"dall-e-3"}') }}</textarea>
                     </div>
                     <div class="mb-3 form-check">
                         <input type="checkbox" name="status" value="1" class="form-check-input" id="st" checked>

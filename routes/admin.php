@@ -7,8 +7,7 @@ use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OrderStatusController;
-use App\Http\Controllers\Admin\CategoryController;
-use App\Http\Controllers\Admin\ArtisanApplicationController;
+use App\Http\Controllers\Admin\ProductTypeController;
 
 Route::get('/login', [App\Http\Controllers\Admin\AuthController::class, 'showLoginForm'])->name('login.form');
 Route::post('/login', [App\Http\Controllers\Admin\AuthController::class, 'login'])->name('login');
@@ -24,13 +23,6 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/users/{user}', [App\Http\Controllers\Admin\UserController::class, 'show'])->name('users.show')->where('user', '[0-9]+');
     Route::post('/users', [App\Http\Controllers\Admin\UserController::class, 'userToggleStatus']);
     Route::delete('/users/delete/{id}', [App\Http\Controllers\Admin\UserController::class, 'destroy']);
-
-    Route::get('/artisan-applications', [ArtisanApplicationController::class, 'index'])->name('artisan-applications.index');
-    Route::get('/artisan-applications/{artisanApplication}', [ArtisanApplicationController::class, 'show'])->name('artisan-applications.show')->whereNumber('artisanApplication');
-    Route::post('/artisan-applications/{artisanApplication}/under-review', [ArtisanApplicationController::class, 'markUnderReview'])->name('artisan-applications.under-review')->whereNumber('artisanApplication');
-    Route::post('/artisan-applications/{artisanApplication}/approve', [ArtisanApplicationController::class, 'approve'])->name('artisan-applications.approve')->whereNumber('artisanApplication');
-    Route::post('/artisan-applications/{artisanApplication}/reject', [ArtisanApplicationController::class, 'reject'])->name('artisan-applications.reject')->whereNumber('artisanApplication');
-    Route::post('/artisan-applications/{artisanApplication}/notes', [ArtisanApplicationController::class, 'updateNotes'])->name('artisan-applications.notes')->whereNumber('artisanApplication');
 
     // Show form to create a product
     Route::get('/products/create', [App\Http\Controllers\Admin\ProductController::class, 'create'])->name('products.create');
@@ -85,13 +77,12 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::get('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'index'])->name('settings.prompt');
     Route::post('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'updatePrompt'])->name('settings.prompt.update');
 
-    // Categories
-    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
-    Route::get('/categories/parent-options', [CategoryController::class, 'parentOptions'])->name('categories.parent-options');
-    Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
-    Route::post('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
-    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
-    Route::post('/categories/{category}/toggle-active', [CategoryController::class, 'toggleActive'])->name('categories.toggle-active');
+    // Product types
+    Route::get('/product-types', [ProductTypeController::class, 'index'])->name('product-types.index');
+    Route::post('/product-types', [ProductTypeController::class, 'store'])->name('product-types.store');
+    Route::post('/product-types/{productType}', [ProductTypeController::class, 'update'])->name('product-types.update');
+    Route::delete('/product-types/{productType}', [ProductTypeController::class, 'destroy'])->name('product-types.destroy');
+    Route::post('/product-types/{productType}/toggle-active', [ProductTypeController::class, 'toggleActive'])->name('product-types.toggle-active');
 
     // API usage
     Route::get('/api-usages', [App\Http\Controllers\Admin\ApiUsageController::class, 'index'])->name('api-usages.index');
@@ -103,7 +94,6 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     // More specific routes must come before general routes
     Route::get('/orders/{order}/items', [OrderController::class, 'items'])->name('orders.items');
-    Route::get('/order-items/{orderItem}/details', [OrderController::class, 'showItem'])->name('order-items.show');
     Route::get('/order-items/{orderItem}/manage', [OrderController::class, 'manage'])->name('order-items.manage');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 
@@ -120,12 +110,6 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/order-items/{orderItemId}/submissions/diamond-sourced', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDiamondSourced'])->name('order-items.submissions.diamond-sourced');
     Route::post('/order-items/{orderItemId}/submissions/ring-status', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitRingStatus'])->name('order-items.submissions.ring-status');
     Route::post('/order-items/{orderItemId}/submissions/certification', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitCertification'])->name('order-items.submissions.certification');
-    Route::post('/order-items/{orderItemId}/submissions/final-product', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitFinalProduct'])->name('order-items.submissions.final-product');
-    Route::post('/order-items/{orderItemId}/submissions/product-verified', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitProductVerified'])->name('order-items.submissions.product-verified');
-    Route::post('/order-items/{orderItemId}/submissions/shipping', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitShipping'])->name('order-items.submissions.shipping');
-    Route::post('/order-items/{orderItemId}/submissions/delivered', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDelivered'])->name('order-items.submissions.delivered');
-    Route::post('/order-items/{orderItemId}/submissions/production-stages/{orderStageId}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitProductionStage'])->whereNumber(['orderItemId', 'orderStageId']);
-    Route::post('/order-items/{orderItemId}/production-stages', [App\Http\Controllers\Admin\OrderProductionStageController::class, 'store'])->whereNumber('orderItemId');
     Route::get('/order-items/{orderItemId}/submissions/{stageType?}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'getSubmissions'])->name('order-items.submissions.get');
 
     // Blog Routes

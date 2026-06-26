@@ -8,12 +8,6 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use Yajra\DataTables\DataTables;
 use App\Services\ImageUrlService;
-use App\Services\Order\OrderItemDetailPresenter;
-use App\Services\Order\OrderItemTrackingService;
-use App\Services\Order\OrderManagePresenter;
-use App\Services\Order\OrderStageMetadata;
-use App\Services\Order\OrderTrackingPipeline;
-
 class OrderController extends Controller
 {
     public function index(Request $request)
@@ -71,113 +65,99 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load('user', 'items.product.user', 'items.stages');
+        $order->load('user', 'product.user', 'orderStages');
         $imageUrlService = new ImageUrlService();
-        $trackingService = app(OrderItemTrackingService::class);
 
         $customer = is_array($order->customer_info) ? $order->customer_info : (is_string($order->customer_info) ? json_decode($order->customer_info, true) : []);
         $shipping = is_array($order->shipping_address) ? $order->shipping_address : (is_string($order->shipping_address) ? json_decode($order->shipping_address, true) : []);
         $billing = is_array($order->billing_address) ? $order->billing_address : (is_string($order->billing_address) ? json_decode($order->billing_address, true) : []);
         $attachments = is_array($order->attachments) ? $order->attachments : (is_string($order->attachments) ? json_decode($order->attachments, true) : []);
 
+        // Convert attachment paths to full URLs
         $attachmentUrls = [];
-        foreach ($attachments as $attachment) {
-            if (! is_string($attachment) || $attachment === '') {
-                continue;
+        if (!empty($attachments)) {
+            foreach ($attachments as $attachment) {
+                $attachmentUrls[] = $imageUrlService->getImageUrl($attachment);
             }
-            $attachmentUrls[] = $imageUrlService->getImageUrl($attachment);
         }
 
-        $items = $order->items->map(function (OrderItem $item) use ($trackingService) {
-            $trackingService->initialize($item);
-            $item->load('stages');
-            $pipeline = OrderTrackingPipeline::forOrderItem($item);
-            $currentStage = $item->stages->firstWhere('is_active', true);
-            $currentStageLabel = 'Not Started';
+        $meta_data = [];
+        $images = [];
+        if ($order->product) {
+            $meta_data = is_array($order->product->meta_data ?? null) ? $order->product->meta_data : (is_string($order->product->meta_data ?? null) ? json_decode($order->product->meta_data, true) : []);
+            $rawImages = is_array($order->product->images ?? null) ? $order->product->images : (is_string($order->product->images ?? null) ? json_decode($order->product->images, true) : []);
 
-            if ($currentStage) {
-                $meta = OrderStageMetadata::forRecord($currentStage, $pipeline);
-                $currentStageLabel = $meta['label'] ?? $currentStage->label ?? ucfirst(str_replace('_', ' ', $currentStage->stage));
+            // Convert product image paths to full URLs
+            if (!empty($rawImages)) {
+                foreach ($rawImages as $key => $imagePath) {
+                    $images[$key] = $imageUrlService->getImageUrl($imagePath);
+                }
             }
+        }
 
-            return [
-                'id' => $item->id,
-                'order_item_number' => $item->order_item_number,
-                'product_name' => $item->product?->name ?? 'N/A',
-                'amount' => (float) ($item->amount ?? 0),
-                'tracking_pipeline' => $pipeline->key,
-                'tracking_pipeline_label' => $pipeline->label(),
-                'current_stage' => $currentStage?->stage,
-                'current_stage_label' => $currentStageLabel,
-                'manage_url' => route('admin.order-items.manage', $item->id),
+        $productOwner = null;
+        if ($order->product && $order->product->user) {
+            $productOwner = [
+                'name' => $order->product->user->name ?? '',
+                'email' => $order->product->user->email ?? '',
             ];
-        })->values();
+        }
+
+        // Get order_info (customized product data)
+        $orderInfo = is_array($order->order_info) ? $order->order_info : (is_string($order->order_info) ? json_decode($order->order_info, true) : []);
+
+        // Get additional_details (plain text column)
+        $additionalDetails = $order->additional_details;
+
+        // Map order stages to match expected format
+        $statusHistory = $order->orderStages->map(function ($stage) {
+            return [
+                'status' => $stage->stage,
+                'started_at' => $stage->started_at,
+                'ended_at' => $stage->completed_at,
+                'is_current' => $stage->is_active,
+            ];
+        });
 
         return response()->json([
-            'order' => [
-                'id' => $order->id,
-                'order_number' => $order->order_number,
-                'payment_status' => $order->payment_status,
-                'amount' => $order->amount,
-                'created_at' => $order->created_at?->format('Y-m-d H:i:s'),
-                'additional_details' => $order->additional_details,
-            ],
+            'order' => $order,
             'customer' => $customer,
             'shipping' => $shipping,
             'billing' => $billing,
             'attachments' => $attachmentUrls,
-            'items' => $items,
+            'order_info' => $orderInfo,
+            'additional_details' => $additionalDetails,
+            'product' => [
+                'meta_data' => $meta_data,
+                'images' => $images,
+            ],
+            'product_owner' => $productOwner,
+            'status_history' => $statusHistory,
         ]);
     }
 
     public function items(Request $request, Order $order)
     {
         if ($request->ajax()) {
-            $items = $order->items()->with(['product.user', 'stages'])->latest();
-            $trackingService = app(OrderItemTrackingService::class);
+            $items = $order->items()->with('product.user')->latest();
 
             return DataTables::of($items)
-                ->addColumn('order_item_id', fn ($item) => $item->order_item_number)
-                ->addColumn('product_name', fn ($item) => $item->product->name ?? 'N/A')
+                ->addColumn('order_item_id', fn($item) => $item->order_item_number)
+                ->addColumn('product_name', fn($item) => $item->product->name ?? 'N/A')
                 ->addColumn('product_owner', function ($item) {
                     if ($item->product && $item->product->user) {
-                        return $item->product->user->name.' ('.$item->product->user->email.')';
+                        return $item->product->user->name . ' (' . $item->product->user->email . ')';
                     }
 
                     return 'N/A';
                 })
-                ->addColumn('current_stage', function ($item) use ($trackingService) {
-                    $trackingService->initialize($item);
-                    $item->load('stages');
-                    $pipeline = OrderTrackingPipeline::forOrderItem($item);
-                    $currentStage = $item->stages->firstWhere('is_active', true);
-
-                    if (! $currentStage) {
-                        return '<span class="badge bg-secondary">Not Started</span>';
-                    }
-
-                    $meta = OrderStageMetadata::forRecord($currentStage, $pipeline);
-                    $label = e($meta['label'] ?? $currentStage->label ?? ucfirst(str_replace('_', ' ', $currentStage->stage)));
-
-                    return '<span class="badge bg-info">'.$label.'</span>';
-                })
-                ->addColumn('tracking_pipeline', function ($item) use ($trackingService) {
-                    $trackingService->initialize($item);
-                    $pipeline = OrderTrackingPipeline::forOrderItem($item);
-
-                    return e($pipeline->label());
-                })
-                ->addColumn('amount', fn ($item) => $item->amount ?? 0)
-                ->addColumn('commission', fn ($item) => $item->commission ?? 0)
-                ->addColumn('royalties', fn ($item) => $item->royalties ?? 0)
+                ->addColumn('amount', fn($item) => $item->amount ?? 0)
+                ->addColumn('commission', fn($item) => $item->commission ?? 0)
+                ->addColumn('royalties', fn($item) => $item->royalties ?? 0)
                 ->addColumn('action', function ($item) {
-                    $detailsUrl = route('admin.order-items.show', $item->id);
-                    $manageUrl = route('admin.order-items.manage', $item->id);
-
-                    return '<a href="'.$detailsUrl.'" class="btn btn-sm btn-info mr-1">View Details</a>'
-                        .'<a href="'.$manageUrl.'" class="btn btn-sm btn-primary">Manage Tracking</a>';
+                    return '<a href="' . route('admin.order-items.manage', $item->id) . '" class="btn btn-sm btn-primary">Manage Order Item</a>';
                 })
-                ->rawColumns(['current_stage', 'action'])
+                ->rawColumns(['action'])
                 ->make(true);
         }
 
@@ -185,19 +165,204 @@ class OrderController extends Controller
     }
 
 
-    public function showItem(OrderItem $orderItem)
-    {
-        $data = app(OrderItemDetailPresenter::class)->build($orderItem);
-
-        return view('admin.pages.orders.item-show', $data);
-    }
-
     public function manage(OrderItem $orderItem)
     {
-        return view(
-            'admin.pages.orders.manage',
-            app(OrderManagePresenter::class)->build($orderItem)
-        );
+        $orderItem->load('order.user', 'order.items.product.user', 'product.user', 'stages', 'submissions.orderStage');
+        $order = $orderItem->order;
+        $imageUrlService = new ImageUrlService();
+        $orderItems = $order->items->sortBy('id')->values();
+        $selectedOrderItem = $orderItem;
+
+        // Handle JSON decoding
+        $customer = is_array($order->customer_info) ? $order->customer_info : (is_string($order->customer_info) ? json_decode($order->customer_info, true) : []);
+        $shipping = is_array($order->shipping_address) ? $order->shipping_address : (is_string($order->shipping_address) ? json_decode($order->shipping_address, true) : []);
+        $billing = is_array($order->billing_address) ? $order->billing_address : (is_string($order->billing_address) ? json_decode($order->billing_address, true) : []);
+        $attachments = is_array($order->attachments) ? $order->attachments : (is_string($order->attachments) ? json_decode($order->attachments, true) : []);
+
+        // Convert attachment paths to full URLs
+        $attachmentUrls = [];
+        if (!empty($attachments)) {
+            foreach ($attachments as $attachment) {
+                $attachmentUrls[] = [
+                    'url' => $imageUrlService->getImageUrl($attachment),
+                    'path' => $attachment
+                ];
+            }
+        }
+
+        // Get product images
+        $images = [];
+        if ($selectedOrderItem->product) {
+            $rawImages = is_array($selectedOrderItem->product->images ?? null) ? $selectedOrderItem->product->images : (is_string($selectedOrderItem->product->images ?? null) ? json_decode($selectedOrderItem->product->images, true) : []);
+            if (!empty($rawImages)) {
+                foreach ($rawImages as $key => $imagePath) {
+                    $images[$key] = $imageUrlService->getImageUrl($imagePath);
+                }
+            }
+        }
+
+        // Get order stages with status
+        $stages = [
+            'order_placed' => ['label' => 'Order Placed', 'order' => 1],
+            'cad_approved' => ['label' => 'CAD Approved', 'order' => 2],
+            'diamond_sourced' => ['label' => 'Diamond Sourced', 'order' => 3],
+            'ring_in_production' => ['label' => 'Ring In Production', 'order' => 4],
+            'certification' => ['label' => 'Certification', 'order' => 5],
+            'shipping' => ['label' => 'Shipping', 'order' => 6],
+            'delivered' => ['label' => 'Delivered', 'order' => 7],
+        ];
+
+        // Get current stage
+        $currentStage = $selectedOrderItem->stages()->where('is_active', true)->first();
+        $currentStageName = $currentStage ? $currentStage->stage : null;
+
+        // Get all completed stages
+        $completedStages = $selectedOrderItem->stages()->where('is_active', false)->pluck('stage')->toArray();
+
+        // Get submissions grouped by type
+        $submissions = [];
+        foreach (['cad', 'diamond_sourced', 'ring_status', 'certification'] as $type) {
+            $submissions[$type] = $selectedOrderItem->submissions()
+                ->where('type', $type)
+                ->with('orderStage')
+                ->orderBy('version', 'desc')
+                ->get()
+                ->map(function ($submission) use ($imageUrlService) {
+                    $files = $submission->files ?? [];
+                    $filesWithUrls = [];
+                    if (is_array($files)) {
+                        foreach ($files as $file) {
+                            if (isset($file['path'])) {
+                                $filesWithUrls[] = array_merge($file, [
+                                    'url' => $imageUrlService->getImageUrl($file['path'])
+                                ]);
+                            } else {
+                                $filesWithUrls[] = $file;
+                            }
+                        }
+                    }
+                    return [
+                        'id' => $submission->id,
+                        'version' => $submission->version,
+                        'files' => $filesWithUrls,
+                        'notes' => $submission->notes,
+                        'status' => $submission->status,
+                        'feedback' => $submission->feedback,
+                        'submitted_at' => $submission->submitted_at,
+                        'reviewed_at' => $submission->reviewed_at,
+                    ];
+                });
+        }
+
+        // Check which stages have submissions (for stages that don't require explicit completion)
+        $stagesWithSubmissions = [];
+        $diamondSourcedSubmission = $selectedOrderItem->submissions()->where('type', 'diamond_sourced')->exists();
+        $ringStatusSubmission = $selectedOrderItem->submissions()->where('type', 'ring_status')->exists();
+        $certificationSubmission = $selectedOrderItem->submissions()->where('type', 'certification')->exists();
+
+        if ($diamondSourcedSubmission) {
+            $stagesWithSubmissions[] = 'diamond_sourced';
+        }
+        if ($ringStatusSubmission) {
+            $stagesWithSubmissions[] = 'ring_in_production';
+        }
+        if ($certificationSubmission) {
+            $stagesWithSubmissions[] = 'certification';
+        }
+
+        // Determine which steps are available
+        $availableSteps = [];
+        foreach ($stages as $stageKey => $stageInfo) {
+            // Special handling for CAD: Only completed if there's an approved submission
+            if ($stageKey === 'cad_approved') {
+                $cadStage = $selectedOrderItem->stages()->where('stage', 'cad_approved')->first();
+                $hasApprovedCad = $selectedOrderItem->submissions()
+                    ->where('type', 'cad')
+                    ->where('status', 'approved')
+                    ->exists();
+                $hasPendingCad = $selectedOrderItem->submissions()
+                    ->where('type', 'cad')
+                    ->whereIn('status', ['under_review', 'pending'])
+                    ->exists();
+
+                // CAD is considered completed as soon as a submission is approved
+                $isCompleted = $hasApprovedCad;
+
+                // CAD is in progress only if not completed and there is an active stage or pending submission
+                $isCurrent = !$isCompleted && $cadStage && ($cadStage->is_active || $hasPendingCad);
+            } elseif ($stageKey === 'diamond_sourced') {
+                // Consider diamond stage completed as soon as content is submitted
+                $isCompleted = in_array($stageKey, $completedStages) || $diamondSourcedSubmission;
+                $isCurrent = $isCompleted ? false : $currentStageName === $stageKey;
+            } else {
+                $isCompleted = in_array($stageKey, $completedStages);
+                $isCurrent = $currentStageName === $stageKey;
+            }
+
+            // Determine if step is available (can be accessed)
+            $canAccess = false;
+            if ($stageKey === 'order_placed') {
+                $canAccess = true; // Always available
+            } elseif ($stageKey === 'cad_approved') {
+                $canAccess = in_array('order_placed', $completedStages);
+            } elseif ($stageKey === 'diamond_sourced') {
+                // Can access only if CAD is completed (approved)
+                // First check if order_placed is completed
+                if (!in_array('order_placed', $completedStages)) {
+                    $canAccess = false;
+                } else {
+                    // Check if CAD exists and is approved
+                    $cadStage = $selectedOrderItem->stages()->where('stage', 'cad_approved')->first();
+                    if ($cadStage) {
+                        $cadApproved = $selectedOrderItem->submissions()
+                            ->where('type', 'cad')
+                            ->where('status', 'approved')
+                            ->exists();
+                        $canAccess = $cadApproved;
+                    } else {
+                        // CAD stage doesn't exist yet, so diamond_sourced should be locked
+                        $canAccess = false;
+                    }
+                }
+            } elseif ($stageKey === 'ring_in_production') {
+                // Can access only if diamond_sourced is completed
+                $canAccess = in_array('diamond_sourced', $completedStages);
+            } elseif ($stageKey === 'certification') {
+                // Can access only if ring_in_production is completed
+                $canAccess = in_array('ring_in_production', $completedStages);
+            } elseif ($stageKey === 'shipping') {
+                // Can access only if certification is completed
+                $canAccess = in_array('certification', $completedStages);
+            } elseif ($stageKey === 'delivered') {
+                // Can access if shipping is completed OR is currently active
+                $canAccess = in_array('shipping', $completedStages) || $currentStageName === 'shipping';
+            }
+
+            $availableSteps[$stageKey] = [
+                'label' => $stageInfo['label'],
+                'order' => $stageInfo['order'],
+                'is_completed' => $isCompleted,
+                'is_current' => $isCurrent,
+                'can_access' => $canAccess,
+                'stage_data' => $selectedOrderItem->stages()->where('stage', $stageKey)->first(),
+            ];
+        }
+
+        return view('admin.pages.orders.manage', compact(
+            'order',
+            'orderItems',
+            'selectedOrderItem',
+            'customer',
+            'shipping',
+            'billing',
+            'attachmentUrls',
+            'images',
+            'stages',
+            'availableSteps',
+            'currentStageName',
+            'submissions',
+            'imageUrlService'
+        ));
     }
 
     public function destroy(Order $order)

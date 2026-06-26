@@ -33,16 +33,12 @@ class User extends Authenticatable implements MustVerifyEmail
         'dob',
         'phone',
         'school',
-        'location',
-        'pronounce',
         'banner',
         'bio',
         'intro_video',
         'social_links',
         'is_onboarded',
         'onboarding_completed_at',
-        'is_artisan',
-        'artisan_approved_at',
         'last_feed_position',
     ];
 
@@ -70,8 +66,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'social_links' => 'array',
             'is_onboarded' => 'boolean',
             'onboarding_completed_at' => 'datetime',
-            'is_artisan' => 'boolean',
-            'artisan_approved_at' => 'datetime',
         ];
     }
 
@@ -91,8 +85,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'phone' => $this->phone,
             'dob' => $this->dob ? $this->dob->format('Y-m-d') : null,
             'school' => $this->school,
-            'location' => $this->location,
-            'pronounce' => $this->pronounce,
             'avatar' => $this->avatar ? $imageUrlService->getImageUrl($this->avatar) : null,
             'banner' => $this->banner ? $imageUrlService->getImageUrl($this->banner) : null,
             'bio' => $this->bio,
@@ -100,8 +92,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'social_links' => $this->social_links,
             'is_onboarded' => (bool) $this->is_onboarded,
             'onboarding_completed_at' => $this->onboarding_completed_at,
-            'is_artisan' => (bool) $this->is_artisan,
-            'artisan_approved_at' => $this->artisan_approved_at,
             'last_feed_position' => $this->last_feed_position,
             'active' => (bool) $this->active,
             'email_verified_at' => $this->email_verified_at,
@@ -140,11 +130,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(\App\Models\CustomerInfo::class);
     }
 
-    public function artisanApplications()
-    {
-        return $this->hasMany(ArtisanApplication::class);
-    }
-
     /**
      * Get the default customer info for the user.
      */
@@ -174,7 +159,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function reviews()
     {
-        return $this->hasMany(\App\Models\Engagement::class)->where('type', 'rating');
+        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'rating');
     }
 
     /**
@@ -182,7 +167,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function likes()
     {
-        return $this->hasMany(\App\Models\Engagement::class)->where('type', 'like');
+        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'like');
     }
 
     /**
@@ -190,7 +175,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function engagements()
     {
-        return $this->hasMany(\App\Models\Engagement::class);
+        return $this->hasMany(\App\Models\ProductEngagement::class);
     }
 
     /**
@@ -198,7 +183,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function comments()
     {
-        return $this->hasMany(\App\Models\Engagement::class)->where('type', 'comment');
+        return $this->hasMany(\App\Models\ProductEngagement::class)->where('type', 'comment');
     }
 
     /**
@@ -254,20 +239,5 @@ class User extends Authenticatable implements MustVerifyEmail
     public function onboardingSelections()
     {
         return $this->hasMany(OnboardingSelection::class);
-    }
-
-    public function posts()
-    {
-        return $this->hasMany(Post::class);
-    }
-
-    public function wishlists()
-    {
-        return $this->hasMany(Wishlist::class);
-    }
-
-    public function carts()
-    {
-        return $this->hasMany(Cart::class);
     }
 }

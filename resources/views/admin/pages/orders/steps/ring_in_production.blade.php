@@ -1,7 +1,7 @@
 <div class="step-body">
     @if ($isCompleted)
         <div class="alert alert-success">
-            <i class="fas fa-check-circle me-2"></i> {{ $stepTitle ?? 'Production' }} status has been updated.
+            <i class="fas fa-check-circle me-2"></i> Ring production status has been updated.
         </div>
     @endif
 

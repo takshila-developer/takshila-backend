@@ -61,11 +61,7 @@
     },
     "extra": {
         "laravel": {
-            "dont-discover": [
-                "kitloong/laravel-migrations-generator",
-                "laravel/pail",
-                "laravel/sail"
-            ]
+            "dont-discover": []
         }
     },
     "config": {

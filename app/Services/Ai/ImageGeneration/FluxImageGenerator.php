@@ -53,13 +53,13 @@ final class FluxImageGenerator implements ImageGeneratorInterface
             'account_id' => $accountId > 0 ? $accountId : null,
         ]);
 
-        $width = (int) ($options['width'] ?? 1024);
-        $height = (int) ($options['height'] ?? 1024);
+        $width = (int) ($options['width'] ?? 1440);
+        $height = (int) ($options['height'] ?? 2048);
         if ($width < 64) {
-            $width = 1024;
+            $width = 1440;
         }
         if ($height < 64) {
-            $height = 1024;
+            $height = 2048;
         }
 
         $pollIntervalSec = (float) ($options['poll_interval_seconds'] ?? 0.5);
