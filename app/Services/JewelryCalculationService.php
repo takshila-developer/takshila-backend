@@ -110,9 +110,16 @@ class JewelryCalculationService
             $totalCaratWeight = $data['totalCaratWeight'] ?? 0;
             $quality = $data['quality'] ?? 'good';
 
-            // Use explicit weight for non-ring products; fallback to ring-size mapping.
-            $ringSizeWeight = $this->ringSizeWeights[$ringSize] ?? 0;
-            $effectiveWeight = ($inputWeight !== null && $inputWeight > 0) ? $inputWeight : (float) $ringSizeWeight;
+            // Use explicit weight for non-ring products; ring-size mapping takes precedence when set.
+            $ringSizeKey = $ringSize ? number_format((float) $ringSize, 1, '.', '') : '';
+            $ringSizeWeight = (float) ($this->ringSizeWeights[$ringSizeKey] ?? 0);
+            if ($ringSizeWeight > 0) {
+                $effectiveWeight = $ringSizeWeight;
+            } elseif ($inputWeight !== null && $inputWeight > 0) {
+                $effectiveWeight = $inputWeight;
+            } else {
+                $effectiveWeight = 0;
+            }
 
             // Initialize costs
             $metalCost = 0;

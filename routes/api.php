@@ -10,7 +10,11 @@ use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
+use App\Http\Controllers\Api\EngagementController;
+use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
+use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\WishlistController as ApiWishlistController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
@@ -19,9 +23,9 @@ use Illuminate\Support\Facades\Mail;
 use App\Mail\WelcomeMail;
 
 // Product API Routes
-use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\Api\CommunityController as ApiCommunityController;
 use App\Models\Product;
-use App\Models\ProductEngagement;
+use App\Models\Engagement;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderSubmission;
@@ -30,7 +34,11 @@ use App\Models\CustomerInfo;
 use App\Models\Tag;
 use App\Services\ProductMediaStorage;
 use App\Services\ImageUrlService;
+use App\Services\Order\OrderCustomerTrackingPresenter;
 use App\Services\S3StorageService;
+use App\Services\PinataService;
+use App\Services\BlockchainApiService;
+use App\Support\EngageableType;
 use App\Models\AiModel;
 use App\Models\Account;
 use App\Models\Provider;
@@ -273,6 +281,8 @@ Route::middleware('auth:sanctum')->group(function () {
                 'phone' => 'sometimes|nullable|string|max:20',
                 'dob' => 'sometimes|nullable|date',
                 'school' => 'sometimes|nullable|string|max:255',
+                'location' => 'sometimes|nullable|string|max:255',
+                'pronounce' => 'sometimes|nullable|string|max:255',
                 'bio' => 'sometimes|nullable|string|max:2000',
                 'social_links' => 'sometimes|nullable|array',
                 'social_links_json' => 'sometimes|nullable|string',
@@ -304,6 +314,14 @@ Route::middleware('auth:sanctum')->group(function () {
             if ($request->has('school')) {
                 $school = trim((string) $request->input('school'));
                 $updateData['school'] = $school === '' ? null : $school;
+            }
+            if ($request->has('location')) {
+                $location = trim((string) $request->input('location'));
+                $updateData['location'] = $location === '' ? null : $location;
+            }
+            if ($request->has('pronounce')) {
+                $pronounce = trim((string) $request->input('pronounce'));
+                $updateData['pronounce'] = $pronounce === '' ? null : $pronounce;
             }
             if ($request->has('bio')) {
                 $bio = trim((string) $request->input('bio'));
@@ -445,11 +463,14 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 Route::get('/product-types', function () {
     try {
-        $types = \App\Models\ProductType::query()
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get(['id', 'slug', 'name', 'parent_id', 'sort_order']);
+        $types = \App\Models\Category::jewelleryTypeOptions()
+            ->map(fn (\App\Models\Category $c) => [
+                'id' => $c->id,
+                'slug' => $c->slug,
+                'name' => $c->name,
+                'parent_id' => $c->parent_id,
+                'sort_order' => $c->sort_order,
+            ]);
 
         return response()->json([
             'success' => true,
@@ -458,11 +479,80 @@ Route::get('/product-types', function () {
             ],
         ]);
     } catch (\Exception $e) {
-        Log::error('product-types list: ' . $e->getMessage());
+        Log::error('product-types list: '.$e->getMessage());
 
         return response()->json([
             'success' => false,
             'message' => 'Failed to load product types',
+        ], 500);
+    }
+});
+
+Route::get('/categories', function (Request $request) {
+    try {
+        if ($request->boolean('tree')) {
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'categories' => \App\Models\Category::treeForApi(),
+                ],
+            ]);
+        }
+
+        if ($request->boolean('roots')) {
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'categories' => \App\Models\Category::rootsForApi(),
+                ],
+            ]);
+        }
+
+        if ($request->filled('parent_id')) {
+            $parentId = (int) $request->input('parent_id');
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'categories' => \App\Models\Category::subtypesForApi($parentId),
+                ],
+            ]);
+        }
+
+        $jewelleryOnly = $request->boolean('jewellery_types');
+        if ($jewelleryOnly) {
+            $rootId = \App\Models\Category::jewelleryRootId();
+            $categories = $rootId
+                ? \App\Models\Category::subtypesForApi($rootId)
+                : [];
+
+            return response()->json([
+                'success' => true,
+                'data' => ['categories' => $categories],
+            ]);
+        }
+
+        $categories = \App\Models\Category::query()
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (\App\Models\Category $category) => \App\Models\Category::forApi($category))
+            ->values()
+            ->all();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'categories' => $categories,
+            ],
+        ]);
+    } catch (\Exception $e) {
+        Log::error('categories list: '.$e->getMessage());
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to load categories',
         ], 500);
     }
 });
@@ -488,11 +578,9 @@ Route::prefix('product')->group(function () {
 
             $imageUrlService = new ImageUrlService();
             $metaData = json_decode($product->meta_data, true) ?? [];
-            $images = json_decode($product->images, true) ?? [];
-
             $title = $product->name ?? 'Product Details';
             $description = $metaData['description'] ?? 'Check out this amazing product!';
-            $imageUrl = $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg');
+            $imageUrl = $imageUrlService->getProductImageUrl($product);
             $apiUrl = env('APP_URL', url('/'));
             $pageUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$id}/share-meta";
             $siteName = 'Takshila';
@@ -526,240 +614,16 @@ Route::prefix('product')->group(function () {
     });
 
     // Get all engagements (likes, comments, ratings) for a product - public
-    Route::get('/{id}/engagements', function ($id) {
-        try {
-            $product = Product::findOrFail($id);
+    Route::get('/{id}/engagements', [EngagementController::class, 'index'])
+        ->defaults('engageableType', EngageableType::PRODUCT);
 
-            // Get all engagements with user relationship
-            $engagements = ProductEngagement::with('user')
-                ->where('product_id', $id)
-                ->latest()
-                ->get();
-
-            // Separate by type
-            $likes = $engagements->where('type', 'like')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'username' => $engagement->user->username ?? null,
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            $comments = $engagements->where('type', 'comment')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'username' => $engagement->user->username ?? null,
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'comment' => $engagement->comment,
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            $ratings = $engagements->where('type', 'rating')->map(function ($engagement) {
-                return [
-                    'id' => $engagement->id,
-                    'user' => [
-                        'id' => $engagement->user->id ?? null,
-                        'name' => $engagement->user->name ?? 'Unknown User',
-                        'username' => $engagement->user->username ?? null,
-                        'avatar' => $engagement->user->avatar ?? null,
-                    ],
-                    'comment' => $engagement->comment,
-                    'rating' => $engagement->rating,
-                    'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            // Check if authenticated user has liked
-            $user = auth('sanctum')->user();
-            $userLiked = $user && $engagements->where('type', 'like')
-                ->where('user_id', $user->id)
-                ->isNotEmpty();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'likes' => [
-                        'count' => $likes->count(),
-                        'is_liked' => $userLiked,
-                        'list' => $likes->values(),
-                    ],
-                    'comments' => [
-                        'count' => $comments->count(),
-                        'list' => $comments->values(),
-                    ],
-                    'ratings' => [
-                        'count' => $ratings->count(),
-                        'average' => $ratings->count() > 0 ? round($ratings->avg('rating'), 2) : 0,
-                        'list' => $ratings->values(),
-                    ],
-                ]
-            ]);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch engagements',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Get all products (paginated)
-    Route::get('/', function (Request $request) {
-        try {
-              $request->validate([
-                'product_type_id' => 'sometimes|integer|exists:product_types,id',
-            ]);
-            $perPage = $request->get('per_page', 12);
-            $page = $request->get('page', 1);
-
-            $user = auth('sanctum')->user();
-
-            $productsQuery = Product::query()
-                ->where('is_community_uploaded', true)
-                ->where('is_active', true)
-                ->with(['user', 'productType']);
-
-            if ($request->filled('product_type_id')) {
-                $productsQuery->where('product_type_id', (int) $request->input('product_type_id'));
-            }
-
-            if ($user) {
-                $preferenceSubQuery = DB::table('product_tags as pt')
-                    ->join('user_tags as ut', function ($join) use ($user) {
-                        $join->on('ut.tag_id', '=', 'pt.tag_id')
-                            ->where('ut.user_id', '=', $user->id);
-                    })
-                    ->selectRaw('pt.product_id, SUM(ut.weight) as preference_score')
-                    ->groupBy('pt.product_id');
-
-                $productsQuery
-                    ->leftJoinSub($preferenceSubQuery, 'pref', function ($join) {
-                        $join->on('products.id', '=', 'pref.product_id');
-                    })
-                    ->select('products.*')
-                    ->selectRaw('COALESCE(pref.preference_score, 0) as preference_score');
-            }
-
-            $productsQuery->withEngagementStats();
-
-            if ($user) {
-                $productsQuery
-                    ->orderByDesc('preference_score')
-                    ->orderByDesc('products.created_at');
-            } else {
-                $productsQuery
-                    ->orderByDesc('likes_count')
-                    ->orderByDesc('comments_count')
-                    ->orderByDesc('average_rating')
-                    ->orderByDesc('ratings_count')
-                    ->orderByDesc('products.created_at');
-            }
-
-            $generatedImages = $productsQuery->paginate($perPage, ['*'], 'page', $page);
-
-            $imageUrlService = new ImageUrlService();
-
-            // Get authenticated user and their liked/rated products (optimize to avoid N+1 queries)
-            $userLikedProductIds = [];
-            $userRatedProductIds = [];
-            $userRatings = [];
-            if ($user) {
-                $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'like')
-                    ->pluck('product_id')
-                    ->toArray();
-                $userRatings = ProductEngagement::where('user_id', $user->id)
-                    ->where('type', 'rating')
-                    ->pluck('rating', 'product_id')
-                    ->toArray();
-                $userRatedProductIds = array_keys($userRatings);
-            }
-
-            $apiUrl = env('APP_URL', url('/'));
-
-            $data = $generatedImages->map(function ($item) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings, $apiUrl) {
-                $metaData = json_decode($item->meta_data, true) ?? [];
-                $images = json_decode($item->images, true) ?? [];
-                $metaForApi = Product::metaDataForApiResponse($metaData);
-
-                // Build share URL pointing to meta tags endpoint
-                $shareMetaUrl = rtrim($apiUrl, '/') . "/api/v1/product/{$item->id}/share-meta";
-                $facebookShareUrl = 'https://www.facebook.com/sharer/sharer.php?u=' . urlencode($shareMetaUrl);
-
-                return [
-                    'id' => $item->id,
-                    'name' => $item->name ?? 'Untitled',
-                    'preference_score' => isset($item->preference_score) ? (float) $item->preference_score : 0,
-                    'user' => [
-                        'id' => $item->user->id ?? null,
-                        'name' => $item->user->name ?? 'Unknown User',
-                        'username' => $item->user->username ?? null,
-                        'avatar' => $item->user->avatar ?? null,
-                    ],
-                    'description' => $metaData['description'] ?? '',
-                    'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
-                    'images' => collect($images)->map(function ($img) use ($imageUrlService) {
-                        return $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($img));
-                    })->values()->all(),
-                    'price' => $item->getDisplayPrice(),
-                    'product_type' => Product::productTypeForApi($item->productType),
-                    'meta_data' => $metaForApi,
-                    'likes_count' => $item->getLikesCount(),
-                    'comments_count' => $item->getCommentsCount(),
-                    'ratings_count' => $item->getRatingsCount(),
-                    'average_rating' => $item->getAverageRating(),
-                    'is_liked' => in_array($item->id, $userLikedProductIds),
-                    'is_rated' => in_array($item->id, $userRatedProductIds),
-                    'user_rating' => $userRatings[$item->id] ?? null,
-                    'facebook_share_url' => $facebookShareUrl,
-                    'created_at' => $item->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'products' => $data,
-                    'pagination' => [
-                        'current_page' => $generatedImages->currentPage(),
-                        'last_page' => $generatedImages->lastPage(),
-                        'per_page' => $generatedImages->perPage(),
-                        'total' => $generatedImages->total(),
-                        'from' => $generatedImages->firstItem(),
-                        'to' => $generatedImages->lastItem(),
-                    ]
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch products',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
+    // Community feed — products + standalone posts (paginated)
+    Route::get('/', [ApiCommunityController::class, 'index']);
 
     // Get single product details with reviews and likes
     Route::get('/{id}', function ($id) {
         try {
-            $product = Product::with(['user', 'productType'])
+            $product = Product::with(['user', 'category', 'post'])
                 ->withEngagementStats()
                 ->findOrFail($id);
 
@@ -771,8 +635,9 @@ Route::prefix('product')->group(function () {
             // }
 
             // Fetch all comments (both 'comment' and 'rating' types) with user relationship
-            $comments = ProductEngagement::with('user')
-                ->where('product_id', $id)
+            $comments = Engagement::with('user')
+                ->where('engageable_type', EngageableType::PRODUCT)
+                ->where('engageable_id', $id)
                 ->whereIn('type', ['comment', 'rating'])
                 ->latest()
                 ->get()
@@ -799,7 +664,7 @@ Route::prefix('product')->group(function () {
             $imageUrlService = new ImageUrlService();
             $metaData = json_decode($product->meta_data, true) ?? [];
             $metaForApi = Product::metaDataForApiResponse($metaData);
-            $images = json_decode($product->images, true) ?? [];
+            $feed = $product->feedContentForApi();
 
             // Extract description from meta_data
             $description = $metaData['description'] ?? '';
@@ -827,16 +692,21 @@ Route::prefix('product')->group(function () {
                 'meta_data' => $metaForApi,
                 'attributes' => $metaForApi,
                 'details' => $description,
-                'product_category' => $product->product_category,
-                'product_type_label' => $product->product_type,
-                'content_type' => $product->content_type,
-                'product_media_input' => $product->media_input,
-                'content_media_input' => $product->content_media_input,
-                'media_input' => $product->media_input,
-                'content_media' => ProductMediaStorage::urlsForApi(
-                    is_array(($metaData['content_media'] ?? null)) ? $metaData['content_media'] : []
-                ),
-                'product_type' => Product::productTypeForApi($product->productType),
+                'product_category' => $product->resolvedRootCategorySlug(),
+                'product_type_label' => $product->resolvedProductTypeLabel(),
+                'is_custom_listing' => $product->isCustomListing(),
+                'product_story' => $feed['product_story'] ?? null,
+                'publish_to_feed' => $feed['publish_to_feed'] ?? false,
+                'content_type' => $feed['content_type'],
+                'content_type_label' => $feed['content_type']
+                    ? \App\Support\StoryContentType::label($feed['content_type'])
+                    : null,
+                'content_media' => $feed['content_media'],
+                'content_media_entries' => $feed['content_media_entries'] ?? [],
+                'media' => ProductMediaStorage::entriesForApi($product->getLegacyMediaMap(\App\Models\Media::COLLECTION_PRODUCT)),
+                'post_id' => $product->post?->id,
+                'product_type' => Product::productTypeForApi($product->category),
+                'category' => Product::categoryForApi($product->category),
                 'likes_count' => $product->getLikesCount(),
                 'comments_count' => $product->getCommentsCount(),
                 'ratings_count' => $product->getRatingsCount(),
@@ -871,205 +741,40 @@ Route::prefix('product')->group(function () {
     });
 });
 
+// Public post engagement routes
+Route::prefix('post')->group(function () {
+    Route::get('/{id}/engagements', [EngagementController::class, 'index'])
+        ->defaults('engageableType', EngageableType::POST)
+        ->whereNumber('id');
+});
+
+// Centralized public engagement listing
+Route::get('/engagements/{engageableType}/{id}', [EngagementController::class, 'index'])
+    ->whereIn('engageableType', [EngageableType::PRODUCT, EngageableType::POST])
+    ->whereNumber('id');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('posts')->group(function () {
+        Route::get('/mine', [FeedPostController::class, 'mine']);
+        Route::post('/', [FeedPostController::class, 'store']);
+        Route::post('/{id}', [FeedPostController::class, 'update'])->whereNumber('id');
+    });
+
+    Route::prefix('post')->group(function () {
+        Route::post('/{id}/engage', [EngagementController::class, 'store'])
+            ->defaults('engageableType', EngageableType::POST)
+            ->whereNumber('id');
+    });
+
+    Route::post('/engage', [EngagementController::class, 'storeUnified']);
+});
+
 // Protected Product Routes
 Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
     // Unified engagement endpoint (like, comment, rating)
-    Route::post('/{id}/engage', function (Request $request, $id) {
-        try {
-            // Validate request
-            $request->validate([
-                'type' => 'required|string|in:like,comment,rating',
-                'status' => 'required_if:type,like|nullable',
-                'comment' => 'required_if:type,comment|nullable|string|max:1000',
-                'rating' => 'required_if:type,rating|nullable|numeric|min:0|max:10',
-            ], [
-                'type.required' => 'Engagement type is required',
-                'type.in' => 'Engagement type must be one of: like, comment, rating',
-                'status.required_if' => 'Status is required for like type',
-                'comment.required_if' => 'Comment is required for comment type',
-                'rating.required_if' => 'Rating is required for rating type',
-                'rating.numeric' => 'Rating must be a number',
-                'rating.min' => 'Rating must be at least 0',
-                'rating.max' => 'Rating must be at most 10',
-            ]);
-
-            $type = $request->type;
-            $userId = Auth::id();
-
-            // Verify product exists
-            $product = Product::find($id);
-            if (!$product) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Product not found'
-                ], 404);
-            }
-
-            // Check if product is available for engagement
-            if (!$product->is_community_uploaded || !$product->is_active) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Product not found or not available'
-                ], 404);
-            }
-
-            $response = [];
-            $statusCode = 201; // Default status code
-
-            // Handle different engagement types
-            switch ($type) {
-                case 'like':
-                    // Get status from request (convert to boolean if needed)
-                    $status = filter_var($request->status, FILTER_VALIDATE_BOOLEAN);
-                    
-                    // Check if engagement exists
-                    $engagement = ProductEngagement::where('product_id', $id)
-                        ->where('user_id', $userId)
-                        ->where('type', 'like')
-                        ->first();
-
-                    if ($status) {
-                        // Like: Create or keep the like
-                        if (!$engagement) {
-                            ProductEngagement::create([
-                                'user_id' => $userId,
-                                'product_id' => $id,
-                                'type' => 'like',
-                            ]);
-                            $statusCode = 201; // Create operation
-                        } else {
-                            $statusCode = 200; // Already exists
-                        }
-                        $liked = true;
-                        $message = 'Product liked successfully';
-                    } else {
-                        // Unlike: Remove the like
-                        if ($engagement) {
-                            $engagement->delete();
-                            $statusCode = 200; // Delete operation
-                        } else {
-                            $statusCode = 200; // Already unliked
-                        }
-                        $liked = false;
-                        $message = 'Product unliked successfully';
-                    }
-
-                    // Reload product to get accurate engagement stats
-                    $product = Product::withEngagementStats()->findOrFail($id);
-
-                    $response = [
-                        'success' => true,
-                        'message' => $message,
-                        'data' => [
-                            'type' => 'like',
-                            'liked' => $liked,
-                            'comments_count' => $product->getCommentsCount(),
-                            'ratings_count' => $product->getRatingsCount(),
-                            'likes_count' => $product->getLikesCount(),
-                        ]
-                    ];
-                    break;
-
-                case 'comment':
-                    // Add comment
-                    $engagement = ProductEngagement::create([
-                        'user_id' => $userId,
-                        'product_id' => $id,
-                        'type' => 'comment',
-                        'comment' => $request->comment,
-                    ]);
-
-                    $engagement->load('user');
-
-                    // Reload product to get accurate engagement stats
-                    $product = Product::withEngagementStats()->findOrFail($id);
-
-                    $response = [
-                        'success' => true,
-                        'message' => 'Comment added successfully',
-                        'data' => [
-                            'type' => 'comment',
-                            'comment' => [
-                                'id' => $engagement->id,
-                                'user' => [
-                                    'id' => $engagement->user->id ?? null,
-                                    'name' => $engagement->user->name ?? 'Unknown User',
-                                    'username' => $engagement->user->username ?? null,
-                                    'avatar' => $engagement->user->avatar ?? null,
-                                ],
-                                'comment' => $engagement->comment,
-                                'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                            ],
-                            'comments_count' => $product->getCommentsCount(),
-                            'ratings_count' => $product->getRatingsCount(),
-                            'likes_count' => $product->getLikesCount(),
-                        ]
-                    ];
-                    break;
-
-                case 'rating':
-                    // Add or update rating (one rating per user per product)
-                    $engagement = ProductEngagement::updateOrCreate(
-                        [
-                            'user_id' => $userId,
-                            'product_id' => $id,
-                            'type' => 'rating',
-                        ],
-                        [
-                            'comment' => $request->comment,
-                            'rating' => $request->rating,
-                        ]
-                    );
-
-                    $engagement->load('user');
-
-                    // Reload product to get accurate engagement stats
-                    $product = Product::withEngagementStats()->findOrFail($id);
-
-                    $response = [
-                        'success' => true,
-                        'message' => 'Rating submitted successfully',
-                        'data' => [
-                            'type' => 'rating',
-                            'review' => [
-                                'id' => $engagement->id,
-                                'user' => [
-                                    'id' => $engagement->user->id ?? null,
-                                    'name' => $engagement->user->name ?? 'Unknown User',
-                                    'username' => $engagement->user->username ?? null,
-                                    'avatar' => $engagement->user->avatar ?? null,
-                                ],
-                                'comment' => $engagement->comment,
-                                'rating' => $engagement->rating,
-                                'created_at' => $engagement->created_at->format('Y-m-d H:i:s'),
-                            ],
-                            'comments_count' => $product->getCommentsCount(),
-                            'ratings_count' => $product->getRatingsCount(),
-                            'likes_count' => $product->getLikesCount(),
-                            'average_rating' => $product->getAverageRating(),
-                        ]
-                    ];
-                    break;
-            }
-
-            return response()->json($response, $statusCode);
-
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $e->errors()
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to process engagement: ' . $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Get tags assigned to a product (owner-only)
+    Route::post('/{id}/engage', [EngagementController::class, 'store'])
+        ->defaults('engageableType', EngageableType::PRODUCT);
     Route::get('/{id}/tags', function ($id) {
         try {
             $product = Product::with('tags')->findOrFail($id);
@@ -1199,7 +904,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'name' => 'sometimes|string|max:255',
             ]);
 
-            $product = Product::with('productType')->findOrFail($request->product_id);
+            $product = Product::with('category')->findOrFail($request->product_id);
             // Check if user owns the product
             if ($product->user_id !== Auth::id()) {
                 return response()->json([
@@ -1230,7 +935,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'id' => $product->id,
                         'name' => $product->name,
                         'is_community_uploaded' => $product->is_community_uploaded,
-                        'product_type' => Product::productTypeForApi($product->productType),
+                        'product_type' => Product::productTypeForApi($product->category),
                     ]
                 ]
             ]);
@@ -1258,7 +963,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     // Remove product
     Route::post('/{id}/remove', function ($id) {
         try {
-            $product = Product::with('productType')->findOrFail($id);
+            $product = Product::with('category')->findOrFail($id);
             // Check if user owns the product
             if ($product->user_id !== Auth::id()) {
                 return response()->json([
@@ -1279,7 +984,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'id' => $product->id,
                         'name' => $product->name,
                         'is_community_uploaded' => $product->is_community_uploaded,
-                        'product_type' => Product::productTypeForApi($product->productType),
+                        'product_type' => Product::productTypeForApi($product->category),
                     ]
                 ]
             ]);
@@ -1309,8 +1014,10 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
                 'meta_data' => 'sometimes|array',
                 'is_community_uploaded' => 'sometimes|boolean',
-                'product_type_id' => ['nullable', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
-                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
+                'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+                'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
+                'product_type_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
             ]);
 
             $images = [];
@@ -1348,21 +1055,24 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
             $metaData = $request->meta_data ?? [];
             $metaData['description'] = $request->description;
-            $typeId = Product::resolveProductTypeIdFromRequest($request, true);
+            $categoryId = Product::resolveCategoryIdFromRequest($request, true);
 
             $product = Product::create([
                 'name' => $request->name,
                 'user_id' => Auth::id(),
-                'product_category' => 'jewellery',
-                'product_type_id' => $typeId,
+                'category_id' => $categoryId,
                 'meta_data' => json_encode($metaData),
-                'images' => json_encode($images),
                 'price' => $request->price,
                 'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
             ]);
 
+            $legacyImages = [];
+            foreach ($images as $key => $url) {
+                $legacyImages[$key] = ['url' => $url, 'type' => \App\Services\ProductMediaStorage::guessMediaTypeFromPath((string) $url)];
+            }
+            $product->syncMediaCollection(\App\Models\Media::COLLECTION_PRODUCT, $legacyImages);
+
             $imageUrlService = new ImageUrlService();
-            $decodedImages = json_decode($product->images, true) ?? [];
 
             return response()->json([
                 'success' => true,
@@ -1371,10 +1081,11 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     'product' => [
                         'id' => $product->id,
                         'name' => $product->name,
-                        'image' => $imageUrlService->getImageUrl($decodedImages['image_1'] ?? 'default.jpg'),
+                        'image' => $imageUrlService->getProductImageUrl($product),
                         'price' => $product->price,
                         'is_community_uploaded' => $product->is_community_uploaded,
-                        'product_type' => Product::productTypeForApi($product->loadMissing('productType')->productType),
+                        'product_type' => Product::productTypeForApi($product->loadMissing('category')->category),
+                        'category' => Product::categoryForApi($product->category),
                         'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                     ]
                 ]
@@ -1421,9 +1132,10 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'goldKarat' => 'nullable|string|in:10K,14K,18K',
                 'goldType' => 'nullable|string|in:rose,yellow,white',
                 'quality' => 'nullable|string|in:good,premium,excellent',
-                'product_type_id' => ['nullable', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
-                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
-                'product_category' => 'nullable|string|max:255',
+                'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+                'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
+                'product_type_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
             ];
 
             $request->validate($rules, [
@@ -1503,224 +1215,40 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     }
                 }
             }
-            if ($request->filled('product_type_slug') || $request->filled('product_type_id')) {
-                $typeId = Product::resolveProductTypeIdFromRequest($request, false);
-                if ($typeId !== null) {
-                    $product->product_type_id = $typeId;
+            if ($request->filled('category_slug') || $request->filled('category_id')
+                || $request->filled('product_type_slug') || $request->filled('product_type_id')) {
+                $categoryId = Product::resolveCategoryIdFromRequest($request, false);
+                if ($categoryId !== null) {
+                    $product->category_id = $categoryId;
                 }
             }
 
-            if ($request->has('product_category')) {
-                $product->product_category = $request->filled('product_category')
-                    ? $request->input('product_category')
-                    : null;
+            if ($request->filled('category_slug') || $request->filled('category_id')) {
+                $categoryId = Product::resolveCategoryIdFromRequest($request, false);
+                if ($categoryId !== null) {
+                    $product->category_id = $categoryId;
+                }
             }
 
-            // Handle image management
-            $existingImages = [];
-            if (is_array($product->images)) {
-                $existingImages = $product->images;
-            } elseif (is_string($product->images)) {
-                $existingImages = json_decode($product->images, true) ?? [];
-            }
-
-            $s3Service = new \App\Services\S3StorageService();
-
-            // Helper function to extract storage path from URL or path
-            $extractStoragePath = function ($imageValue) {
-                if (empty($imageValue)) {
-                    return null;
-                }
-
-                // If it's already a path (starts with designs/, uploads/, storage/, etc.)
-                if (preg_match('/^(designs\/|uploads\/|storage\/|orders\/|blogs\/)/', $imageValue)) {
-                    // Remove 'storage/' prefix if present (for local storage paths)
-                    return str_replace('storage/', '', $imageValue);
-                }
-
-                // If it's a URL, extract the path
-                if (str_starts_with($imageValue, 'http')) {
-                    // Extract path from S3 URL (bucket.s3.region.amazonaws.com/path or custom endpoint)
-                    $parsedUrl = parse_url($imageValue);
-                    if (isset($parsedUrl['path'])) {
-                        $path = ltrim($parsedUrl['path'], '/');
-                        // Remove bucket name from path if present
-                        $pathParts = explode('/', $path, 2);
-                        if (count($pathParts) > 1) {
-                            return $pathParts[1];
-                        }
-                        return $path;
-                    }
-
-                    // Try to extract from storage URL pattern
-                    if (preg_match('/\/storage\/(.+)$/', $imageValue, $matches)) {
-                        return $matches[1];
-                    }
-                }
-
-                return $imageValue;
-            };
-
-            // Helper function to extract file name from URL or path
-            $extractFileName = function ($imageValue) use ($extractStoragePath) {
-                if (empty($imageValue)) {
-                    return null;
-                }
-
-                // Extract path first
-                $path = $extractStoragePath($imageValue);
-                if (!$path) {
-                    return null;
-                }
-
-                // Extract just the file name (last part after /)
-                $pathParts = explode('/', $path);
-                return end($pathParts);
-            };
-
-            // Handle image deletion if delete_images parameter is provided
             if ($request->has('delete_images') && is_array($request->delete_images)) {
-                foreach ($request->delete_images as $fileName) {
-                    // Find the image key by matching file name
-                    $matchedKey = null;
-                    foreach ($existingImages as $imageKey => $imageValue) {
-                        $extractedFileName = $extractFileName($imageValue);
-                        // Match by exact file name or by checking if the file name is contained in the path
-                        if ($extractedFileName === $fileName || 
-                            str_contains($imageValue, $fileName) ||
-                            str_ends_with($extractStoragePath($imageValue), $fileName)) {
-                            $matchedKey = $imageKey;
-                            break;
-                        }
-                    }
-
-                    if ($matchedKey && isset($existingImages[$matchedKey])) {
-                        $imagePath = $extractStoragePath($existingImages[$matchedKey]);
-                        if ($imagePath) {
-                            try {
-                                // Determine storage type from path or URL
-                                $storageType = null;
-                                if (isset($existingImages[$matchedKey]) && str_starts_with($existingImages[$matchedKey], 'http')) {
-                                    // Check if it's S3 URL
-                                    $isS3Url = str_contains($existingImages[$matchedKey], '.s3.') ||
-                                        str_contains($existingImages[$matchedKey], 'amazonaws.com') ||
-                                        str_contains($existingImages[$matchedKey], 'digitaloceanspaces.com');
-                                    $storageType = $isS3Url ? 's3' : null;
-                                }
-
-                                $s3Service->deleteFile($imagePath, $storageType);
-                                Log::info('Deleted product image during update', [
-                                    'file_name' => $fileName,
-                                    'image_key' => $matchedKey,
-                                    'path' => $imagePath,
-                                    'product_id' => $id
-                                ]);
-                            } catch (\Exception $e) {
-                                Log::warning('Failed to delete old product image', [
-                                    'file_name' => $fileName,
-                                    'image_key' => $matchedKey,
-                                    'path' => $imagePath,
-                                    'error' => $e->getMessage(),
-                                    'product_id' => $id
-                                ]);
-                                // Continue even if deletion fails
-                            }
-                        }
-                        unset($existingImages[$matchedKey]);
-                    } else {
-                        Log::warning('Image file name not found for deletion', [
-                            'file_name' => $fileName,
-                            'product_id' => $id
-                        ]);
-                    }
-                }
+                $product->deleteMediaByFileNames(\App\Models\Media::COLLECTION_PRODUCT, $request->delete_images);
             }
 
-            // Handle new image uploads
             if ($request->hasFile('images')) {
-                // If replace_all_images is true, clear existing images first
-                // Handle both boolean and string values from FormData
                 $replaceAll = $request->has('replace_all_images') && (
                     $request->replace_all_images === true ||
                     $request->replace_all_images === 'true' ||
                     $request->replace_all_images === '1'
                 );
-
-                if ($replaceAll) {
-                    // Delete all existing images from storage
-                    foreach ($existingImages as $imageKey => $imageValue) {
-                        $imagePath = $extractStoragePath($imageValue);
-                        if ($imagePath) {
-                            try {
-                                $storageType = null;
-                                if (str_starts_with($imageValue, 'http')) {
-                                    $isS3Url = str_contains($imageValue, '.s3.') ||
-                                        str_contains($imageValue, 'amazonaws.com') ||
-                                        str_contains($imageValue, 'digitaloceanspaces.com');
-                                    $storageType = $isS3Url ? 's3' : null;
-                                }
-                                $s3Service->deleteFile($imagePath, $storageType);
-                            } catch (\Exception $e) {
-                                Log::warning('Failed to delete old product image during replace', [
-                                    'image_key' => $imageKey,
-                                    'path' => $imagePath,
-                                    'error' => $e->getMessage()
-                                ]);
-                            }
-                        }
-                    }
-                    $existingImages = [];
-                }
-
-                // Find the next available image index
-                $maxIndex = 0;
-                foreach ($existingImages as $key => $value) {
-                    if (preg_match('/^image_(\d+)$/', $key, $matches)) {
-                        $index = (int) $matches[1];
-                        if ($index > $maxIndex) {
-                            $maxIndex = $index;
-                        }
-                    }
-                }
-
-                // Upload new images
-                foreach ($request->file('images') as $index => $image) {
-                    try {
-                        $uniqueName = 'uploaded/' . uniqid('img_') . '_' . time() . '.' . $image->getClientOriginalExtension();
-                        $filePath = "designs/product/{$uniqueName}";
-                        $storageResult = $s3Service->storeFile($filePath, file_get_contents($image->getRealPath()), 'public');
-
-                        if ($storageResult['success']) {
-                            // Store the path (not URL) for easier management, but we'll use URL in response
-                            // Store both path and URL - path for deletion, URL for display
-                            $imageKey = "image_" . ($maxIndex + $index + 1);
-                            $existingImages[$imageKey] = $storageResult['url'];
-                        } else {
-                            Log::error('Failed to store product image during update', [
-                                'error' => $storageResult['error'],
-                                'index' => $index,
-                                'product_id' => $id
-                            ]);
-                            throw new \Exception('Failed to store image: ' . $storageResult['error']);
-                        }
-                    } catch (\Exception $e) {
-                        Log::error('Product image upload failed during update', [
-                            'error' => $e->getMessage(),
-                            'index' => $index,
-                            'product_id' => $id
-                        ]);
-                        throw new \Exception('Failed to upload image: ' . $e->getMessage());
-                    }
-                }
+                $product->appendUploadedMedia(
+                    \App\Models\Media::COLLECTION_PRODUCT,
+                    $request->file('images', []),
+                    $replaceAll
+                );
             }
 
             // Update product meta_data
             $product->meta_data = $metaData;
-
-            // Update product images if images were modified
-            if ($request->hasFile('images') || $request->has('delete_images')) {
-                $product->images = $existingImages;
-            }
 
             // Recalculate price if meta_data fields that affect price were updated
             $priceAffectingFields = ['ringSize', 'weight', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'quality', 'totalCaratWeight'];
@@ -1796,12 +1324,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
             // Prepare response data
             $imageUrlService = new ImageUrlService();
-            $decodedImages = is_array($product->images) ? $product->images : (json_decode($product->images, true) ?? []);
-
-            $responseImages = [];
-            foreach ($decodedImages as $key => $imagePath) {
-                $responseImages[$key] = $imageUrlService->getImageUrl($imagePath);
-            }
+            $product->loadMissing('mediaItems');
+            $responseImages = $imageUrlService->getProductImageUrls($product);
 
             return response()->json([
                 'success' => true,
@@ -1814,7 +1338,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         'meta_data' => Product::metaDataForApiResponse($metaData),
                         'images' => $responseImages,
                         'price' => $product->price,
-                         'product_type' => Product::productTypeForApi($product->loadMissing('productType')->productType),
+                         'product_type' => Product::productTypeForApi($product->loadMissing('category')->category),
                         'updated_at' => $product->updated_at->format('Y-m-d H:i:s'),
                     ]
                 ]
@@ -1950,7 +1474,7 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     //             $productOptions = $cartItem->product_options ?? [];
     //             $price = $cartItem->amount;
     //         } else {
-    //             $product = Product::with('productType')->findOrFail($request->product_id);
+    //             $product = Product::with('category')->findOrFail($request->product_id);
 
     //             // Get product options from meta_data if available
     //             $metaData = is_string($product->meta_data)
@@ -2278,239 +1802,180 @@ Route::post('/create-checkout-session', function (Request $request) {
 });
 
 Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
-    Route::get('/{id}/stages/{stage}', function ($id, $stage) {
-        try {
-            $validStages = [
-                'order_placed',
-                'cad_approved',
-                'diamond_sourced',
-                'ring_in_production',
-                'certification',
-                'shipping',
-                'delivered',
-            ];
+    Route::get('/{id}/stages', function ($id) {
+            try {
+                $orderItem = OrderItem::with(['order', 'product.user', 'product.category.parent', 'stages', 'submissions'])
+                    ->where('id', $id)
+                    ->whereHas('order', function ($query) {
+                        $query->where('user_id', Auth::id());
+                    })
+                    ->firstOrFail();
 
-            if (!in_array($stage, $validStages)) {
+                $imageUrlService = new ImageUrlService();
+                $trackingPresenter = new OrderCustomerTrackingPresenter();
+                $product = $orderItem->product;
+
+                return response()->json([
+                    'success' => true,
+                    'data' => [
+                        'order_item_id' => $orderItem->id,
+                        'order_id' => $orderItem->order_id,
+                        'order_number' => $orderItem->order_number,
+                        'product' => $product ? [
+                            'id' => $product->id,
+                            'name' => $product->name,
+                            'image' => $imageUrlService->getProductImageUrl($product),
+                            'description' => $product->description,
+                            'designer_name' => $product->user?->name,
+                            'product_type' => Product::productTypeForApi($product->category),
+                            'category' => Product::categoryForApi($product->category),
+                        ] : null,
+                        'stages' => $trackingPresenter->buildProgress($orderItem),
+                        'created_at' => $orderItem->created_at->format('Y-m-d H:i:s'),
+                        'updated_at' => $orderItem->updated_at ? $orderItem->updated_at->format('Y-m-d H:i:s') : null,
+                    ]
+                ]);
+            } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Invalid stage name.'
-                ], 422);
+                    'message' => 'Order item not found'
+                ], 404);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to fetch order item stages',
+                    'error' => $e->getMessage()
+                ], 500);
             }
+        });
 
-            $orderItem = OrderItem::with(['order', 'stages', 'submissions'])
-                ->where('id', $id)
-                ->whereHas('order', function ($query) {
-                    $query->where('user_id', Auth::id());
-                })
-                ->firstOrFail();
-
-            $order = $orderItem->order;
-            $imageUrlService = new ImageUrlService();
-            $stageRecord = $orderItem->stages->firstWhere('stage', $stage);
-
-            $stageData = [
-                'stage' => $stage,
-                'label' => ucfirst(str_replace('_', ' ', $stage)),
-                'status' => $stageRecord ? ($stageRecord->is_active ? 'in_progress' : 'completed') : 'pending',
-                'is_current' => (bool) ($stageRecord?->is_active),
-                'started_at' => $stageRecord?->started_at?->toIso8601String(),
-                'completed_at' => $stageRecord?->completed_at?->toIso8601String(),
-            ];
-
-            $formatSubmissionFiles = function ($files) use ($imageUrlService) {
-                $files = is_string($files) ? (json_decode($files, true) ?? []) : ($files ?? []);
-                if (!is_array($files)) {
-                    return [];
-                }
-
-                return collect($files)->map(function ($file) use ($imageUrlService) {
-                    if (is_string($file)) {
-                        $file = ['path' => $file];
-                    }
-
-                    if (!isset($file['url']) && isset($file['path'])) {
-                        $file['url'] = $imageUrlService->getImageUrl($file['path']);
-                    }
-                    if (!isset($file['name']) && isset($file['path'])) {
-                        $file['name'] = basename($file['path']);
-                    }
-                    if (!isset($file['extension']) && isset($file['path'])) {
-                        $file['extension'] = pathinfo($file['path'], PATHINFO_EXTENSION);
-                    }
-
-                    return $file;
-                })->values()->all();
-            };
-
-            if ($stage === 'cad_approved') {
-                $cadSubmissions = $orderItem->submissions()
-                    ->where('type', 'cad')
-                    ->orderBy('version', 'desc')
-                    ->get()
-                    ->map(function ($submission) use ($formatSubmissionFiles) {
-                        return [
-                            'id' => $submission->id,
-                            'version' => $submission->version,
-                            'status' => $submission->status,
-                            'notes' => $submission->notes,
-                            'feedback' => $submission->feedback,
-                            'files' => $formatSubmissionFiles($submission->files),
-                            'submitted_at' => $submission->submitted_at?->toIso8601String(),
-                            'reviewed_at' => $submission->reviewed_at?->toIso8601String(),
-                            'can_approve' => in_array($submission->status, ['pending', 'under_review']),
-                        ];
+        Route::get('/{id}/stages/{stage}', function ($id, $stage) {
+            try {
+                $orderItem = OrderItem::with(['order', 'stages', 'submissions', 'product.category.parent'])
+                    ->where('id', $id)
+                    ->whereHas('order', function ($query) {
+                        $query->where('user_id', Auth::id());
                     })
-                    ->values();
+                    ->firstOrFail();
 
-                $stageData['submissions'] = $cadSubmissions;
-                $stageData['submissions_count'] = $cadSubmissions->count();
-            } elseif (in_array($stage, ['diamond_sourced', 'ring_in_production', 'certification'])) {
-                $submissionType = $stage === 'ring_in_production' ? 'ring_status' : $stage;
-                $latestSubmission = $orderItem->submissions()
-                    ->where('type', $submissionType)
-                    ->orderBy('version', 'desc')
+                $presenter = new OrderCustomerTrackingPresenter;
+                $stageData = $presenter->buildStageDetail($orderItem, $stage);
+                $order = $orderItem->order;
+
+                return response()->json([
+                    'success' => true,
+                    'data' => [
+                        'order_item_id' => $orderItem->id,
+                        'order_number' => $orderItem->order_number ?? $order->order_number,
+                        'stage' => $stageData,
+                    ]
+                ]);
+            } catch (\InvalidArgumentException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Order item not found'
+                ], 404);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to fetch stage details',
+                    'error' => $e->getMessage(),
+                ], 500);
+            }
+        });
+
+        Route::post('/{id}/submissions/{submissionId}/approve', function ($id, $submissionId) {
+            try {
+                $orderItem = OrderItem::with('order')
+                    ->where('id', $id)
+                    ->whereHas('order', function ($query) {
+                        $query->where('user_id', Auth::id());
+                    })
+                    ->firstOrFail();
+
+                $submission = OrderSubmission::where('id', $submissionId)
+                    ->where('order_item_id', $id)
+                    ->where('type', 'cad')
+                    ->whereIn('status', ['pending', 'under_review'])
+                    ->firstOrFail();
+
+                $submission->update([
+                    'status' => 'approved',
+                    'reviewed_at' => now(),
+                ]);
+
+                $cadStage = $orderItem->stages()
+                    ->where('id', $submission->order_stage_id)
                     ->first();
 
-                if ($latestSubmission) {
-                    $stageData['submission'] = [
-                        'id' => $latestSubmission->id,
-                        'version' => $latestSubmission->version,
-                        'notes' => $latestSubmission->notes,
-                        'files' => $formatSubmissionFiles($latestSubmission->files),
-                        'submitted_at' => $latestSubmission->submitted_at?->toIso8601String(),
-                    ];
+                if ($cadStage) {
+                    if (! $cadStage->started_at) {
+                        $cadStage->update(['started_at' => now()]);
+                    }
+                    app(\App\Services\Order\OrderItemTrackingService::class)->completeStage($cadStage->fresh());
                 }
-            } elseif (in_array($stage, ['shipping', 'delivered'])) {
-                $trackingInfo = is_array($orderItem->tracking_info) ? $orderItem->tracking_info : (json_decode($orderItem->tracking_info ?? '[]', true) ?: []);
-                $shippingAddress = is_array($order->shipping_address) ? $order->shipping_address : (json_decode($order->shipping_address ?? '[]', true) ?: []);
 
-                $stageData['details'] = [
-                    'tracking_number' => $trackingInfo['tracking_number'] ?? null,
-                    'tracking_details' => $trackingInfo['tracking_details'] ?? null,
-                    'shipping_status' => $stage === 'delivered' ? 'Delivered to customer' : 'Preparing for shipment',
-                    'estimated_delivery' => null,
-                    'shipping_address' => $shippingAddress,
-                    'delivery_notes' => null,
-                ];
-            } elseif ($stage === 'order_placed') {
-                $stageData['details'] = [
-                    'order_amount' => (float) ($orderItem->amount ?? 0),
-                    'order_number' => $orderItem->order_number ?? $order->order_number,
-                ];
-            }
+                OrderSubmission::where('order_item_id', $id)
+                    ->where('order_stage_id', $submission->order_stage_id)
+                    ->where('type', 'cad')
+                    ->where('id', '!=', $submissionId)
+                    ->whereIn('status', ['pending', 'under_review'])
+                    ->update(['status' => 'rejected']);
 
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'order_item_id' => $orderItem->id,
-                    'order_number' => $orderItem->order_number ?? $order->order_number,
-                    'stage' => $stageData,
-                ]
-            ]);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Order item not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch stage details',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
-    });
-
-    Route::post('/{id}/submissions/{submissionId}/approve', function ($id, $submissionId) {
-        try {
-            $orderItem = OrderItem::with('order')
-                ->where('id', $id)
-                ->whereHas('order', function ($query) {
-                    $query->where('user_id', Auth::id());
-                })
-                ->firstOrFail();
-
-            $submission = OrderSubmission::where('id', $submissionId)
-                ->where('order_item_id', $id)
-                ->where('type', 'cad')
-                ->whereIn('status', ['pending', 'under_review'])
-                ->firstOrFail();
-
-            $submission->update([
-                'status' => 'approved',
-                'reviewed_at' => now(),
-            ]);
-
-            $cadStage = $orderItem->stages()
-                ->where('stage', 'cad_approved')
-                ->where('id', $submission->order_stage_id)
-                ->first();
-
-            if ($cadStage) {
-                $cadStage->update([
-                    'status' => 'approved',
-                    'is_active' => false,
-                    'started_at' => $cadStage->started_at ?? now(),
-                    'completed_at' => now(),
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Product approved submission approved successfully',
                 ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to approve submission: ' . $e->getMessage()
+                ], 500);
             }
+        });
 
-            OrderSubmission::where('order_item_id', $id)
-                ->where('order_stage_id', $submission->order_stage_id)
-                ->where('type', 'cad')
-                ->where('id', '!=', $submissionId)
-                ->whereIn('status', ['pending', 'under_review'])
-                ->update(['status' => 'rejected']);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'CAD submission approved successfully',
+        Route::post('/{id}/submissions/{submissionId}/reject', function (Request $request, $id, $submissionId) {
+            $request->validate([
+                'feedback' => 'required|string|max:1000',
             ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to approve submission: ' . $e->getMessage()
-            ], 500);
-        }
+
+            try {
+                $orderItem = OrderItem::with('order')
+                    ->where('id', $id)
+                    ->whereHas('order', function ($query) {
+                        $query->where('user_id', Auth::id());
+                    })
+                    ->firstOrFail();
+
+                $submission = OrderSubmission::where('id', $submissionId)
+                    ->where('order_item_id', $id)
+                    ->where('type', 'cad')
+                    ->whereIn('status', ['pending', 'under_review'])
+                    ->firstOrFail();
+
+                $submission->update([
+                    'status' => 'rejected',
+                    'feedback' => $request->feedback,
+                    'reviewed_at' => now(),
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Product approved submission rejected.',
+                ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to reject submission: ' . $e->getMessage()
+                ], 500);
+            }
+        });
     });
-
-    Route::post('/{id}/submissions/{submissionId}/reject', function (Request $request, $id, $submissionId) {
-        $request->validate([
-            'feedback' => 'required|string|max:1000',
-        ]);
-
-        try {
-            $orderItem = OrderItem::with('order')
-                ->where('id', $id)
-                ->whereHas('order', function ($query) {
-                    $query->where('user_id', Auth::id());
-                })
-                ->firstOrFail();
-
-            $submission = OrderSubmission::where('id', $submissionId)
-                ->where('order_item_id', $id)
-                ->where('type', 'cad')
-                ->whereIn('status', ['pending', 'under_review'])
-                ->firstOrFail();
-
-            $submission->update([
-                'status' => 'rejected',
-                'feedback' => $request->feedback,
-                'reviewed_at' => now(),
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'CAD submission rejected.',
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to reject submission: ' . $e->getMessage()
-            ], 500);
-        }
-    });
-});
 
 Route::get('/checkout-session', function (Request $request) {
     try {
@@ -2555,15 +2020,7 @@ Route::get('/checkout-session', function (Request $request) {
                     $images = [];
                     
                     if ($product) {
-                        $productImages = is_string($product->images) 
-                            ? json_decode($product->images, true) 
-                            : ($product->images ?? []);
-                        
-                        if (is_array($productImages)) {
-                            $images = collect($productImages)->map(function ($img) use ($imageUrlService) {
-                                return $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($img));
-                            })->values()->all();
-                        }
+                        $images = array_values($imageUrlService->getProductImageUrls($product));
                     }
 
                     return [
@@ -2603,6 +2060,7 @@ Route::post('/place', function (Request $request) {
             'customer.firstName'      => 'required|string|max:255',
             'customer.lastName'       => 'required|string|max:255',
             'customer.email'          => 'required|email|max:255',
+            'customer.phone'          => 'required|string|max:20',
 
             'shipping'                => 'required|array',
             'shipping.address'        => 'required|string',
@@ -2634,7 +2092,7 @@ Route::post('/place', function (Request $request) {
 
         // Fetch checkout items and verify they belong to the user
         $checkoutItems = \App\Models\CheckoutItem::whereIn('id', $request->checkout_item_ids)
-            ->with(['cart.product.productType', 'session'])
+            ->with(['cart.product.category', 'session'])
             ->get();
 
         // Make sure every requested checkout_item_id was found and is valid
@@ -2736,6 +2194,7 @@ Route::post('/place', function (Request $request) {
             'firstName' => $request->input('customer.firstName'),
             'lastName'  => $request->input('customer.lastName'),
             'email'     => $request->input('customer.email'),
+            'phone'     => $request->input('customer.phone'),
         ];
 
         // Prepare shipping info
@@ -2812,7 +2271,7 @@ Route::post('/place', function (Request $request) {
             $orderItemsData[] = [
                 'product_id'   => $product->id,
                 'product_name' => $product->name,
-                'product_type' => Product::productTypeForApi($product->productType),
+                'product_type' => Product::productTypeForApi($product->category),
                 'amount'       => $price,
                 'commission'   => $commission,
                 'royalties'    => $royalties,
@@ -2841,6 +2300,7 @@ Route::post('/place', function (Request $request) {
                     'email'      => $customerInfo['email'],
                 ],
                 [
+                    'phone'             => $customerInfo['phone'],
                     'shipping_address'  => $shippingInfo['address'],
                     'shipping_address2' => $shippingInfo['address2'],
                     'shipping_city'     => $shippingInfo['city'],
@@ -2859,43 +2319,82 @@ Route::post('/place', function (Request $request) {
             );
         }
 
-        // Create Stripe payment session if requested
+        // Create Stripe payment session when client requests checkout payment
         $paymentSession = null;
-        if ($request->input('create_payment_session', false)) {
-            try {
-                Stripe::setApiKey(Account::getStripeSecret());
+        if ($request->boolean('create_payment_session')) {
+            $stripeSecret = Account::getStripeSecret();
+            if (empty($stripeSecret)) {
+                DB::rollBack();
 
-                $checkoutSession = StripeSession::create([
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Payment is not configured. Please add a Stripe account in admin settings.',
+                ], 503);
+            }
+
+            if ($totalAmount <= 0) {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Order total must be greater than zero before payment.',
+                ], 422);
+            }
+
+            try {
+                Stripe::setApiKey($stripeSecret);
+
+                $apiBase = rtrim((string) config('app.url'), '/');
+
+                $stripeCheckout = StripeSession::create([
                     'payment_method_types' => ['card'],
                     'line_items' => [[
                         'price_data' => [
                             'currency'     => 'usd',
-                            'unit_amount'  => $totalAmount * 100, // cents
+                            'unit_amount'  => (int) round($totalAmount * 100),
                             'product_data' => ['name' => 'Order #' . $orderNumber],
                         ],
                         'quantity' => 1,
                     ]],
                     'mode'        => 'payment',
-                    'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
-                    'cancel_url'  => url('/api/stripe/callback/cancel')  . '?session_id={CHECKOUT_SESSION_ID}',
-                    'metadata'    => ['order_id' => $order->id],
-                    // 'customer_email' => $customerInfo['email'],
+                    'success_url' => $apiBase . '/api/stripe/callback/success?session_id={CHECKOUT_SESSION_ID}',
+                    'cancel_url'  => $apiBase . '/api/stripe/callback/cancel?session_id={CHECKOUT_SESSION_ID}',
+                    'metadata'    => ['order_id' => (string) $order->id],
+                    'customer_email' => $customerInfo['email'] ?? null,
                 ]);
 
                 $paymentSession = [
-                    'session_id' => $checkoutSession->id,
-                    'url'        => $checkoutSession->url,
+                    'session_id' => $stripeCheckout->id,
+                    'url'        => $stripeCheckout->url,
                 ];
             } catch (\Exception $e) {
+                DB::rollBack();
                 Log::error('Failed to create Stripe session', [
                     'order_id' => $order->id,
                     'error'    => $e->getMessage(),
                 ]);
-                // Don't fail the whole order — session is optional
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Could not start payment: ' . $e->getMessage(),
+                ], 500);
             }
         }
 
         DB::commit();
+
+        // Initialize per-item tracking pipelines after order is committed
+        $order->load('items.product.category.parent');
+        foreach ($order->items as $orderItem) {
+            try {
+                app(\App\Services\Order\OrderItemTrackingService::class)->initialize($orderItem);
+            } catch (\Exception $e) {
+                Log::warning('Order item tracking init failed', [
+                    'order_item_id' => $orderItem->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
 
         return response()->json([
             'success' => true,
@@ -2957,7 +2456,9 @@ Route::post('/place', function (Request $request) {
             // Define all possible stages with their labels
             $stageDefinitions = [
                 'order_placed' => 'Order Status',
-                'cad_approved' => 'CAD Approved',
+                'cad_approved' => 'Product Approved',
+                'product_approval' => 'Product Approved',
+                'product_approved' => 'Product Approved',
                 'diamond_sourced' => 'Diamond Sourced',
                 'ring_in_production' => 'Ring Status',
                 'certification' => 'Certification',
@@ -3234,7 +2735,9 @@ Route::post('/place', function (Request $request) {
             // Define stage labels
             $stageDefinitions = [
                 'order_placed' => 'Order Status',
-                'cad_approved' => 'CAD Approved',
+                'cad_approved' => 'Product Approved',
+                'product_approval' => 'Product Approved',
+                'product_approved' => 'Product Approved',
                 'diamond_sourced' => 'Diamond Sourced',
                 'ring_in_production' => 'Ring Status',
                 'certification' => 'Certification',
@@ -3466,51 +2969,22 @@ Route::post('/place', function (Request $request) {
     Route::get('/{id}', function ($id) {
         try {
             $order = Order::with([
-                    'items.product.productType',
-                    'items.stages'
+                    'items.product.user',
+                    'items.product.category.parent',
+                    'items.stages',
+                    'items.submissions',
                 ])
                 ->where('id', $id)
                 ->where('user_id', Auth::id())
                 ->firstOrFail();
 
             $imageUrlService = new ImageUrlService();
-
-            // Define all order stages in sequence
-            $allStages = [
-                'order_placed',
-                'cad_approved',
-                'diamond_sourced',
-                'ring_in_production',
-                'certification',
-                'shipping',
-                'delivered',
-            ];
+            $trackingPresenter = new OrderCustomerTrackingPresenter;
 
             // Build items data with progress for each item
-            $itemsData = $order->items->map(function ($item) use ($imageUrlService, $allStages) {
+            $itemsData = $order->items->map(function ($item) use ($imageUrlService, $trackingPresenter) {
                 $productImage = $imageUrlService->getProductImageUrl($item->product);
-
-                // Get order item stages
-                $stages = $item->stages->keyBy('stage');
-                $currentStage = $item->stages()->where('is_active', true)->first();
-                $currentStageName = $currentStage ? $currentStage->stage : null;
-
-                // Build progress array for this item
-                $progress = [];
-                foreach ($allStages as $stage) {
-                    $stageData = $stages->get($stage);
-                    $isCompleted = $stageData && $stageData->completed_at !== null;
-                    $isCurrent = $currentStageName === $stage;
-
-                    $progress[] = [
-                        'stage' => $stage,
-                        'label' => ucfirst(str_replace('_', ' ', $stage)),
-                        'is_completed' => $isCompleted,
-                        'is_current' => $isCurrent,
-                        'started_at' => $stageData ? ($stageData->started_at ? $stageData->started_at->format('Y-m-d H:i:s') : null) : null,
-                        'completed_at' => $stageData && $stageData->completed_at ? $stageData->completed_at->format('Y-m-d H:i:s') : null,
-                    ];
-                }
+                $progress = $trackingPresenter->buildProgress($item);
 
                 return [
                     'item_id' => $item->id,
@@ -3519,13 +2993,25 @@ Route::post('/place', function (Request $request) {
                         'id' => $item->product->id,
                         'name' => $item->product->name,
                         'image' => $productImage,
-                        'product_type' => Product::productTypeForApi($item->product->productType),
+                        'description' => $item->product->description,
+                        'designer_name' => $item->product->user?->name,
+                        'product_type' => Product::productTypeForApi($item->product->category),
+                        'category' => Product::categoryForApi($item->product->category),
+                        'product_category' => $item->product->resolvedRootCategorySlug(),
+                        'is_custom_listing' => $item->product->isCustomListing(),
+                        'is_certification' => $item->product->certificationIsRequired(),
+                        'meta_data' => Product::metaDataForApiResponse(
+                            is_array($item->product->meta_data)
+                                ? $item->product->meta_data
+                                : (json_decode($item->product->meta_data ?? '[]', true) ?: [])
+                        ),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
                     'order_info' => $item->order_info,
                     'tracking_info' => $item->tracking_info,
+                    'requires_certification' => $item->product->certificationIsRequired(),
                     'progress' => $progress,
                 ];
             });
@@ -3580,8 +3066,10 @@ Route::get('/', function (Request $request) {
         $statusFilter = $request->input('status', 'all');
 
         $query = Order::query()->with([
-                'items.product.productType',
-                'items.stages'
+                'items.product.user',
+                'items.product.category.parent',
+                'items.stages',
+                'items.submissions',
             ])
             ->where('user_id', Auth::id());
 
@@ -3598,45 +3086,14 @@ Route::get('/', function (Request $request) {
             ->paginate($request->input('per_page', 15));
 
         $imageUrlService = new ImageUrlService();
+        $trackingPresenter = new OrderCustomerTrackingPresenter;
 
-        $allStages = [
-            'order_placed',
-            'cad_approved',
-            'diamond_sourced',
-            'ring_in_production',
-            'certification',
-            'shipping',
-            'delivered',
-        ];
+        $ordersData = $orders->map(function ($order) use ($imageUrlService, $trackingPresenter) {
 
-        $ordersData = $orders->map(function ($order) use ($imageUrlService, $allStages) {
-
-            $itemsData = $order->items->map(function ($item) use ($imageUrlService, $allStages) {
+            $itemsData = $order->items->map(function ($item) use ($imageUrlService, $trackingPresenter) {
 
                 $productImage = $imageUrlService->getProductImageUrl($item->product);
-
-                $stages = $item->stages->keyBy('stage');
-                $currentStage = $item->stages->where('is_active', true)->first();
-                $currentStageName = $currentStage ? $currentStage->stage : null;
-
-                $progress = [];
-
-                foreach ($allStages as $stage) {
-                    $stageData = $stages->get($stage);
-
-                    $progress[] = [
-                        'stage' => $stage,
-                        'label' => ucfirst(str_replace('_', ' ', $stage)),
-                        'is_completed' => $stageData && $stageData->completed_at !== null,
-                        'is_current' => $currentStageName === $stage,
-                        'started_at' => $stageData && $stageData->started_at
-                            ? $stageData->started_at->format('Y-m-d H:i:s')
-                            : null,
-                        'completed_at' => $stageData && $stageData->completed_at
-                            ? $stageData->completed_at->format('Y-m-d H:i:s')
-                            : null,
-                    ];
-                }
+                $progress = $trackingPresenter->buildProgress($item);
 
                 return [
                     'item_id' => $item->id,
@@ -3645,12 +3102,25 @@ Route::get('/', function (Request $request) {
                         'id' => $item->product->id,
                         'name' => $item->product->name,
                         'image' => $productImage,
-                        'product_type' => Product::productTypeForApi($item->product->productType),
+                        'description' => $item->product->description,
+                        'designer_name' => $item->product->user?->name,
+                        'product_type' => Product::productTypeForApi($item->product->category),
+                        'category' => Product::categoryForApi($item->product->category),
+                        'product_category' => $item->product->resolvedRootCategorySlug(),
+                        'is_custom_listing' => $item->product->isCustomListing(),
+                        'is_certification' => $item->product->certificationIsRequired(),
+                        'meta_data' => Product::metaDataForApiResponse(
+                            is_array($item->product->meta_data)
+                                ? $item->product->meta_data
+                                : (json_decode($item->product->meta_data ?? '[]', true) ?: [])
+                        ),
                     ],
                     'amount' => $item->amount,
                     'commission' => $item->commission,
                     'royalties' => $item->royalties,
+                    'order_info' => $item->order_info,
                     'tracking_info' => $item->tracking_info,
+                    'requires_certification' => $item->product->certificationIsRequired(),
                     'progress' => $progress,
                 ];
             });
@@ -3726,13 +3196,10 @@ Route::get('/', function (Request $request) {
                 ->first();
 
             if ($cadStage) {
-                // Mark CAD stage as completed (no longer active once customer approves)
                 $cadStage->update([
-                    'status' => 'approved',
-                    'is_active' => false,
                     'started_at' => $cadStage->started_at ?? now(),
-                    'completed_at' => now(),
                 ]);
+                app(\App\Services\Order\OrderItemTrackingService::class)->completeStage($cadStage->fresh());
             }
 
             // Mark all other pending/under_review submissions for this stage as rejected
@@ -3747,7 +3214,7 @@ Route::get('/', function (Request $request) {
 
             return response()->json([
                 'success' => true,
-                'message' => 'CAD submission approved successfully',
+                'message' => 'Product approved submission approved successfully',
                 'data' => [
                     'submission' => [
                         'id' => $submission->id,
@@ -3870,6 +3337,7 @@ Route::get('/', function (Request $request) {
                             'firstName' => $savedCustomerInfo->first_name,
                             'lastName' => $savedCustomerInfo->last_name,
                             'email' => $savedCustomerInfo->email,
+                            'phone' => $savedCustomerInfo->phone ?? '',
                         ],
                         'shipping' => [
                             'address' => $savedCustomerInfo->shipping_address ?? '',
@@ -3938,6 +3406,7 @@ Route::get('/', function (Request $request) {
                             'firstName' => $customerInfo['firstName'] ?? '',
                             'lastName' => $customerInfo['lastName'] ?? '',
                             'email' => $customerInfo['email'] ?? $user->email ?? '',
+                            'phone' => $customerInfo['phone'] ?? $user->phone ?? '',
                         ],
                         'shipping' => [
                             'address' => $shippingAddress['address'] ?? '',
@@ -3973,6 +3442,7 @@ Route::get('/', function (Request $request) {
                         'firstName' => $firstName,
                         'lastName' => $lastName,
                         'email' => $user->email ?? '',
+                        'phone' => $user->phone ?? '',
                     ],
                     'shipping' => [
                         'address' => '',
@@ -4089,6 +3559,54 @@ Route::prefix('stripe/callback')->group(function () {
                     'order_number' => $order->order_number,
                     'session_id' => $sessionId
                 ]);
+
+                // Upload product image to Pinata IPFS and mint NFT on-chain
+                try {
+                    $order->loadMissing('items.product.productType');
+                    $firstItem = $order->items->first();
+
+                    if ($firstItem && $firstItem->product) {
+                        $product     = $firstItem->product;
+                        $jewelryType = $product->resolvedProductTypeLabel() ?? 'Jewelry';
+
+                        $imageUrlService = new ImageUrlService();
+                        $imageUrl        = $imageUrlService->getProductImageUrl($product);
+
+                        // Pin the product image on Pinata
+                        $pinata    = new PinataService();
+                        $pinResult = $pinata->uploadImageFromUrl(
+                            $imageUrl,
+                            'order-' . $order->order_number
+                        );
+
+                        if ($pinResult['success']) {
+                            // Mint the NFT via the blockchain API
+                            $nftCustomerInfo = $order->customer_info ?? [];
+                            if (is_string($nftCustomerInfo)) {
+                                $nftCustomerInfo = json_decode($nftCustomerInfo, true) ?? [];
+                            }
+
+                            $blockchain = new BlockchainApiService();
+                            $blockchain->mintOrderNft(
+                                orderId:      $order->order_number,
+                                customerId:   $nftCustomerInfo['email'] ?? '',
+                                customerName: trim(($nftCustomerInfo['firstName'] ?? '') . ' ' . ($nftCustomerInfo['lastName'] ?? '')),
+                                jewelryType:  $jewelryType,
+                                ipfsCid:      $pinResult['cid']
+                            );
+                        } else {
+                            Log::warning('Stripe callback: Pinata upload failed, skipping NFT mint', [
+                                'order_id' => $order->id,
+                                'error'    => $pinResult['error'],
+                            ]);
+                        }
+                    }
+                } catch (\Exception $e) {
+                    Log::error('Stripe callback: IPFS/blockchain step failed', [
+                        'order_id' => $order->id,
+                        'error'    => $e->getMessage(),
+                    ]);
+                }
             }
 
             // Redirect to frontend success page
@@ -4442,406 +3960,21 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
     });
 });
 
+// Cart API Routes (Authenticated)
+Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
+    Route::get('/', [CartController::class, 'index']);
+    Route::post('/add', [CartController::class, 'store']);
+    Route::delete('/{id}', [CartController::class, 'destroy']);
+});
+
 // Wishlist API Routes (Authenticated)
 Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
-
-    // Add product to wishlist
-    Route::post('/add', function (Request $request) {
-        try {
-            $request->validate([
-                'product_id' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
-                'metalType' => 'nullable|string|in:gold,silver',
-                'stoneType' => 'nullable|string|in:diamond,moissanite',
-                'goldType' => 'nullable|string|in:rose,yellow,white',
-                'goldKarat' => 'nullable|string|in:10K,14K,18K',
-                'ringSize' => 'nullable|numeric|min:3|max:13.5',
-                'weight' => 'nullable|numeric|min:0',
-                'quality' => 'nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
-                'diamondShape' => 'nullable|string',
-                'centerStoneCarat' => 'nullable|numeric|min:0',
-                'sideStoneCarat' => 'nullable|numeric|min:0',
-                'totalCaratWeight' => 'nullable|numeric|min:0',
-                'quantity' => 'sometimes|integer|min:1|max:10',
-            ]);
-
-            $product = Product::findOrFail($request->product_id);
-
-            // Validate that product is active
-            if (!$product->is_active) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Product is not available'
-                ], 404);
-            }
-
-            // Validate that product name is set
-            if (empty($product->name) || trim($product->name) === '') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Please assign a name to your product before purchasing.'
-                ], 422);
-            }
-
-            $user = Auth::user();
-
-            // Prepare product options from customer selections
-            $productOptions = [];
-            $calculatedPrice = $product->getDisplayPrice(); // Use dynamic pricing as default
-
-            // Get customer specifications if provided
-            $customerSpecs = $request->only([
-                'metalType',
-                'stoneType',
-                'goldType',
-                'goldKarat',
-                'ringSize',
-                'weight',
-                'quality',
-                'diamondShape',
-                'centerStoneCarat',
-                'sideStoneCarat',
-                'totalCaratWeight',
-            ]);
-
-            // Filter out empty values
-            $customerSpecs = array_filter($customerSpecs, function ($value) {
-                return $value !== null && $value !== '';
-            });
-
-            if (!empty($customerSpecs)) {
-                // If center + side are provided, compute total carat weight for pricing
-                $center = array_key_exists('centerStoneCarat', $customerSpecs)
-                    ? floatval($customerSpecs['centerStoneCarat'])
-                    : null;
-                $side = array_key_exists('sideStoneCarat', $customerSpecs)
-                    ? floatval($customerSpecs['sideStoneCarat'])
-                    : null;
-                if (($center !== null) || ($side !== null)) {
-                    $customerSpecs['totalCaratWeight'] = floatval($center ?? 0) + floatval($side ?? 0);
-                }
-
-                // Customer provided selections, calculate price
-                $calculationService = new \App\Services\JewelryCalculationService();
-
-                $calculationData = [
-                    'metalType' => $customerSpecs['metalType'] ?? 'gold',
-                    'stoneType' => $customerSpecs['stoneType'] ?? 'diamond',
-                    'totalCaratWeight' => floatval($customerSpecs['totalCaratWeight'] ?? 1.0),
-                ];
-                if (isset($customerSpecs['weight'])) {
-                    $calculationData['weight'] = floatval($customerSpecs['weight']);
-                }
-                if (isset($customerSpecs['ringSize'])) {
-                    $calculationData['ringSize'] = number_format((float) $customerSpecs['ringSize'], 1, '.', '');
-                }
-
-                // Add quality only if stone type is diamond
-                if (($calculationData['stoneType'] ?? 'diamond') === 'diamond') {
-                    $calculationData['quality'] = $customerSpecs['quality'] ?? 'good';
-                } else {
-                    $calculationData['quality'] = 'good'; // Default for moissanite (not used)
-                }
-
-                // Add gold-specific data if metal type is gold
-                if ($calculationData['metalType'] === 'gold') {
-                    $calculationData['goldKarat'] = $customerSpecs['goldKarat'] ?? '14K';
-                    $calculationData['goldType'] = $customerSpecs['goldType'] ?? 'yellow';
-                }
-
-                $calculationResult = $calculationService->calculatePrice($calculationData);
-
-                if ($calculationResult['success']) {
-                    $calculatedPrice = $calculationResult['totalPrice'];
-                    $productOptions = array_merge($customerSpecs, [
-                        'calculatedPrice' => $calculatedPrice,
-                        'commission' => $calculationResult['commission'],
-                        'qualityCost' => $calculationResult['qualityCost'],
-                        'metalCost' => $calculationResult['metalCost'],
-                        'workingChargesCost' => $calculationResult['workingChargesCost'],
-                        'diamondSettingCost' => $calculationResult['diamondSettingCost'],
-                        'certificationCost' => $calculationResult['certificationCost'],
-                        'shipmentCost' => $calculationResult['shipmentCost'],
-                    ]);
-                }
-            } else {
-                // No customer specs, use product's existing meta_data and calculate dynamically
-                $metaData = json_decode($product->meta_data, true) ?? [];
-
-                // Check if we have the required fields for calculation
-                $hasRequiredFields = (isset($metaData['ringSize']) || isset($metaData['weight']))
-                    && isset($metaData['metalType'])
-                    && isset($metaData['stoneType'])
-                    && isset($metaData['totalCaratWeight']);
-
-                // For gold, check gold-specific fields
-                if (($metaData['metalType'] ?? 'gold') === 'gold') {
-                    $hasRequiredFields = $hasRequiredFields
-                        && isset($metaData['goldKarat'])
-                        && isset($metaData['goldType']);
-                }
-
-                // For diamond, check quality field
-                if (($metaData['stoneType'] ?? 'diamond') === 'diamond') {
-                    $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
-                }
-
-                if ($hasRequiredFields) {
-                    // Recalculate price to get fresh cost breakdown
-                    $calculationService = new \App\Services\JewelryCalculationService();
-
-                    $calculationData = [
-                        'metalType' => $metaData['metalType'] ?? 'gold',
-                        'stoneType' => $metaData['stoneType'] ?? 'diamond',
-                        'totalCaratWeight' => floatval($metaData['totalCaratWeight']),
-                    ];
-                    if (isset($metaData['weight'])) {
-                        $calculationData['weight'] = floatval($metaData['weight']);
-                    }
-                    if (isset($metaData['ringSize'])) {
-                        $calculationData['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
-                    }
-
-                    // Add quality only if stone type is diamond
-                    if ($calculationData['stoneType'] === 'diamond') {
-                        $calculationData['quality'] = $metaData['quality'] ?? 'good';
-                    } else {
-                        $calculationData['quality'] = 'good'; // Default for moissanite (not used)
-                    }
-
-                    // Add gold-specific data if metal type is gold
-                    if ($calculationData['metalType'] === 'gold') {
-                        $calculationData['goldKarat'] = $metaData['goldKarat'];
-                        $calculationData['goldType'] = $metaData['goldType'];
-                    }
-
-                    $calculationResult = $calculationService->calculatePrice($calculationData);
-
-                    if ($calculationResult['success']) {
-                        $calculatedPrice = $calculationResult['totalPrice'];
-
-                        // Add royalties if present
-                        $royalties = $metaData['royalties'] ?? 0;
-                        $calculatedPrice += $royalties;
-
-                        // Build complete product options with all cost breakdown
-                        $productOptions = array_merge($metaData, [
-                            'calculatedPrice' => $calculatedPrice,
-                            'commission' => $calculationResult['commission'],
-                            'qualityCost' => $calculationResult['qualityCost'],
-                            'metalCost' => $calculationResult['metalCost'],
-                            'workingChargesCost' => $calculationResult['workingChargesCost'],
-                            'diamondSettingCost' => $calculationResult['diamondSettingCost'],
-                            'certificationCost' => $calculationResult['certificationCost'],
-                            'shipmentCost' => $calculationResult['shipmentCost'],
-                        ]);
-                    } else {
-                        // Calculation failed, use stored meta_data and price
-                        $productOptions = $metaData;
-                        $calculatedPrice = $product->price ?? 0;
-                    }
-                } else {
-                    // Missing required fields, use stored data
-                    $productOptions = $metaData;
-                    $calculatedPrice = $product->price ?? 0;
-                }
-            }
-
-            // Remove or update existing cart item for this product
-            \App\Models\Cart::where('user_id', $user->id)
-                ->where('product_id', $request->product_id)
-                ->where('status', 'active')
-                ->delete();
-
-            // Create new cart item
-            $cartItem = \App\Models\Cart::create([
-                'user_id' => $user->id,
-                'product_id' => $product->id,
-                'product_options' => $productOptions,
-                'quantity' => $request->quantity ?? 1,
-                'amount' => $calculatedPrice,
-                'status' => 'active',
-            ]);
-
-            $imageUrlService = new ImageUrlService();
-            $images = json_decode($product->images, true) ?? [];
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Product added to wishlist successfully',
-                'data' => [
-                    'cart_item' => [
-                        'id' => $cartItem->id,
-                        'product_id' => $cartItem->product_id,
-                        'quantity' => $cartItem->quantity,
-                        'amount' => $cartItem->amount,
-                        'status' => $cartItem->status,
-                        'product_options' => $cartItem->product_options,
-                        'created_at' => $cartItem->created_at->format('Y-m-d H:i:s'),
-                    ],
-                    'product' => [
-                        'id' => $product->id,
-                        'name' => $product->name,
-                        'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
-                         'product_type' => Product::productTypeForApi($product->loadMissing('productType')->productType),
-                        'price' => $calculatedPrice,
-                    ]
-                ]
-            ], 201);
-
-        } catch (ValidationException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $e->errors()
-            ], 422);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found'
-            ], 404);
-        } catch (\Exception $e) {
-            Log::error('Add to wishlist API error: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to add product to wishlist',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Remove product from wishlist
-    Route::delete('/{id}', function ($id) {
-        try {
-            $user = Auth::user();
-
-            // Find the cart item
-            $cartItem = Cart::where('id', $id)
-                ->where('user_id', $user->id)
-                ->where('status', 'active')
-                ->first();
-
-            if (!$cartItem) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Wishlist item not found'
-                ], 404);
-            }
-
-            // Get product info before deletion for response
-            $product = Product::find($cartItem->product_id);
-            $productName = $product ? $product->name : 'Unknown Product';
-
-            // Delete the cart item
-            $cartItem->delete();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Product removed from wishlist successfully',
-                'data' => [
-                    'removed_item_id' => $id,
-                    'product_name' => $productName
-                ]
-            ], 200);
-
-        } catch (\Exception $e) {
-            Log::error('Remove from wishlist API error: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to remove product from wishlist',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Get user's wishlist items
-    Route::get('/', function (Request $request) {
-        try {
-            $user = $request->user();
-
-            // Get all active cart items for the authenticated user
-            $cartItems = \App\Models\Cart::with('product.productType')
-                ->where('user_id', $user->id)
-                ->where('status', 'active')
-                ->latest()
-                ->get();
-
-            $imageUrlService = new ImageUrlService();
-
-            // Format cart items data - filter out items with deleted products
-            $cartData = $cartItems->filter(function ($cartItem) {
-                return $cartItem->product !== null;
-            })->map(function ($cartItem) use ($imageUrlService) {
-                $product = $cartItem->product;
-
-                // Double check product exists
-                if (!$product) {
-                    return null;
-                }
-
-                $images = json_decode($product->images ?? '{}', true) ?? [];
-                $metaData = json_decode($product->meta_data ?? '{}', true) ?? [];
-
-                return [
-                    'id' => $cartItem->id,
-                    'product_id' => $cartItem->product_id,
-                    'quantity' => $cartItem->quantity,
-                    'amount' => $cartItem->amount,
-                    'status' => $cartItem->status,
-                    'product_options' => $cartItem->product_options ?? [],
-                    'created_at' => $cartItem->created_at->format('Y-m-d H:i:s'),
-                    'updated_at' => $cartItem->updated_at->format('Y-m-d H:i:s'),
-                    'product' => [
-                        'id' => $product->id,
-                        'name' => $product->name ?? 'Untitled',
-                        'description' => $metaData['description'] ?? '',
-                        'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
-                        'images' => collect($images)->map(function ($img) use ($imageUrlService) {
-                            return $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($img));
-                        })->values()->all(),
-                        'price' => $product->getDisplayPrice(),
-                        'is_community_uploaded' => $product->is_community_uploaded ?? false,
-                        'product_type' => Product::productTypeForApi($product->productType),
-                    ]
-                ];
-            })->filter()->values(); // Remove null values and reindex
-
-            // Clean up cart items with deleted products
-            $deletedProductIds = $cartItems->filter(function ($cartItem) {
-                return $cartItem->product === null;
-            })->pluck('id');
-
-            if ($deletedProductIds->isNotEmpty()) {
-                \App\Models\Cart::whereIn('id', $deletedProductIds)->delete();
-            }
-
-            // Calculate totals from valid cart items
-            $totalItems = $cartData->count();
-            $totalAmount = $cartData->sum('amount');
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'wishlist_items' => $cartData,
-                    'summary' => [
-                        'total_items' => $totalItems,
-                        'total_amount' => round($totalAmount, 2),
-                        'currency' => 'USD'
-                    ]
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            Log::error('Get wishlist API error: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
-            ]);
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch wishlist items',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
+    Route::get('/', [ApiWishlistController::class, 'index']);
+    Route::post('/add', [ApiWishlistController::class, 'store']);
+    Route::delete('/{id}', [ApiWishlistController::class, 'destroy']);
 });
+
+// Legacy inline wishlist routes removed — see CartController and WishlistController.
 
 // My Activity API Routes (Authenticated)
 Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
@@ -4855,13 +3988,22 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             $perPage = $request->get('per_page', 12);
             $page = $request->get('page', 1);
 
+            $categoryIds = Product::categoryIdsFromRequest($request);
+
             // Get all products for the authenticated user (optional product_type_id filter)
             $products = Product::where('user_id', $user->id)
                 ->where('is_active', true)
-                ->when($request->filled('product_type_id'), function ($query) use ($request) {
-                    $query->whereMatchesProductTypeFilter((int) $request->input('product_type_id'));
-                })
-                ->with('productType')
+                ->when(
+                    $categoryIds !== [],
+                    fn ($query) => $query->whereMatchesCategoryIdsFilter($categoryIds)
+                )
+                ->when(
+                    $request->filled('root_category_id') && $categoryIds === [],
+                    function ($query) use ($request) {
+                        $query->whereMatchesRootCategoryFilter((int) $request->input('root_category_id'));
+                    }
+                )
+                ->with(['category', 'post.mediaItems'])
                 ->withEngagementStats()
                 ->latest()
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -4870,23 +4012,17 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
             $imageUrlService = new ImageUrlService();
 
             // Get user's liked and rated products (optimize to avoid N+1 queries)
-            $userLikedProductIds = ProductEngagement::where('user_id', $user->id)
-                ->where('type', 'like')
-                ->pluck('product_id')
-                ->toArray();
-            $userRatings = ProductEngagement::where('user_id', $user->id)
-                ->where('type', 'rating')
-                ->pluck('rating', 'product_id')
-                ->toArray();
+            $userLikedProductIds = Engagement::likedIdsForUser($user->id, EngageableType::PRODUCT);
+            $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
 
             $productsData = $products->map(function ($product) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
                 $metaData = json_decode($product->meta_data, true) ?? [];
-                $images = json_decode($product->images, true) ?? [];
 
                 // Extract description from meta_data
                 $description = $metaData['description'] ?? '';
                 $metaForApi = Product::metaDataForApiResponse($metaData);
+                $story = $product->storyFieldsForApi();
 
                 return [
                     'id' => $product->id,
@@ -4898,11 +4034,18 @@ Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
                         ? (float) ($product->price ?? 0)
                         : $product->getDisplayPrice(),
                     'meta_data' => $metaForApi,
+                    'product_story' => $story['product_story'],
+                    'content_type' => $story['content_type'] ?? null,
+                    'content_type_label' => $story['content_type_label'] ?? null,
+                    'content_media' => $story['content_media'],
+                    'content_media_entries' => $story['content_media_entries'],
                     'details' => $description,
                     'is_community_uploaded' => $product->is_community_uploaded,
-                    'product_category' => $product->product_category,
-                    'product_type_label' => $product->product_type,
-                    'product_type' => Product::productTypeForApi($product->productType),
+                    'product_category' => $product->resolvedRootCategorySlug(),
+                    'product_type_label' => $product->resolvedProductTypeLabel(),
+                    'is_custom_listing' => $product->isCustomListing(),
+                    'product_type' => Product::productTypeForApi($product->category),
+                    'category' => Product::categoryForApi($product->category),
                     'likes_count' => $product->getLikesCount(),
                     'comments_count' => $product->getCommentsCount(),
                     'ratings_count' => $product->getRatingsCount(),
@@ -5097,14 +4240,18 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
     // List active image AI models (design studio picker; no secrets)
     Route::get('/ai-models', function () {
         try {
-            $models = AiModel::query()
+            $rows = AiModel::query()
                 ->where('type', AiModel::TYPE_IMAGE)
                 ->where('status', true)
                 ->with('provider')
                 ->orderByDesc('is_default')
                 ->orderBy('id')
-                ->get()
-                ->map(function ($m) {
+                ->get();
+
+            $defaultId = $rows->firstWhere('is_default', true)?->id
+                ?? $rows->first()?->id;
+
+            $models = $rows->map(function ($m) {
                     $config = is_array($m->config) ? $m->config : [];
                     $code = strtolower(trim((string) ($m->provider->code ?? '')));
 
@@ -5129,12 +4276,14 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                     return [
                         'id' => $m->id,
                         'name' => $name,
+                        'is_default' => (bool) $m->is_default,
                     ];
                 });
 
             return response()->json([
                 'success' => true,
                 'data' => $models,
+                'default_id' => $defaultId,
             ]);
         } catch (\Exception $e) {
             Log::error('AI models list error: ' . $e->getMessage());
@@ -5163,8 +4312,10 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'ringSize' => 'sometimes|numeric',
                 'price' => 'sometimes|numeric|min:0',
                 'commission' => 'sometimes|numeric|min:0',
-                'product_type_id' => ['nullable', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
-                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
+                'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+                'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
+                'product_type_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+                'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
             ]);
 
             // Validate carat weights
@@ -5238,7 +4389,6 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
             if ($product) {
                 $imageUrlService = new ImageUrlService();
-                $images = json_decode($product->images, true) ?? [];
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $metaForApi = Product::metaDataForApiResponse($metaData);
 
@@ -5249,14 +4399,12 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                         'product' => [
                             'id' => $product->id,
                             'name' => $product->name,
-                            'image' => $imageUrlService->getImageUrl($images['image_1'] ?? 'default.jpg'),
-                            'images' => collect($images)->map(function ($img) use ($imageUrlService) {
-                                return $imageUrlService->getImageUrl($imageUrlService->resolveStoredPath($img));
-                            })->values()->all(),
+                            'image' => $imageUrlService->getProductImageUrl($product),
+                            'images' => array_values($imageUrlService->getProductImageUrls($product)),
                             'price' => $product->getDisplayPrice(),
                             'meta_data' => $metaForApi,
                             'is_community_uploaded' => $product->is_community_uploaded,
-                            'product_type' => Product::productTypeForApi($product->loadMissing('productType')->productType),
+                            'product_type' => Product::productTypeForApi($product->loadMissing('category')->category),
                             'created_at' => $product->created_at->format('Y-m-d H:i:s'),
                         ],
                         'prompt' => $responseData['prompt'] ?? null,

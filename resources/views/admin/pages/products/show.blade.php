@@ -57,7 +57,12 @@
                         <div class="d-flex flex-wrap gap-2 mb-3">
                             <span class="badge bg-{{ $product->is_active ? 'success' : 'danger' }}">{{ $product->is_active ? 'Active' : 'Inactive' }}</span>
                             <span class="badge bg-{{ $product->is_community_uploaded ? 'primary' : 'secondary' }}">{{ $product->is_community_uploaded ? 'Community' : 'Standard' }}</span>
+                            <span class="badge bg-info text-white">{{ $listingType === 'custom' ? 'Custom listing' : 'Jewellery' }}</span>
                         </div>
+                        <p class="text-dark mb-1"><strong>Category:</strong> {{ $categoryLabel }}</p>
+                        @if ($listingType === 'custom' && $product->resolvedProductTypeLabel())
+                            <p class="text-dark mb-1"><strong>Sub-type:</strong> {{ $product->resolvedProductTypeLabel() }}</p>
+                        @endif
                         <p class="text-dark mb-1"><strong>Price:</strong> ${{ number_format($product->getDisplayPrice(), 2) }}</p>
                         @if ($product->user)
                             <p class="text-dark mb-1">
@@ -92,9 +97,20 @@
                     </div>
                 </div>
 
+                @if ($listingType === 'custom' && ! empty($contentMediaUrls))
+                    <div class="card mb-4">
+                        <h5 class="card-header text-dark">Content media</h5>
+                        <div class="card-body d-flex flex-wrap" style="gap: 0.5rem;">
+                            @foreach ($contentMediaUrls as $url)
+                                <img src="{{ $url }}" alt="" class="rounded border" width="80" height="80" style="object-fit: cover;">
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
                 @if (!empty($metaData))
                     <div class="card">
-                        <h5 class="card-header text-dark">Specifications</h5>
+                        <h5 class="card-header text-dark">{{ $listingType === 'custom' ? 'Details' : 'Specifications' }}</h5>
                         <div class="card-body">
                             <ul class="list-unstyled mb-0">
                                 @foreach ($metaData as $key => $value)

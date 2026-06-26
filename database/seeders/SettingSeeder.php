@@ -31,18 +31,23 @@ class SettingSeeder extends Seeder
             Setting::GROUP_IMAGE_GENERATION
         );
 
-        foreach (ProductTypeSeeder::rows() as $row) {
-            $slug = $row['slug'];
-            $key = Setting::imagePromptKeyForSlug($slug);
-            if (Setting::query()->where('key_name', $key)->exists()) {
+        foreach (CategorySeeder::tree() as $root) {
+            if (($root['slug'] ?? '') !== 'jewellery') {
                 continue;
             }
-            Setting::set(
-                $key,
-                ProductTypeSeeder::defaultPromptForSlug($slug),
-                'text',
-                Setting::GROUP_IMAGE_GENERATION
-            );
+            foreach ($root['children'] ?? [] as $row) {
+                $slug = $row['slug'];
+                $key = Setting::imagePromptKeyForSlug($slug);
+                if (Setting::query()->where('key_name', $key)->exists()) {
+                    continue;
+                }
+                Setting::set(
+                    $key,
+                    ProductTypeSeeder::defaultPromptForSlug($slug),
+                    'text',
+                    Setting::GROUP_IMAGE_GENERATION
+                );
+            }
         }
 
         $this->command->info('Image generation prompt templates seeded (global + per product type in settings).');

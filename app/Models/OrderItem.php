@@ -16,6 +16,7 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id',
         'product_id',
+        'tracking_pipeline',
         'order_number',
         'amount',
         'commission',
@@ -45,6 +46,13 @@ class OrderItem extends Model
     public function stages()
     {
         return $this->hasMany(OrderStage::class, 'order_item_id');
+    }
+
+    public function orderedStages()
+    {
+        return $this->hasMany(OrderStage::class, 'order_item_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 
     public function submissions()
