@@ -129,30 +129,11 @@ class Category extends Model
     }
 
     /**
-     * Resolve category from API / generation payload (supports legacy product_type_* keys).
+     * Resolve the product's category from API / generation payload.
+     * Prefers leaf / product type (product_type_*) over parent category_* when both are sent.
      */
     public static function resolveFromPayload(array $data, bool $defaultToRing = true): ?self
     {
-        if (! empty($data['category_id'])) {
-            $category = static::query()
-                ->active()
-                ->whereKey((int) $data['category_id'])
-                ->first();
-            if ($category) {
-                return $category;
-            }
-        }
-
-        if (! empty($data['category_slug'])) {
-            $category = static::query()
-                ->active()
-                ->where('slug', (string) $data['category_slug'])
-                ->first();
-            if ($category) {
-                return $category;
-            }
-        }
-
         if (! empty($data['product_type_id'])) {
             $category = static::query()
                 ->active()
@@ -167,6 +148,26 @@ class Category extends Model
             $category = static::query()
                 ->active()
                 ->where('slug', (string) $data['product_type_slug'])
+                ->first();
+            if ($category) {
+                return $category;
+            }
+        }
+
+        if (! empty($data['category_id'])) {
+            $category = static::query()
+                ->active()
+                ->whereKey((int) $data['category_id'])
+                ->first();
+            if ($category) {
+                return $category;
+            }
+        }
+
+        if (! empty($data['category_slug'])) {
+            $category = static::query()
+                ->active()
+                ->where('slug', (string) $data['category_slug'])
                 ->first();
             if ($category) {
                 return $category;
