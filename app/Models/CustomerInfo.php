@@ -12,7 +12,6 @@ class CustomerInfo extends Model
         'first_name',
         'last_name',
         'email',
-        'phone',
         'shipping_address',
         'shipping_address2',
         'shipping_city',

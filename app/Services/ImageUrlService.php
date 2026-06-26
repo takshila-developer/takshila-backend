@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Product;
 use Illuminate\Support\Facades\Log;
 
 class ImageUrlService
@@ -35,14 +34,12 @@ class ImageUrlService
                 return $imagePath;
             }
 
-            // If path starts with known storage prefixes, it might be S3
+            // If path starts with 'designs/', 'uploads/', 'orders/', or 'blogs/', it might be S3
             if (
                 str_starts_with($imagePath, 'designs/') ||
                 str_starts_with($imagePath, 'uploads/') ||
                 str_starts_with($imagePath, 'orders/') ||
-                str_starts_with($imagePath, 'blogs/') ||
-                str_starts_with($imagePath, 'categories/') ||
-                str_starts_with($imagePath, 'artisan-applications/')
+                str_starts_with($imagePath, 'blogs/')
             ) {
 
                 // Try to get URL from S3 first
@@ -90,27 +87,29 @@ class ImageUrlService
      */
     public function resolveStoredPath(mixed $entry): string
     {
-        return ProductMediaStorage::entryUrl($entry);
+        if (is_array($entry)) {
+            return (string) ($entry['url'] ?? '');
+        }
+
+        return is_string($entry) ? $entry : '';
     }
 
     /**
-     * Get image URL from product listing media.
+     * Get image URL from product images JSON
      */
     public function getProductImageUrl($product, string $imageKey = 'image_1'): string
     {
-        if (! $product) {
+        if (!$product) {
             return env('ASSET_URL') . '/assets/images/no-image.jpeg';
         }
 
-        $media = $product instanceof Product
-            ? $product->getMedia()
-            : (is_array($product->images ?? null) ? $product->images : []);
+        $images = is_string($product->images) ? json_decode($product->images, true) : $product->images;
 
-        if (! is_array($media) || $media === []) {
+        if (! is_array($images)) {
             return env('ASSET_URL').'/assets/images/no-image.jpeg';
         }
 
-        $entry = $media[$imageKey] ?? $media['media_1'] ?? reset($media);
+        $entry = $images[$imageKey] ?? $images['media_1'] ?? reset($images);
 
         if ($entry === false || $entry === null) {
             return env('ASSET_URL').'/assets/images/no-image.jpeg';
@@ -120,22 +119,20 @@ class ImageUrlService
     }
 
     /**
-     * Get all listing media URLs from product.
+     * Get all image URLs from product
      */
     public function getProductImageUrls($product): array
     {
-        if (! $product) {
+        if (!$product) {
             return ['image_1' => env('ASSET_URL') . '/assets/images/no-image.jpeg'];
         }
 
-        $media = $product instanceof Product
-            ? $product->getMedia()
-            : (is_array($product->images ?? null) ? $product->images : []);
+        $images = is_string($product->images) ? json_decode($product->images, true) : $product->images;
 
-        if (! is_array($media) || $media === []) {
+        if (!is_array($images)) {
             return ['image_1' => env('ASSET_URL') . '/assets/images/no-image.jpeg'];
         }
 
-        return $this->getImageUrls($media);
+        return $this->getImageUrls($images);
     }
 }

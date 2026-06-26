@@ -110,7 +110,7 @@
 
     @if (!$isCompleted)
         <div class="mt-4 pt-3 border-top border-secondary">
-            <button type="button" class="btn btn-primary" onclick="updateOrderStatus('{{ $confirmStatus ?? 'order_confirmed' }}')">
+            <button type="button" class="btn btn-primary" onclick="updateOrderStatus('order_placed')">
                 <i class="fas fa-check me-1"></i> Confirm Order
             </button>
             <small class="text-dark d-block mt-2">

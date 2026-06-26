@@ -60,10 +60,8 @@ class OnboardingController extends Controller
         $request->validate([
             'per_page' => 'sometimes|integer|min:1|max:50',
             'page' => 'sometimes|integer|min:1',
-            'category_id' => ['sometimes', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
-            'category_slug' => ['sometimes', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
-            'product_type_id' => ['sometimes', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
-            'product_type_slug' => ['sometimes', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
+            'product_type_id' => ['sometimes', 'integer', Rule::exists('product_types', 'id')->where('is_active', 1)],
+            'product_type_slug' => ['sometimes', 'string', 'max:64', Rule::exists('product_types', 'slug')->where('is_active', 1)],
         ]);
 
         $perPage = $request->input('per_page', 12);
@@ -72,13 +70,13 @@ class OnboardingController extends Controller
         // Get products that are active and community uploaded
         $query = Product::where('is_active', true)
             ->where('is_community_uploaded', true)
-            ->with(['user', 'tags', 'category', 'mediaItems'])
+            ->with(['user', 'tags', 'productType'])
             ->withEngagementStats()
             ->latest();
 
-        $categoryId = Product::resolveCategoryIdFromRequest($request, false);
-        if ($categoryId !== null) {
-            $query->whereMatchesCategoryFilter($categoryId);
+        $typeId = Product::resolveProductTypeIdFromRequest($request, false);
+        if ($typeId !== null) {
+            $query->whereMatchesProductTypeFilter($typeId);
         }
 
         $products = $query->paginate($perPage, ['*'], 'page', $page);
@@ -87,6 +85,7 @@ class OnboardingController extends Controller
         
         $data = $products->map(function ($product) use ($imageUrlService) {
             $metaData = json_decode($product->meta_data, true) ?? [];
+            $images = json_decode($product->images, true) ?? [];
 
             return [
                 'id' => $product->id,
@@ -105,8 +104,7 @@ class OnboardingController extends Controller
                 }),
                 'likes_count' => $product->getLikesCount(),
                 'average_rating' => $product->getAverageRating(),
-                'product_type' => Product::productTypeForApi($product->category),
-                'category' => Product::categoryForApi($product->category),
+                'product_type' => Product::productTypeForApi($product->productType),
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
             ];
         });
@@ -182,7 +180,7 @@ class OnboardingController extends Controller
         $user = Auth::user();
 
         $selections = OnboardingSelection::where('user_id', $user->id)
-            ->with(['product.category', 'product.mediaItems'])
+            ->with(['product.productType'])
             ->orderBy('selection_order')
             ->get();
 
@@ -193,14 +191,14 @@ class OnboardingController extends Controller
             if (!$product) return null;
 
             $metaData = json_decode($product->meta_data, true) ?? [];
+            $images = json_decode($product->images, true) ?? [];
 
             return [
                 'id' => $product->id,
                 'name' => $product->name ?? 'Untitled',
                 'image' => $imageUrlService->getProductImageUrl($product),
                 'selection_order' => $selection->selection_order,
-                'product_type' => Product::productTypeForApi($product->category),
-                'category' => Product::categoryForApi($product->category),
+                'product_type' => Product::productTypeForApi($product->productType),
             ];
         })->filter();
 

@@ -8,11 +8,8 @@ use App\Models\OrderStage;
 use App\Models\OrderSubmission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use App\Services\BlockchainApiService;
-use App\Services\ImageUrlService;
-use App\Services\Order\OrderItemTrackingService;
-use App\Services\Order\OrderTrackingPipeline;
 use App\Services\S3StorageService;
+use App\Services\ImageUrlService;
 
 class OrderSubmissionController extends Controller
 {
@@ -40,35 +37,35 @@ class OrderSubmissionController extends Controller
         ]);
 
         try {
-            $orderItem = OrderItem::with(['order', 'product.category.parent'])->findOrFail($orderItemId);
-            app(OrderItemTrackingService::class)->initialize($orderItem);
-            $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
 
-            if (! $pipeline->hasStage(OrderStage::KEY_PRODUCT_APPROVAL)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Product approval is not required for this product type.',
-                ], 400);
-            }
-
-            $orderConfirmed = $orderItem->stages()
-                ->whereIn('stage', [OrderStage::KEY_ORDER_CONFIRMED, 'order_placed'])
-                ->where('status', 'completed')
+            // Check if order_placed stage exists (CAD can be submitted after order is placed)
+            $orderPlacedStage = $orderItem->stages()
+                ->where('stage', 'order_placed')
+                ->where('is_active', false) // Completed
                 ->first();
 
-            if (! $orderConfirmed) {
+            if (!$orderPlacedStage) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Order must be confirmed before submitting product approval files.',
+                    'message' => 'Order must be placed before submitting CAD files.'
                 ], 400);
             }
 
+            // Get or create CAD approved stage (but keep it as pending until customer approves)
             $cadStage = $orderItem->stages()
-                ->whereIn('stage', [OrderStage::KEY_PRODUCT_APPROVAL, 'cad_approved', 'product_approval'])
-                ->firstOrFail();
+                ->where('stage', 'cad_approved')
+                ->first();
 
-            app(OrderItemTrackingService::class)->markStageInProgress($cadStage);
-            $cadStage->update(['is_active' => false]);
+            if (!$cadStage) {
+                // Create CAD stage but mark as pending (not active yet)
+                $cadStage = $orderItem->stages()->create([
+                    'stage' => 'cad_approved',
+                    'status' => 'pending',
+                    'started_at' => now(),
+                    'is_active' => false, // Not active until customer approves
+                ]);
+            }
 
             // Get the latest version number for this stage
             $latestSubmission = OrderSubmission::where('order_item_id', $orderItemId)
@@ -126,16 +123,9 @@ class OrderSubmissionController extends Controller
                 'submitted_at' => now(),
             ]);
 
-            // Notify blockchain: CAD submitted = status 1
-            try {
-                (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 1);
-            } catch (\Exception $e) {
-                Log::error('Blockchain status update failed (cad)', ['error' => $e->getMessage()]);
-            }
-
             return response()->json([
                 'success' => true,
-                'message' => 'Files submitted successfully. Waiting for customer review.',
+                'message' => 'CAD files submitted successfully. Waiting for customer review.',
                 'submission' => $submission->load('orderStage')
             ]);
 
@@ -152,88 +142,57 @@ class OrderSubmissionController extends Controller
         }
     }
 
-    public function submitFinalProduct(Request $request, $orderItemId)
-    {
-        return $this->submitContent($request, $orderItemId, 'final_product');
-    }
-
-    public function submitProductVerified(Request $request, $orderItemId)
-    {
-        return $this->submitContent($request, $orderItemId, 'product_verified', allowPdf: true);
-    }
-
-    public function submitShipping(Request $request, $orderItemId)
-    {
-        return $this->submitContent($request, $orderItemId, 'shipping');
-    }
-
-    public function submitDelivered(Request $request, $orderItemId)
-    {
-        return $this->submitContent($request, $orderItemId, 'delivered');
-    }
-
-    public function submitProductionStage(Request $request, $orderItemId, int $orderStageId)
-    {
-        return $this->submitContent($request, $orderItemId, 'production_stage_'.$orderStageId, allowPdf: true);
-    }
-
-    /** @deprecated legacy route */
+    /**
+     * Submit Diamond Sourced content (text, video, or audio)
+     */
     public function submitDiamondSourced(Request $request, $orderItemId)
     {
-        return $this->submitProductionStageByLegacyType($request, $orderItemId, 'diamond_sourced');
+        return $this->submitContent($request, $orderItemId, 'diamond_sourced');
     }
 
-    /** @deprecated legacy route */
+    /**
+     * Submit Ring Status content (text, video, or audio)
+     */
     public function submitRingStatus(Request $request, $orderItemId)
     {
-        return $this->submitProductionStageByLegacyType($request, $orderItemId, 'ring_status');
+        return $this->submitContent($request, $orderItemId, 'ring_status');
     }
 
-    /** @deprecated legacy route */
+    /**
+     * Submit Certification content (text, video, or audio)
+     */
     public function submitCertification(Request $request, $orderItemId)
     {
-        return $this->submitProductVerified($request, $orderItemId);
+        return $this->submitContent($request, $orderItemId, 'certification');
     }
 
-    private function submitProductionStageByLegacyType(Request $request, $orderItemId, string $legacyType): \Illuminate\Http\JsonResponse
-    {
-        $orderItem = OrderItem::with('stages')->findOrFail($orderItemId);
-        $stage = $orderItem->stages->first(fn (OrderStage $s) => $s->submissionType() === $legacyType
-            || $s->stage === $legacyType);
-
-        if (! $stage) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No matching production stage found. Add a production step first.',
-            ], 400);
-        }
-
-        return $this->submitContent($request, $orderItemId, $stage->submissionType());
-    }
-
-    private function submitContent(Request $request, $orderItemId, $type, bool $allowPdf = false)
+    /**
+     * Generic method to submit content (text, video, or audio) for a stage
+     * Now allows text + multiple files (images/videos) at the same time
+     */
+    private function submitContent(Request $request, $orderItemId, $type)
     {
         // Validate: at least one of text or files must be provided
         $request->validate([
             'content' => 'nullable|string|max:5000',
-            'label' => 'nullable|string|max:120',
             'files' => 'nullable|array|min:1',
             'files.*' => [
                 'file',
                 'max:102400', // 100MB max per file
-                function ($attribute, $value, $fail) use ($allowPdf) {
+                function ($attribute, $value, $fail) use ($type) {
                     $extension = strtolower($value->getClientOriginalExtension());
-
-                    if ($allowPdf) {
+                    
+                    // Certification allows PDF in addition to video/image
+                    if ($type === 'certification') {
                         $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
+                        if (!in_array($extension, $allowedExtensions)) {
+                            $fail('The file must be a video (mp4, mov, avi, mkv, webm), image (jpg, jpeg, png, gif, webp), or PDF file.');
+                        }
                     } else {
                         $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
-                    }
-
-                    if (! in_array($extension, $allowedExtensions, true)) {
-                        $fail($allowPdf
-                            ? 'The file must be a video, image, or PDF file.'
-                            : 'The file must be a video or image file.');
+                        if (!in_array($extension, $allowedExtensions)) {
+                            $fail('The file must be a video (mp4, mov, avi, mkv, webm) or image (jpg, jpeg, png, gif, webp) file.');
+                        }
                     }
                 },
             ],
@@ -248,52 +207,30 @@ class OrderSubmissionController extends Controller
         }
 
         try {
-            $orderItem = OrderItem::with(['order', 'product.category.parent'])->findOrFail($orderItemId);
-            app(OrderItemTrackingService::class)->initialize($orderItem);
-            $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
+            $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
 
-            if (! in_array($type, $pipeline->submissionTypesForOrderItem($orderItem), true)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'This submission type is not part of the tracking workflow for this order item.',
-                ], 400);
-            }
+            // Map type to stage name
+            $stageMap = [
+                'diamond_sourced' => 'diamond_sourced',
+                'ring_status' => 'ring_in_production',
+                'certification' => 'certification',
+            ];
 
-            $stage = $orderItem->stages->first(fn (OrderStage $s) => $s->submissionType() === $type);
+            $stageName = $stageMap[$type] ?? $type;
 
-            if (! $stage && str_starts_with($type, 'production_stage_')) {
-                $stageId = (int) str_replace('production_stage_', '', $type);
-                $stage = $orderItem->stages->firstWhere('id', $stageId);
-            }
+            // Get or create the stage
+            $stage = $orderItem->stages()
+                ->where('stage', $stageName)
+                ->first();
 
-            if (! $stage) {
-                $legacyMap = [
-                    'product_verified' => [OrderStage::KEY_PRODUCT_VERIFIED, 'certification'],
-                    'final_product' => [OrderStage::KEY_FINAL_PRODUCT],
-                    'shipping' => [OrderStage::KEY_SHIPPING],
-                    'delivered' => [OrderStage::KEY_DELIVERED],
-                ];
-                foreach ($legacyMap[$type] ?? [] as $key) {
-                    $stage = $orderItem->stages->firstWhere('stage', $key);
-                    if ($stage) {
-                        break;
-                    }
-                }
-            }
-
-            if (! $stage) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'This stage was not set up for this order item.',
-                ], 400);
-            }
-
-            if ($stage->status === 'pending') {
-                app(OrderItemTrackingService::class)->markStageInProgress($stage);
-            }
-
-            if ($request->filled('label') && $stage->isCustomProduction()) {
-                $stage->update(['label' => trim($request->input('label'))]);
+            if (!$stage) {
+                // Create stage if it doesn't exist
+                $stage = $orderItem->stages()->create([
+                    'stage' => $stageName,
+                    'status' => 'in_progress',
+                    'started_at' => now(),
+                    'is_active' => true,
+                ]);
             }
 
             // Get the latest version number for this stage
@@ -358,7 +295,7 @@ class OrderSubmissionController extends Controller
             $submission = OrderSubmission::create([
                 'order_item_id' => $orderItemId,
                 'order_stage_id' => $stage->id,
-                'type' => $stage->submissionType(),
+                'type' => $type,
                 'version' => $nextVersion,
                 'files' => !empty($uploadedFiles) ? $uploadedFiles : null,
                 'notes' => $contentText,
@@ -366,31 +303,18 @@ class OrderSubmissionController extends Controller
                 'submitted_at' => now(),
             ]);
 
-            app(OrderItemTrackingService::class)->completeStage($stage->fresh());
-
-            // Notify blockchain for diamond_sourced (2) and certification (4)
-            $blockchainStatusMap = [
-                'product_verified' => 4,
-                'certification' => 4,
-            ];
-            if (isset($blockchainStatusMap[$type])) {
-                try {
-                    (new BlockchainApiService())->updateOrderStatus(
-                        $orderItem->order->order_number,
-                        $blockchainStatusMap[$type]
-                    );
-                } catch (\Exception $e) {
-                    Log::error('Blockchain status update failed (' . $type . ')', ['error' => $e->getMessage()]);
-                }
+            // Mark the stage as completed since these stages don't require customer approval
+            if ($stage->is_active) {
+                $stage->update([
+                    'is_active' => false,
+                    'completed_at' => now(),
+                    'status' => 'completed',
+                ]);
             }
-
-            $stageLabel = $stage->label ?? ucfirst(str_replace('_', ' ', $type));
 
             return response()->json([
                 'success' => true,
-                'message' => $stage->isCustomProduction()
-                    ? $stageLabel.' submitted successfully.'
-                    : $stageLabel.' content submitted successfully.',
+                'message' => ucfirst(str_replace('_', ' ', $type)) . ' content submitted successfully.',
                 'submission' => $submission->load('orderStage')
             ]);
 

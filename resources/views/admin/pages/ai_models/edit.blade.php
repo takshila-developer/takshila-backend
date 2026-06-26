@@ -42,8 +42,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Config JSON</label>
-                        <textarea name="config_json" class="form-control font-monospace" rows="10">{{ old('config_json', json_encode($aiModel->config ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) }}</textarea>
-                        <small class="text-muted">Image size &amp; API params per provider — see integration docs or team wiki. Keys: OpenAI <code>size</code>; Gemini <code>generationConfig.imageConfig</code>; FLUX <code>width</code>/<code>height</code>.</small>
+                        <textarea name="config_json" class="form-control font-monospace" rows="8">{{ old('config_json', json_encode($aiModel->config ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) }}</textarea>
                     </div>
                     <div class="mb-3 form-check">
                         <input type="checkbox" name="status" value="1" class="form-check-input" id="st" {{ old('status', $aiModel->status) ? 'checked' : '' }}>

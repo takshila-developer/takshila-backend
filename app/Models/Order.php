@@ -163,22 +163,24 @@ class Order extends Model
 
     public function updateOrderStatus($newStatus)
     {
-        if ($newStatus === 'order_placed') {
-            app(\App\Services\Order\OrderItemTrackingService::class)->initializeOrder($this);
+        $now = now();
 
-            return;
-        }
+        // End the current stage
+        $this->orderStages()
+            ->where('is_active', true)
+            ->update([
+                'completed_at' => $now,
+                'is_active' => false,
+            ]);
 
-        $tracking = app(\App\Services\Order\OrderItemTrackingService::class);
-
-        $this->items()->each(function (OrderItem $item) use ($newStatus, $tracking) {
-            $tracking->initialize($item);
-            $pipeline = \App\Services\Order\OrderTrackingPipeline::forOrderItem($item);
-            if (! $pipeline->hasStage($newStatus)) {
-                return;
-            }
-
-            $tracking->transitionToStage($item, $newStatus, $newStatus === 'delivered');
+        // Create a new stage for each order item (post orders_expansion migration flow)
+        $this->items()->each(function (OrderItem $item) use ($newStatus, $now) {
+            $item->stages()->create([
+                'stage' => $newStatus,
+                'status' => 'in_progress',
+                'started_at' => $now,
+                'is_active' => true,
+            ]);
         });
     }
 

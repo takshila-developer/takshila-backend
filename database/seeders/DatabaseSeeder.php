@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(JewelrySettingsSeeder::class);
-        $this->call(CategorySeeder::class);
+        $this->call(ProductTypeSeeder::class);
         $this->call(IntegrationSeeder::class);
         $this->call(SettingSeeder::class);
         // User::factory(10)->create();

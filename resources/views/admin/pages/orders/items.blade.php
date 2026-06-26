@@ -22,8 +22,6 @@
                             <th>Order Item ID</th>
                             <th>Product</th>
                             <th>Product Owner</th>
-                            <th>Current Stage</th>
-                            <th>Workflow</th>
                             <th>Amount ($)</th>
                             <th>Commission ($)</th>
                             <th>Royalties ($)</th>
@@ -61,18 +59,6 @@
                     {
                         data: 'product_owner',
                         name: 'product_owner',
-                        orderable: false,
-                        searchable: false
-                    },
-                    {
-                        data: 'current_stage',
-                        name: 'current_stage',
-                        orderable: false,
-                        searchable: false
-                    },
-                    {
-                        data: 'tracking_pipeline',
-                        name: 'tracking_pipeline',
                         orderable: false,
                         searchable: false
                     },

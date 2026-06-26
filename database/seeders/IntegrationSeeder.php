@@ -32,9 +32,8 @@ class IntegrationSeeder extends Seeder
             );
 
             $openaiKey = trim((string) env('OPENAI_API_KEY', ''));
-            $openaiAcc = null;
             if ($openaiKey !== '') {
-                $openaiAcc = Account::updateOrCreate(
+                $acc = Account::updateOrCreate(
                     ['provider_id' => $openai->id, 'name' => 'OpenAI (default)'],
                     [
                         'credentials' => Account::encryptCredentialsPayload(['api_key' => $openaiKey]),
@@ -42,89 +41,70 @@ class IntegrationSeeder extends Seeder
                         'status' => true,
                     ]
                 );
+
+                AiModel::updateOrCreate(
+                    ['provider_id' => $openai->id, 'name' => 'dall-e-3', 'type' => AiModel::TYPE_IMAGE],
+                    [
+                        'account_id' => $acc->id,
+                        'config' => [
+                            'model_name' => env('OPENAI_IMAGE_MODEL', env('OPENAI_MODEL_NAME', 'dall-e-3')),
+                        ],
+                        'is_default' => true,
+                        'status' => true,
+                    ]
+                );
             }
 
-            AiModel::updateOrCreate(
-                ['provider_id' => $openai->id, 'name' => 'gpt-image-2', 'type' => AiModel::TYPE_IMAGE],
-                [
-                    'account_id' => $openaiAcc?->id,
-                    'config' => [
-                        'model_name' => 'gpt-image-2',
-                        'size' => '1024x1024',
-                        'n' => 1,
-                        'max_retries' => 3,
-                        'timeout_seconds' => 90,
-                    ],
-                    'is_default' => true,
-                    'status' => true,
-                ]
-            );
-
             $geminiKey = trim((string) env('GEMINI_API_KEY', ''));
-            $geminiAcc = null;
             if ($geminiKey !== '') {
-                $geminiAcc = Account::updateOrCreate(
+                $acc = Account::updateOrCreate(
                     ['provider_id' => $gemini->id, 'name' => 'Gemini (default)'],
                     [
                         'credentials' => Account::encryptCredentialsPayload(['api_key' => $geminiKey]),
-                        'is_default' => true,
+                        'is_default' => false,
+                        'status' => true,
+                    ]
+                );
+
+                AiModel::updateOrCreate(
+                    ['provider_id' => $gemini->id, 'name' => 'gemini-image', 'type' => AiModel::TYPE_IMAGE],
+                    [
+                        'account_id' => $acc->id,
+                        'config' => [
+                            'model_name' => env('GEMINI_IMAGE_MODEL', 'gemini-3.1-flash-image-preview'),
+                        ],
+                        'is_default' => false,
                         'status' => true,
                     ]
                 );
             }
 
-            AiModel::updateOrCreate(
-                ['provider_id' => $gemini->id, 'name' => 'gemini-image', 'type' => AiModel::TYPE_IMAGE],
-                [
-                    'account_id' => $geminiAcc?->id,
-                    'config' => [
-                        'model_name' => 'gemini-3.1-flash-image-preview',
-                        'generationConfig' => [
-                            'responseModalities' => ['TEXT', 'IMAGE'],
-                            'imageConfig' => [
-                                'aspectRatio' => '1:1',
-                                'imageSize' => '1K',
-                            ],
-                        ],
-                        'max_retries' => 3,
-                        'timeout_seconds' => 120,
-                    ],
-                    'is_default' => false,
-                    'status' => true,
-                ]
-            );
-
             $bflKey = trim((string) env('BFL_API_KEY', ''));
-            $fluxAcc = null;
             if ($bflKey !== '') {
-                $fluxAcc = Account::updateOrCreate(
+                $acc = Account::updateOrCreate(
                     ['provider_id' => $flux->id, 'name' => 'BFL (default)'],
                     [
                         'credentials' => Account::encryptCredentialsPayload(['api_key' => $bflKey]),
-                        'is_default' => true,
+                        'is_default' => false,
+                        'status' => true,
+                    ]
+                );
+
+                AiModel::updateOrCreate(
+                    ['provider_id' => $flux->id, 'name' => 'flux-2-pro-preview', 'type' => AiModel::TYPE_IMAGE],
+                    [
+                        'account_id' => $acc->id,
+                        'config' => [
+                            'model_name' => env('BFL_FLUX_MODEL', 'flux-2-pro-preview'),
+                            'base_url' => rtrim((string) env('BFL_API_BASE_URL', 'https://api.bfl.ai/v1'), '/'),
+                            'width' => (int) env('BFL_FLUX_WIDTH', 1024),
+                            'height' => (int) env('BFL_FLUX_HEIGHT', 1024),
+                        ],
+                        'is_default' => false,
                         'status' => true,
                     ]
                 );
             }
-
-            AiModel::updateOrCreate(
-                ['provider_id' => $flux->id, 'name' => 'flux-2-pro-preview', 'type' => AiModel::TYPE_IMAGE],
-                [
-                    'account_id' => $fluxAcc?->id,
-                    'config' => [
-                        'model_name' => 'flux-2-pro-preview',
-                        'base_url' => 'https://api.bfl.ai/v1',
-                        'width' => 1024,
-                        'height' => 1024,
-                        'max_poll_seconds' => 300,
-                        'poll_interval_seconds' => 0.5,
-                        'submit_timeout_seconds' => 120,
-                        'poll_timeout_seconds' => 60,
-                    ],
-                    'is_default' => false,
-                    'status' => true,
-                ]
-            );
 
             $stripeSecret = trim((string) env('STRIPE_SECRET', ''));
             $stripePk = trim((string) env('STRIPE_KEY', env('STRIPE_PUBLISHABLE_KEY', '')));
