@@ -49,6 +49,50 @@ class OrderItemDetailPresenter
     }
 
     /**
+     * JSON-safe payload for artisan API / dashboard.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildForApi(OrderItem $orderItem): array
+    {
+        $data = $this->build($orderItem);
+        /** @var \App\Models\Order $order */
+        $order = $data['order'];
+        /** @var \App\Models\Product|null $product */
+        $product = $data['product'];
+
+        return [
+            'orderItem' => [
+                'id' => (int) $orderItem->id,
+                'order_item_number' => (string) $orderItem->order_item_number,
+                'amount' => (float) ($orderItem->amount ?? 0),
+                'commission' => (float) ($orderItem->commission ?? 0),
+                'royalties' => (float) ($orderItem->royalties ?? 0),
+                'created_at' => $orderItem->created_at?->format('Y-m-d H:i:s'),
+            ],
+            'order' => [
+                'id' => (int) $order->id,
+                'order_number' => (string) $order->order_number,
+                'payment_status' => (string) $order->payment_status,
+            ],
+            'product' => $product ? [
+                'id' => (int) $product->id,
+                'name' => (string) ($product->name ?? ''),
+                'description' => (string) ($product->details ?? ''),
+            ] : null,
+            'customer' => $data['customer'],
+            'productImage' => $data['productImage'],
+            'productImages' => $data['productImages'],
+            'productSpecs' => $data['productSpecs'],
+            'costBreakdown' => $data['costBreakdown'],
+            'hasCostBreakdown' => $data['hasCostBreakdown'],
+            'designerName' => $data['designerName'],
+            'designerEmail' => $data['designerEmail'],
+            'productTypeLabel' => $data['productTypeLabel'],
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function mergedOptions(OrderItem $orderItem, ?Product $product): array

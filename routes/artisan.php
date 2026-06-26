@@ -51,6 +51,7 @@ Route::prefix('artisan')->group(function () {
 
         Route::get('/orders', [OrderController::class, 'index']);
         Route::get('/orders/{orderId}/items', [OrderController::class, 'items'])->whereNumber('orderId');
+        Route::get('/order-items/{orderItemId}/details', [OrderController::class, 'show'])->whereNumber('orderItemId');
         Route::get('/order-items/{orderItemId}/manage', [OrderController::class, 'manage'])->whereNumber('orderItemId');
 
         Route::post('/order-items/{orderItemId}/status', [OrderStatusController::class, 'updateStatus'])->whereNumber('orderItemId');

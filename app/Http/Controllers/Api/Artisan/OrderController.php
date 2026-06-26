@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\AuthorizesArtisanOrderItem;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Services\Order\OrderItemDetailPresenter;
 use App\Services\Order\OrderManagePresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -94,6 +95,17 @@ class OrderController extends Controller
     {
         $orderItem = $this->findArtisanOrderItem($orderItemId);
         $payload = app(OrderManagePresenter::class)->buildForApi($orderItem, (int) auth()->id());
+
+        return response()->json([
+            'success' => true,
+            'data' => $payload,
+        ]);
+    }
+
+    public function show(int $orderItemId): JsonResponse
+    {
+        $orderItem = $this->findArtisanOrderItem($orderItemId);
+        $payload = app(OrderItemDetailPresenter::class)->buildForApi($orderItem);
 
         return response()->json([
             'success' => true,
