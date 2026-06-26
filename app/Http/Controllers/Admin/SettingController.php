@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\ProductType;
+use App\Models\Category;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 
@@ -12,10 +12,7 @@ class SettingController extends Controller
     public function index()
     {
         $imagePrompt = Setting::where('key_name', Setting::KEY_IMAGE_PROMPT_TEMPLATE)->first();
-        $productTypes = ProductType::query()
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        $productTypes = Category::jewelleryTypeOptions();
 
         $typePromptsBySlug = [];
         foreach ($productTypes as $type) {
@@ -43,7 +40,7 @@ class SettingController extends Controller
         );
 
         $submitted = $request->input('type_prompts', []);
-        foreach (ProductType::query()->orderBy('sort_order')->orderBy('name')->get() as $type) {
+        foreach (Category::jewelleryTypeOptions() as $type) {
             $raw = $submitted[$type->slug] ?? $submitted[(string) $type->slug] ?? null;
             if ($raw === null) {
                 continue;

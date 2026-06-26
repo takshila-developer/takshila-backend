@@ -43,6 +43,7 @@
             text-decoration: none;
         }
      </style>
+    @stack('styles')
 </head>
 
 <body>
@@ -217,11 +218,14 @@
                         <li>
                             <a href="{{ route('admin.products.index') }}" class="waves-effect"><i class="mdi mdi-package-variant"></i><span>Products</span></a>
                         </li>
-                        <li>
-                            <a href="{{ route('admin.product-types.index') }}" class="waves-effect"><i class="mdi mdi-shape-outline"></i><span>Product Types</span></a>
+                        <li class="{{ request()->routeIs('admin.categories.*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.categories.index') }}" class="waves-effect"><i class="mdi mdi-tag-multiple"></i><span>Categories</span></a>
                         </li>
                         <li>
                             <a href="{{ route('admin.orders.index') }}" class="waves-effect"><i class="mdi mdi-cart-outline"></i><span>Orders</span></a>
+                        </li>
+                        <li class="{{ request()->routeIs('admin.artisan-applications.*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.artisan-applications.index') }}" class="waves-effect"><i class="mdi mdi-hammer"></i><span>Artisan Applications</span></a>
                         </li>
                         <li>
                             <a href="{{ route('admin.blogs.index') }}" class="waves-effect"><i class="far fa-newspaper"></i><span>Blogs</span></a>
@@ -320,6 +324,7 @@
 
 
     
+    @stack('scripts')
     @yield('script')
 </body>
 

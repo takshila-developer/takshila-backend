@@ -27,6 +27,7 @@
                             <th>#</th>
                             <th>Designer name</th>
                             <th>Name</th>
+                            <th>Category</th>
                             <th>Image</th>
                                             <th>Price ($)</th>
                                             <th>Active</th>
@@ -100,6 +101,12 @@
                     {
                         data: 'name',
                         name: 'name'
+                    },
+                    {
+                        data: 'category_label',
+                        name: 'category_label',
+                        orderable: false,
+                        searchable: false
                     },
                     {
                         data: 'images',
