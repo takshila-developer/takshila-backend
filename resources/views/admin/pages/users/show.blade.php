@@ -65,6 +65,16 @@
                             @endif
                             <p class="mb-1 text-dark"><strong>Joined:</strong> {{ $user->created_at->format('M d, Y') }}</p>
                             <p class="mb-0 text-dark"><strong>Onboarded:</strong> {{ $user->is_onboarded ? 'Yes' : 'No' }}</p>
+                            <p class="mb-0 text-dark"><strong>Artisan:</strong>
+                                @if ($user->is_artisan)
+                                    <span class="badge bg-success">Yes</span>
+                                    @if ($user->artisan_approved_at)
+                                        <span class="text-muted small">({{ $user->artisan_approved_at->format('M d, Y') }})</span>
+                                    @endif
+                                @else
+                                    No
+                                @endif
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -99,9 +109,9 @@
 
             <!-- Engagements & Products -->
             <div class="col-lg-8">
-                <!-- Product Engagements -->
+                <!-- Engagements -->
                 <div class="card mb-4">
-                    <h5 class="card-header text-dark">Product Engagements</h5>
+                    <h5 class="card-header text-dark">Engagements</h5>
                     <div class="card-body">
                         @if ($engagements->isEmpty())
                             <p class="text-muted mb-0">No engagements yet.</p>
@@ -111,7 +121,7 @@
                                     <thead>
                                         <tr>
                                             <th>Type</th>
-                                            <th>Product</th>
+                                            <th>Target</th>
                                             <th>Details</th>
                                             <th>Date</th>
                                         </tr>
@@ -135,12 +145,16 @@
                                                     @endswitch
                                                 </td>
                                                 <td>
-                                                    @if ($eng->product)
-                                                        <a href="{{ route('admin.products.show', $eng->product->id) }}" class="text-primary">
-                                                            {{ $eng->product->name ?? 'Product #' . $eng->product_id }}
+                                                    @if ($eng->engageable instanceof \App\Models\Product)
+                                                        <a href="{{ route('admin.products.show', $eng->engageable->id) }}" class="text-primary">
+                                                            Product: {{ $eng->engageable->name ?? ('#' . $eng->engageable_id) }}
                                                         </a>
+                                                    @elseif ($eng->engageable instanceof \App\Models\Post)
+                                                        <span class="text-primary">
+                                                            Post: {{ $eng->engageable->title ?? ('#' . $eng->engageable_id) }}
+                                                        </span>
                                                     @else
-                                                        <span class="text-muted">—</span>
+                                                        <span class="text-muted">{{ ucfirst($eng->engageable_type) }} #{{ $eng->engageable_id }}</span>
                                                     @endif
                                                 </td>
                                                 <td class="text-break">
@@ -211,7 +225,8 @@
                             <div class="row g-3">
                                 @foreach ($products as $product)
                                     @php
-                                        $images = is_string($product->images) ? json_decode($product->images, true) : $product->images;
+                                        $product->loadMissing('mediaItems');
+                                        $images = $product->getLegacyMediaMap(\App\Models\Media::COLLECTION_PRODUCT);
                                         $imgPath = $images['image_1'] ?? null;
                                     @endphp
                                     <div class="col-6 col-md-4 col-lg-3">

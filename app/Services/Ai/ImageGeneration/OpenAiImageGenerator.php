@@ -22,7 +22,10 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                 ->whereHas('provider', fn ($q) => $q->where('code', Provider::CODE_OPENAI))
                 ->first();
             if ($account) {
-                $apiKey = $account->getDecryptedCredential('api_key');
+                $apiKey = trim((string) ($account->getDecryptedCredential('api_key') ?? ''));
+                if ($apiKey === '') {
+                    $apiKey = null;
+                }
             }
         }
 
@@ -34,19 +37,19 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
             throw new \Exception('OpenAI API key is not configured. Please contact support.');
         }
 
+        $apiKey = trim($apiKey);
+
         if ($account) {
             $account->touchLastUsed();
         }
 
         $apiUrl = "https://api.openai.com/v1/images/generations";
-        $model = (string) ($options['model'] ?? 'dall-e-3');
+        $model = (string) ($options['model'] ?? 'gpt-image-2');
 
         $payload = [
             'model' => $model,
             'prompt' => $prompt,
             'size' => (string) ($options['size'] ?? '1024x1024'),
-            'style' => (string) ($options['style'] ?? 'natural'),
-            'quality' => (string) ($options['quality'] ?? 'hd'),
             'n' => (int) ($options['n'] ?? 1),
         ];
 
@@ -101,8 +104,29 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                 }
 
                 $responseData = $response->json();
-                $imageUrl = $responseData['data'][0]['url'] ?? null;
-                if (!is_string($imageUrl) || trim($imageUrl) === '') {
+                $dataItem = is_array($responseData['data'][0] ?? null) ? $responseData['data'][0] : null;
+
+                $imageBinary = null;
+                $imageUrl = null;
+
+                if ($dataItem !== null) {
+                    $b64 = $dataItem['b64_json'] ?? null;
+                    if (is_string($b64) && trim($b64) !== '') {
+                        $decoded = base64_decode($b64, true);
+                        if (is_string($decoded) && $decoded !== '') {
+                            $imageBinary = $decoded;
+                        }
+                    }
+
+                    if ($imageBinary === null) {
+                        $url = $dataItem['url'] ?? null;
+                        if (is_string($url) && trim($url) !== '') {
+                            $imageUrl = $url;
+                        }
+                    }
+                }
+
+                if ($imageBinary === null && ($imageUrl === null || trim($imageUrl) === '')) {
                     if ($attempt === $maxRetries) {
                         throw new \Exception("Failed to generate image. Please try again.");
                     }
@@ -111,11 +135,13 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                     continue;
                 }
 
+                $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+
                 return new ImageGenerationResult(
                     provider: 'openai',
                     model: $model,
-                    imageUrl: $imageUrl,
-                    imageBinary: null,
+                    imageUrl: $imageUrl ?? '',
+                    imageBinary: $imageBinary,
                     request: [
                         'url' => $apiUrl,
                         'payload' => $payload,
@@ -123,6 +149,9 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                     response: is_array($responseData) ? $responseData : null,
                     statusCode: $response->status(),
                     latencyMs: $latencyMs,
+                    inputTokens: isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : null,
+                    outputTokens: isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : null,
+                    totalTokens: isset($usage['total_tokens']) ? (int) $usage['total_tokens'] : null,
                 );
             } catch (\Illuminate\Http\Client\ConnectionException $e) {
                 Log::warning('OpenAI image generation connection failure', [
