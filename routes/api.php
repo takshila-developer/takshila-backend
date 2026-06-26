@@ -4363,6 +4363,8 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'commission' => $request->commission ?? 0,
                 'royalties' => $request->royalties ?? 0,
                 'credential_id' => $credentialId !== null && $credentialId !== '' ? (int) $credentialId : null,
+                'category_id' => $request->input('product_type_id') ?? $request->input('category_id'),
+                'category_slug' => $request->input('product_type_slug') ?? $request->input('category_slug'),
                 'product_type_id' => $request->input('product_type_id'),
                 'product_type_slug' => $request->input('product_type_slug'),
                 ];
