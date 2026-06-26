@@ -51,7 +51,7 @@ jobs:
             fi
 
             if [ "${{ needs.detect-changes.outputs.database }}" = "true" ]; then
-              MYSQL_PWD="$MYSQL_ROOT_PWD" mysqldump -u root --single-transaction --routines --triggers ai_takshila_dev | gzip > /var/www/database_backups/db.takshila.co/backup_$(date +%Y%m%d_%H%M%S).sql.gz
+              MYSQL_PWD="$MYSQL_ROOT_PWD" mysqldump -u root --single-transaction --routines --triggers ai_takshila | gzip > /var/www/database_backups/db.takshila.co/backup_main$(date +%Y%m%d_%H%M%S).sql.gz
               php artisan migrate --force
             fi
 
