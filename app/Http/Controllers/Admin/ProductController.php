@@ -35,9 +35,9 @@ class ProductController extends Controller
                 Product::query()
                     ->select([
                         'id', 'name', 'user_id', 'category_id',
-                        'meta_data', 'images', 'price', 'is_active', 'is_community_uploaded', 'created_at',
+                        'meta_data', 'price', 'is_active', 'is_community_uploaded', 'created_at',
                     ])
-                    ->with(['user:id,name', 'category.parent'])
+                    ->with(['user:id,name', 'category.parent', 'mediaItems'])
                     ->latest('created_at')
             )
                 ->addColumn('checkbox', fn ($product) => '<input type="checkbox" class="product-checkbox" value="'.$product->id.'">')
@@ -143,24 +143,27 @@ class ProductController extends Controller
     {
         $product = Product::with(['user', 'category.parent', 'post'])->findOrFail($id);
         $product->loadCount(['likes', 'comments', 'reviews', 'orders']);
-
         $product->loadMissing('mediaItems');
-        $listing = ProductMediaStorage::entriesForApi($product->getLegacyMediaMap(Media::COLLECTION_PRODUCT));
-        $imageUrls = [];
-        foreach ($listing as $index => $entry) {
-            $imageUrls['media_'.($index + 1)] = $entry['url'];
-        }
 
-        $metaData = is_string($product->meta_data)
+        $listingMedia = ProductMediaStorage::entriesForApi(
+            $product->getLegacyMediaMap(Media::COLLECTION_PRODUCT)
+        );
+
+        $rawMeta = is_string($product->meta_data)
             ? json_decode($product->meta_data, true)
             : $product->meta_data;
 
+        $feed = $product->feedContentForApi();
+
         return view('admin.pages.products.show', [
             'product' => $product,
-            'imageUrls' => $imageUrls,
-            'metaData' => $metaData,
-            'contentMediaUrls' => $product->feedContentForApi()['content_media'],
-            'contentType' => $product->post?->content_type,
+            'listingMedia' => $listingMedia,
+            'metaData' => $this->products->metaDataForDisplay(is_array($rawMeta) ? $rawMeta : []),
+            'productStory' => $feed['product_story'],
+            'contentMediaEntries' => $feed['content_media_entries'] ?? [],
+            'contentTypeLabel' => isset($feed['content_type'])
+                ? StoryContentType::label($feed['content_type'])
+                : null,
             'categoryLabel' => $this->products->categoryLabel($product),
             'listingType' => $product->resolvedListingType(),
         ]);

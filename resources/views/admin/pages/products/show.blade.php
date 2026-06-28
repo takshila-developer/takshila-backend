@@ -26,14 +26,23 @@
             <div class="col-lg-5 mb-4">
                 <div class="card">
                     <div class="card-body">
-                        @if (!empty($imageUrls))
+                        @if (!empty($listingMedia))
+                            @php $primaryMedia = $listingMedia[0]; @endphp
                             <div class="mb-3">
-                                <img src="{{ $imageUrls['image_1'] ?? reset($imageUrls) }}" alt="{{ $product->name }}" class="img-fluid rounded w-100" style="max-height: 400px; object-fit: contain;">
+                                @if (($primaryMedia['type'] ?? 'image') === 'video')
+                                    <video src="{{ $primaryMedia['url'] }}" class="rounded w-100" style="max-height: 400px;" controls></video>
+                                @else
+                                    <img src="{{ $primaryMedia['url'] }}" alt="{{ $product->name }}" class="img-fluid rounded w-100" style="max-height: 400px; object-fit: contain;">
+                                @endif
                             </div>
-                            @if (count($imageUrls) > 1)
+                            @if (count($listingMedia) > 1)
                                 <div class="d-flex flex-wrap gap-2">
-                                    @foreach ($imageUrls as $key => $url)
-                                        <img src="{{ $url }}" alt="{{ $key }}" class="rounded border" width="80" height="80" style="object-fit: cover;">
+                                    @foreach ($listingMedia as $entry)
+                                        @if (($entry['type'] ?? 'image') === 'video')
+                                            <video src="{{ $entry['url'] }}" class="rounded border" width="80" height="80" style="object-fit: cover;" controls></video>
+                                        @else
+                                            <img src="{{ $entry['url'] }}" alt="" class="rounded border" width="80" height="80" style="object-fit: cover;">
+                                        @endif
                                     @endforeach
                                 </div>
                             @endif
@@ -58,6 +67,9 @@
                             <span class="badge bg-{{ $product->is_active ? 'success' : 'danger' }}">{{ $product->is_active ? 'Active' : 'Inactive' }}</span>
                             <span class="badge bg-{{ $product->is_community_uploaded ? 'primary' : 'secondary' }}">{{ $product->is_community_uploaded ? 'Community' : 'Standard' }}</span>
                             <span class="badge bg-info text-white">{{ $listingType === 'custom' ? 'Custom listing' : 'Jewellery' }}</span>
+                            @if ($product->certificationIsRequired())
+                                <span class="badge bg-warning text-dark">Certification required</span>
+                            @endif
                         </div>
                         <p class="text-dark mb-1"><strong>Category:</strong> {{ $categoryLabel }}</p>
                         @if ($listingType === 'custom' && $product->resolvedProductTypeLabel())
@@ -97,12 +109,30 @@
                     </div>
                 </div>
 
-                @if ($listingType === 'custom' && ! empty($contentMediaUrls))
+                @if (! empty($productStory))
                     <div class="card mb-4">
-                        <h5 class="card-header text-dark">Content media</h5>
+                        <h5 class="card-header text-dark">
+                            Product story
+                            @if ($contentTypeLabel)
+                                <span class="badge bg-secondary ms-1">{{ $contentTypeLabel }}</span>
+                            @endif
+                        </h5>
+                        <div class="card-body">
+                            <p class="text-dark mb-0">{{ $productStory }}</p>
+                        </div>
+                    </div>
+                @endif
+
+                @if (! empty($contentMediaEntries))
+                    <div class="card mb-4">
+                        <h5 class="card-header text-dark">Story media</h5>
                         <div class="card-body d-flex flex-wrap" style="gap: 0.5rem;">
-                            @foreach ($contentMediaUrls as $url)
-                                <img src="{{ $url }}" alt="" class="rounded border" width="80" height="80" style="object-fit: cover;">
+                            @foreach ($contentMediaEntries as $entry)
+                                @if (($entry['type'] ?? 'image') === 'video')
+                                    <video src="{{ $entry['url'] }}" class="rounded border" width="120" height="120" style="object-fit: cover;" controls></video>
+                                @else
+                                    <img src="{{ $entry['url'] }}" alt="" class="rounded border" width="80" height="80" style="object-fit: cover;">
+                                @endif
                             @endforeach
                         </div>
                     </div>
@@ -114,9 +144,7 @@
                         <div class="card-body">
                             <ul class="list-unstyled mb-0">
                                 @foreach ($metaData as $key => $value)
-                                    @if ($value !== null && $value !== '')
-                                        <li class="mb-1 text-dark"><strong>{{ ucfirst(preg_replace('/([A-Z])/', ' $1', $key)) }}:</strong> {{ $value }}</li>
-                                    @endif
+                                    <li class="mb-1 text-dark"><strong>{{ ucfirst(preg_replace('/([A-Z])/', ' $1', $key)) }}:</strong> {{ $value }}</li>
                                 @endforeach
                             </ul>
                         </div>
