@@ -160,6 +160,34 @@ class ProductService
     }
 
     /**
+     * @param  array<string, mixed>  $metaData
+     * @return array<string, scalar>
+     */
+    public function metaDataForDisplay(array $metaData): array
+    {
+        $metaData = Product::metaDataForApiResponse($metaData);
+
+        foreach ([
+            'story',
+            'story_media',
+            'story_media_input',
+            'content_type',
+            'is_certification',
+            'product_type_id',
+            'product_type_slug',
+            'credential_id',
+            'price',
+        ] as $key) {
+            unset($metaData[$key]);
+        }
+
+        return array_filter(
+            $metaData,
+            fn ($value) => $value !== null && $value !== '' && ! is_array($value)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $validated
      * @return array{slug: string, price: float, meta: array<string, mixed>}|null
      */
