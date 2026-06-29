@@ -68,7 +68,25 @@ class AiModel extends Model
     }
 
     /**
+     * Active image models in try order: default first, then others by id.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, self>
+     */
+    public static function imageGenerationCandidates(): \Illuminate\Database\Eloquent\Collection
+    {
+        return static::query()
+            ->where('type', self::TYPE_IMAGE)
+            ->where('status', true)
+            ->with(['provider', 'account'])
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
      * Resolve which image model row to use: explicit id, else default active image model.
+     *
+     * @deprecated Prefer imageGenerationCandidates() for automatic fallback.
      */
     public static function resolveForImageGeneration(?int $id): ?self
     {

@@ -4282,6 +4282,8 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
             return response()->json([
                 'success' => true,
+                'auto_select' => true,
+                'message' => 'The server uses the default image model automatically and falls back to other active models if needed.',
                 'data' => $models,
                 'default_id' => $defaultId,
             ]);
@@ -4329,21 +4331,6 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 ], 422);
             }
 
-            $credentialId = $request->input('credential_id', $request->input('ai_model_id'));
-            if ($credentialId !== null && $credentialId !== '') {
-                $valid = AiModel::query()
-                    ->where('id', (int) $credentialId)
-                    ->where('type', AiModel::TYPE_IMAGE)
-                    ->where('status', true)
-                    ->exists();
-                if (!$valid) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Invalid or inactive AI model',
-                    ], 422);
-                }
-            }
-
             // Prepare data array (same format as web route expects)
             $data = [
                 'metalType' => $request->metalType,
@@ -4362,7 +4349,6 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'price' => $request->price ?? 0,
                 'commission' => $request->commission ?? 0,
                 'royalties' => $request->royalties ?? 0,
-                'credential_id' => $credentialId !== null && $credentialId !== '' ? (int) $credentialId : null,
                 'category_id' => $request->input('product_type_id') ?? $request->input('category_id'),
                 'category_slug' => $request->input('product_type_slug') ?? $request->input('category_slug'),
                 'product_type_id' => $request->input('product_type_id'),
@@ -4393,6 +4379,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 $imageUrlService = new ImageUrlService();
                 $metaData = json_decode($product->meta_data, true) ?? [];
                 $metaForApi = Product::metaDataForApiResponse($metaData);
+                $generationUsage = $product->imageGenerationUsage()->with('aiModel.provider')->first();
 
                 return response()->json([
                     'success' => true,
@@ -4411,6 +4398,11 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                         ],
                         'prompt' => $responseData['prompt'] ?? null,
                         'image_url' => $responseData['image_path'] ?? null,
+                        'generation' => [
+                            'ai_model_id' => $generationUsage?->ai_model_id ?? ($responseData['ai_model_id'] ?? null),
+                            'provider_code' => $generationUsage?->provider_code ?? ($responseData['provider_code'] ?? null),
+                            'model_name' => $generationUsage?->model_name ?? ($responseData['model_name'] ?? null),
+                        ],
                     ]
                 ], 201);
             }

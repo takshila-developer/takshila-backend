@@ -187,6 +187,44 @@ class ProductService
         );
     }
 
+    public function imageGenerationModelLabel(Product $product): ?string
+    {
+        $product->loadMissing('imageGenerationUsage.aiModel.provider');
+        $usage = $product->imageGenerationUsage;
+
+        if (! $usage) {
+            return null;
+        }
+
+        $providerLabel = $this->providerLabel($usage->provider_code);
+        $modelName = trim((string) ($usage->model_name ?? ''));
+        if ($modelName === '' && $usage->aiModel) {
+            $config = is_array($usage->aiModel->config) ? $usage->aiModel->config : [];
+            $modelName = trim((string) ($config['model_name'] ?? $usage->aiModel->name ?? ''));
+        }
+
+        if ($providerLabel && $modelName) {
+            return $providerLabel.' · '.$modelName;
+        }
+
+        return $modelName ?: $providerLabel;
+    }
+
+    private function providerLabel(?string $code): ?string
+    {
+        $code = strtolower(trim((string) $code));
+        if ($code === '') {
+            return null;
+        }
+
+        return match ($code) {
+            'openai' => 'OpenAI',
+            'gemini', 'google' => 'Gemini',
+            'flux', 'bfl' => 'Flux',
+            default => ucfirst(str_replace('_', ' ', $code)),
+        };
+    }
+
     /**
      * @param  array<string, mixed>  $validated
      * @return array{slug: string, price: float, meta: array<string, mixed>}|null
