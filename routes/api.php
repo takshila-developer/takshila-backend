@@ -627,12 +627,12 @@ Route::prefix('product')->group(function () {
                 ->withEngagementStats()
                 ->findOrFail($id);
 
-            // if (!$product->is_community_uploaded || !$product->is_active) {
-            //     return response()->json([
-            //         'success' => false,
-            //         'message' => 'Product not found or not available'
-            //     ], 404);
-            // }
+            if (!$product->is_community_uploaded || !$product->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Product not found or not available'
+                ], 404);
+            }
 
             // Fetch all comments (both 'comment' and 'rating' types) with user relationship
             $comments = Engagement::with('user')
