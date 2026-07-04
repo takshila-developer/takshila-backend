@@ -137,6 +137,13 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
 
                 $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
 
+                $this->recordOpenAiMonitoring(
+                    $model,
+                    isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : 0,
+                    isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : 0,
+                    $latencyMs,
+                );
+
                 return new ImageGenerationResult(
                     provider: 'openai',
                     model: $model,
@@ -206,6 +213,24 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
         }
 
         throw new \Exception("Unable to generate image after multiple attempts. Please try again in a few moments.");
+    }
+
+    private function recordOpenAiMonitoring(string $model, int $tokensIn, int $tokensOut, int $latencyMs): void
+    {
+        try {
+            if (! config('cloudwatch.enabled', false) || ! app()->bound(\App\Services\CloudWatch\MonitoringContext::class)) {
+                return;
+            }
+
+            app(\App\Services\CloudWatch\MonitoringContext::class)->recordOpenAiCall(
+                model: $model,
+                tokensIn: $tokensIn,
+                tokensOut: $tokensOut,
+                durationMs: (float) $latencyMs,
+            );
+        } catch (\Throwable) {
+            // Monitoring must not affect image generation.
+        }
     }
 
     private function fallbackOpenAiKeyFromEnv(): ?string

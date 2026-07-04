@@ -48,6 +48,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,
         ]);
+
+        $middleware->api(append: [
+            \App\Http\Middleware\ApiMonitoringMiddleware::class,
+        ]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminAuth::class,
             'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
@@ -56,5 +60,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->reportable(function (\Throwable $e) {
+            app(\App\Services\CloudWatch\MonitoringExceptionReporter::class)->report($e);
+        });
     })->create();

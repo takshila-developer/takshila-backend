@@ -43,7 +43,8 @@
     39 => 'Yajra\\DataTables\\HtmlServiceProvider',
     40 => 'Yajra\\DataTables\\DataTablesServiceProvider',
     41 => 'App\\Providers\\AppServiceProvider',
-    42 => 'Laravel\\Socialite\\SocialiteServiceProvider',
+    42 => 'App\\Providers\\MonitoringServiceProvider',
+    43 => 'Laravel\\Socialite\\SocialiteServiceProvider',
   ),
   'eager' => 
   array (
@@ -73,6 +74,7 @@
     23 => 'Yajra\\DataTables\\HtmlServiceProvider',
     24 => 'Yajra\\DataTables\\DataTablesServiceProvider',
     25 => 'App\\Providers\\AppServiceProvider',
+    26 => 'App\\Providers\\MonitoringServiceProvider',
   ),
   'deferred' => 
   array (
