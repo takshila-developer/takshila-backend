@@ -1,0 +1,74 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | CloudWatch Monitoring
+    |--------------------------------------------------------------------------
+    |
+    | Structured logs and custom metrics for AWS CloudWatch. Reuses the same
+    | AWS credentials as S3 (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
+    | AWS_DEFAULT_REGION). Set CLOUDWATCH_ENABLED=false to disable entirely.
+    |
+    */
+
+    'enabled' => env('CLOUDWATCH_ENABLED', false),
+
+    'namespace' => env('CLOUDWATCH_NAMESPACE', 'Laravel/API'),
+
+    'log_group' => env('CLOUDWATCH_LOG_GROUP', 'laravel-api'),
+
+    'log_stream' => env('CLOUDWATCH_LOG_STREAM', 'application'),
+
+    'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+
+    'queue' => env('CLOUDWATCH_QUEUE', 'default'),
+
+    'credentials' => [
+        'key' => env('AWS_ACCESS_KEY_ID'),
+        'secret' => env('AWS_SECRET_ACCESS_KEY'),
+    ],
+
+    'slow_query_threshold_ms' => (int) env('CLOUDWATCH_SLOW_QUERY_THRESHOLD_MS', 200),
+
+    'max_payload_bytes' => (int) env('CLOUDWATCH_MAX_PAYLOAD_BYTES', 65536),
+
+    'application_name' => env('CLOUDWATCH_APPLICATION_NAME', env('APP_NAME', 'Laravel')),
+
+    'release_version' => env('APP_RELEASE_VERSION'),
+
+    'git_commit' => env('GIT_COMMIT'),
+
+    'sensitive_fields' => [
+        'password',
+        'password_confirmation',
+        'token',
+        'access_token',
+        'refresh_token',
+        'authorization',
+        'cookie',
+        'secret',
+        'api_key',
+        'credit_card',
+        'cvv',
+    ],
+
+    'http_status_metrics' => [200, 201, 400, 401, 403, 404, 422, 429, 500, 503],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Request ID headers
+    |--------------------------------------------------------------------------
+    |
+    | Incoming headers checked in order. First non-empty value is used as the
+    | request/trace ID. A UUID is generated when none are present.
+    |
+    */
+    'request_id_headers' => [
+        'X-Request-Id',
+        'X-Correlation-Id',
+        'Request-Id',
+    ],
+
+];
