@@ -1,5 +1,4 @@
 @extends('admin.layouts.app')
-
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
         <h4 class="fw-bold py-3 mb-4 text-dark"><span class="text-muted fw-light"></span>Create Blog</h4>
@@ -21,12 +20,12 @@
 
                 <div class="card mb-4">
                     <div class="card-body">
-                        <form action="{{ route('admin.blogs.store') }}" method="POST" enctype="multipart/form-data">
+                        <form id="blogForm" action="{{ route('admin.blogs.store') }}" method="POST" enctype="multipart/form-data">
                             @csrf
 
                             <div class="mb-3">
                                 <label class="form-label">Title <span class="text-danger">*</span></label>
-                                <input type="text" name="title" class="form-control" value="{{ old('title') }}" required>
+                                <input type="text" name="title" class="form-control" value="{{ old('title') }}">
                                 @error('title')
                                     <div class="text-danger">{{ $message }}</div>
                                 @enderror
@@ -34,7 +33,7 @@
 
                             <div class="mb-3">
                                 <label class="form-label">Content <span class="text-danger">*</span></label>
-                                <textarea name="content" class="form-control" rows="10" required>{{ old('content') }}</textarea>
+                                <textarea id="editor" name="content" class="form-control" rows="10" required>{{ old('content') }}</textarea>
                                 @error('content')
                                     <div class="text-danger">{{ $message }}</div>
                                 @enderror
@@ -90,6 +89,276 @@
         </div>
     </div>
 @endsection
+@push('styles')
+<link rel="stylesheet" href="https://cdn.ckeditor.com/ckeditor5/48.3.0/ckeditor5.css" crossorigin>
+@endpush
+@push('scripts')
+<script src="https://cdn.ckeditor.com/ckeditor5/48.3.0/ckeditor5.umd.js" crossorigin></script>
+		<!-- <script src="https://cdn.ckeditor.com/ckeditor5-premium-features/48.3.0/ckeditor5-premium-features.umd.js" crossorigin></script> -->
+		<!-- <script src="https://cdn.ckbox.io/ckbox/2.12.0/ckbox.js" crossorigin></script> -->
+		<script >
+            /**
+ * This configuration was generated using the CKEditor 5 Builder. You can modify it anytime using this link:
+ * https://ckeditor.com/ckeditor-5/builder/?redirect=portal#installation/NoFgNARAzAdAjDATBScQAYoDYCc7MCsIUcAHAQOxQWm5bqIGkgg1xEFZSlyKkoQApgDsU6MMDhhxM6WDgBdSHlIBjRAEMQEBUA==
+ */
+
+const {
+	ClassicEditor,
+	Autosave,
+	Essentials,
+	Paragraph,
+	Autoformat,
+	TextTransformation,
+	Heading,
+	Bold,
+	Italic,
+	Code,
+	Link,
+	AutoLink,
+	ImageInline,
+	ImageToolbar,
+	ImageBlock,
+	ImageInsertViaUrl,
+	AutoImage,
+	ImageResize,
+	// CKBoxImageEdit,
+	// CKBox,
+	// CloudServices,
+	ImageUpload,
+	ImageInsert,
+	PictureEditing,
+	ImageStyle,
+	LinkImage,
+	ImageCaption,
+	ImageTextAlternative,
+	CodeBlock,
+	Table,
+	TableToolbar,
+	TableCaption,
+	TableProperties,
+	TableCellProperties,
+	TableColumnResize,
+	List,
+	ListProperties,
+	GeneralHtmlSupport,
+	ShowBlocks,
+	HtmlComment,
+	HtmlEmbed,
+	PasteFromOffice,
+	Emoji,
+	Mention
+} = window.CKEDITOR;
+
+
+const editorConfig = {
+
+		placeholder: 'Type or paste your content here!',
+
+
+	toolbar: {
+		items: [
+			'undo',
+			'redo',
+			'|',
+			// 'sourceEditingEnhanced',
+			'showBlocks',
+			'|',
+			'heading',
+			'|',
+			'bold',
+			'italic',
+			'code',
+			'|',
+			'emoji',
+			'link',
+			'insertImage',
+			// 'ckbox',
+			'insertTable',
+			'codeBlock',
+			'htmlEmbed',
+			'|',
+			'bulletedList',
+			'numberedList'
+		],
+		shouldNotGroupWhenFull: true
+	},
+	plugins: [
+		Autoformat,
+		AutoImage,
+		AutoLink,
+		Autosave,
+		Bold,
+		// CKBox,
+		// CKBoxImageEdit,
+		// CloudServices,
+		Code,
+		CodeBlock,
+		Emoji,
+		Essentials,
+		GeneralHtmlSupport,
+		Heading,
+		HtmlComment,
+		HtmlEmbed,
+		ImageBlock,
+		ImageCaption,
+		ImageInline,
+		ImageInsert,
+		ImageInsertViaUrl,
+		ImageResize,
+		ImageStyle,
+		ImageTextAlternative,
+		ImageToolbar,
+		ImageUpload,
+		Italic,
+		Link,
+		LinkImage,
+		List,
+		ListProperties,
+		Mention,
+		Paragraph,
+		PasteFromOffice,
+		// PasteFromOfficeEnhanced,
+		PictureEditing,
+		ShowBlocks,
+		// SourceEditingEnhanced,
+		Table,
+		TableCaption,
+		TableCellProperties,
+		TableColumnResize,
+		TableProperties,
+		TableToolbar,
+		TextTransformation
+	],
+	licenseKey: 'GPL',
+	autosave: {
+		/* See: https://ckeditor.com/docs/ckeditor5/latest/features/autosave.html */
+	},
+	
+	heading: {
+		options: [
+			{
+				model: 'paragraph',
+				title: 'Paragraph',
+				class: 'ck-heading_paragraph'
+			},
+			{
+				model: 'heading1',
+				view: 'h1',
+				title: 'Heading 1',
+				class: 'ck-heading_heading1'
+			},
+			{
+				model: 'heading2',
+				view: 'h2',
+				title: 'Heading 2',
+				class: 'ck-heading_heading2'
+			},
+			{
+				model: 'heading3',
+				view: 'h3',
+				title: 'Heading 3',
+				class: 'ck-heading_heading3'
+			},
+			{
+				model: 'heading4',
+				view: 'h4',
+				title: 'Heading 4',
+				class: 'ck-heading_heading4'
+			},
+			{
+				model: 'heading5',
+				view: 'h5',
+				title: 'Heading 5',
+				class: 'ck-heading_heading5'
+			},
+			{
+				model: 'heading6',
+				view: 'h6',
+				title: 'Heading 6',
+				class: 'ck-heading_heading6'
+			}
+		]
+	},
+	htmlSupport: {
+		allow: [
+			{
+				name: /^.*$/,
+				styles: true,
+				attributes: true,
+				classes: true
+			}
+		]
+	},
+	image: {
+		toolbar: [
+			'toggleImageCaption',
+			'imageTextAlternative',
+			'|',
+			'imageStyle:inline',
+			'imageStyle:wrapText',
+			'imageStyle:breakText',
+			'|',
+			'resizeImage',
+			'|',
+			// 'ckboxImageEdit'
+		]
+	},
+	link: {
+		addTargetToExternalLinks: true,
+		defaultProtocol: 'https://',
+		decorators: {
+			toggleDownloadable: {
+				mode: 'manual',
+				label: 'Downloadable',
+				attributes: {
+					download: 'file'
+				}
+			}
+		}
+	},
+	list: {
+		properties: {
+			styles: true,
+			startIndex: true,
+			reversed: true
+		}
+	},
+	mention: {
+		feeds: [
+			{
+				marker: '@',
+				feed: [
+					/* See: https://ckeditor.com/docs/ckeditor5/latest/features/mentions.html */
+				]
+			}
+		]
+	},
+	table: {
+		contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells', 'tableProperties', 'tableCellProperties']
+	}
+};
+
+
+let editor;
+
+ClassicEditor.create(
+    document.querySelector('#editor'),
+    editorConfig
+)
+    .then(instance => {
+        console.log('Editor was initialized');
+        editor = instance;
+        editor.model.document.on('change:data', () => {
+            editor.updateSourceElement();
+        });
+    })
+    .catch(error => {
+        console.error(error);
+    });
+
+
+        </script>
+@endpush
 
 @section('script')
     <script>
