@@ -99,6 +99,12 @@ Route::middleware(['web', 'admin'])->group(function () {
         ->name('api-usages.show')
         ->whereNumber('apiUsage');
 
+    // API logs (external PostgreSQL analytics)
+    Route::get('/api-logs', [App\Http\Controllers\Admin\ApiLogController::class, 'index'])->name('api-logs.index');
+    Route::get('/api-logs/{apiLog}', [App\Http\Controllers\Admin\ApiLogController::class, 'show'])
+        ->name('api-logs.show')
+        ->whereNumber('apiLog');
+
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     // More specific routes must come before general routes
