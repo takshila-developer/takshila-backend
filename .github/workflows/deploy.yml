@@ -49,6 +49,11 @@ jobs:
             cd /var/www/development.takshila.cloud
             git pull origin development
 
+            # bootstrap/cache is git-ignored, so it may be missing after a checkout.
+            # Every artisan command needs it present and writable for package discovery.
+            mkdir -p bootstrap/cache
+            chmod -R ug+rwx bootstrap/cache
+
             if [ "${{ needs.detect-changes.outputs.composer }}" = "true" ]; then
               composer install --no-dev --optimize-autoloader
             fi
