@@ -23,6 +23,21 @@ class Order extends Model
         'payment_status',
         'stripe_payment_id',
         'amount',
+        'chain_network',
+        'chain_status',
+        'chain_tx_hash',
+        'chain_block_number',
+        'chain_customer_hash',
+        'chain_order_data_hash',
+        'chain_recorded_at',
+        'nft_minted',
+        'nft_token_id',
+        'nft_token_uri',
+        'nft_metadata_cid',
+        'nft_image_cid',
+        'nft_contract_address',
+        'nft_tx_hash',
+        'nft_minted_at',
     ];
 
     protected $casts = [
@@ -30,6 +45,10 @@ class Order extends Model
         'shipping_address' => 'array',
         'billing_address' => 'array',
         'attachments' => 'array',
+        'chain_block_number' => 'integer',
+        'chain_recorded_at' => 'datetime',
+        'nft_minted' => 'boolean',
+        'nft_minted_at' => 'datetime',
 
     ];
 

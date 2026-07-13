@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\IssueOrderCertificateJob;
 use App\Models\OrderItem;
 use App\Models\OrderStage;
 use App\Models\OrderSubmission;
@@ -368,10 +369,14 @@ class OrderSubmissionController extends Controller
 
             app(OrderItemTrackingService::class)->completeStage($stage->fresh());
 
-            // Notify blockchain for diamond_sourced (2) and certification (4)
+            // Notify blockchain of the reached stage. Maps local submission
+            // types to the gateway ORDER_STATUSES enum:
+            // QualityChecked(4), Shipped(5), Delivered(6).
             $blockchainStatusMap = [
                 'product_verified' => 4,
                 'certification' => 4,
+                'shipping' => 5,
+                'delivered' => 6,
             ];
             if (isset($blockchainStatusMap[$type])) {
                 try {
@@ -382,6 +387,12 @@ class OrderSubmissionController extends Controller
                 } catch (\Exception $e) {
                     Log::error('Blockchain status update failed (' . $type . ')', ['error' => $e->getMessage()]);
                 }
+            }
+
+            // On delivery, mint the certificate of authenticity / digital twin NFT
+            // in the background so this request returns without waiting on IPFS + chain.
+            if ($type === 'delivered') {
+                IssueOrderCertificateJob::dispatch($orderItem->order);
             }
 
             $stageLabel = $stage->label ?? ucfirst(str_replace('_', ' ', $type));

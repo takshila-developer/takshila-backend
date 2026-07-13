@@ -30,6 +30,7 @@ jobs:
   deploy:
     needs: detect-changes
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Deploy via SSH
@@ -42,7 +43,9 @@ jobs:
           password: ${{ secrets.SSH_PASSWORD }}
           port: ${{ secrets.SSH_PORT }}
           envs: MYSQL_ROOT_PWD
+          command_timeout: 30m
           script: |
+            set -euo pipefail
             cd /var/www/development.takshila.cloud
             git pull origin development
 
@@ -51,11 +54,72 @@ jobs:
             fi
 
             if [ "${{ needs.detect-changes.outputs.database }}" = "true" ]; then
-              MYSQL_PWD="$MYSQL_ROOT_PWD" mysqldump -u root --single-transaction --routines --triggers ai_takshila_dev | gzip > /var/www/database_backups/db.takshila.cloud/backup_$(date +%Y%m%d_%H%M%S).sql.gz
+              BACKUP_DIR="/var/www/database_backups/db.takshila.cloud"
+              BACKUP_FILE="$BACKUP_DIR/backup_$(date +%Y%m%d_%H%M%S).sql.gz"
+              mkdir -p "$BACKUP_DIR"
+              echo "Backing up database before running migrations to $BACKUP_FILE"
+
+              # Fail fast if the DB password secret is not populated, otherwise
+              # mysqldump connects with no password and returns access-denied (1045).
+              if [ -z "${MYSQL_ROOT_PWD:-}" ]; then
+                echo "ERROR: DB_ROOT_PASSWORD secret is empty. Aborting before migration." >&2
+                exit 1
+              fi
+
+              # Pass credentials via a locked-down defaults file so the password
+              # (which contains special characters) is delivered reliably and is
+              # never exposed in the process list.
+              DUMP_CNF="$(mktemp)"
+              chmod 600 "$DUMP_CNF"
+              trap 'rm -f "$DUMP_CNF"' EXIT
+              printf '[client]\nuser=root\npassword="%s"\n' "$MYSQL_ROOT_PWD" > "$DUMP_CNF"
+
+              # Run mysqldump separately so its exit code is not masked by the gzip pipe,
+              # and so stderr surfaces instead of producing a silent empty dump.
+              if ! mysqldump --defaults-extra-file="$DUMP_CNF" --single-transaction --routines --triggers ai_takshila_dev | gzip > "$BACKUP_FILE"; then
+                echo "ERROR: mysqldump failed. Aborting before migration." >&2
+                rm -f "$BACKUP_FILE"
+                exit 1
+              fi
+
+              # Validate the archive is intact and actually contains dump data.
+              if ! gzip -t "$BACKUP_FILE"; then
+                echo "ERROR: Backup archive is corrupt. Aborting before migration." >&2
+                rm -f "$BACKUP_FILE"
+                exit 1
+              fi
+
+              UNCOMPRESSED_BYTES=$(gzip -dc "$BACKUP_FILE" | wc -c)
+              if [ "$UNCOMPRESSED_BYTES" -eq 0 ] || ! gzip -dc "$BACKUP_FILE" | grep -q "CREATE TABLE"; then
+                echo "ERROR: Backup is empty or missing schema (uncompressed bytes: $UNCOMPRESSED_BYTES). Aborting before migration." >&2
+                rm -f "$BACKUP_FILE"
+                exit 1
+              fi
+
+              echo "Database backup completed successfully ($UNCOMPRESSED_BYTES uncompressed bytes)"
               php artisan migrate --force
             fi
 
             if [ "${{ needs.detect-changes.outputs.api }}" = "true" ]; then
               php artisan config:clear
               php artisan optimize:clear
+            fi
+
+            # Ensure queue workers pick up the freshly deployed code.
+            # queue:restart signals running workers to stop gracefully after their
+            # current job; the process manager (Supervisor/systemd) then respawns
+            # them. Never run "queue:work" directly here — it blocks the deploy and
+            # dies with the SSH session.
+            php artisan queue:restart
+
+            if command -v supervisorctl >/dev/null 2>&1; then
+              # Restart the worker program(s); adjust the group name to match your
+              # supervisor config (e.g. "takshila-worker:*").
+              sudo supervisorctl reread || true
+              sudo supervisorctl update || true
+              sudo supervisorctl restart takshila-worker:* || echo "WARNING: supervisor group 'takshila-worker:*' not found; skipping." >&2
+            elif systemctl list-units --type=service 2>/dev/null | grep -q 'takshila-worker'; then
+              sudo systemctl restart 'takshila-worker@*' || echo "WARNING: could not restart systemd worker units." >&2
+            else
+              echo "WARNING: No supervisor/systemd worker manager detected. Ensure queue workers are managed by a process supervisor." >&2
             fi
