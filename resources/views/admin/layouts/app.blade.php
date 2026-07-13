@@ -230,6 +230,9 @@
                         <li>
                             <a href="{{ route('admin.blogs.index') }}" class="waves-effect"><i class="far fa-newspaper"></i><span>Blogs</span></a>
                         </li>
+                        <li class="{{ request()->routeIs('admin.api-logs.*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.api-logs.index') }}" class="waves-effect"><i class="mdi mdi-file-document-outline"></i><span>API Logs</span></a>
+                        </li>
                         <li class="menu-title">Settings</li>
                         <li>
                             <a href="{{ route('admin.jewelry_settings.edit_all') }}" class="waves-effect"><i class="mdi mdi-diamond-stone"></i><span>Jewelry Settings</span></a>

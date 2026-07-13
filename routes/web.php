@@ -1,17 +1,9 @@
 <?php
 
+use App\Services\CloudWatch\CloudWatchService;
+use App\Services\CloudWatch\LogsService;
+use App\Services\CloudWatch\MetricsService;
 use Illuminate\Support\Facades\Route;
-
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
-*/
 
 Route::get('/', function () {
     return redirect('/admin/login');
@@ -21,3 +13,80 @@ Route::get('/api-doc', function () {
     return view('api-doc');
 });
 
+Route::get('/cloudwatch/health', function (CloudWatchService $cloudWatch) {
+    $health = $cloudWatch->healthCheck();
+
+    return response()->json([
+        'cloudwatch_enabled' => config('cloudwatch.enabled'),
+        'aws' => [
+            'connected' => $health['connected'],
+            'metrics' => $health['metrics'],
+            'logs' => $health['logs'],
+            'error' => $health['error'],
+            'region' => config('cloudwatch.region'),
+        ],
+        'configuration' => [
+            'namespace' => config('cloudwatch.namespace'),
+            'log_group' => config('cloudwatch.log_group'),
+            'log_stream_prefix' => config('cloudwatch.log_stream'),
+            'queue' => config('cloudwatch.queue'),
+            'application_name' => config('cloudwatch.application_name'),
+        ],
+    ], $health['connected'] || ! config('cloudwatch.enabled') ? 200 : 503);
+});
+
+Route::get('/cloudwatch/test', function (
+    CloudWatchService $cloudWatch,
+    MetricsService $metrics,
+    LogsService $logs,
+) {
+    if (! $cloudWatch->isEnabled()) {
+        return response()->json([
+            'success' => false,
+            'message' => 'CloudWatch monitoring is disabled. Set CLOUDWATCH_ENABLED=true to test.',
+        ], 503);
+    }
+
+    if (! $cloudWatch->isConfigured()) {
+        return response()->json([
+            'success' => false,
+            'message' => 'AWS credentials or region are not configured.',
+        ], 503);
+    }
+
+    try {
+        $metrics->send([
+            $metrics->buildDatum('TestMetric', 1, 'Count', [
+                'Endpoint' => '/cloudwatch/test',
+                'Method' => 'GET',
+                'Environment' => app()->environment(),
+                'StatusCode' => '200',
+                'Controller' => null,
+                'Action' => null,
+            ]),
+        ]);
+
+        $logs->send([
+            'event' => 'cloudwatch_test',
+            'request_id' => (string) str()->uuid(),
+            'message' => 'CloudWatch monitoring test log entry',
+            'context' => [
+                'application_name' => config('cloudwatch.application_name'),
+                'environment' => app()->environment(),
+            ],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Test metric and sample log queued for CloudWatch.',
+            'namespace' => config('cloudwatch.namespace'),
+            'log_group' => config('cloudwatch.log_group'),
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'CloudWatch test failed.',
+            'error' => $cloudWatch->formatError($e),
+        ], 500);
+    }
+});

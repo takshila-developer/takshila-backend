@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\GeneratedImage;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Tag;
@@ -244,6 +243,9 @@ class ImageGenerationController extends Controller
                 'image_path' => $result['image_path'],
                 'item_id' => $result['item_id'],
                 'prompt' => $prompt,
+                'ai_model_id' => $result['ai_model_id'] ?? null,
+                'provider_code' => $result['provider_code'] ?? null,
+                'model_name' => $result['model_name'] ?? null,
             ]);
         } catch (\Exception $e) {
             Log::error('Image generation failed', [
@@ -387,27 +389,66 @@ class ImageGenerationController extends Controller
 
     /**
      * Generate the image using `ai_models` + `accounts` + `providers` (see migrations).
+     * Tries the default model first, then falls back to other active image models.
      */
     private function generateImageAndSave(array $data, $meta_data): array
     {
-        try {
-            $modelId = null;
-            if (!empty($data['credential_id'])) {
-                $modelId = (int) $data['credential_id'];
-            } elseif (!empty($data['ai_model_id'])) {
-                $modelId = (int) $data['ai_model_id'];
-            }
+        $candidates = AiModel::imageGenerationCandidates();
+        if ($candidates->isEmpty()) {
+            throw new \Exception('No AI model is available. Configure a default image model in admin.');
+        }
 
-            $aiModel = AiModel::resolveForImageGeneration($modelId);
-            if (!$aiModel || !$aiModel->provider) {
-                throw new \Exception('No AI model is available. Configure a default in admin or pass a valid ai_model id.');
+        $prompt = (string) ($data['prompt'] ?? '');
+        $lastException = null;
+
+        foreach ($candidates as $aiModel) {
+            if (! $aiModel->provider) {
+                continue;
             }
 
             $account = $aiModel->resolveAccount();
-            if (!$account) {
-                throw new \Exception('No API account is linked to this AI model. Configure accounts in admin.');
+            if (! $account) {
+                Log::warning('Skipping image model without active account', [
+                    'ai_model_id' => $aiModel->id,
+                    'provider_code' => $aiModel->provider->code ?? null,
+                ]);
+
+                continue;
             }
 
+            try {
+                return $this->generateWithModel($aiModel, $account, $prompt, $data, $meta_data);
+            } catch (\Exception $e) {
+                $lastException = $e;
+                Log::warning('Image generation failed for model; trying fallback', [
+                    'ai_model_id' => $aiModel->id,
+                    'provider_code' => strtolower((string) $aiModel->provider->code),
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        throw $lastException ?? new \Exception('Image generation failed on all configured models. Please try again.');
+    }
+
+    /**
+     * @return array{
+     *     image_path: string,
+     *     item_id: int,
+     *     storage_type: string,
+     *     ai_model_id: int,
+     *     provider_code: string,
+     *     model_name: string
+     * }
+     */
+    private function generateWithModel(
+        AiModel $aiModel,
+        \App\Models\Account $account,
+        string $prompt,
+        array $data,
+        $meta_data
+    ): array {
+        try {
             $providerCode = strtolower((string) $aiModel->provider->code);
             $config = is_array($aiModel->config) ? $aiModel->config : [];
             $generator = ImageGeneratorFactory::makeForProviderCode($providerCode);
@@ -431,7 +472,7 @@ class ImageGenerationController extends Controller
                 $generationOptions['timeout_seconds'] = (int) ($config['timeout_seconds'] ?? 90);
             } elseif ($providerCode === Provider::CODE_FLUX || $providerCode === 'bfl') {
                 $generationOptions['model'] = $modelName !== '' ? $modelName : 'flux-2-pro-preview';
-                $generationOptions['base_url'] = !empty($config['base_url'])
+                $generationOptions['base_url'] = ! empty($config['base_url'])
                     ? rtrim((string) $config['base_url'], '/')
                     : 'https://api.bfl.ai/v1';
                 $generationOptions['width'] = (int) ($config['width'] ?? 1024);
@@ -441,11 +482,11 @@ class ImageGenerationController extends Controller
                 $generationOptions['submit_timeout_seconds'] = (int) ($config['submit_timeout_seconds'] ?? 120);
                 $generationOptions['poll_timeout_seconds'] = (int) ($config['poll_timeout_seconds'] ?? 60);
             } else {
-                throw new \Exception('Unsupported AI provider: ' . $providerCode);
+                throw new \Exception('Unsupported AI provider: '.$providerCode);
             }
 
             $modelName = (string) $generationOptions['model'];
-            $generationResult = $generator->generate((string) $data['prompt'], $generationOptions);
+            $generationResult = $generator->generate($prompt, $generationOptions);
 
             $result = $generationResult;
             $imageContent = null;
@@ -467,9 +508,9 @@ class ImageGenerationController extends Controller
                     } catch (\Exception $e) {
                         if ($attempt === $maxDownloadRetries) {
                             if (strpos($e->getMessage(), 'timeout') !== false || strpos($e->getMessage(), 'timed out') !== false || strpos($e->getMessage(), 'cURL error 28') !== false) {
-                                throw new \Exception("Image download is taking longer than expected. Please try generating again.");
+                                throw new \Exception('Image download is taking longer than expected. Please try generating again.');
                             }
-                            throw new \Exception("Failed to retrieve the generated image. Please try again.");
+                            throw new \Exception('Failed to retrieve the generated image. Please try again.');
                         }
 
                         sleep(min(2 * $attempt, 5));
@@ -478,28 +519,26 @@ class ImageGenerationController extends Controller
 
                 if (empty($imageContent)) {
                     Log::error('Failed to download image after all retries', [
-                        'attempts' => $maxDownloadRetries
+                        'attempts' => $maxDownloadRetries,
                     ]);
-                    throw new \Exception("Unable to download the generated image. Please try generating again.");
+                    throw new \Exception('Unable to download the generated image. Please try generating again.');
                 }
             }
 
-            // Use S3 storage service with fallback
             try {
                 $s3Service = new S3StorageService();
-                $fileName = 'designs/generated/generated_' . uniqid() . '.png';
+                $fileName = 'designs/generated/generated_'.uniqid().'.png';
 
                 $storageResult = $s3Service->storeFile($fileName, $imageContent, 'public');
 
-                if (!$storageResult['success']) {
+                if (! $storageResult['success']) {
                     Log::error('Failed to store generated image', [
                         'error' => $storageResult['error'] ?? 'Unknown error',
-                        'storage_type' => $storageResult['storage_type'] ?? 'unknown'
+                        'storage_type' => $storageResult['storage_type'] ?? 'unknown',
                     ]);
-                    throw new \Exception('Failed to save generated image: ' . ($storageResult['error'] ?? 'Storage service error'));
+                    throw new \Exception('Failed to save generated image: '.($storageResult['error'] ?? 'Storage service error'));
                 }
             } catch (\Exception $e) {
-                // Re-throw if it's already our custom exception
                 if (strpos($e->getMessage(), 'Failed to save') !== false) {
                     throw $e;
                 }
@@ -508,18 +547,20 @@ class ImageGenerationController extends Controller
             }
 
             $images = [
-                'image_1' => $storageResult['url'], // Store full URL (S3 or local) including base path
+                'image_1' => $storageResult['url'],
             ];
 
             $resolvedCategory = Category::resolveFromPayload($meta_data, true);
             $categoryId = $resolvedCategory?->id ?? Category::defaultRingId();
+
+            unset($meta_data['credential_id'], $meta_data['ai_model_id']);
 
             try {
                 $item = Product::create([
                     'name' => '',
                     'user_id' => Auth::id(),
                     'category_id' => $categoryId,
-                    'meta_data' => json_encode($meta_data), // Only store description
+                    'meta_data' => json_encode($meta_data),
                     'price' => $meta_data['price'] ?? 0,
                     'is_community_uploaded' => false,
                 ]);
@@ -528,48 +569,16 @@ class ImageGenerationController extends Controller
                     'image_1' => ['url' => $images['image_1'], 'type' => 'image'],
                 ]);
 
-                try {
-                    $endpoint = null;
-                    if ($providerCode === Provider::CODE_OPENAI) {
-                        $endpoint = 'openai:/v1/images/generations';
-                    } elseif ($providerCode === Provider::CODE_GEMINI || $providerCode === 'google') {
-                        $endpoint = 'gemini:generateContent';
-                    } elseif ($providerCode === Provider::CODE_FLUX || $providerCode === 'bfl') {
-                        $endpoint = 'flux:submit+poll';
-                    }
-
-                    $safeRequest = $this->sanitizeApiUsageJson($result->request);
-                    $safeResponse = $this->sanitizeApiUsageJson($result->response);
-
-                    ApiUsage::create([
-                        'user_id' => Auth::id(),
-                        'ai_model_id' => $aiModel->id ?? null,
-                        'account_id' => $accountId ?? null,
-                        'product_id' => $item->id ?? null,
-                        'kind' => 'image_generation',
-                        'endpoint' => $endpoint,
-                        'provider_code' => $providerCode !== '' ? $providerCode : null,
-                        'model_name' => is_string($modelName) && trim($modelName) !== '' ? $modelName : null,
-                        'prompt_length' => (int) mb_strlen((string) ($data['prompt'] ?? '')),
-                        'images_count' => 1,
-                        'success' => true,
-                        'status_code' => $result->statusCode,
-                        'latency_ms' => $result->latencyMs,
-                        'request_json' => $safeRequest,
-                        'response_json' => $safeResponse,
-                        'input_tokens' => $result->inputTokens,
-                        'output_tokens' => $result->outputTokens,
-                        'total_tokens' => $result->totalTokens,
-                        'cost_usd' => $result->costUsd,
-                    ]);
-                } catch (\Exception $e) {
-                    Log::warning('Failed to record image generation usage', [
-                        'user_id' => Auth::id(),
-                        'ai_model_id' => $aiModel->id ?? null,
-                        'provider_code' => $providerCode ?? null,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+                $this->recordImageGenerationUsage(
+                    aiModel: $aiModel,
+                    accountId: $accountId,
+                    productId: $item->id,
+                    providerCode: $providerCode,
+                    modelName: $modelName,
+                    prompt: $prompt,
+                    result: $result,
+                    success: true,
+                );
 
                 try {
                     try {
@@ -577,7 +586,7 @@ class ImageGenerationController extends Controller
                         $taggingService = app(ProductTaggingService::class);
                         $taggingService->assignTagsFromPrompt(
                             $item,
-                            (string) ($data['prompt'] ?? '')
+                            $prompt
                         );
                     } catch (\Exception $e) {
                         Log::warning('External tagging service failed; continuing with local tagging', [
@@ -599,25 +608,88 @@ class ImageGenerationController extends Controller
                 return [
                     'image_path' => $storageResult['url'],
                     'item_id' => $item->id,
-                    'storage_type' => $storageResult['storage_type']
+                    'storage_type' => $storageResult['storage_type'],
+                    'ai_model_id' => $aiModel->id,
+                    'provider_code' => $providerCode,
+                    'model_name' => $modelName,
                 ];
             } catch (\Exception $e) {
                 Log::error('Failed to save product to database', ['error' => $e->getMessage()]);
                 throw new \Exception('Failed to save product information. Please try again.');
             }
-
         } catch (\Exception $e) {
-            // Log and re-throw to be caught by the main try-catch
-            Log::error('Image generation failed in generateImageAndSave', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
+            $this->recordImageGenerationUsage(
+                aiModel: $aiModel,
+                accountId: $account->id,
+                productId: null,
+                providerCode: strtolower((string) ($aiModel->provider->code ?? '')),
+                modelName: $modelName ?? $aiModel->name,
+                prompt: $prompt,
+                result: isset($result) ? $result : null,
+                success: false,
+                errorMessage: $e->getMessage(),
+            );
+
             throw $e;
         }
     }
 
+    private function recordImageGenerationUsage(
+        AiModel $aiModel,
+        ?int $accountId,
+        ?int $productId,
+        string $providerCode,
+        string $modelName,
+        string $prompt,
+        ?object $result,
+        bool $success,
+        ?string $errorMessage = null,
+    ): void {
+        try {
+            $endpoint = null;
+            if ($providerCode === Provider::CODE_OPENAI) {
+                $endpoint = 'openai:/v1/images/generations';
+            } elseif ($providerCode === Provider::CODE_GEMINI || $providerCode === 'google') {
+                $endpoint = 'gemini:generateContent';
+            } elseif ($providerCode === Provider::CODE_FLUX || $providerCode === 'bfl') {
+                $endpoint = 'flux:submit+poll';
+            }
 
+            $safeRequest = $result ? $this->sanitizeApiUsageJson($result->request ?? null) : null;
+            $safeResponse = $result ? $this->sanitizeApiUsageJson($result->response ?? null) : null;
 
+            ApiUsage::create([
+                'user_id' => Auth::id(),
+                'ai_model_id' => $aiModel->id,
+                'account_id' => $accountId,
+                'product_id' => $productId,
+                'kind' => 'image_generation',
+                'endpoint' => $endpoint,
+                'provider_code' => $providerCode !== '' ? $providerCode : null,
+                'model_name' => trim($modelName) !== '' ? $modelName : null,
+                'prompt_length' => (int) mb_strlen($prompt),
+                'images_count' => $success ? 1 : 0,
+                'success' => $success,
+                'status_code' => $result->statusCode ?? null,
+                'latency_ms' => $result->latencyMs ?? null,
+                'error_message' => $success ? null : $errorMessage,
+                'request_json' => $safeRequest,
+                'response_json' => $safeResponse,
+                'input_tokens' => $result->inputTokens ?? null,
+                'output_tokens' => $result->outputTokens ?? null,
+                'total_tokens' => $result->totalTokens ?? null,
+                'cost_usd' => $result->costUsd ?? null,
+            ]);
+        } catch (\Exception $e) {
+            Log::warning('Failed to record image generation usage', [
+                'user_id' => Auth::id(),
+                'ai_model_id' => $aiModel->id,
+                'provider_code' => $providerCode,
+                'success' => $success,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
 
     public function sendEmail(Request $request)
     {

@@ -37,7 +37,7 @@ class ProductController extends Controller
                         'id', 'name', 'user_id', 'category_id',
                         'meta_data', 'price', 'is_active', 'is_community_uploaded', 'created_at',
                     ])
-                    ->with(['user:id,name', 'category.parent', 'mediaItems'])
+                    ->with(['user:id,name', 'category.parent', 'mediaItems', 'imageGenerationUsage.aiModel.provider'])
                     ->latest('created_at')
             )
                 ->addColumn('checkbox', fn ($product) => '<input type="checkbox" class="product-checkbox" value="'.$product->id.'">')
@@ -47,6 +47,13 @@ class ProductController extends Controller
                     return '<img src="'.$url.'" alt="" class="rounded" width="50">';
                 })
                 ->addColumn('category_label', fn (Product $product) => e($this->products->categoryLabel($product)))
+                ->addColumn('generation_model', function (Product $product) {
+                    $label = $this->products->imageGenerationModelLabel($product);
+
+                    return $label
+                        ? e($label)
+                        : '<span class="text-muted">—</span>';
+                })
                 ->editColumn('price', fn ($product) => '$'.number_format($product->getDisplayPrice(), 2))
                 ->addColumn('creator_name', fn ($product) => $product->user?->name ?? 'N/A')
                 ->addColumn('is_active', function ($product) {
@@ -78,7 +85,7 @@ class ProductController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['checkbox', 'images', 'price', 'is_active', 'is_community_uploaded', 'action'])
+                ->rawColumns(['checkbox', 'images', 'generation_model', 'price', 'is_active', 'is_community_uploaded', 'action'])
                 ->make(true);
         }
 
@@ -141,7 +148,7 @@ class ProductController extends Controller
 
     public function show($id)
     {
-        $product = Product::with(['user', 'category.parent', 'post'])->findOrFail($id);
+        $product = Product::with(['user', 'category.parent', 'post', 'imageGenerationUsage.aiModel.provider'])->findOrFail($id);
         $product->loadCount(['likes', 'comments', 'reviews', 'orders']);
         $product->loadMissing('mediaItems');
 
@@ -166,12 +173,13 @@ class ProductController extends Controller
                 : null,
             'categoryLabel' => $this->products->categoryLabel($product),
             'listingType' => $product->resolvedListingType(),
+            'generationModelLabel' => $this->products->imageGenerationModelLabel($product),
         ]);
     }
 
     public function productDetails($id)
     {
-        $product = Product::with('category.parent')->findOrFail($id);
+        $product = Product::with(['category.parent', 'imageGenerationUsage.aiModel.provider'])->findOrFail($id);
         $product->loadMissing('mediaItems');
         $listing = ProductMediaStorage::entriesForApi($product->getLegacyMediaMap(Media::COLLECTION_PRODUCT));
         $imageUrls = [];
@@ -183,6 +191,7 @@ class ProductController extends Controller
         $productData['image_urls'] = $imageUrls;
         $productData['category_label'] = $this->products->categoryLabel($product);
         $productData['listing_type'] = $product->resolvedListingType();
+        $productData['generation_model_label'] = $this->products->imageGenerationModelLabel($product);
 
         return response()->json($productData);
     }

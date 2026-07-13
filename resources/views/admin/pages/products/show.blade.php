@@ -76,6 +76,9 @@
                             <p class="text-dark mb-1"><strong>Sub-type:</strong> {{ $product->resolvedProductTypeLabel() }}</p>
                         @endif
                         <p class="text-dark mb-1"><strong>Price:</strong> ${{ number_format($product->getDisplayPrice(), 2) }}</p>
+                        @if ($generationModelLabel)
+                            <p class="text-dark mb-1"><strong>Image model:</strong> {{ $generationModelLabel }}</p>
+                        @endif
                         @if ($product->user)
                             <p class="text-dark mb-1">
                                 <strong>Designer:</strong>

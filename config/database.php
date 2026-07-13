@@ -97,6 +97,20 @@ return [
             'sslmode' => 'prefer',
         ],
 
+        'logs_pgsql' => [
+            'driver' => 'pgsql',
+            'host' => env('LOGS_DB_HOST', '127.0.0.1'),
+            'port' => env('LOGS_DB_PORT', '5432'),
+            'database' => env('LOGS_DB_DATABASE', 'postgres'),
+            'username' => env('LOGS_DB_USERNAME', 'postgres'),
+            'password' => env('LOGS_DB_PASSWORD', ''),
+            'charset' => env('LOGS_DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('LOGS_DB_SSLMODE', 'require'),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

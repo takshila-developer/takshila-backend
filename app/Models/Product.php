@@ -103,6 +103,19 @@ class Product extends Model
         return $this->hasOne(Post::class);
     }
 
+    public function apiUsages()
+    {
+        return $this->hasMany(ApiUsage::class);
+    }
+
+    public function imageGenerationUsage()
+    {
+        return $this->hasOne(ApiUsage::class)
+            ->where('kind', 'image_generation')
+            ->where('success', true)
+            ->latestOfMany();
+    }
+
     public function resolvedRootCategory(): ?Category
     {
         $this->loadMissing('category.parent');

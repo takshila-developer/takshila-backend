@@ -31,8 +31,9 @@
                             <th>Image</th>
                                             <th>Price ($)</th>
                                             <th>Active</th>
-                                            <th>Community Uploaded</th>
-                                            <th>Action</th>
+                            <th>Community Uploaded</th>
+                            <th>AI Model</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
                 </table>
@@ -127,6 +128,12 @@
                     {
                         data: 'is_community_uploaded',
                         name: 'is_community_uploaded',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'generation_model',
+                        name: 'generation_model',
                         orderable: false,
                         searchable: false
                     },
