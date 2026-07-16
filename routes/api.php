@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
+use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
@@ -49,6 +50,9 @@ Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::clas
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
 Route::post('/spa/login', [SpaAuthController::class, 'login']);
+
+// Public contact submissions
+Route::post('/contacts', [ContactController::class, 'store']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
