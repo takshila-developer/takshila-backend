@@ -10,10 +10,12 @@ use App\Notifications\CustomVerifyEmailNotification;
 use App\Notifications\CustomResetPasswordNotification;
 use App\Services\ImageUrlService;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
+
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -66,6 +68,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'active' => 'boolean',
             'dob' => 'date',
             'social_links' => 'array',
             'is_onboarded' => 'boolean',

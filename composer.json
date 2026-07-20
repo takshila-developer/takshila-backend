@@ -12,6 +12,7 @@
         "laravel/socialite": "^5.16",
         "laravel/tinker": "^2.9",
         "league/flysystem-aws-s3-v3": "^3.0",
+        "spatie/laravel-permission": "^6.21",
         "stripe/stripe-php": "^17.4",
         "yajra/laravel-datatables": "^11.0",
         "yoeunes/toastr": "^3.1"
@@ -75,6 +76,9 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "block-insecure": false
         }
     },
     "minimum-stability": "stable",

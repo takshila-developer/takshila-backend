@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(AdminSeeder::class);
+        $this->call(RolePermissionSeeder::class);
         $this->call(JewelrySettingsSeeder::class);
         $this->call(CategorySeeder::class);
         $this->call(IntegrationSeeder::class);

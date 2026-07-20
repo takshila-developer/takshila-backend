@@ -9,6 +9,11 @@ Route::get('/', function () {
     return redirect('/admin/login');
 });
 
+Route::get('/auth/google', [App\Http\Controllers\Auth\GoogleController::class, 'redirectToGoogle'])
+    ->name('auth.google');
+Route::get('/auth/google/callback', [App\Http\Controllers\Auth\GoogleController::class, 'handleGoogleCallback'])
+    ->name('auth.google.callback');
+
 Route::get('/api-doc', function () {
     return view('api-doc');
 });

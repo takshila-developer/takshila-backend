@@ -209,43 +209,82 @@
                 <div id="sidebar-menu">
                     <ul class="metismenu list-unstyled" id="side-menu">
                         <li class="menu-title">Menu</li>
+                        @can('dashboard.view')
                         <li>
                             <a href="{{ route('admin.dashboard') }}" class="waves-effect"><i class="mdi mdi-view-dashboard"></i><span>Dashboard</span></a>
                         </li>
+                        @endcan
+                        @can('users.view')
                         <li>
                             <a href="{{ url('admin/users') }}" class="waves-effect"><i class="mdi mdi-account-multiple"></i><span>Users</span></a>
                         </li>
+                        @endcan
+                        @can('products.view')
                         <li>
                             <a href="{{ route('admin.products.index') }}" class="waves-effect"><i class="mdi mdi-package-variant"></i><span>Products</span></a>
                         </li>
+                        @endcan
+                        @can('categories.view')
                         <li class="{{ request()->routeIs('admin.categories.*') ? 'mm-active' : '' }}">
                             <a href="{{ route('admin.categories.index') }}" class="waves-effect"><i class="mdi mdi-tag-multiple"></i><span>Categories</span></a>
                         </li>
+                        @endcan
+                        @can('orders.view')
                         <li>
                             <a href="{{ route('admin.orders.index') }}" class="waves-effect"><i class="mdi mdi-cart-outline"></i><span>Orders</span></a>
                         </li>
+                        @endcan
+                        @can('artisan_applications.view')
                         <li class="{{ request()->routeIs('admin.artisan-applications.*') ? 'mm-active' : '' }}">
                             <a href="{{ route('admin.artisan-applications.index') }}" class="waves-effect"><i class="mdi mdi-hammer"></i><span>Artisan Applications</span></a>
                         </li>
+                        @endcan
+                        @can('blogs.view')
                         <li>
                             <a href="{{ route('admin.blogs.index') }}" class="waves-effect"><i class="far fa-newspaper"></i><span>Blogs</span></a>
                         </li>
+                        @endcan
+                        @can('api_logs.view')
                         <li class="{{ request()->routeIs('admin.api-logs.*') ? 'mm-active' : '' }}">
                             <a href="{{ route('admin.api-logs.index') }}" class="waves-effect"><i class="mdi mdi-file-document-outline"></i><span>API Logs</span></a>
                         </li>
+                        @endcan
+                        @canany(['admins.view', 'roles.view'])
+                        <li class="menu-title">Access Control</li>
+                        @endcanany
+                        @can('admins.view')
+                        <li class="{{ request()->routeIs('admin.admins.*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.admins.index') }}" class="waves-effect"><i class="mdi mdi-shield-account"></i><span>Admins</span></a>
+                        </li>
+                        @endcan
+                        @can('roles.view')
+                        <li class="{{ request()->routeIs('admin.roles.*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.roles.index') }}" class="waves-effect"><i class="mdi mdi-key-variant"></i><span>Roles & Permissions</span></a>
+                        </li>
+                        @endcan
+                        @canany(['jewelry_settings.view', 'integrations.view', 'settings.view', 'api_usages.view'])
                         <li class="menu-title">Settings</li>
+                        @endcanany
+                        @can('jewelry_settings.view')
                         <li>
                             <a href="{{ route('admin.jewelry_settings.edit_all') }}" class="waves-effect"><i class="mdi mdi-diamond-stone"></i><span>Jewelry Settings</span></a>
                         </li>
+                        @endcan
+                        @can('integrations.view')
                         <li>
                             <a href="{{ route('admin.integrations.index') }}" class="waves-effect"><i class="mdi mdi-tune"></i><span>Integrations</span></a>
                         </li>
+                        @endcan
+                        @can('settings.view')
                         <li>
                             <a href="{{ route('admin.settings.prompt') }}" class="waves-effect"><i class="far fa-file-alt"></i><span>Image Prompt</span></a>
                         </li>
+                        @endcan
+                        @can('api_usages.view')
                         <li>
                             <a href="{{ route('admin.api-usages.index') }}" class="waves-effect"><i class="mdi mdi-chart-timeline-variant"></i><span>API Usage</span></a>
                         </li>
+                        @endcan
                     </ul>
                 </div>
                 <!-- Sidebar -->

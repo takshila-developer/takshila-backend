@@ -75,6 +75,13 @@
                                     No
                                 @endif
                             </p>
+                            <p class="mb-0 mt-2 text-dark"><strong>Roles:</strong>
+                                @forelse ($user->roles as $role)
+                                    <span class="badge bg-primary">{{ $role->name }}</span>
+                                @empty
+                                    <span class="text-muted">None</span>
+                                @endforelse
+                            </p>
                         </div>
                     </div>
                 </div>

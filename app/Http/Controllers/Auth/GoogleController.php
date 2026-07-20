@@ -3,74 +3,152 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\AdminPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
-use App\Models\User;
 
 class GoogleController extends Controller
 {
+    public const INTENT_ADMIN = 'admin';
+
     public function redirectToGoogle(Request $request)
     {
-        // Store redirect URL in session for after login
         if ($request->has('redirect')) {
             session(['google_redirect' => $request->get('redirect')]);
         }
 
+        if ($request->get('intent') === self::INTENT_ADMIN || session('google_auth_intent') === self::INTENT_ADMIN) {
+            session(['google_auth_intent' => self::INTENT_ADMIN]);
+        }
+
         return Socialite::driver('google')
+            ->scopes(['openid', 'profile', 'email'])
             ->redirect();
     }
 
-    public function handleGoogleCallback()
+    public function handleGoogleCallback(Request $request)
     {
+        $intent = session('google_auth_intent');
+        session()->forget('google_auth_intent');
+
         try {
             $googleUser = Socialite::driver('google')->user();
 
-            // Check if user exists
-            $user = User::where('email', $googleUser->getEmail())->first();
+            $email = $googleUser->getEmail();
+            $googleId = $googleUser->getId();
 
-            if ($user) {
-                // Update existing user (avatar only set from OAuth on signup)
-                $updateData = [
-                    'name' => $googleUser->getName(),
-                    'google_id' => $googleUser->getId(),
-                    'email_verified_at' => now(), // Google users are pre-verified
-                ];
-                
-                // Generate username if not set
-                if (empty($user->username)) {
-                    $updateData['username'] = User::generateUsername($googleUser->getName());
-                }
-                
-                $user->update($updateData);
-            } else {
-                // Create new user
-                $user = User::create([
-                    'name' => $googleUser->getName(),
-                    'username' => User::generateUsername($googleUser->getName()),
-                    'email' => $googleUser->getEmail(),
-                    'google_id' => $googleUser->getId(),
-                    'avatar' => $googleUser->getAvatar(),
-                    'password' => 'password', // Password will be automatically hashed by the model's 'hashed' cast
-                    'email_verified_at' => now(), // Google users are pre-verified
-                ]);
+            if (! $email || ! $googleId) {
+                return $this->oauthFailure($intent, 'Google did not return a valid account.');
             }
 
-            // Log in the user
-            Auth::login($user);
+            $user = User::query()
+                ->where(function ($query) use ($googleId, $email) {
+                    $query->where('google_id', $googleId)
+                        ->orWhere('email', $email);
+                })
+                ->first();
 
-            // Check for redirect URL in session
-            $redirectUrl = session('google_redirect');
-            if ($redirectUrl && filter_var($redirectUrl, FILTER_VALIDATE_URL)) {
-                session()->forget('google_redirect'); // Clear the session
-                return redirect($redirectUrl);
+            if ($intent === self::INTENT_ADMIN) {
+                return $this->handleAdminIntent($request, $user, $googleUser);
             }
 
-            return redirect()->route('home');
+            return $this->handleUserIntent($request, $user, $googleUser);
+        } catch (\Throwable $e) {
+            Log::error('Google OAuth failed: '.$e->getMessage(), [
+                'intent' => $intent,
+                'trace' => $e->getTraceAsString(),
+            ]);
 
-        } catch (\Exception $e) {
-            return redirect()->route('login')->withErrors(['error' => 'Unable to login with Google']);
+            return $this->oauthFailure($intent, 'Unable to login with Google');
         }
     }
-}
 
+    private function handleAdminIntent(Request $request, ?User $user, $googleUser)
+    {
+        // Admin Google login reuses the same OAuth app — never auto-create staff.
+        if (! $user) {
+            return redirect()
+                ->route('admin.login.form')
+                ->withErrors(['email' => 'No account is linked to this Google email. Ask a super admin to create your user and assign the super_admin role.']);
+        }
+
+        $user->forceFill([
+            'google_id' => $googleUser->getId(),
+            'email_verified_at' => $user->email_verified_at ?? now(),
+        ])->save();
+
+        if (! $user->active) {
+            return redirect()
+                ->route('admin.login.form')
+                ->withErrors(['email' => 'Your account has been deactivated.']);
+        }
+
+        if (! $user->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)) {
+            return redirect()
+                ->route('admin.login.form')
+                ->withErrors(['email' => 'You do not have the super_admin role required for the admin portal.']);
+        }
+
+        Auth::guard('admin')->login($user, true);
+        Auth::shouldUse('admin');
+        $request->session()->regenerate();
+
+        return redirect()->route('admin.dashboard');
+    }
+
+    private function handleUserIntent(Request $request, ?User $user, $googleUser)
+    {
+        if ($user) {
+            $updateData = [
+                'name' => $googleUser->getName(),
+                'google_id' => $googleUser->getId(),
+                'email_verified_at' => now(),
+            ];
+
+            if (empty($user->username)) {
+                $updateData['username'] = User::generateUsername($googleUser->getName());
+            }
+
+            $user->update($updateData);
+        } else {
+            $user = User::create([
+                'name' => $googleUser->getName(),
+                'username' => User::generateUsername($googleUser->getName()),
+                'email' => $googleUser->getEmail(),
+                'google_id' => $googleUser->getId(),
+                'avatar' => $googleUser->getAvatar(),
+                'password' => 'password',
+                'email_verified_at' => now(),
+            ]);
+        }
+
+        if (! $user->active) {
+            return redirect()->route('login')->withErrors(['error' => 'Your account has been deactivated']);
+        }
+
+        Auth::login($user);
+
+        $redirectUrl = session('google_redirect');
+        if ($redirectUrl && filter_var($redirectUrl, FILTER_VALIDATE_URL)) {
+            session()->forget('google_redirect');
+
+            return redirect($redirectUrl);
+        }
+
+        return redirect()->route('home');
+    }
+
+    private function oauthFailure(?string $intent, string $message)
+    {
+        if ($intent === self::INTENT_ADMIN) {
+            return redirect()
+                ->route('admin.login.form')
+                ->withErrors(['email' => $message]);
+        }
+
+        return redirect()->route('login')->withErrors(['error' => $message]);
+    }
+}

@@ -4,10 +4,12 @@ namespace App\Providers;
 
 use App\Models\Post;
 use App\Models\Product;
+use App\Models\User;
 use App\Observers\ProductPostObserver;
 use App\Support\EngageableType;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -35,6 +37,14 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Product::observe(ProductPostObserver::class);
+
+        Gate::before(function ($user, $ability) {
+            if ($user instanceof User && $user->hasRole('super_admin', 'admin')) {
+                return true;
+            }
+
+            return null;
+        });
 
         // Plain XSRF-TOKEN so the SPA can read it; send it as X-CSRF-TOKEN (VerifyCsrfToken uses that without decrypt).
         EncryptCookies::except(['XSRF-TOKEN']);
