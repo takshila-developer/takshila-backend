@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Support;
+
+class UserPermissions
+{
+    public const GUARD = 'web';
+
+    public const CUSTOMER_ROLE = 'customer';
+
+    public const ARTISAN_ROLE = 'artisan';
+
+    /**
+     * All user-side permissions grouped by module.
+     * Keys are permission names; values are human-readable labels.
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function grouped(): array
+    {
+        return [
+            'Profile' => [
+                'profile.view' => 'View own profile',
+                'profile.update' => 'Update own profile',
+            ],
+            'Onboarding' => [
+                'onboarding.view' => 'View customer onboarding status and options',
+                'onboarding.update' => 'Update onboarding selections and complete',
+            ],
+            'Products' => [
+                'products.view' => 'View own products / designs',
+                'products.create' => 'Create products / designs',
+                'products.update' => 'Update own products / designs',
+                'products.delete' => 'Delete own products / designs',
+                'products.publish' => 'Publish products to community',
+                'products.unpublish' => 'Unpublish products from community',
+            ],
+            'AI' => [
+                'ai.models.view' => 'View AI generation models',
+                'ai.image.generate' => 'Generate AI images',
+            ],
+            'Tags' => [
+                'tags.create' => 'Create tags',
+            ],
+            'Posts' => [
+                'posts.view' => 'View own posts',
+                'posts.create' => 'Create posts',
+                'posts.update' => 'Update own posts',
+            ],
+            'Engagements' => [
+                'engagements.create' => 'Like, comment, or rate products and posts',
+            ],
+            'Cart' => [
+                'cart.view' => 'View cart',
+                'cart.update' => 'Add or remove cart items',
+            ],
+            'Wishlist' => [
+                'wishlist.view' => 'View wishlist',
+                'wishlist.update' => 'Add or remove wishlist items',
+            ],
+            'Checkout' => [
+                'checkout.create' => 'Create checkout session and place orders',
+                'checkout.view' => 'View checkout session and customer info',
+            ],
+            'Orders' => [
+                'orders.view' => 'View own orders and tracking',
+                'orders.review' => 'Approve or reject order submissions',
+                'orders.pay' => 'Renew or complete order payment',
+            ],
+            'Artisan Application' => [
+                'artisan_application.view' => 'View artisan application status and draft',
+                'artisan_application.update' => 'Update artisan application draft and portfolio',
+                'artisan_application.submit' => 'Submit artisan application',
+            ],
+            'Artisan Portal' => [
+                'artisan.access' => 'Access artisan portal APIs',
+            ],
+            'Artisan Products' => [
+                'artisan.products.create' => 'Create artisan products',
+                'artisan.products.update' => 'Update artisan products',
+                'artisan.products.delete' => 'Delete artisan products',
+            ],
+            'Artisan Posts' => [
+                'artisan.posts.view' => 'View own artisan posts',
+                'artisan.posts.create' => 'Create artisan posts',
+                'artisan.posts.update' => 'Update artisan posts',
+                'artisan.posts.delete' => 'Delete artisan posts',
+            ],
+            'Artisan Orders' => [
+                'artisan.orders.view' => 'View artisan order items and submissions',
+                'artisan.orders.update' => 'Update order status and submissions',
+            ],
+            'Artisan Categories' => [
+                'artisan.categories.view' => 'View categories in artisan API',
+                'artisan.categories.create' => 'Create categories in artisan API',
+                'artisan.categories.update' => 'Update categories in artisan API',
+                'artisan.categories.delete' => 'Delete categories in artisan API',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function all(): array
+    {
+        $names = [];
+
+        foreach (self::grouped() as $permissions) {
+            foreach (array_keys($permissions) as $name) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Customer-facing SPA permissions (excludes artisan portal perms).
+     *
+     * @return list<string>
+     */
+    public static function customerPermissions(): array
+    {
+        return [
+            'profile.view',
+            'profile.update',
+            'onboarding.view',
+            'onboarding.update',
+            'products.view',
+            'products.create',
+            'products.update',
+            'products.delete',
+            'products.publish',
+            'products.unpublish',
+            'ai.models.view',
+            'ai.image.generate',
+            'tags.create',
+            'posts.view',
+            'posts.create',
+            'posts.update',
+            'engagements.create',
+            'cart.view',
+            'cart.update',
+            'wishlist.view',
+            'wishlist.update',
+            'checkout.create',
+            'checkout.view',
+            'orders.view',
+            'orders.review',
+            'orders.pay',
+        ];
+    }
+
+    /**
+     * Default permission sets for starter web roles.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function starterRolePermissions(): array
+    {
+        return [
+            self::CUSTOMER_ROLE => array_merge(self::customerPermissions(), [
+                'artisan_application.view',
+                'artisan_application.update',
+                'artisan_application.submit',
+            ]),
+            self::ARTISAN_ROLE => [
+                'artisan.access',
+                'artisan.products.create',
+                'artisan.products.update',
+                'artisan.products.delete',
+                'artisan.posts.view',
+                'artisan.posts.create',
+                'artisan.posts.update',
+                'artisan.posts.delete',
+                'artisan.orders.view',
+                'artisan.orders.update',
+            ],
+        ];
+    }
+}

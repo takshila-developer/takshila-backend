@@ -12,8 +12,11 @@
                 </nav>
                 <h4 class="fw-bold py-2 mb-0 text-dark">User Profile</h4>
             </div>
-            <div class="col-auto">
-                <a href="{{ url('admin/users') }}" class="btn btn-outline-secondary">
+            <div class="col-auto d-flex gap-2">
+                @can('users.update')
+                    <a href="{{ route('admin.users.edit', $user) }}" class="btn btn-primary">Edit</a>
+                @endcan
+                <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary">
                     <i class="mdi mdi-arrow-left me-1"></i> Back to Users
                 </a>
             </div>
@@ -24,8 +27,8 @@
             <div class="col-lg-4 mb-4">
                 <div class="card">
                     <div class="card-body text-center">
-                        @if ($user->avatar)
-                            <img src="{{ $user->avatar }}" alt="{{ $user->name }}" class="rounded-circle mb-3" width="100" height="100" style="object-fit: cover;">
+                        @if (!empty($avatarUrl))
+                            <img src="{{ $avatarUrl }}" alt="{{ $user->name }}" class="rounded-circle mb-3" width="100" height="100" style="object-fit: cover;">
                         @else
                             <div class="rounded-circle mb-3 d-inline-flex align-items-center justify-content-center bg-light" style="width: 100px; height: 100px;">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="currentColor" class="text-muted">
@@ -77,7 +80,7 @@
                             </p>
                             <p class="mb-0 mt-2 text-dark"><strong>Roles:</strong>
                                 @forelse ($user->roles as $role)
-                                    <span class="badge bg-primary">{{ $role->name }}</span>
+                                    <span class="badge bg-{{ $role->guard_name === 'web' ? 'info' : 'primary' }}">{{ $role->name }} ({{ $role->guard_name }})</span>
                                 @empty
                                     <span class="text-muted">None</span>
                                 @endforelse

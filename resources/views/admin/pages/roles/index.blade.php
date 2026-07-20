@@ -32,8 +32,9 @@
                     <thead>
                         <tr>
                             <th>Name</th>
+                            <th>Guard</th>
                             <th>Permissions</th>
-                            <th>Admins</th>
+                            <th>Users</th>
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -42,9 +43,15 @@
                             <tr>
                                 <td>
                                     <strong>{{ $role->name }}</strong>
-                                    @if ($role->name === \App\Support\AdminPermissions::SUPER_ADMIN_ROLE)
+                                    @if ($role->guard_name === \App\Support\AdminPermissions::GUARD && $role->name === \App\Support\AdminPermissions::SUPER_ADMIN_ROLE)
                                         <span class="badge bg-danger">Protected</span>
                                     @endif
+                                    @if ($role->guard_name === \App\Support\UserPermissions::GUARD)
+                                        <span class="badge bg-info">User</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    <span class="badge bg-{{ $role->guard_name === 'admin' ? 'dark' : 'secondary' }}">{{ $role->guard_name }}</span>
                                 </td>
                                 <td>{{ $role->permissions_count }}</td>
                                 <td>{{ $role->users_count }}</td>
@@ -53,7 +60,7 @@
                                         <a href="{{ route('admin.roles.edit', $role) }}" class="btn btn-sm btn-outline-primary">Edit</a>
                                     @endcan
                                     @can('roles.delete')
-                                        @if ($role->name !== \App\Support\AdminPermissions::SUPER_ADMIN_ROLE)
+                                        @if (! ($role->guard_name === \App\Support\AdminPermissions::GUARD && $role->name === \App\Support\AdminPermissions::SUPER_ADMIN_ROLE))
                                             <form action="{{ route('admin.roles.destroy', $role) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this role?');">
                                                 @csrf
                                                 @method('DELETE')
@@ -65,7 +72,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="text-center text-muted">No roles found.</td>
+                                <td colspan="5" class="text-center text-muted">No roles found.</td>
                             </tr>
                         @endforelse
                     </tbody>

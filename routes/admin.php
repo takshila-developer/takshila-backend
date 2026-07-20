@@ -32,9 +32,10 @@ Route::middleware(['web', 'admin'])->group(function () {
         Route::put('/users/{user}', [App\Http\Controllers\Admin\UserController::class, 'update'])->name('users.update')->whereNumber('user');
         Route::post('/users/toggle-status', [App\Http\Controllers\Admin\UserController::class, 'userToggleStatus'])->name('users.toggle-status');
     });
-    Route::delete('/users/delete/{id}', [App\Http\Controllers\Admin\UserController::class, 'destroy'])
+    Route::delete('/users/{user}', [App\Http\Controllers\Admin\UserController::class, 'destroy'])
         ->middleware('permission:users.delete,admin')
-        ->name('users.destroy');
+        ->name('users.destroy')
+        ->whereNumber('user');
 
     Route::middleware('permission:artisan_applications.view,admin')->group(function () {
         Route::get('/artisan-applications', [ArtisanApplicationController::class, 'index'])->name('artisan-applications.index');

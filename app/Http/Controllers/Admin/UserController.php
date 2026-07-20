@@ -7,6 +7,7 @@ use App\Models\Engagement;
 use App\Models\User;
 use App\Services\ImageUrlService;
 use App\Support\AdminPermissions;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,74 +19,87 @@ use Yajra\DataTables\Facades\DataTables;
 
 class UserController extends Controller
 {
+    public function __construct(
+        private readonly ImageUrlService $imageUrlService,
+    ) {}
+
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $users = User::select(['id', 'name', 'email', 'avatar', 'google_id', 'facebook_id', 'active', 'email_verified_at', 'created_at'])
-                ->with(['roles' => fn ($q) => $q->where('guard_name', AdminPermissions::GUARD)])
-                ->withCount('products')
-                ->latest('created_at');
+            $users = User::query()
+                ->select([
+                    'id',
+                    'name',
+                    'username',
+                    'email',
+                    'avatar',
+                    'active',
+                    'is_artisan',
+                    'email_verified_at',
+                    'created_at',
+                ])
+                ->with('roles')
+                ->latest('id');
 
             return DataTables::of($users)
-                ->editColumn('name', function ($user) {
+                ->editColumn('name', function (User $user) {
                     return '<a href="'.route('admin.users.show', $user).'" class="text-primary fw-medium">'.e($user->name).'</a>';
                 })
-                ->addColumn('avatar', function ($user) {
-                    if ($user->avatar) {
-                        return '<img src="'.e($user->avatar).'" alt="Avatar" class="rounded-circle" width="40" height="40" style="object-fit: cover;">';
-                    }
-                    $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+                ->addColumn('avatar', function (User $user) {
+                    $url = $this->avatarUrl($user);
 
-                    return '<div class="rounded-circle d-inline-flex align-items-center justify-content-center bg-light text-muted" style="width:40px;height:40px;overflow:hidden">'.$svg.'</div>';
+                    if ($url) {
+                        return '<img src="'.e($url).'" alt="" class="rounded-circle" width="36" height="36" style="object-fit:cover">';
+                    }
+
+                    return '<div class="rounded-circle d-inline-flex align-items-center justify-content-center bg-label-secondary text-muted" style="width:36px;height:36px;font-size:12px">'.e(mb_strtoupper(mb_substr($user->name ?: 'U', 0, 1))).'</div>';
                 })
-                ->addColumn('roles', function ($user) {
+                ->addColumn('roles', function (User $user) {
                     if ($user->roles->isEmpty()) {
                         return '<span class="text-muted">—</span>';
                     }
 
                     return $user->roles
-                        ->map(fn ($role) => '<span class="badge bg-primary me-1">'.e($role->name).'</span>')
+                        ->map(function ($role) {
+                            $class = $role->guard_name === 'web' ? 'bg-info' : 'bg-primary';
+
+                            return '<span class="badge '.$class.' me-1 mb-1">'.e($role->name).'</span>';
+                        })
                         ->implode(' ');
                 })
-                ->addColumn('total_products', function ($user) {
-                    return '<span class="badge bg-info">'.($user->products_count ?? 0).'</span>';
+                ->addColumn('artisan', function (User $user) {
+                    return $user->is_artisan
+                        ? '<span class="badge bg-success">Yes</span>'
+                        : '<span class="text-muted">No</span>';
                 })
-                ->addColumn('email_verified', function ($user) {
-                    if ($user->email_verified_at) {
-                        return '<span class="badge bg-success"><i class="bx bx-check-circle me-1"></i>Verified</span>';
+                ->addColumn('email_verified', function (User $user) {
+                    return $user->email_verified_at
+                        ? '<span class="badge bg-success">Verified</span>'
+                        : '<span class="badge bg-warning">Unverified</span>';
+                })
+                ->addColumn('status', function (User $user) {
+                    $btnClass = $user->active ? 'btn-success' : 'btn-secondary';
+                    $label = $user->active ? 'Active' : 'Inactive';
+                    $disabled = Auth::guard('admin')->id() === $user->id ? ' disabled' : '';
+
+                    return '<button type="button" class="btn btn-sm toggle-status '.$btnClass.'" data-id="'.$user->id.'"'.$disabled.'>'.$label.'</button>';
+                })
+                ->addColumn('action', function (User $user) {
+                    $buttons = [];
+
+                    if (auth('admin')->user()?->can('users.view')) {
+                        $buttons[] = '<a class="btn btn-sm btn-outline-secondary" href="'.route('admin.users.show', $user).'">View</a>';
+                    }
+                    if (auth('admin')->user()?->can('users.update')) {
+                        $buttons[] = '<a class="btn btn-sm btn-outline-primary" href="'.route('admin.users.edit', $user).'">Edit</a>';
+                    }
+                    if (auth('admin')->user()?->can('users.delete') && Auth::guard('admin')->id() !== $user->id) {
+                        $buttons[] = '<button type="button" class="btn btn-sm btn-outline-danger delete-user" data-id="'.$user->id.'">Delete</button>';
                     }
 
-                    return '<span class="badge bg-warning"><i class="bx bx-x-circle me-1"></i>Not Verified</span>';
+                    return '<div class="d-flex gap-1 flex-wrap">'.implode('', $buttons).'</div>';
                 })
-                ->addColumn('status', function ($user) {
-                    $btnClass = $user->active ? 'btn-success' : 'btn-danger';
-                    $statusText = $user->active ? 'Active' : 'Inactive';
-
-                    return '<button class="btn btn-sm toggle-status '.$btnClass.'" data-id="'.$user->id.'">'.$statusText.'</button>';
-                })
-                ->addColumn('action', function ($user) {
-                    $editUrl = route('admin.users.edit', $user);
-                    $showUrl = route('admin.users.show', $user);
-
-                    return '
-                    <div class="dropdown">
-                        <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                            <i class="bx bx-dots-vertical-rounded"></i>
-                        </button>
-                        <div class="dropdown-menu">
-                            <a class="dropdown-item" href="'.$showUrl.'">
-                                <i class="bx bx-user me-1"></i> View Profile
-                            </a>
-                            <a class="dropdown-item" href="'.$editUrl.'">
-                                <i class="bx bx-edit me-1"></i> Edit
-                            </a>
-                            <a class="dropdown-item delete-user" href="javascript:void(0);" data-id="'.$user->id.'">
-                                <i class="bx bx-trash me-1"></i> Delete
-                            </a>
-                        </div>
-                    </div>';
-                })
-                ->rawColumns(['name', 'avatar', 'roles', 'total_products', 'email_verified', 'status', 'action'])
+                ->rawColumns(['name', 'avatar', 'roles', 'artisan', 'email_verified', 'status', 'action'])
                 ->make(true);
         }
 
@@ -94,32 +108,22 @@ class UserController extends Controller
 
     public function create(): View
     {
-        $roles = $this->adminRoles();
-
-        return view('admin.pages.users.create', compact('roles'));
+        return view('admin.pages.users.create', [
+            'roles' => $this->assignableRoles(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:255', 'alpha_dash', 'unique:users,username'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::defaults()],
-            'phone' => ['nullable', 'string', 'max:20'],
-            'dob' => ['nullable', 'date'],
-            'school' => ['nullable', 'string', 'max:255'],
-            'location' => ['nullable', 'string', 'max:255'],
-            'active' => ['nullable', 'boolean'],
-            'email_verified' => ['nullable', 'boolean'],
-            'is_artisan' => ['nullable', 'boolean'],
-            'roles' => ['nullable', 'array'],
-            'roles.*' => ['string', Rule::exists('roles', 'name')->where(fn ($q) => $q->where('guard_name', AdminPermissions::GUARD))],
-        ]);
+        $validated = $this->validatedUserData($request);
+
+        $username = filled($validated['username'] ?? null)
+            ? $validated['username']
+            : User::generateUsername($validated['name']);
 
         $user = User::query()->create([
             'name' => $validated['name'],
-            'username' => $validated['username'],
+            'username' => $username,
             'email' => $validated['email'],
             'password' => $validated['password'],
             'phone' => $validated['phone'] ?? null,
@@ -132,16 +136,16 @@ class UserController extends Controller
             'artisan_approved_at' => $request->boolean('is_artisan') ? now() : null,
         ]);
 
-        $this->syncAdminRoles($user, $validated['roles'] ?? []);
+        $this->syncUserRoles($user, $validated['roles'] ?? []);
 
         return redirect()
             ->route('admin.users.index')
             ->with('success', 'User created successfully.');
     }
 
-    public function show(User $user)
+    public function show(User $user): View
     {
-        $user->load(['roles' => fn ($q) => $q->where('guard_name', AdminPermissions::GUARD)]);
+        $user->load('roles');
         $user->loadCount(['products', 'orders', 'engagements', 'likes', 'comments', 'reviews']);
 
         $engagements = Engagement::where('user_id', $user->id)
@@ -161,66 +165,57 @@ class UserController extends Controller
             ->limit(24)
             ->get();
 
-        $imageUrlService = new ImageUrlService;
+        $avatarUrl = $this->avatarUrl($user);
+        $imageUrlService = $this->imageUrlService;
 
-        return view('admin.pages.users.show', compact('user', 'engagements', 'orders', 'products', 'imageUrlService'));
+        return view('admin.pages.users.show', compact(
+            'user',
+            'engagements',
+            'orders',
+            'products',
+            'imageUrlService',
+            'avatarUrl',
+        ));
     }
 
     public function edit(User $user): View
     {
-        $roles = $this->adminRoles();
-        $user->load(['roles' => fn ($q) => $q->where('guard_name', AdminPermissions::GUARD)]);
+        $user->load('roles');
 
-        return view('admin.pages.users.edit', compact('user', 'roles'));
+        return view('admin.pages.users.edit', [
+            'user' => $user,
+            'roles' => $this->assignableRoles(),
+        ]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:255', 'alpha_dash', Rule::unique('users', 'username')->ignore($user->id)],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'password' => ['nullable', 'confirmed', Password::defaults()],
-            'phone' => ['nullable', 'string', 'max:20'],
-            'dob' => ['nullable', 'date'],
-            'school' => ['nullable', 'string', 'max:255'],
-            'location' => ['nullable', 'string', 'max:255'],
-            'active' => ['nullable', 'boolean'],
-            'email_verified' => ['nullable', 'boolean'],
-            'is_artisan' => ['nullable', 'boolean'],
-            'roles' => ['nullable', 'array'],
-            'roles.*' => ['string', Rule::exists('roles', 'name')->where(fn ($q) => $q->where('guard_name', AdminPermissions::GUARD))],
+        $validated = $this->validatedUserData($request, $user);
+        $isSelf = Auth::guard('admin')->id() === $user->id;
+        $roleIds = array_map('intval', $validated['roles'] ?? []);
+
+        if ($response = $this->guardSelfUpdate($request, $user, $isSelf, $roleIds)) {
+            return $response;
+        }
+
+        $username = filled($validated['username'] ?? null)
+            ? $validated['username']
+            : ($user->username ?: User::generateUsername($validated['name']));
+
+        $user->fill([
+            'name' => $validated['name'],
+            'username' => $username,
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'dob' => $validated['dob'] ?? null,
+            'school' => $validated['school'] ?? null,
+            'location' => $validated['location'] ?? null,
+            'active' => $request->boolean('active', true),
         ]);
 
-        $isSelf = Auth::guard('admin')->id() === $user->id;
-        $roles = $validated['roles'] ?? [];
-
-        if ($isSelf && ! in_array(AdminPermissions::SUPER_ADMIN_ROLE, $roles, true) && $user->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)) {
-            return back()
-                ->withInput()
-                ->withErrors(['roles' => 'You cannot remove the super_admin role from your own account.']);
-        }
-
-        if ($isSelf && ! $request->boolean('active', true)) {
-            return back()
-                ->withInput()
-                ->withErrors(['active' => 'You cannot deactivate your own account.']);
-        }
-
-        $user->name = $validated['name'];
-        $user->username = $validated['username'];
-        $user->email = $validated['email'];
-        $user->phone = $validated['phone'] ?? null;
-        $user->dob = $validated['dob'] ?? null;
-        $user->school = $validated['school'] ?? null;
-        $user->location = $validated['location'] ?? null;
-        $user->active = $request->boolean('active', true);
-
-        if ($request->boolean('email_verified')) {
-            $user->email_verified_at = $user->email_verified_at ?? now();
-        } else {
-            $user->email_verified_at = null;
-        }
+        $user->email_verified_at = $request->boolean('email_verified')
+            ? ($user->email_verified_at ?? now())
+            : null;
 
         $isArtisan = $request->boolean('is_artisan');
         $user->is_artisan = $isArtisan;
@@ -233,16 +228,16 @@ class UserController extends Controller
         }
 
         $user->save();
-        $this->syncAdminRoles($user, $roles);
+        $this->syncUserRoles($user, $roleIds);
 
         return redirect()
             ->route('admin.users.index')
             ->with('success', 'User updated successfully.');
     }
 
-    public function userToggleStatus(Request $request)
+    public function userToggleStatus(Request $request): JsonResponse
     {
-        $user = User::findOrFail($request->id);
+        $user = User::query()->findOrFail($request->integer('id'));
 
         if (Auth::guard('admin')->id() === $user->id) {
             return response()->json(['message' => 'You cannot deactivate your own account.'], 422);
@@ -251,38 +246,126 @@ class UserController extends Controller
         $user->active = ! $user->active;
         $user->save();
 
-        return response()->json(['status' => $user->active]);
+        return response()->json([
+            'success' => true,
+            'status' => $user->active,
+        ]);
     }
 
-    public function destroy($id)
+    public function destroy(User $user): JsonResponse
     {
-        if (Auth::guard('admin')->id() == $id) {
+        if (Auth::guard('admin')->id() === $user->id) {
             return response()->json(['message' => 'You cannot delete your own account.'], 422);
         }
 
-        User::destroy($id);
+        $user->delete();
 
-        return response()->json(['success' => true]);
+        return response()->json([
+            'success' => true,
+            'message' => 'User deleted successfully.',
+        ]);
     }
 
-    private function adminRoles()
+    private function validatedUserData(Request $request, ?User $user = null): array
     {
-        return Role::query()
-            ->where('guard_name', AdminPermissions::GUARD)
-            ->orderBy('name')
-            ->get();
+        $isUpdate = $user !== null;
+
+        if (! $request->filled('username')) {
+            $request->merge(['username' => null]);
+        }
+
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'username' => [
+                'nullable',
+                'string',
+                'max:255',
+                'alpha_dash',
+                Rule::unique('users', 'username')->ignore($user?->id),
+            ],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($user?->id),
+            ],
+            'password' => [$isUpdate ? 'nullable' : 'required', 'confirmed', Password::defaults()],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'dob' => ['nullable', 'date'],
+            'school' => ['nullable', 'string', 'max:255'],
+            'location' => ['nullable', 'string', 'max:255'],
+            'active' => ['nullable', 'boolean'],
+            'email_verified' => ['nullable', 'boolean'],
+            'is_artisan' => ['nullable', 'boolean'],
+            'roles' => ['nullable', 'array'],
+            'roles.*' => ['integer', 'exists:roles,id'],
+        ]);
     }
 
     /**
-     * @param  list<string>  $roleNames
+     * @param  list<int>  $roleIds
      */
-    private function syncAdminRoles(User $user, array $roleNames): void
+    private function guardSelfUpdate(Request $request, User $user, bool $isSelf, array $roleIds): ?RedirectResponse
+    {
+        if (! $isSelf) {
+            return null;
+        }
+
+        $superAdminRoleId = Role::query()
+            ->where('guard_name', AdminPermissions::GUARD)
+            ->where('name', AdminPermissions::SUPER_ADMIN_ROLE)
+            ->value('id');
+
+        if (
+            $superAdminRoleId
+            && $user->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)
+            && ! in_array((int) $superAdminRoleId, $roleIds, true)
+        ) {
+            return back()
+                ->withInput()
+                ->withErrors(['roles' => 'You cannot remove the super_admin role from your own account.']);
+        }
+
+        if (! $request->boolean('active', true)) {
+            return back()
+                ->withInput()
+                ->withErrors(['active' => 'You cannot deactivate your own account.']);
+        }
+
+        return null;
+    }
+
+    private function assignableRoles()
+    {
+        return Role::query()
+            ->orderBy('guard_name')
+            ->orderBy('name')
+            ->get()
+            ->groupBy('guard_name');
+    }
+
+    /**
+     * @param  list<int|string>  $roleIds
+     */
+    private function syncUserRoles(User $user, array $roleIds): void
     {
         $roles = Role::query()
-            ->where('guard_name', AdminPermissions::GUARD)
-            ->whereIn('name', $roleNames)
+            ->whereIn('id', $roleIds)
             ->get();
 
         $user->syncRoles($roles);
+    }
+
+    private function avatarUrl(User $user): ?string
+    {
+        if (! $user->avatar) {
+            return null;
+        }
+
+        if (str_starts_with($user->avatar, 'http://') || str_starts_with($user->avatar, 'https://')) {
+            return $user->avatar;
+        }
+
+        return $this->imageUrlService->getImageUrl($user->avatar);
     }
 }

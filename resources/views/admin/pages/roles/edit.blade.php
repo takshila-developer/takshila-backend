@@ -5,7 +5,8 @@
         <h4 class="fw-bold py-3 mb-4 text-dark">Edit Role</h4>
 
         @php
-            $isSuperAdmin = $role->name === \App\Support\AdminPermissions::SUPER_ADMIN_ROLE;
+            $isSuperAdmin = $role->guard_name === \App\Support\AdminPermissions::GUARD
+                && $role->name === \App\Support\AdminPermissions::SUPER_ADMIN_ROLE;
         @endphp
 
         @if ($isSuperAdmin)
@@ -35,6 +36,12 @@
                         @error('name')
                             <div class="text-danger">{{ $message }}</div>
                         @enderror
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Guard</label>
+                        <input type="text" class="form-control" value="{{ $role->guard_name }}" readonly>
+                        <small class="text-muted">Guard cannot be changed after create.</small>
                     </div>
 
                     <div class="mb-3">

@@ -19,6 +19,17 @@
                     </div>
 
                     <div class="mb-3">
+                        <label class="form-label">Guard <span class="text-danger">*</span></label>
+                        <select name="guard_name" id="guard_name" class="form-select" required>
+                            <option value="admin" {{ old('guard_name', 'admin') === 'admin' ? 'selected' : '' }}>admin (staff portal)</option>
+                            <option value="web" {{ old('guard_name') === 'web' ? 'selected' : '' }}>web (users / artisan)</option>
+                        </select>
+                        @error('guard_name')
+                            <div class="text-danger">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <label class="form-label mb-0">Permissions</label>
                             <div>
@@ -34,34 +45,28 @@
                         @enderror
 
                         @php $selected = old('permissions', []); @endphp
-                        @foreach ($permissionGroups as $group => $permissions)
-                            <div class="border rounded p-3 mb-3">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <strong>{{ $group }}</strong>
-                                    <button type="button" class="btn btn-sm btn-link p-0 toggle-group" data-group="{{ Str::slug($group) }}">Toggle group</button>
-                                </div>
-                                <div class="row">
-                                    @foreach ($permissions as $name => $label)
-                                        <div class="col-md-6 col-lg-4">
-                                            <div class="form-check mb-2">
-                                                <input
-                                                    type="checkbox"
-                                                    name="permissions[]"
-                                                    value="{{ $name }}"
-                                                    class="form-check-input permission-checkbox group-{{ Str::slug($group) }}"
-                                                    id="perm_{{ Str::slug($name, '_') }}"
-                                                    {{ in_array($name, $selected, true) ? 'checked' : '' }}
-                                                >
-                                                <label class="form-check-label" for="perm_{{ Str::slug($name, '_') }}">
-                                                    <span class="d-block">{{ $label }}</span>
-                                                    <small class="text-muted">{{ $name }}</small>
-                                                </label>
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
+
+                        <div id="permissions-admin" class="permission-catalog" data-guard="admin">
+                            @foreach ($adminPermissionGroups as $group => $permissions)
+                                @include('admin.pages.roles._permission_group', [
+                                    'group' => $group,
+                                    'permissions' => $permissions,
+                                    'selected' => $selected,
+                                    'prefix' => 'admin',
+                                ])
+                            @endforeach
+                        </div>
+
+                        <div id="permissions-web" class="permission-catalog d-none" data-guard="web">
+                            @foreach ($userPermissionGroups as $group => $permissions)
+                                @include('admin.pages.roles._permission_group', [
+                                    'group' => $group,
+                                    'permissions' => $permissions,
+                                    'selected' => $selected,
+                                    'prefix' => 'web',
+                                ])
+                            @endforeach
+                        </div>
                     </div>
 
                     <div class="d-flex gap-2">
@@ -76,19 +81,41 @@
 
 @section('script')
 <script>
+    function activeCatalog() {
+        return document.querySelector('.permission-catalog:not(.d-none)');
+    }
+
+    function setGuard(guard) {
+        document.querySelectorAll('.permission-catalog').forEach(function (el) {
+            var isActive = el.getAttribute('data-guard') === guard;
+            el.classList.toggle('d-none', !isActive);
+            el.querySelectorAll('.permission-checkbox').forEach(function (box) {
+                box.disabled = !isActive;
+            });
+        });
+    }
+
+    document.getElementById('guard_name')?.addEventListener('change', function (e) {
+        setGuard(e.target.value);
+    });
+
     document.getElementById('selectAllPermissions')?.addEventListener('click', function () {
-        document.querySelectorAll('.permission-checkbox').forEach(function (el) { el.checked = true; });
+        activeCatalog()?.querySelectorAll('.permission-checkbox').forEach(function (el) { el.checked = true; });
     });
     document.getElementById('clearAllPermissions')?.addEventListener('click', function () {
-        document.querySelectorAll('.permission-checkbox').forEach(function (el) { el.checked = false; });
+        activeCatalog()?.querySelectorAll('.permission-checkbox').forEach(function (el) { el.checked = false; });
     });
     document.querySelectorAll('.toggle-group').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var group = btn.getAttribute('data-group');
-            var boxes = document.querySelectorAll('.group-' + group);
+            var catalog = activeCatalog();
+            if (!catalog) return;
+            var boxes = catalog.querySelectorAll('.group-' + group);
             var allChecked = Array.prototype.every.call(boxes, function (el) { return el.checked; });
             boxes.forEach(function (el) { el.checked = !allChecked; });
         });
     });
+
+    setGuard(document.getElementById('guard_name')?.value || 'admin');
 </script>
 @endsection

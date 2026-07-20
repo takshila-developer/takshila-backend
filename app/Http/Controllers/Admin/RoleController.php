@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\AdminPermissions;
+use App\Support\UserPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,9 +17,9 @@ class RoleController extends Controller
     public function index(): View
     {
         $roles = Role::query()
-            ->where('guard_name', AdminPermissions::GUARD)
             ->withCount('permissions')
             ->withCount('users')
+            ->orderBy('guard_name')
             ->orderBy('name')
             ->get();
 
@@ -27,9 +28,10 @@ class RoleController extends Controller
 
     public function create(): View
     {
-        $permissionGroups = AdminPermissions::grouped();
-
-        return view('admin.pages.roles.create', compact('permissionGroups'));
+        return view('admin.pages.roles.create', [
+            'adminPermissionGroups' => AdminPermissions::grouped(),
+            'userPermissionGroups' => UserPermissions::grouped(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -38,7 +40,7 @@ class RoleController extends Controller
 
         $role = Role::create([
             'name' => $validated['name'],
-            'guard_name' => AdminPermissions::GUARD,
+            'guard_name' => $validated['guard_name'],
         ]);
 
         $role->syncPermissions($validated['permissions'] ?? []);
@@ -51,12 +53,8 @@ class RoleController extends Controller
 
     public function edit(Role $role): View|RedirectResponse
     {
-        if ($role->guard_name !== AdminPermissions::GUARD) {
-            abort(404);
-        }
-
         $role->load('permissions');
-        $permissionGroups = AdminPermissions::grouped();
+        $permissionGroups = $this->permissionGroupsForGuard($role->guard_name);
         $selectedPermissions = $role->permissions->pluck('name')->all();
 
         return view('admin.pages.roles.edit', compact('role', 'permissionGroups', 'selectedPermissions'));
@@ -64,13 +62,10 @@ class RoleController extends Controller
 
     public function update(Request $request, Role $role): RedirectResponse
     {
-        if ($role->guard_name !== AdminPermissions::GUARD) {
-            abort(404);
-        }
+        $isSuperAdmin = $role->guard_name === AdminPermissions::GUARD
+            && $role->name === AdminPermissions::SUPER_ADMIN_ROLE;
 
-        $isSuperAdmin = $role->name === AdminPermissions::SUPER_ADMIN_ROLE;
-
-        $validated = $this->validateRole($request, $role->id, $isSuperAdmin);
+        $validated = $this->validateRole($request, $role->id, $isSuperAdmin, $role->guard_name);
 
         if ($isSuperAdmin) {
             $role->syncPermissions(AdminPermissions::all());
@@ -89,16 +84,12 @@ class RoleController extends Controller
 
     public function destroy(Role $role): RedirectResponse
     {
-        if ($role->guard_name !== AdminPermissions::GUARD) {
-            abort(404);
-        }
-
-        if ($role->name === AdminPermissions::SUPER_ADMIN_ROLE) {
+        if ($role->guard_name === AdminPermissions::GUARD && $role->name === AdminPermissions::SUPER_ADMIN_ROLE) {
             return back()->withErrors(['role' => 'The super_admin role cannot be deleted.']);
         }
 
         if ($role->users()->count() > 0) {
-            return back()->withErrors(['role' => 'This role is assigned to one or more admins. Reassign them first.']);
+            return back()->withErrors(['role' => 'This role is assigned to one or more users. Reassign them first.']);
         }
 
         $role->delete();
@@ -109,35 +100,66 @@ class RoleController extends Controller
             ->with('success', 'Role deleted successfully.');
     }
 
-    private function validateRole(Request $request, ?int $ignoreId = null, bool $isSuperAdmin = false): array
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private function permissionGroupsForGuard(string $guard): array
     {
-        $nameRules = [
-            'required',
-            'string',
-            'max:125',
-            'regex:/^[a-z0-9_]+$/',
-            Rule::unique('roles', 'name')
-                ->where(fn ($q) => $q->where('guard_name', AdminPermissions::GUARD))
-                ->ignore($ignoreId),
-        ];
+        return $guard === UserPermissions::GUARD
+            ? UserPermissions::grouped()
+            : AdminPermissions::grouped();
+    }
 
+    /**
+     * @return list<string>
+     */
+    private function permissionNamesForGuard(string $guard): array
+    {
+        return $guard === UserPermissions::GUARD
+            ? UserPermissions::all()
+            : AdminPermissions::all();
+    }
+
+    private function validateRole(
+        Request $request,
+        ?int $ignoreId = null,
+        bool $isSuperAdmin = false,
+        ?string $lockedGuard = null,
+    ): array {
         if ($isSuperAdmin) {
-            // Name is locked for super_admin; still accept posted name for form convenience.
             return [
                 'name' => AdminPermissions::SUPER_ADMIN_ROLE,
+                'guard_name' => AdminPermissions::GUARD,
                 'permissions' => AdminPermissions::all(),
             ];
         }
 
-        return $request->validate([
-            'name' => $nameRules,
+        $guard = $lockedGuard ?? $request->input('guard_name', AdminPermissions::GUARD);
+
+        $validated = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:125',
+                'regex:/^[a-z0-9_]+$/',
+                Rule::unique('roles', 'name')
+                    ->where(fn ($q) => $q->where('guard_name', $guard))
+                    ->ignore($ignoreId),
+            ],
+            'guard_name' => $lockedGuard
+                ? ['nullable']
+                : ['required', Rule::in([AdminPermissions::GUARD, UserPermissions::GUARD])],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => [
                 'string',
-                Rule::in(AdminPermissions::all()),
+                Rule::in($this->permissionNamesForGuard($guard)),
             ],
         ], [
             'name.regex' => 'Role name may only contain lowercase letters, numbers, and underscores.',
         ]);
+
+        $validated['guard_name'] = $lockedGuard ?? $validated['guard_name'];
+
+        return $validated;
     }
 }
