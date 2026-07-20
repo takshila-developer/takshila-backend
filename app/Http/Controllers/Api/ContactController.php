@@ -15,9 +15,11 @@ class ContactController extends Controller
     {
         try {
             $validated = $request->validate([
-                'name' => 'required|string|max:255',
+                'fname' => 'required|string|max:255',
+                'lname' => 'required|string|max:255',
                 'email' => 'nullable|email|max:255',
                 'phone' => 'nullable|string|max:20',
+                'message' => 'nullable|string|max:5000',
             ]);
 
             $contact = Contact::create($validated);
