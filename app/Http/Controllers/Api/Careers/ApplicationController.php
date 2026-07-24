@@ -114,9 +114,25 @@ class ApplicationController extends Controller
             $s3Service = new S3StorageService();
             $fileName = $directory . '/' . uniqid() . '.' . $file->getClientOriginalExtension();
             $content = file_get_contents($file->getRealPath());
+
+            // AWS S3 primary, local fallback
             $result = $s3Service->storeFile($fileName, $content, 'public');
 
-            return $result['success'] ? $result['path'] : null;
+            if (! ($result['success'] ?? false)) {
+                Log::error('Careers document upload failed', [
+                    'result' => $result,
+                    'path' => $fileName,
+                ]);
+
+                return null;
+            }
+
+            Log::info('Careers document stored', [
+                'path' => $result['path'],
+                'storage_type' => $result['storage_type'] ?? null,
+            ]);
+
+            return $result['path'];
         } catch (\Exception $e) {
             Log::error('Careers document upload failed: ' . $e->getMessage());
 

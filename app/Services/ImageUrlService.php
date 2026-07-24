@@ -42,7 +42,9 @@ class ImageUrlService
                 str_starts_with($imagePath, 'orders/') ||
                 str_starts_with($imagePath, 'blogs/') ||
                 str_starts_with($imagePath, 'categories/') ||
-                str_starts_with($imagePath, 'artisan-applications/')
+                str_starts_with($imagePath, 'artisan-applications/') ||
+                str_starts_with($imagePath, 'job-applications/') ||
+                str_starts_with($imagePath, 'careers/')
             ) {
 
                 // Try to get URL from S3 first
@@ -69,6 +71,33 @@ class ImageUrlService
 
             return env('ASSET_URL') . '/assets/images/no-image.jpeg';
         }
+    }
+
+    /**
+     * Get a download URL for stored documents (resumes, cover letters, etc.).
+     */
+    public function getDocumentUrl(string $path, int $minutes = 60): string
+    {
+        if (empty($path)) {
+            return env('ASSET_URL') . '/assets/images/no-image.jpeg';
+        }
+
+        if (str_starts_with($path, 'http')) {
+            return $path;
+        }
+
+        $normalized = ltrim(str_replace('\\', '/', $path), '/');
+        if (str_starts_with($normalized, 'storage/')) {
+            $normalized = substr($normalized, strlen('storage/'));
+        }
+
+        if ($this->s3Service->isS3Available()) {
+            $temporary = $this->s3Service->getTemporaryUrl($normalized, $minutes);
+
+            return $temporary ?: $this->s3Service->getFileUrl($normalized, 's3');
+        }
+
+        return rtrim((string) env('ASSET_URL'), '/') . '/storage/' . $normalized;
     }
 
     /**

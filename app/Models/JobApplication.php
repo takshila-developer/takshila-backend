@@ -96,10 +96,10 @@ class JobApplication extends Model
             'notice_period' => $this->notice_period,
             'portfolio_links' => $this->portfolio_links,
             'resume_url' => $this->resume_path
-                ? $imageUrlService->getImageUrl($this->resume_path)
+                ? $imageUrlService->getDocumentUrl($this->resume_path)
                 : null,
             'cover_letter_url' => $this->cover_letter_path
-                ? $imageUrlService->getImageUrl($this->cover_letter_path)
+                ? $imageUrlService->getDocumentUrl($this->cover_letter_path)
                 : null,
             'submitted_at' => $this->submitted_at?->toIso8601String(),
             'job' => $this->relationLoaded('jobPosting') && $this->jobPosting

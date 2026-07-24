@@ -61,10 +61,10 @@ class JobApplicationController extends Controller
         $application->load('jobPosting', 'reviewer');
         $imageUrlService = new ImageUrlService();
         $resumeUrl = $application->resume_path
-            ? $imageUrlService->getImageUrl($application->resume_path)
+            ? $imageUrlService->getDocumentUrl($application->resume_path)
             : null;
         $coverLetterUrl = $application->cover_letter_path
-            ? $imageUrlService->getImageUrl($application->cover_letter_path)
+            ? $imageUrlService->getDocumentUrl($application->cover_letter_path)
             : null;
 
         return view('admin.pages.careers.applications.show', [
