@@ -1,8 +1,9 @@
 @push('styles')
-<link rel="stylesheet" href="https://cdn.ckeditor.com/ckeditor5/48.3.0/ckeditor5.css" crossorigin>
+<link rel="stylesheet"
+      href="{{ asset('dashboard/assets/ckeditor5/ckeditor5.css') }}">
 @endpush
 @push('scripts')
-<script src="https://cdn.ckeditor.com/ckeditor5/48.3.0/ckeditor5.umd.js" crossorigin></script>
+<script src="{{ asset('dashboard/assets/ckeditor5/ckeditor5.umd.js') }}"></script>
 <script>
 const {
 	ClassicEditor,

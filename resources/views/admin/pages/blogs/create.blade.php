@@ -90,13 +90,14 @@
     </div>
 @endsection
 @push('styles')
-<link rel="stylesheet" href="https://cdn.ckeditor.com/ckeditor5/48.3.0/ckeditor5.css" crossorigin>
+<link rel="stylesheet"
+      href="{{ asset('dashboard/assets/ckeditor5/ckeditor5.css') }}">
 @endpush
 @push('scripts')
-<script src="https://cdn.ckeditor.com/ckeditor5/48.3.0/ckeditor5.umd.js" crossorigin></script>
+<script src="{{ asset('dashboard/assets/ckeditor5/ckeditor5.umd.js') }}"></script>
 		<!-- <script src="https://cdn.ckeditor.com/ckeditor5-premium-features/48.3.0/ckeditor5-premium-features.umd.js" crossorigin></script> -->
 		<!-- <script src="https://cdn.ckbox.io/ckbox/2.12.0/ckbox.js" crossorigin></script> -->
-		<script >
+<script >
             /**
  * This configuration was generated using the CKEditor 5 Builder. You can modify it anytime using this link:
  * https://ckeditor.com/ckeditor-5/builder/?redirect=portal#installation/NoFgNARAzAdAjDATBScQAYoDYCc7MCsIUcAHAQOxQWm5bqIGkgg1xEFZSlyKkoQApgDsU6MMDhhxM6WDgBdSHlIBjRAEMQEBUA==
