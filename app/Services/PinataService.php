@@ -44,6 +44,11 @@ class PinataService
         try {
             $this->assertConfigured();
 
+            Log::info('PinataService: uploadImageFromUrl called', [
+                'name'  => $name,
+                'image' => $imageUrl,
+            ]);
+
             // Fetch the image bytes
             $download = Http::timeout(30)->get($imageUrl);
 
@@ -102,6 +107,12 @@ class PinataService
      */
     private function pinFile(string $content, string $fileName, string $pinName): array
     {
+        Log::info('PinataService: uploading file to IPFS', [
+            'name'       => $pinName,
+            'file'       => $fileName,
+            'size_bytes' => strlen($content),
+        ]);
+
         $response = Http::withHeaders([
                 'pinata_api_key'        => $this->apiKey,
                 'pinata_secret_api_key' => $this->apiSecret,
@@ -123,10 +134,18 @@ class PinataService
             throw new \RuntimeException('Pinata returned no CID. Response: ' . $response->body());
         }
 
+        $ipfsUrl = $this->gateway . '/' . $cid;
+
+        Log::info('PinataService: file pinned successfully', [
+            'name'     => $pinName,
+            'cid'      => $cid,
+            'ipfs_url' => $ipfsUrl,
+        ]);
+
         return [
             'success'  => true,
             'cid'      => $cid,
-            'ipfs_url' => $this->gateway . '/' . $cid,
+            'ipfs_url' => $ipfsUrl,
             'error'    => null,
         ];
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\IssueOrderCertificateJob;
 use App\Models\OrderItem;
 use App\Models\OrderStage;
 use App\Services\BlockchainApiService;
@@ -124,7 +125,19 @@ class OrderStatusController extends Controller
             $pipeline = OrderTrackingPipeline::forOrderItem($orderItem);
             $stage = $pipeline->hasStage('ring_in_production') ? 'ring_in_production' : 'in_production';
 
-            $this->trackingService->transitionToStage($orderItem, $stage);
+            // Keep the local stage transition from blocking the on-chain update:
+            // if the pipeline has no in-production stage, the transition throws,
+            // which previously skipped the blockchain call and left the on-chain
+            // status stuck at the previous value (e.g. DesignApproved).
+            try {
+                $this->trackingService->transitionToStage($orderItem, $stage);
+            } catch (\Exception $e) {
+                Log::warning('Local stage transition to in-production failed; continuing with on-chain update', [
+                    'order_item_id' => $orderItemId,
+                    'stage'         => $stage,
+                    'error'         => $e->getMessage(),
+                ]);
+            }
 
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 3);
@@ -237,6 +250,10 @@ class OrderStatusController extends Controller
             } catch (\Exception $e) {
                 Log::error('Blockchain status update failed (completed)', ['error' => $e->getMessage()]);
             }
+
+            // Mint the certificate of authenticity / digital twin NFT in the
+            // background so this request returns without waiting on IPFS + chain.
+            IssueOrderCertificateJob::dispatch($orderItem->order);
 
             return response()->json([
                 'success' => true,

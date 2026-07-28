@@ -2,6 +2,10 @@
 
 use Illuminate\Support\Str;
 
+$mysqlAttrSslCa = defined('Pdo\\Mysql::ATTR_SSL_CA')
+    ? \Pdo\Mysql::ATTR_SSL_CA
+    : \PDO::MYSQL_ATTR_SSL_CA;
+
 return [
 
     /*
@@ -58,7 +62,7 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                $mysqlAttrSslCa => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 
@@ -78,7 +82,7 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                $mysqlAttrSslCa => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 
@@ -109,6 +113,29 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('LOGS_DB_SSLMODE', 'require'),
+        ],
+
+        /*
+        | Careers (job postings + applications). Falls back to main DB_* when unset.
+        */
+        'careers' => [
+            'driver' => env('DB_CAREERS_DRIVER', 'mysql'),
+            'url' => env('DB_CAREERS_URL'),
+            'host' => env('DB_CAREERS_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DB_CAREERS_PORT', env('DB_PORT', '3306')),
+            'database' => env('DB_CAREERS_DATABASE', 'takshila_careers'),
+            'username' => env('DB_CAREERS_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('DB_CAREERS_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('DB_CAREERS_SOCKET', env('DB_SOCKET', '')),
+            'charset' => env('DB_CAREERS_CHARSET', env('DB_CHARSET', 'utf8mb4')),
+            'collation' => env('DB_CAREERS_COLLATION', env('DB_COLLATION', 'utf8mb4_unicode_ci')),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                $mysqlAttrSslCa => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
         ],
 
         'sqlsrv' => [

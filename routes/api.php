@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
+use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
@@ -49,6 +50,9 @@ Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::clas
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
 Route::post('/spa/login', [SpaAuthController::class, 'login']);
+
+// Public contact submissions
+Route::post('/contacts', [ContactController::class, 'store']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
@@ -3059,6 +3063,147 @@ Route::post('/place', function (Request $request) {
         }
     });
 
+    Route::get('/{id}/verify-blockchain', function ($id) {
+        try {
+            $order = Order::with(['items.product.category.parent'])
+                ->where('id', $id)
+                ->where('user_id', Auth::id())
+                ->firstOrFail();
+
+            $customerInfo = $order->customer_info ?? [];
+            if (is_string($customerInfo)) {
+                $customerInfo = json_decode($customerInfo, true) ?? [];
+            }
+
+            $verification = (new BlockchainApiService())->verifyOrder($order->order_number);
+
+            if (! $verification['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to verify order on blockchain',
+                    'error' => $verification['error'],
+                ], 502);
+            }
+
+            // Order exists locally but has not been written to the blockchain yet.
+            if (! empty($verification['not_found'])) {
+                return response()->json([
+                    'success' => true,
+                    'data' => [
+                        'verified' => false,
+                        'onChain' => false,
+                        'trustState' => 'not_on_chain',
+                        'trustSummary' => 'This order has not been recorded on the blockchain yet. On-chain provenance becomes available once the order is confirmed and minted.',
+                        'orderId' => $order->id,
+                        'orderNumber' => $order->order_number,
+                    ],
+                ]);
+            }
+
+            $payload = $verification['data'] ?? [];
+            $chainData = $payload['data'] ?? $payload;
+
+            $customerIdentifier = (string) ($customerInfo['email'] ?? '');
+            $expectedCustomerHash = $customerIdentifier !== ''
+                ? '0x' . hash('sha256', $customerIdentifier)
+                : null;
+            $onChainCustomerHash = $chainData['customerHash'] ?? null;
+            $customerHashMatches = $expectedCustomerHash !== null
+                && $onChainCustomerHash !== null
+                && strtolower($expectedCustomerHash) === strtolower($onChainCustomerHash);
+
+            $trustState = $customerHashMatches ? 'verified_match' : 'verified_on_chain';
+            $trustSummary = $customerHashMatches
+                ? 'This order matches the blockchain record and the customer fingerprint stored on-chain.'
+                : 'This order exists on the blockchain. The immutable chain record can be independently reviewed in the explorer.';
+
+            // The gateway's live event scan is time-boxed and may return without a
+            // tx hash for older orders. Fall back to the provenance we persisted at
+            // mint time so the explorer link is always available and exact.
+            $txHash = $chainData['txHash'] ?? $order->chain_tx_hash;
+            $blockNumber = $chainData['blockNumber'] ?? $order->chain_block_number;
+            $explorer = $chainData['explorer'] ?? null;
+            $explorerBaseUrl = $explorer['explorerBaseUrl'] ?? null;
+
+            if ($explorerBaseUrl && $txHash && empty($explorer['transactionUrl'])) {
+                $explorer['transactionUrl'] = rtrim($explorerBaseUrl, '/') . '/tx/' . $txHash;
+            }
+
+            // Certificate of authenticity / digital twin NFT. Prefer live chain
+            // data, falling back to the provenance persisted when the NFT was
+            // minted at delivery so the certificate is always shown once issued.
+            $nftMinted = (bool) ($chainData['nftMinted'] ?? $order->nft_minted);
+            $nftTokenId = $chainData['nftTokenId'] ?? $order->nft_token_id;
+            $nft = null;
+
+            if ($nftMinted || $order->nft_minted) {
+                $ipfsGateway = rtrim(env('PINATA_GATEWAY', 'https://gateway.pinata.cloud/ipfs/'), '/');
+                $nftTxHash = $order->nft_tx_hash;
+                $nftContract = $order->nft_contract_address ?? ($chainData['contractAddress'] ?? null);
+
+                $nft = [
+                    'tokenId' => $nftTokenId,
+                    'tokenURI' => $order->nft_token_uri,
+                    'imageUrl' => $order->nft_image_cid ? $ipfsGateway . '/' . $order->nft_image_cid : null,
+                    'metadataUrl' => $order->nft_metadata_cid ? $ipfsGateway . '/' . $order->nft_metadata_cid : null,
+                    'contractAddress' => $nftContract,
+                    'txHash' => $nftTxHash,
+                    'mintedAt' => $order->nft_minted_at,
+                    'certificateType' => 'Certificate of Authenticity / Digital Twin',
+                    'explorer' => [
+                        'transactionUrl' => ($explorerBaseUrl && $nftTxHash)
+                            ? rtrim($explorerBaseUrl, '/') . '/tx/' . $nftTxHash
+                            : null,
+                        'contractUrl' => ($explorerBaseUrl && $nftContract)
+                            ? rtrim($explorerBaseUrl, '/') . '/address/' . $nftContract
+                            : null,
+                    ],
+                ];
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'verified' => (bool) ($chainData['verified'] ?? true),
+                    'onChain' => true,
+                    'trustState' => $trustState,
+                    'trustSummary' => $trustSummary,
+                    'orderId' => $order->id,
+                    'orderNumber' => $order->order_number,
+                    'chainOrderId' => $chainData['orderId'] ?? $order->order_number,
+                    'status' => $chainData['status'] ?? $order->chain_status,
+                    'orderDate' => $chainData['orderDate'] ?? null,
+                    'nftMinted' => $nftMinted,
+                    'nftTokenId' => $nftTokenId,
+                    'nft' => $nft,
+                    'txHash' => $txHash,
+                    'blockNumber' => $blockNumber,
+                    'contractAddress' => $chainData['contractAddress'] ?? null,
+                    'chain' => $chainData['chain'] ?? config('blockchain.chain'),
+                    'explorer' => $explorer,
+                    'integrity' => [
+                        'customerHashMatches' => $customerHashMatches,
+                        'customerHashAvailable' => $expectedCustomerHash !== null,
+                        'expectedCustomerHash' => $expectedCustomerHash,
+                        'onChainCustomerHash' => $onChainCustomerHash,
+                        'orderDataHash' => $chainData['orderDataHash'] ?? null,
+                    ],
+                ],
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found',
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to verify blockchain provenance',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    });
+
     // Get all orders for authenticated user
 Route::get('/', function (Request $request) {
 
@@ -3562,7 +3707,7 @@ Route::prefix('stripe/callback')->group(function () {
 
                 // Upload product image to Pinata IPFS and mint NFT on-chain
                 try {
-                    $order->loadMissing('items.product.productType');
+                    $order->loadMissing('items.product.category.parent');
                     $firstItem = $order->items->first();
 
                     if ($firstItem && $firstItem->product) {
@@ -3587,13 +3732,28 @@ Route::prefix('stripe/callback')->group(function () {
                             }
 
                             $blockchain = new BlockchainApiService();
-                            $blockchain->mintOrderNft(
+                            $mintResult = $blockchain->mintOrderNft(
                                 orderId:      $order->order_number,
                                 customerId:   $nftCustomerInfo['email'] ?? '',
                                 customerName: trim(($nftCustomerInfo['firstName'] ?? '') . ' ' . ($nftCustomerInfo['lastName'] ?? '')),
                                 jewelryType:  $jewelryType,
                                 ipfsCid:      $pinResult['cid']
                             );
+
+                            // Persist the on-chain provenance so verification can
+                            // read the exact tx hash/block instantly, without
+                            // scanning event logs later.
+                            if ($mintResult['success'] && ! empty($mintResult['data'])) {
+                                $chain = $mintResult['data'];
+                                $order->forceFill([
+                                    'chain_network'         => $chain['chain'] ?? config('blockchain.chain'),
+                                    'chain_tx_hash'         => $chain['transactionHash'] ?? null,
+                                    'chain_block_number'    => $chain['blockNumber'] ?? null,
+                                    'chain_customer_hash'   => $chain['customerHash'] ?? null,
+                                    'chain_order_data_hash' => $chain['orderDataHash'] ?? null,
+                                    'chain_recorded_at'     => now(),
+                                ])->save();
+                            }
                         } else {
                             Log::warning('Stripe callback: Pinata upload failed, skipping NFT mint', [
                                 'order_id' => $order->id,
