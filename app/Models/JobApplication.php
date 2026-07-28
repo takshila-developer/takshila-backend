@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class JobApplication extends Model
 {
+    protected $connection = 'careers';
+
     public const STATUS_SUBMITTED = 'submitted';
 
     public const STATUS_UNDER_REVIEW = 'under_review';

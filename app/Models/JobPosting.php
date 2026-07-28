@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class JobPosting extends Model
 {
+    protected $connection = 'careers';
+
     public const DEPARTMENTS = [
         'Operations',
         'Design',
