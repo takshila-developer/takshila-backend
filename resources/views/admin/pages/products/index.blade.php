@@ -78,7 +78,7 @@
                 order: [
                     [1, 'desc']
                 ], // Order by ID (second column) descending (latest first)
-                ajax: "{{ url('/admin/products') }}",
+                ajax: "{{ url('/portal/products') }}",
                 drawCallback: function() {
                     // Reset select all checkbox when table redraws
                     $('#selectAll').prop('checked', false);
@@ -153,7 +153,7 @@
                 let button = $(this);
                 let productId = button.data('id');
 
-                $.post("{{ url('/admin/products/toggle-active') }}", {
+                $.post("{{ url('/portal/products/toggle-active') }}", {
                     id: productId,
                     _token: "{{ csrf_token() }}"
                 }, function() {
@@ -166,7 +166,7 @@
                 let button = $(this);
                 let productId = button.data('id');
 
-                $.post("{{ url('/admin/products/toggle-community') }}", {
+                $.post("{{ url('/portal/products/toggle-community') }}", {
                     id: productId,
                     _token: "{{ csrf_token() }}"
                 }, function() {
@@ -178,7 +178,7 @@
             $(document).on('click', '.view-details', function() {
                 let productId = $(this).data('id');
 
-                $.get("{{ url('/admin/products/details') }}/" + productId, function(product) {
+                $.get("{{ url('/portal/products/details') }}/" + productId, function(product) {
                     $('#productName').text(product.name);
                     $('#productPrice').text('$' + product.price);
 
@@ -211,7 +211,7 @@
                 let productId = $(this).data('id');
                 if (confirm("Are you sure you want to delete this product?")) {
                     $.ajax({
-                        url: "{{ url('/admin/products/delete') }}/" + productId,
+                        url: "{{ url('/portal/products/delete') }}/" + productId,
                         type: "DELETE",
                         data: {
                             _token: "{{ csrf_token() }}"

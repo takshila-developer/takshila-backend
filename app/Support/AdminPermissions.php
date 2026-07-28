@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\User;
+
 class AdminPermissions
 {
     public const GUARD = 'admin';
@@ -159,5 +161,24 @@ class AdminPermissions
     public static function staffRoles(): array
     {
         return array_keys(self::starterRolePermissions());
+    }
+
+    /**
+     * Whether the user may sign into the admin portal.
+     * Any role on the admin guard qualifies; route permissions then control access.
+     */
+    public static function canAccessPortal(?User $user): bool
+    {
+        if (! $user || ! $user->active) {
+            return false;
+        }
+
+        if ($user->hasRole(self::SUPER_ADMIN_ROLE, self::GUARD)) {
+            return true;
+        }
+
+        return $user->roles()
+            ->where('guard_name', self::GUARD)
+            ->exists();
     }
 }

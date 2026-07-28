@@ -262,7 +262,7 @@
             }
 
             $.ajax({
-                url: `/admin/order-items/${orderItemId}/status`,
+                url: `/portal/order-items/${orderItemId}/status`,
                 method: 'POST',
                 data: {
                     status: status,
@@ -323,7 +323,7 @@
             btn.disabled = true;
 
             $.ajax({
-                url: `/admin/order-items/${orderItemId}/submissions/cad`,
+                url: `/portal/order-items/${orderItemId}/submissions/cad`,
                 method: 'POST',
                 data: formData,
                 processData: false,
@@ -381,7 +381,7 @@
             }
             formData.append('_token', csrfToken);
             $.ajax({
-                url: `/admin/order-items/${orderItemId}/submissions/${endpoint}`,
+                url: `/portal/order-items/${orderItemId}/submissions/${endpoint}`,
                 method: 'POST', data: formData, processData: false, contentType: false,
                 success: function(response) {
                     if (response.success) {
@@ -415,7 +415,7 @@
                 }
             }
             $.ajax({
-                url: `/admin/order-items/${orderItemId}/production-stages`,
+                url: `/portal/order-items/${orderItemId}/production-stages`,
                 method: 'POST',
                 data: formData,
                 processData: false,

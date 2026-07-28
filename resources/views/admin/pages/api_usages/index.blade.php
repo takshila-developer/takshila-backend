@@ -224,7 +224,7 @@
 
         $(document).on('click', '.view-usage', function() {
             var id = $(this).data('id');
-            $.get("{{ url('/admin/api-usages') }}/" + id, function(u) {
+            $.get("{{ url('/portal/api-usages') }}/" + id, function(u) {
                 $('#uId').text(u.id ?? '—');
                 $('#uTime').text(u.created_at ?? '—');
                 $('#uKind').text(u.kind ?? '—');

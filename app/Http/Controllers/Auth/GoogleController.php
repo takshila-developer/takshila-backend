@@ -72,7 +72,7 @@ class GoogleController extends Controller
         if (! $user) {
             return redirect()
                 ->route('admin.login.form')
-                ->withErrors(['email' => 'No account is linked to this Google email. Ask a super admin to create your user and assign the super_admin role.']);
+                ->withErrors(['email' => 'No account is linked to this Google email. Ask a super admin to create your user and assign an admin role.']);
         }
 
         $user->forceFill([
@@ -86,10 +86,10 @@ class GoogleController extends Controller
                 ->withErrors(['email' => 'Your account has been deactivated.']);
         }
 
-        if (! $user->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)) {
+        if (! AdminPermissions::canAccessPortal($user)) {
             return redirect()
                 ->route('admin.login.form')
-                ->withErrors(['email' => 'You do not have the super_admin role required for the admin portal.']);
+                ->withErrors(['email' => 'You do not have an admin role required for the admin portal. Ask a super admin to assign a staff role.']);
         }
 
         Auth::guard('admin')->login($user, true);

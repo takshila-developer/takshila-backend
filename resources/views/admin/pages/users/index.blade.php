@@ -91,7 +91,7 @@
             }
 
             $.ajax({
-                url: "{{ url('/admin/users') }}/" + userId,
+                url: "{{ url('/portal/users') }}/" + userId,
                 type: 'DELETE',
                 data: { _token: "{{ csrf_token() }}" }
             })

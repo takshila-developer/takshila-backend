@@ -218,7 +218,7 @@
                 const id = $('#edit_type_id').val();
                 const payload = $('#editTypeForm').serialize();
                 $.ajax({
-                        url: "{{ url('/admin/product-types') }}/" + id,
+                        url: "{{ url('/portal/product-types') }}/" + id,
                         type: 'POST',
                         data: payload
                     })
@@ -239,7 +239,7 @@
                     return;
                 }
                 $.ajax({
-                        url: "{{ url('/admin/product-types') }}/" + id,
+                        url: "{{ url('/portal/product-types') }}/" + id,
                         type: 'DELETE',
                         data: {
                             _token: "{{ csrf_token() }}"
@@ -253,7 +253,7 @@
 
             $(document).on('click', '.toggle-active', function() {
                 const id = $(this).data('id');
-                $.post("{{ url('/admin/product-types') }}/" + id + "/toggle-active", {
+                $.post("{{ url('/portal/product-types') }}/" + id + "/toggle-active", {
                         _token: "{{ csrf_token() }}"
                     })
                     .done(() => table.ajax.reload(null, false))

@@ -619,7 +619,7 @@ $(function() {
     });
 
     $(document).on('click', '#logsBody tr[data-id]', function(){
-        $.get('{{ url('/admin/api-logs') }}/'+$(this).data('id'), function(d){
+        $.get('{{ url('/portal/api-logs') }}/'+$(this).data('id'), function(d){
             $('#logDetail').text(JSON.stringify(d, null, 2));
             $('#logModal').modal('show');
         });

@@ -6,8 +6,15 @@ use App\Services\CloudWatch\MetricsService;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return redirect('/admin/login');
+    return redirect('/portal/login');
 });
+
+Route::get('/admin/{path?}', function (?string $path = null) {
+    $target = '/portal'.($path ? '/'.$path : '');
+    $query = request()->getQueryString();
+
+    return redirect($query ? $target.'?'.$query : $target);
+})->where('path', '.*');
 
 Route::get('/auth/google', [App\Http\Controllers\Auth\GoogleController::class, 'redirectToGoogle'])
     ->name('auth.google');

@@ -26,7 +26,7 @@ class AuthController extends Controller
         if (Auth::guard('admin')->attempt($credentials)) {
             $user = Auth::guard('admin')->user();
 
-            if ($response = $this->rejectIfNotSuperAdmin($request, $user)) {
+            if ($response = $this->rejectIfCannotAccessPortal($request, $user)) {
                 return $response;
             }
 
@@ -48,7 +48,7 @@ class AuthController extends Controller
         return redirect()->route('admin.login.form');
     }
 
-    private function rejectIfNotSuperAdmin(Request $request, ?User $user): ?RedirectResponse
+    private function rejectIfCannotAccessPortal(Request $request, ?User $user): ?RedirectResponse
     {
         if (! $user) {
             return redirect()
@@ -70,8 +70,8 @@ class AuthController extends Controller
             return $fail('Your account has been deactivated.');
         }
 
-        if (! $user->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)) {
-            return $fail('You do not have the super_admin role required for the admin portal.');
+        if (! AdminPermissions::canAccessPortal($user)) {
+            return $fail('You do not have an admin role required for the admin portal. Ask a super admin to assign a staff role.');
         }
 
         return null;

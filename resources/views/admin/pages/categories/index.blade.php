@@ -315,7 +315,7 @@
                 showErrors('#editCategoryErrors', null);
                 const id = $('#edit_category_id').val();
                 $.ajax({
-                    url: "{{ url('/admin/categories') }}/" + id,
+                    url: "{{ url('/portal/categories') }}/" + id,
                     type: 'POST',
                     data: buildCategoryFormData($('#editCategoryForm')),
                     processData: false,
@@ -336,7 +336,7 @@
                 }
                 const id = $(this).data('id');
                 $.ajax({
-                    url: "{{ url('/admin/categories') }}/" + id,
+                    url: "{{ url('/portal/categories') }}/" + id,
                     type: 'DELETE',
                     data: { _token: "{{ csrf_token() }}" }
                 })
@@ -346,7 +346,7 @@
 
             $(document).on('click', '.toggle-active', function() {
                 const id = $(this).data('id');
-                $.post("{{ url('/admin/categories') }}/" + id + "/toggle-active", {
+                $.post("{{ url('/portal/categories') }}/" + id + "/toggle-active", {
                     _token: "{{ csrf_token() }}"
                 })
                     .done(() => table.ajax.reload(null, false))

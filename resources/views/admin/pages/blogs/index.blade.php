@@ -43,7 +43,7 @@
                 order: [
                     [0, 'desc']
                 ], // Order by ID descending (latest first)
-                ajax: "{{ url('/admin/blogs') }}",
+                ajax: "{{ url('/portal/blogs') }}",
                 columns: [{
                         data: 'id',
                         name: 'id'
@@ -90,7 +90,7 @@
                 let button = $(this);
                 let blogId = button.data('id');
 
-                $.post("{{ url('/admin/blogs/toggle-published') }}", {
+                $.post("{{ url('/portal/blogs/toggle-published') }}", {
                     id: blogId,
                     _token: "{{ csrf_token() }}"
                 }, function(response) {
@@ -103,7 +103,7 @@
                 let blogId = $(this).data('id');
                 if (confirm("Are you sure you want to delete this blog?")) {
                     $.ajax({
-                        url: "{{ url('/admin/blogs') }}/" + blogId,
+                        url: "{{ url('/portal/blogs') }}/" + blogId,
                         type: "DELETE",
                         data: {
                             _token: "{{ csrf_token() }}"

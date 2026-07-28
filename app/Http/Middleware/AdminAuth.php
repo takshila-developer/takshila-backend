@@ -19,17 +19,13 @@ class AdminAuth
 
         $user = Auth::guard('admin')->user();
 
-        if (
-            ! $user
-            || ! $user->active
-            || ! $user->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)
-        ) {
+        if (! AdminPermissions::canAccessPortal($user)) {
             Auth::guard('admin')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return redirect()->route('admin.login.form')
-                ->withErrors(['email' => 'You do not have the super_admin role required for the admin portal.']);
+                ->withErrors(['email' => 'You do not have an admin role required for the admin portal. Ask a super admin to assign a staff role.']);
         }
 
         return $next($request);

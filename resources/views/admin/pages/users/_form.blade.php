@@ -105,8 +105,8 @@
                         >
                         <label class="form-check-label" for="role_{{ $role->id }}">
                             {{ $role->name }}
-                            @if ($role->name === 'super_admin' && $role->guard_name === 'admin')
-                                <span class="text-muted small">(admin portal access)</span>
+                            @if ($role->guard_name === 'admin')
+                                <span class="text-muted small">(admin portal)</span>
                             @endif
                             @if ($role->name === 'customer' && $role->guard_name === 'web')
                                 <span class="text-muted small">(frontend)</span>
