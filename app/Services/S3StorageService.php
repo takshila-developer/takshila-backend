@@ -38,6 +38,35 @@ class S3StorageService
     }
 
     /**
+     * Store file to S3 only (no local fallback). Used for resumes/cover letters.
+     */
+    public function storeFileToS3(string $path, $content, string $visibility = 'public'): array
+    {
+        $result = [
+            'success' => false,
+            'path' => null,
+            'url' => null,
+            'storage_type' => null,
+            'error' => null,
+        ];
+
+        if (! $this->useS3) {
+            $result['error'] = 'AWS S3 is not configured';
+
+            return $result;
+        }
+
+        try {
+            return $this->storeToS3($path, $content, $visibility);
+        } catch (Exception $e) {
+            Log::error('S3-only storage failed: ' . $e->getMessage());
+            $result['error'] = $e->getMessage();
+
+            return $result;
+        }
+    }
+
+    /**
      * Store file with S3 fallback to local storage
      */
     public function storeFile(string $path, $content, string $visibility = 'public'): array
@@ -80,32 +109,91 @@ class S3StorageService
     private function storeToS3(string $path, $content, string $visibility = 'public'): array
     {
         try {
-            // Store file to S3
-            $this->s3Disk->put($path, $content);
+            // Put WITHOUT ACL options first. Buckets with "Bucket owner enforced"
+            // reject PutObjectAcl / visibility and can fail the whole write.
+            $stored = $this->s3Disk->put($path, $content);
 
-            // Set visibility
-            if ($visibility === 'public') {
-                $this->s3Disk->setVisibility($path, 'public');
+            if (! $stored || ! $this->s3Disk->exists($path)) {
+                throw new Exception('S3 put failed or object missing after write: ' . $path);
             }
 
-            // Get URL
-            $url = $this->getS3Url($path);
+            try {
+                if ($visibility === 'public') {
+                    $this->s3Disk->setVisibility($path, 'public');
+                }
+            } catch (Exception $visibilityError) {
+                Log::warning('S3 setVisibility skipped (bucket may block ACLs)', [
+                    'path' => $path,
+                    'error' => $visibilityError->getMessage(),
+                ]);
+            }
 
             return [
                 'success' => true,
                 'path' => $path,
-                'url' => $url,
+                'url' => $this->getS3Url($path),
                 'storage_type' => 's3',
-                'error' => null
+                'error' => null,
             ];
-
         } catch (Exception $e) {
             Log::error('S3 storage error: ' . $e->getMessage(), [
                 'path' => $path,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             throw $e;
+        }
+    }
+
+    /**
+     * Whether an object exists on the S3 disk.
+     */
+    public function objectExists(string $path): bool
+    {
+        try {
+            if (! $this->useS3) {
+                return false;
+            }
+
+            $path = ltrim(str_replace('\\', '/', $path), '/');
+            if (str_starts_with($path, 'storage/')) {
+                $path = substr($path, strlen('storage/'));
+            }
+
+            return $this->s3Disk->exists($path);
+        } catch (Exception $e) {
+            Log::warning('S3 exists() check failed', [
+                'path' => $path,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * Temporary signed URL for private S3 objects (e.g. resumes).
+     */
+    public function getTemporaryUrl(string $path, int $minutes = 60): ?string
+    {
+        try {
+            if (! $this->useS3) {
+                return null;
+            }
+
+            $path = ltrim(str_replace('\\', '/', $path), '/');
+            if (str_starts_with($path, 'storage/')) {
+                $path = substr($path, strlen('storage/'));
+            }
+
+            return $this->s3Disk->temporaryUrl($path, now()->addMinutes($minutes));
+        } catch (Exception $e) {
+            Log::warning('Failed to create S3 temporary URL, falling back to public URL', [
+                'path' => $path,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $this->getS3Url($path);
         }
     }
 

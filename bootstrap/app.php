@@ -31,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('api/v1')
                 ->middleware('api')
                 ->group(base_path('routes/artisan.php'));
+
+            Route::prefix('api/v1')
+                ->middleware('api')
+                ->group(base_path('routes/careers.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
@@ -44,6 +48,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Enable Sanctum SPA cookie authentication for first-party frontends.
         // This configures the API middleware stack to support sessions + CSRF for stateful domains.
         $middleware->statefulApi();
+
+        $middleware->validateCsrfTokens(except: [
+            'api/v1/careers/jobs/*/applications',
+        ]);
 
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,

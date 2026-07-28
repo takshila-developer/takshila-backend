@@ -240,6 +240,9 @@
                         </li>
                         @endcan
                         @can('blogs.view')
+                        <li class="{{ request()->routeIs('admin.careers.*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.careers.jobs.index') }}" class="waves-effect"><i class="mdi mdi-briefcase-outline"></i><span>Careers</span></a>
+                        </li>
                         <li>
                             <a href="{{ route('admin.blogs.index') }}" class="waves-effect"><i class="far fa-newspaper"></i><span>Blogs</span></a>
                         </li>
