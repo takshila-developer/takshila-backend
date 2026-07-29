@@ -34,6 +34,8 @@ class JobPosting extends Model
         'full_time' => 'Full-time',
         'part_time' => 'Part-time',
         'contract' => 'Contract',
+        'internship' => 'Internship',
+        'student_programs' => 'Student Programs',
     ];
 
     protected $fillable = [
