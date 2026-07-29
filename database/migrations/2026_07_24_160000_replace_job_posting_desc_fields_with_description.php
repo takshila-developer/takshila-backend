@@ -7,16 +7,21 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    protected $connection = 'careers';
+
     public function up(): void
     {
-        if (! Schema::hasColumn('job_postings', 'description')) {
-            Schema::table('job_postings', function (Blueprint $table) {
+        $schema = Schema::connection($this->connection);
+        $db = DB::connection($this->connection);
+
+        if (! $schema->hasColumn('job_postings', 'description')) {
+            $schema->table('job_postings', function (Blueprint $table) {
                 $table->longText('description')->nullable()->after('employment_type');
             });
         }
 
-        if (Schema::hasColumn('job_postings', 'about_role')) {
-            $jobs = DB::table('job_postings')
+        if ($schema->hasColumn('job_postings', 'about_role')) {
+            $jobs = $db->table('job_postings')
                 ->select('id', 'about_role', 'responsibilities', 'tools_skills')
                 ->get();
 
@@ -31,12 +36,12 @@ return new class extends Migration
                     ->map(fn ($part) => '<p>' . e($part) . '</p>')
                     ->implode('');
 
-                DB::table('job_postings')->where('id', $job->id)->update([
+                $db->table('job_postings')->where('id', $job->id)->update([
                     'description' => $html ?: null,
                 ]);
             }
 
-            Schema::table('job_postings', function (Blueprint $table) {
+            $schema->table('job_postings', function (Blueprint $table) {
                 $table->dropColumn(['about_role', 'responsibilities', 'tools_skills']);
             });
         }
@@ -44,23 +49,26 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (! Schema::hasColumn('job_postings', 'about_role')) {
-            Schema::table('job_postings', function (Blueprint $table) {
+        $schema = Schema::connection($this->connection);
+        $db = DB::connection($this->connection);
+
+        if (! $schema->hasColumn('job_postings', 'about_role')) {
+            $schema->table('job_postings', function (Blueprint $table) {
                 $table->longText('about_role')->nullable()->after('employment_type');
                 $table->longText('responsibilities')->nullable()->after('about_role');
                 $table->longText('tools_skills')->nullable()->after('responsibilities');
             });
         }
 
-        if (Schema::hasColumn('job_postings', 'description')) {
-            $jobs = DB::table('job_postings')->select('id', 'description')->get();
+        if ($schema->hasColumn('job_postings', 'description')) {
+            $jobs = $db->table('job_postings')->select('id', 'description')->get();
             foreach ($jobs as $job) {
-                DB::table('job_postings')->where('id', $job->id)->update([
+                $db->table('job_postings')->where('id', $job->id)->update([
                     'about_role' => $job->description ? strip_tags($job->description) : null,
                 ]);
             }
 
-            Schema::table('job_postings', function (Blueprint $table) {
+            $schema->table('job_postings', function (Blueprint $table) {
                 $table->dropColumn('description');
             });
         }

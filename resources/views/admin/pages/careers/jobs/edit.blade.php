@@ -28,7 +28,7 @@
     <script>
         $(function() {
             $('#is_published').on('change', function() {
-                $('#published_at_container').toggle(this.checked);
+                $('#published_at_container').toggle($(this).val() === '1');
             }).trigger('change');
         });
     </script>

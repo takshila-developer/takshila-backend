@@ -6,9 +6,11 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    protected $connection = 'careers';
+
     public function up(): void
     {
-        Schema::create('job_postings', function (Blueprint $table) {
+        Schema::connection($this->connection)->create('job_postings', function (Blueprint $table) {
             $table->id();
             $table->string('title');
             $table->string('slug')->unique();
@@ -32,6 +34,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('job_postings');
+        Schema::connection($this->connection)->dropIfExists('job_postings');
     }
 };

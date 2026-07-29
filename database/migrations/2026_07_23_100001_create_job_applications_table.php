@@ -6,9 +6,11 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    protected $connection = 'careers';
+
     public function up(): void
     {
-        Schema::create('job_applications', function (Blueprint $table) {
+        Schema::connection($this->connection)->create('job_applications', function (Blueprint $table) {
             $table->id();
             $table->foreignId('job_posting_id')->constrained('job_postings')->cascadeOnDelete();
             $table->string('application_number')->unique();
@@ -27,7 +29,8 @@ return new class extends Migration
             $table->string('resume_path');
             $table->string('cover_letter_path')->nullable();
             $table->text('admin_notes')->nullable();
-            $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
+            // User IDs live on the main DB — no cross-database FK.
+            $table->unsignedBigInteger('reviewed_by')->nullable()->index();
             $table->timestamp('reviewed_at')->nullable();
             $table->text('rejection_reason')->nullable();
             $table->timestamp('submitted_at')->nullable();
@@ -40,6 +43,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('job_applications');
+        Schema::connection($this->connection)->dropIfExists('job_applications');
     }
 };

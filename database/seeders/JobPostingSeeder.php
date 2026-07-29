@@ -11,15 +11,15 @@ class JobPostingSeeder extends Seeder
     public function run(): void
     {
         $jobs = [
-            ['title' => 'Community Manager', 'department' => 'Operations', 'location' => 'Remote', 'country' => 'remote', 'employment_type' => 'full_time', 'sort_order' => 1],
-            ['title' => 'Jr Product Designer', 'department' => 'Design', 'location' => 'Florida', 'country' => 'us', 'employment_type' => 'full_time', 'sort_order' => 1],
-            ['title' => 'Sr Product Designer', 'department' => 'Design', 'location' => 'Hyderabad', 'country' => 'india', 'employment_type' => 'full_time', 'sort_order' => 2],
-            ['title' => 'Full Stack Developer', 'department' => 'Engineering', 'location' => 'Florida', 'country' => 'us', 'employment_type' => 'full_time', 'sort_order' => 1],
-            ['title' => 'Front-end Developer', 'department' => 'Engineering', 'location' => 'Hyderabad', 'country' => 'india', 'employment_type' => 'full_time', 'sort_order' => 2],
-            ['title' => 'Brand & Content Lead', 'department' => 'Marketing', 'location' => 'Remote', 'country' => 'remote', 'employment_type' => 'full_time', 'sort_order' => 1],
-            ['title' => 'Growth Marketing Manager', 'department' => 'Marketing', 'location' => 'Hyderabad', 'country' => 'india', 'employment_type' => 'full_time', 'sort_order' => 2],
-            ['title' => 'Operations Coordinator', 'department' => 'Operations', 'location' => 'Remote', 'country' => 'remote', 'employment_type' => 'full_time', 'sort_order' => 2],
-            ['title' => 'Logistics Manager', 'department' => 'Operations', 'location' => 'Remote', 'country' => 'remote', 'employment_type' => 'full_time', 'sort_order' => 3],
+            ['title' => 'Community Manager', 'department' => 'Operations', 'location' => 'New York', 'country' => 'us', 'wfh' => 'remote', 'employment_type' => 'full_time', 'sort_order' => 1],
+            ['title' => 'Jr Product Designer', 'department' => 'Design', 'location' => 'Florida', 'country' => 'us', 'wfh' => 'hybrid', 'employment_type' => 'full_time', 'sort_order' => 1],
+            ['title' => 'Sr Product Designer', 'department' => 'Design', 'location' => 'Hyderabad', 'country' => 'india', 'wfh' => 'office', 'employment_type' => 'full_time', 'sort_order' => 2],
+            ['title' => 'Full Stack Developer', 'department' => 'Engineering', 'location' => 'Florida', 'country' => 'us', 'wfh' => 'hybrid', 'employment_type' => 'full_time', 'sort_order' => 1],
+            ['title' => 'Front-end Developer', 'department' => 'Engineering', 'location' => 'Hyderabad', 'country' => 'india', 'wfh' => 'office', 'employment_type' => 'full_time', 'sort_order' => 2],
+            ['title' => 'Brand & Content Lead', 'department' => 'Marketing', 'location' => 'London', 'country' => 'uk', 'wfh' => 'remote', 'employment_type' => 'full_time', 'sort_order' => 1],
+            ['title' => 'Growth Marketing Manager', 'department' => 'Marketing', 'location' => 'Hyderabad', 'country' => 'india', 'wfh' => 'office', 'employment_type' => 'full_time', 'sort_order' => 2],
+            ['title' => 'Operations Coordinator', 'department' => 'Operations', 'location' => 'Austin', 'country' => 'us', 'wfh' => 'remote', 'employment_type' => 'full_time', 'sort_order' => 2],
+            ['title' => 'Logistics Manager', 'department' => 'Operations', 'location' => 'Chicago', 'country' => 'us', 'wfh' => 'remote', 'employment_type' => 'full_time', 'sort_order' => 3],
         ];
 
         foreach ($jobs as $job) {

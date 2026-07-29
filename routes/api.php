@@ -2003,9 +2003,10 @@ Route::get('/checkout-session', function (Request $request) {
             ], 404);
         }
 
-        // Get checkout items with cart details
+        // Get checkout items with cart details (include designer — private design-studio
+        // products are not exposed via the public /product/{id} community endpoint)
         $items = \App\Models\CheckoutItem::where('checkout_session_id', $checkoutSession->id)
-            ->with(['cart.product'])
+            ->with(['cart.product.user'])
             ->get();
 
         $imageUrlService = new ImageUrlService();
@@ -2021,6 +2022,7 @@ Route::get('/checkout-session', function (Request $request) {
                 'expires_at' => $checkoutSession->expires_at,
                 'items' => $items->map(function ($item) use ($imageUrlService) {
                     $product = $item->cart->product ?? null;
+                    $designer = $product?->user;
                     $images = [];
                     
                     if ($product) {
@@ -2036,6 +2038,12 @@ Route::get('/checkout-session', function (Request $request) {
                         'quantity' => $item->quantity,
                         'item_total' => $item->item_total,
                         'images' => $images,
+                        'designer' => $designer ? [
+                            'id' => $designer->id,
+                            'name' => $designer->name,
+                            'username' => $designer->username,
+                            'avatar' => $designer->avatar,
+                        ] : null,
                     ];
                 }),
                 'items_count' => $items->count(),
