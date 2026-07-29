@@ -36,6 +36,12 @@ return [
 
     'application_name' => env('CLOUDWATCH_APPLICATION_NAME', env('APP_NAME', 'Laravel')),
 
+    /*
+    | Default structured-log event name for non-portal API traffic.
+    | Admin /portal requests are tagged as portal_request automatically.
+    */
+    'event_name' => env('CLOUDWATCH_EVENT_NAME', 'api_request'),
+
     'release_version' => env('APP_RELEASE_VERSION'),
 
     'git_commit' => env('GIT_COMMIT'),

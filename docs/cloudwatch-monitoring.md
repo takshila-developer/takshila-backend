@@ -1,6 +1,10 @@
 # CloudWatch Monitoring
 
-Production observability for the Laravel API using AWS CloudWatch Logs and CloudWatch Metrics. Monitoring is split into two independent layers: structured JSON logs for request tracing, and numeric metrics for dashboards and alarms.
+Production observability for the Laravel API **and admin portal** (`/portal/*`) using AWS CloudWatch Logs and CloudWatch Metrics. Monitoring is split into two independent layers: structured JSON logs for request tracing, and numeric metrics for dashboards and alarms.
+
+Admin portal requests share this stack and are tagged with `event: portal_request`. API requests use `event: api_request` (or `CLOUDWATCH_EVENT_NAME`).
+
+The separate artisan portal app has the same CloudWatch stack under `artisan/` (log group `takshila-artisan` by default, event `artisan_portal_request`).
 
 ## Enable / disable
 
@@ -11,6 +15,7 @@ CLOUDWATCH_ENABLED=true
 CLOUDWATCH_NAMESPACE=Laravel/API
 CLOUDWATCH_LOG_GROUP=laravel-api
 CLOUDWATCH_LOG_STREAM=application
+CLOUDWATCH_EVENT_NAME=api_request
 CLOUDWATCH_QUEUE=default
 ```
 
@@ -26,10 +31,10 @@ Set `CLOUDWATCH_ENABLED=false` to disable monitoring entirely. When disabled, mi
 
 | Layer | Service | AWS API | Purpose |
 |-------|---------|---------|---------|
-| Logs | `LogsService` | CloudWatch Logs `putLogEvents` | Structured JSON per API request |
+| Logs | `LogsService` | CloudWatch Logs `putLogEvents` | Structured JSON per API / portal request |
 | Metrics | `MetricsService` | CloudWatch `putMetricData` | Dashboards, alarms, trends |
 
-Core classes live under `app/Services/CloudWatch/`. Request logging is built by `app/Logging/ApiRequestLogger.php`. API requests pass through `app/Http/Middleware/ApiMonitoringMiddleware.php`.
+Core classes live under `app/Services/CloudWatch/`. Request logging is built by `app/Logging/ApiRequestLogger.php`. API requests pass through `app/Http/Middleware/ApiMonitoringMiddleware.php` on the `api` stack; admin `/portal/*` routes also run that middleware.
 
 `MonitoringContext` is request-scoped and collects DB, cache, queue, storage, and external-service counters during the request.
 

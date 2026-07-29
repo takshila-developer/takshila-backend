@@ -13,7 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__ . '/../routes/console.php',
         health: '/up',
         then: function () {
-            Route::middleware('web') // Add this
+            Route::middleware([
+                'web',
+                \App\Http\Middleware\ApiMonitoringMiddleware::class,
+            ])
                 ->prefix('portal')
                 ->name('admin.')
                 ->group(base_path('routes/admin.php'));

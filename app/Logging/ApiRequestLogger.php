@@ -28,7 +28,7 @@ class ApiRequestLogger
         $responseTimeMs = round(($requestOutTime - $requestInTime) * 1000, 2);
 
         return [
-            'event' => 'api_request',
+            'event' => $this->resolveEventName($request),
             'request_id' => $context->requestId,
             'request_id_source' => $context->requestIdSource,
             'request' => $this->buildRequestSection($request, $route, $controllerAction),
@@ -236,6 +236,15 @@ class ApiRequestLogger
         $input = $request->all();
 
         return $input === [] ? null : $input;
+    }
+
+    private function resolveEventName(Request $request): string
+    {
+        if ($request->is('portal') || $request->is('portal/*')) {
+            return 'portal_request';
+        }
+
+        return (string) config('cloudwatch.event_name', 'api_request');
     }
 
     private function formatTimestamp(float $microtime): string
