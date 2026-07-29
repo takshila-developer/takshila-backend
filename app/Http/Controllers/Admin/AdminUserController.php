@@ -43,8 +43,11 @@ class AdminUserController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::defaults()],
             'active' => ['nullable', 'boolean'],
-            'roles' => ['nullable', 'array'],
+            'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', Rule::exists('roles', 'name')->where(fn ($q) => $q->where('guard_name', AdminPermissions::GUARD))],
+        ], [
+            'roles.required' => 'Select at least one role so the admin can access the portal.',
+            'roles.min' => 'Select at least one role so the admin can access the portal.',
         ]);
 
         $user = User::query()->create([
@@ -86,8 +89,11 @@ class AdminUserController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($admin->id)],
             'password' => ['nullable', 'confirmed', Password::defaults()],
             'active' => ['nullable', 'boolean'],
-            'roles' => ['nullable', 'array'],
+            'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['string', Rule::exists('roles', 'name')->where(fn ($q) => $q->where('guard_name', AdminPermissions::GUARD))],
+        ], [
+            'roles.required' => 'Select at least one role so the admin can access the portal.',
+            'roles.min' => 'Select at least one role so the admin can access the portal.',
         ]);
 
         $isSelf = Auth::guard('admin')->id() === $admin->id;
@@ -96,7 +102,7 @@ class AdminUserController extends Controller
         if ($isSelf && ! in_array(AdminPermissions::SUPER_ADMIN_ROLE, $roles, true) && $admin->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)) {
             return back()
                 ->withInput()
-                ->withErrors(['roles' => 'You cannot remove the super_admin role from your own account.']);
+                ->withErrors(['roles' => 'You cannot remove the superadmin role from your own account.']);
         }
 
         if ($isSelf && ! $request->boolean('active', true)) {
@@ -129,15 +135,21 @@ class AdminUserController extends Controller
     }
 
     /**
+     * Sync admin-guard roles only, preserving any web-guard roles.
+     *
      * @param  list<string>  $roleNames
      */
     private function syncAdminRoles(User $user, array $roleNames): void
     {
-        $roles = Role::query()
+        $adminRoles = Role::query()
             ->where('guard_name', AdminPermissions::GUARD)
             ->whereIn('name', $roleNames)
             ->get();
 
-        $user->syncRoles($roles);
+        $otherGuardRoles = $user->roles()
+            ->where('guard_name', '!=', AdminPermissions::GUARD)
+            ->get();
+
+        $user->syncRoles($adminRoles->merge($otherGuardRoles)->unique('id')->values());
     }
 }

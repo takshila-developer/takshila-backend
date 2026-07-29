@@ -72,7 +72,7 @@ class GoogleController extends Controller
         if (! $user) {
             return redirect()
                 ->route('admin.login.form')
-                ->withErrors(['email' => 'No account is linked to this Google email. Ask a super admin to create your user and assign an admin role.']);
+                ->withErrors(['email' => 'Invalid credentials']);
         }
 
         $user->forceFill([
@@ -89,7 +89,7 @@ class GoogleController extends Controller
         if (! AdminPermissions::canAccessPortal($user)) {
             return redirect()
                 ->route('admin.login.form')
-                ->withErrors(['email' => 'You do not have an admin role required for the admin portal. Ask a super admin to assign a staff role.']);
+                ->withErrors(['email' => 'Invalid credentials']);
         }
 
         Auth::guard('admin')->login($user, true);

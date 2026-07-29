@@ -8,7 +8,68 @@ class UserPermissions
 
     public const CUSTOMER_ROLE = 'customer';
 
-    public const ARTISAN_ROLE = 'artisan';
+    public const MERCHANT_ROLE = 'merchant';
+
+    /** @deprecated Use MERCHANT_ROLE — merchant is the artisan portal role. */
+    public const ARTISAN_ROLE = self::MERCHANT_ROLE;
+
+    /**
+     * Human-readable labels for starter / known roles.
+     *
+     * @return array<string, string>
+     */
+    public static function roleLabels(): array
+    {
+        return [
+            self::CUSTOMER_ROLE => 'Customer',
+            self::MERCHANT_ROLE => 'Artisan',
+        ];
+    }
+
+    /**
+     * Short descriptions shown in the admin UI.
+     *
+     * @return array<string, string>
+     */
+    public static function roleDescriptions(): array
+    {
+        return [
+            self::CUSTOMER_ROLE => 'Standard web shopper — profile, cart, checkout, and designs.',
+            self::MERCHANT_ROLE => 'Artisan portal access for products, posts, and orders.',
+        ];
+    }
+
+    public static function roleLabel(string $name): string
+    {
+        return self::roleLabels()[$name] ?? str_replace('_', ' ', ucwords($name, '_'));
+    }
+
+    /**
+     * Whether the user may use the artisan (merchant) portal.
+     */
+    public static function canAccessArtisanPortal(?\App\Models\User $user): bool
+    {
+        if (! $user || ! $user->active) {
+            return false;
+        }
+
+        return $user->hasRole(self::MERCHANT_ROLE, self::GUARD);
+    }
+
+    /**
+     * Keep the legacy is_artisan flag in sync with the merchant role.
+     */
+    public static function syncArtisanFlag(\App\Models\User $user): void
+    {
+        $isMerchant = $user->hasRole(self::MERCHANT_ROLE, self::GUARD);
+
+        $user->forceFill([
+            'is_artisan' => $isMerchant,
+            'artisan_approved_at' => $isMerchant
+                ? ($user->artisan_approved_at ?? now())
+                : null,
+        ])->save();
+    }
 
     /**
      * All user-side permissions grouped by module.
@@ -165,7 +226,7 @@ class UserPermissions
                 'artisan_application.update',
                 'artisan_application.submit',
             ]),
-            self::ARTISAN_ROLE => [
+            self::MERCHANT_ROLE => [
                 'artisan.access',
                 'artisan.products.create',
                 'artisan.products.update',

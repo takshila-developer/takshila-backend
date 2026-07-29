@@ -8,7 +8,44 @@ class AdminPermissions
 {
     public const GUARD = 'admin';
 
-    public const SUPER_ADMIN_ROLE = 'super_admin';
+    public const SUPER_ADMIN_ROLE = 'superadmin';
+
+    /**
+     * Human-readable labels for starter / known roles.
+     *
+     * @return array<string, string>
+     */
+    public static function roleLabels(): array
+    {
+        return [
+            self::SUPER_ADMIN_ROLE => 'Super Admin',
+            'admin' => 'Admin',
+            'order_manager' => 'Order Manager',
+            'content_editor' => 'Content Editor',
+            'support_agent' => 'Support Agent',
+        ];
+    }
+
+    /**
+     * Short descriptions shown in the admin UI.
+     *
+     * @return array<string, string>
+     */
+    public static function roleDescriptions(): array
+    {
+        return [
+            self::SUPER_ADMIN_ROLE => 'Full access to every portal module. Cannot be renamed or deleted.',
+            'admin' => 'Full staff access for day-to-day portal management.',
+            'order_manager' => 'Manage orders, products, and related catalog views.',
+            'content_editor' => 'Manage blogs and careers content.',
+            'support_agent' => 'Help users, review orders, and handle artisan applications.',
+        ];
+    }
+
+    public static function roleLabel(string $name): string
+    {
+        return self::roleLabels()[$name] ?? str_replace('_', ' ', ucwords($name, '_'));
+    }
 
     /**
      * All admin permissions grouped by module.
@@ -54,6 +91,14 @@ class AdminPermissions
                 'blogs.create' => 'Create blogs',
                 'blogs.update' => 'Update blogs',
                 'blogs.delete' => 'Delete blogs',
+            ],
+            'Careers' => [
+                'careers.view' => 'View job postings',
+                'careers.create' => 'Create job postings',
+                'careers.update' => 'Update job postings',
+                'careers.delete' => 'Delete job postings',
+                'careers.applications.view' => 'View job applications',
+                'careers.applications.update' => 'Review / update job applications',
             ],
             'API Logs' => [
                 'api_logs.view' => 'View API logs',
@@ -113,34 +158,30 @@ class AdminPermissions
     {
         return [
             self::SUPER_ADMIN_ROLE => self::all(),
-            'operations' => [
+            'admin' => self::all(),
+            'order_manager' => [
                 'dashboard.view',
-                'users.view',
-                'users.create',
-                'users.update',
-                'users.delete',
                 'products.view',
-                'products.create',
                 'products.update',
-                'products.delete',
                 'categories.view',
-                'categories.create',
-                'categories.update',
-                'categories.delete',
                 'orders.view',
                 'orders.update',
                 'orders.delete',
-                'artisan_applications.view',
-                'artisan_applications.update',
             ],
-            'content' => [
+            'content_editor' => [
                 'dashboard.view',
                 'blogs.view',
                 'blogs.create',
                 'blogs.update',
                 'blogs.delete',
+                'careers.view',
+                'careers.create',
+                'careers.update',
+                'careers.delete',
+                'careers.applications.view',
+                'careers.applications.update',
             ],
-            'support' => [
+            'support_agent' => [
                 'dashboard.view',
                 'users.view',
                 'users.create',
@@ -149,6 +190,8 @@ class AdminPermissions
                 'orders.update',
                 'artisan_applications.view',
                 'artisan_applications.update',
+                'careers.applications.view',
+                'careers.applications.update',
             ],
         ];
     }

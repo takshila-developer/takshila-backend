@@ -38,7 +38,7 @@
                                 <td>{{ $adminUser->email }}</td>
                                 <td>
                                     @forelse ($adminUser->roles as $role)
-                                        <span class="badge bg-primary">{{ $role->name }}</span>
+                                        <span class="badge bg-primary" title="{{ $role->name }}">{{ \App\Support\AdminPermissions::roleLabel($role->name) }}</span>
                                     @empty
                                         <span class="text-muted">No roles</span>
                                     @endforelse

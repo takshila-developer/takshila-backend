@@ -19,13 +19,17 @@ Route::prefix('artisan')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/spa/login', [AuthController::class, 'spaLogin']);
 
+    // Applicants can complete onboarding before they have the merchant (artisan) role.
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/onboarding/status', [ArtisanOnboardingController::class, 'status']);
         Route::get('/onboarding', [ArtisanOnboardingController::class, 'show']);
         Route::put('/onboarding', [ArtisanOnboardingController::class, 'update']);
         Route::post('/onboarding/submit', [ArtisanOnboardingController::class, 'submit']);
         Route::post('/onboarding/portfolio', [ArtisanOnboardingController::class, 'uploadPortfolio']);
+    });
 
+    // Artisan portal — requires merchant role.
+    Route::middleware(['auth:sanctum', 'artisan'])->group(function () {
         Route::get('/user', [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/spa/user', [AuthController::class, 'me']);

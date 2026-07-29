@@ -7,6 +7,7 @@ use App\Models\Engagement;
 use App\Models\User;
 use App\Services\ImageUrlService;
 use App\Support\AdminPermissions;
+use App\Support\UserPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -63,7 +64,11 @@ class UserController extends Controller
                         ->map(function ($role) {
                             $class = $role->guard_name === 'web' ? 'bg-info' : 'bg-primary';
 
-                            return '<span class="badge '.$class.' me-1 mb-1">'.e($role->name).'</span>';
+                            return '<span class="badge '.$class.' me-1 mb-1" title="'.e($role->name).'">'.e(
+                                $role->guard_name === 'web'
+                                    ? \App\Support\UserPermissions::roleLabel($role->name)
+                                    : \App\Support\AdminPermissions::roleLabel($role->name)
+                            ).'</span>';
                         })
                         ->implode(' ');
                 })
@@ -132,8 +137,6 @@ class UserController extends Controller
             'location' => $validated['location'] ?? null,
             'active' => $request->boolean('active', true),
             'email_verified_at' => $request->boolean('email_verified') ? now() : null,
-            'is_artisan' => $request->boolean('is_artisan'),
-            'artisan_approved_at' => $request->boolean('is_artisan') ? now() : null,
         ]);
 
         $this->syncUserRoles($user, $validated['roles'] ?? []);
@@ -215,12 +218,6 @@ class UserController extends Controller
 
         $user->email_verified_at = $request->boolean('email_verified')
             ? ($user->email_verified_at ?? now())
-            : null;
-
-        $isArtisan = $request->boolean('is_artisan');
-        $user->is_artisan = $isArtisan;
-        $user->artisan_approved_at = $isArtisan
-            ? ($user->artisan_approved_at ?? now())
             : null;
 
         if (! empty($validated['password'])) {
@@ -323,7 +320,7 @@ class UserController extends Controller
         ) {
             return back()
                 ->withInput()
-                ->withErrors(['roles' => 'You cannot remove the super_admin role from your own account.']);
+                ->withErrors(['roles' => 'You cannot remove the superadmin role from your own account.']);
         }
 
         if (! $request->boolean('active', true)) {
@@ -349,11 +346,23 @@ class UserController extends Controller
      */
     private function syncUserRoles(User $user, array $roleIds): void
     {
+        $hadMerchant = $user->hasRole(UserPermissions::MERCHANT_ROLE, UserPermissions::GUARD);
+
         $roles = Role::query()
             ->whereIn('id', $roleIds)
             ->get();
 
         $user->syncRoles($roles);
+
+        $user = $user->fresh();
+        UserPermissions::syncArtisanFlag($user);
+
+        $hasMerchant = $user->hasRole(UserPermissions::MERCHANT_ROLE, UserPermissions::GUARD);
+
+        // Kick existing artisan portal sessions when merchant access is revoked.
+        if ($hadMerchant && ! $hasMerchant) {
+            $user->tokens()->delete();
+        }
     }
 
     private function avatarUrl(User $user): ?string

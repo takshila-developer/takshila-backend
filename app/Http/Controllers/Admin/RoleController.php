@@ -14,23 +14,37 @@ use Spatie\Permission\PermissionRegistrar;
 
 class RoleController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $guard = $request->query('guard', AdminPermissions::GUARD);
+
+        if (! in_array($guard, [AdminPermissions::GUARD, UserPermissions::GUARD], true)) {
+            $guard = AdminPermissions::GUARD;
+        }
+
         $roles = Role::query()
+            ->where('guard_name', $guard)
             ->withCount('permissions')
             ->withCount('users')
-            ->orderBy('guard_name')
             ->orderBy('name')
             ->get();
 
-        return view('admin.pages.roles.index', compact('roles'));
+        $counts = [
+            AdminPermissions::GUARD => Role::query()->where('guard_name', AdminPermissions::GUARD)->count(),
+            UserPermissions::GUARD => Role::query()->where('guard_name', UserPermissions::GUARD)->count(),
+        ];
+
+        return view('admin.pages.roles.index', compact('roles', 'guard', 'counts'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         return view('admin.pages.roles.create', [
             'adminPermissionGroups' => AdminPermissions::grouped(),
             'userPermissionGroups' => UserPermissions::grouped(),
+            'defaultGuard' => in_array($request->query('guard'), [AdminPermissions::GUARD, UserPermissions::GUARD], true)
+                ? $request->query('guard')
+                : AdminPermissions::GUARD,
         ]);
     }
 
@@ -85,7 +99,7 @@ class RoleController extends Controller
     public function destroy(Role $role): RedirectResponse
     {
         if ($role->guard_name === AdminPermissions::GUARD && $role->name === AdminPermissions::SUPER_ADMIN_ROLE) {
-            return back()->withErrors(['role' => 'The super_admin role cannot be deleted.']);
+            return back()->withErrors(['role' => 'The superadmin role cannot be deleted.']);
         }
 
         if ($role->users()->count() > 0) {

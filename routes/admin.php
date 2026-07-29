@@ -214,22 +214,39 @@ Route::middleware(['web', 'admin'])->group(function () {
         ->name('roles.destroy');
 
     Route::prefix('careers')->name('careers.')->group(function () {
-        Route::get('/jobs', [JobPostingController::class, 'index'])->name('jobs.index');
-        Route::get('/jobs/create', [JobPostingController::class, 'create'])->name('jobs.create');
-        Route::post('/jobs', [JobPostingController::class, 'store'])->name('jobs.store');
-        Route::get('/jobs/{id}', [JobPostingController::class, 'show'])->name('jobs.show')->whereNumber('id');
-        Route::get('/jobs/{id}/edit', [JobPostingController::class, 'edit'])->name('jobs.edit')->whereNumber('id');
-        Route::put('/jobs/{id}', [JobPostingController::class, 'update'])->name('jobs.update')->whereNumber('id');
-        Route::delete('/jobs/{id}', [JobPostingController::class, 'destroy'])->name('jobs.destroy')->whereNumber('id');
-        Route::post('/jobs/toggle-published', [JobPostingController::class, 'togglePublished'])->name('jobs.toggle-published');
+        Route::middleware('permission:careers.view,admin')->group(function () {
+            Route::get('/jobs', [JobPostingController::class, 'index'])->name('jobs.index');
+            Route::get('/jobs/{id}', [JobPostingController::class, 'show'])->name('jobs.show')->whereNumber('id');
+        });
 
-        Route::get('/applications', [JobApplicationController::class, 'index'])->name('applications.index');
-        Route::get('/applications/{application}', [JobApplicationController::class, 'show'])->name('applications.show')->whereNumber('application');
-        Route::post('/applications/{application}/under-review', [JobApplicationController::class, 'markUnderReview'])->name('applications.under-review')->whereNumber('application');
-        Route::post('/applications/{application}/shortlist', [JobApplicationController::class, 'shortlist'])->name('applications.shortlist')->whereNumber('application');
-        Route::post('/applications/{application}/hire', [JobApplicationController::class, 'hire'])->name('applications.hire')->whereNumber('application');
-        Route::post('/applications/{application}/reject', [JobApplicationController::class, 'reject'])->name('applications.reject')->whereNumber('application');
-        Route::post('/applications/{application}/notes', [JobApplicationController::class, 'updateNotes'])->name('applications.notes')->whereNumber('application');
+        Route::middleware('permission:careers.create,admin')->group(function () {
+            Route::get('/jobs/create', [JobPostingController::class, 'create'])->name('jobs.create');
+            Route::post('/jobs', [JobPostingController::class, 'store'])->name('jobs.store');
+        });
+
+        Route::middleware('permission:careers.update,admin')->group(function () {
+            Route::get('/jobs/{id}/edit', [JobPostingController::class, 'edit'])->name('jobs.edit')->whereNumber('id');
+            Route::put('/jobs/{id}', [JobPostingController::class, 'update'])->name('jobs.update')->whereNumber('id');
+            Route::post('/jobs/toggle-published', [JobPostingController::class, 'togglePublished'])->name('jobs.toggle-published');
+        });
+
+        Route::delete('/jobs/{id}', [JobPostingController::class, 'destroy'])
+            ->middleware('permission:careers.delete,admin')
+            ->name('jobs.destroy')
+            ->whereNumber('id');
+
+        Route::middleware('permission:careers.applications.view,admin')->group(function () {
+            Route::get('/applications', [JobApplicationController::class, 'index'])->name('applications.index');
+            Route::get('/applications/{application}', [JobApplicationController::class, 'show'])->name('applications.show')->whereNumber('application');
+        });
+
+        Route::middleware('permission:careers.applications.update,admin')->group(function () {
+            Route::post('/applications/{application}/under-review', [JobApplicationController::class, 'markUnderReview'])->name('applications.under-review')->whereNumber('application');
+            Route::post('/applications/{application}/shortlist', [JobApplicationController::class, 'shortlist'])->name('applications.shortlist')->whereNumber('application');
+            Route::post('/applications/{application}/hire', [JobApplicationController::class, 'hire'])->name('applications.hire')->whereNumber('application');
+            Route::post('/applications/{application}/reject', [JobApplicationController::class, 'reject'])->name('applications.reject')->whereNumber('application');
+            Route::post('/applications/{application}/notes', [JobApplicationController::class, 'updateNotes'])->name('applications.notes')->whereNumber('application');
+        });
     });
 
 });

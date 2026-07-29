@@ -239,10 +239,20 @@
                             <a href="{{ route('admin.artisan-applications.index') }}" class="waves-effect"><i class="mdi mdi-hammer"></i><span>Artisan Applications</span></a>
                         </li>
                         @endcan
-                        @can('blogs.view')
+                        @canany(['careers.view', 'careers.applications.view'])
                         <li class="{{ request()->routeIs('admin.careers.*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('admin.careers.jobs.index') }}" class="waves-effect"><i class="mdi mdi-briefcase-outline"></i><span>Careers</span></a>
+                            <a href="javascript: void(0);" class="has-arrow waves-effect"><i class="mdi mdi-briefcase-outline"></i><span>Careers</span></a>
+                            <ul class="sub-menu" aria-expanded="false">
+                                @can('careers.view')
+                                <li><a href="{{ route('admin.careers.jobs.index') }}">Job Postings</a></li>
+                                @endcan
+                                @can('careers.applications.view')
+                                <li><a href="{{ route('admin.careers.applications.index') }}">Applications</a></li>
+                                @endcan
+                            </ul>
                         </li>
+                        @endcanany
+                        @can('blogs.view')
                         <li>
                             <a href="{{ route('admin.blogs.index') }}" class="waves-effect"><i class="far fa-newspaper"></i><span>Blogs</span></a>
                         </li>

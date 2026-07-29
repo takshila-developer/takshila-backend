@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\ArtisanApplicationApprovedMail;
 use App\Mail\ArtisanApplicationRejectedMail;
 use App\Models\ArtisanApplication;
+use App\Support\UserPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
+use Spatie\Permission\Models\Role;
 use Yajra\DataTables\Facades\DataTables;
 
 class ArtisanApplicationController extends Controller
@@ -100,10 +102,22 @@ class ArtisanApplicationController extends Controller
                 'rejection_reason' => null,
             ]);
 
-            $artisanApplication->user?->update([
-                'is_artisan' => true,
-                'artisan_approved_at' => now(),
-            ]);
+            $user = $artisanApplication->user;
+
+            if ($user) {
+                $user->update([
+                    'is_artisan' => true,
+                    'artisan_approved_at' => now(),
+                ]);
+
+                $merchantRole = Role::findOrCreate(UserPermissions::MERCHANT_ROLE, UserPermissions::GUARD);
+
+                if (! $user->hasRole(UserPermissions::MERCHANT_ROLE, UserPermissions::GUARD)) {
+                    $user->assignRole($merchantRole);
+                }
+
+                UserPermissions::syncArtisanFlag($user->fresh());
+            }
         });
 
         $artisanApplication->refresh()->load('user');

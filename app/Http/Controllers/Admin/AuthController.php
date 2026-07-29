@@ -71,7 +71,7 @@ class AuthController extends Controller
         }
 
         if (! AdminPermissions::canAccessPortal($user)) {
-            return $fail('You do not have an admin role required for the admin portal. Ask a super admin to assign a staff role.');
+            return $fail('Invalid credentials');
         }
 
         return null;

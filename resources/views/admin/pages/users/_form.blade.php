@@ -80,9 +80,39 @@
     <div class="form-check form-check-inline">
         <input type="hidden" name="is_artisan" value="0">
         <input type="checkbox" name="is_artisan" value="1" class="form-check-input" id="is_artisan" {{ old('is_artisan', $isEdit ? $user->is_artisan : false) ? 'checked' : '' }}>
-        <label class="form-check-label" for="is_artisan">Artisan</label>
+        <label class="form-check-label" for="is_artisan">Artisan portal</label>
     </div>
 </div>
+@php
+    $merchantRoleId = null;
+    foreach ($roles as $guardRoles) {
+        foreach ($guardRoles as $role) {
+            if ($role->guard_name === 'web' && $role->name === \App\Support\UserPermissions::MERCHANT_ROLE) {
+                $merchantRoleId = $role->id;
+            }
+        }
+    }
+@endphp
+@if ($merchantRoleId)
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var artisanBox = document.getElementById('is_artisan');
+    var merchantBox = document.getElementById('role_{{ $merchantRoleId }}');
+    if (!artisanBox || !merchantBox) return;
+
+    function syncFromMerchant() {
+        artisanBox.checked = merchantBox.checked;
+    }
+    function syncFromArtisan() {
+        merchantBox.checked = artisanBox.checked;
+    }
+
+    merchantBox.addEventListener('change', syncFromMerchant);
+    artisanBox.addEventListener('change', syncFromArtisan);
+    syncFromMerchant();
+});
+</script>
+@endif
 
 <div class="mb-3">
     <label class="form-label">Roles</label>
@@ -104,15 +134,12 @@
                             {{ in_array((int) $role->id, $selectedRoleIds, true) ? 'checked' : '' }}
                         >
                         <label class="form-check-label" for="role_{{ $role->id }}">
-                            {{ $role->name }}
                             @if ($role->guard_name === 'admin')
-                                <span class="text-muted small">(admin portal)</span>
-                            @endif
-                            @if ($role->name === 'customer' && $role->guard_name === 'web')
-                                <span class="text-muted small">(frontend)</span>
-                            @endif
-                            @if ($role->name === 'artisan' && $role->guard_name === 'web')
-                                <span class="text-muted small">(artisan portal)</span>
+                                {{ \App\Support\AdminPermissions::roleLabel($role->name) }}
+                                <span class="text-muted small">({{ $role->name }} · portal)</span>
+                            @else
+                                {{ \App\Support\UserPermissions::roleLabel($role->name) }}
+                                <span class="text-muted small">({{ $role->name }} · web)</span>
                             @endif
                         </label>
                     </div>

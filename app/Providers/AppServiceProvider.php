@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Models\Product;
 use App\Models\User;
 use App\Observers\ProductPostObserver;
+use App\Support\AdminPermissions;
 use App\Support\EngageableType;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -39,7 +40,7 @@ class AppServiceProvider extends ServiceProvider
         Product::observe(ProductPostObserver::class);
 
         Gate::before(function ($user, $ability) {
-            if ($user instanceof User && $user->hasRole('super_admin', 'admin')) {
+            if ($user instanceof User && $user->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)) {
                 return true;
             }
 

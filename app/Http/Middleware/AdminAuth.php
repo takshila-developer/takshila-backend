@@ -25,7 +25,7 @@ class AdminAuth
             $request->session()->regenerateToken();
 
             return redirect()->route('admin.login.form')
-                ->withErrors(['email' => 'You do not have an admin role required for the admin portal. Ask a super admin to assign a staff role.']);
+                ->withErrors(['email' => 'Invalid credentials']);
         }
 
         return $next($request);

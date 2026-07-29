@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Artisan;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\UserPermissions;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -181,6 +182,13 @@ class AuthController extends Controller
                 'success' => false,
                 'message' => 'Your email is not verified. Please verify your email before login.',
             ], 403));
+        }
+
+        if (! UserPermissions::canAccessArtisanPortal($user)) {
+            throw new HttpResponseException(response()->json([
+                'success' => false,
+                'message' => 'Invalid email or password',
+            ], 401));
         }
 
         return $user;
