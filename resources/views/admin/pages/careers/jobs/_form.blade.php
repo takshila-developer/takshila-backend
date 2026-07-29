@@ -27,19 +27,29 @@
 </div>
 
 <div class="row">
-    <div class="col-md-6 mb-3">
-        <label class="form-label">Location <span class="text-danger">*</span></label>
+    <div class="col-md-4 mb-3">
+        <label class="form-label">City <span class="text-danger">*</span></label>
         <input type="text" name="location" class="form-control" value="{{ old('location', optional($job)->location) }}" required>
         @error('location')<div class="text-danger">{{ $message }}</div>@enderror
     </div>
-    <div class="col-md-6 mb-3">
-        <label class="form-label">Country Filter <span class="text-danger">*</span></label>
+    <div class="col-md-4 mb-3">
+        <label class="form-label">Country <span class="text-danger">*</span></label>
         <select name="country" class="form-control" required>
+            <option value="">Select country</option>
             @foreach($countries as $value => $label)
-                <option value="{{ $value }}" @selected(old('country', optional($job)->country ?? 'remote') === $value)>{{ $label }}</option>
+                <option value="{{ $value }}" @selected(old('country', optional($job)->country) === $value)>{{ $label }}</option>
             @endforeach
         </select>
         @error('country')<div class="text-danger">{{ $message }}</div>@enderror
+    </div>
+    <div class="col-md-4 mb-3">
+        <label class="form-label">WFH <span class="text-danger">*</span></label>
+        <select name="wfh" class="form-control" required>
+            @foreach($wfhOptions as $value => $label)
+                <option value="{{ $value }}" @selected(old('wfh', optional($job)->wfh ?? 'office') === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+        @error('wfh')<div class="text-danger">{{ $message }}</div>@enderror
     </div>
 </div>
 
@@ -66,10 +76,16 @@
         <input type="number" name="sort_order" class="form-control" min="0" value="{{ old('sort_order', optional($job)->sort_order ?? 0) }}">
     </div>
     <div class="col-md-6 mb-3">
-        <div class="form-check mt-4">
-            <input type="checkbox" name="is_published" value="1" class="form-check-input" id="is_published" @checked(old('is_published', optional($job)->is_published ?? false))>
-            <label class="form-check-label" for="is_published">Publish Job</label>
-        </div>
+        <label class="form-label">Publish Job <span class="text-danger">*</span></label>
+        @php
+            $oldPublished = old('is_published', optional($job)->is_published);
+            $isPublishedSelected = $oldPublished === true || $oldPublished === 1 || $oldPublished === '1';
+        @endphp
+        <select name="is_published" id="is_published" class="form-control" required>
+            <option value="1" @selected($isPublishedSelected)>Yes</option>
+            <option value="0" @selected(! $isPublishedSelected)>No</option>
+        </select>
+        @error('is_published')<div class="text-danger">{{ $message }}</div>@enderror
     </div>
 </div>
 

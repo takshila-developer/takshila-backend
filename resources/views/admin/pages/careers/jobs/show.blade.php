@@ -15,8 +15,9 @@
                 <dl class="row mb-0">
                     <dt class="col-sm-3">Slug</dt><dd class="col-sm-9">{{ $job->slug }}</dd>
                     <dt class="col-sm-3">Department</dt><dd class="col-sm-9">{{ $job->department }}</dd>
-                    <dt class="col-sm-3">Location</dt><dd class="col-sm-9">{{ $job->location }}</dd>
+                    <dt class="col-sm-3">City</dt><dd class="col-sm-9">{{ $job->location }}</dd>
                     <dt class="col-sm-3">Country</dt><dd class="col-sm-9">{{ $job->countryLabel() }}</dd>
+                    <dt class="col-sm-3">WFH</dt><dd class="col-sm-9">{{ $job->wfhLabel() }}</dd>
                     <dt class="col-sm-3">Type</dt><dd class="col-sm-9">{{ $job->employmentTypeLabel() }}</dd>
                     <dt class="col-sm-3">Status</dt><dd class="col-sm-9">{{ $job->is_published ? 'Published' : 'Draft' }}</dd>
                 </dl>

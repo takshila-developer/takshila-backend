@@ -28,6 +28,7 @@ class JobPostingController extends Controller
                     'department',
                     'location',
                     'country',
+                    'wfh',
                     'employment_type',
                     'is_published',
                     'published_at',
@@ -47,6 +48,7 @@ class JobPostingController extends Controller
                 })
                 ->editColumn('employment_type', fn (JobPosting $job) => e($job->employmentTypeLabel()))
                 ->editColumn('country', fn (JobPosting $job) => e($job->countryLabel()))
+                ->editColumn('wfh', fn (JobPosting $job) => e($job->wfhLabel()))
                 ->editColumn('published_at', fn (JobPosting $job) => $job->published_at ? $job->published_at->format('Y-m-d H:i') : '—')
                 ->editColumn('created_at', fn (JobPosting $job) => $job->created_at ? $job->created_at->format('Y-m-d H:i') : '—')
                 ->addColumn('action', function (JobPosting $job) {
@@ -89,9 +91,10 @@ class JobPostingController extends Controller
 
         $slug = $this->uniqueSlug($request->title);
         $heroImage = $this->storeHeroImage($request);
+        $isPublished = $request->input('is_published') == '1';
 
         $publishedAt = null;
-        if ($request->has('is_published')) {
+        if ($isPublished) {
             $publishedAt = $request->published_at ?: now();
         }
 
@@ -101,10 +104,11 @@ class JobPostingController extends Controller
             'department' => $request->department,
             'location' => $request->location,
             'country' => $request->country,
+            'wfh' => $request->wfh,
             'employment_type' => $request->employment_type,
             'description' => $request->description,
             'hero_image' => $heroImage,
-            'is_published' => $request->has('is_published'),
+            'is_published' => $isPublished,
             'published_at' => $publishedAt,
             'sort_order' => (int) ($request->sort_order ?? 0),
         ]);
@@ -157,8 +161,10 @@ class JobPostingController extends Controller
             }
         }
 
+        $isPublished = $request->input('is_published') == '1';
+
         $publishedAt = $job->published_at;
-        if ($request->has('is_published')) {
+        if ($isPublished) {
             if (! $job->is_published) {
                 $publishedAt = $request->published_at ?: now();
             } else {
@@ -171,9 +177,10 @@ class JobPostingController extends Controller
             'department' => $request->department,
             'location' => $request->location,
             'country' => $request->country,
+            'wfh' => $request->wfh,
             'employment_type' => $request->employment_type,
             'description' => $request->description,
-            'is_published' => $request->has('is_published'),
+            'is_published' => $isPublished,
             'published_at' => $publishedAt,
             'sort_order' => (int) ($request->sort_order ?? 0),
         ]);
@@ -212,10 +219,11 @@ class JobPostingController extends Controller
             'department' => 'required|string|in:' . implode(',', JobPosting::DEPARTMENTS),
             'location' => 'required|string|max:255',
             'country' => 'required|string|in:' . implode(',', array_keys(JobPosting::COUNTRIES)),
+            'wfh' => 'required|string|in:' . implode(',', array_keys(JobPosting::WFH_OPTIONS)),
             'employment_type' => 'required|string|in:' . implode(',', array_keys(JobPosting::EMPLOYMENT_TYPES)),
             'description' => 'required|string',
             'hero_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'is_published' => 'boolean',
+            'is_published' => 'required|in:0,1',
             'published_at' => 'nullable|date',
             'sort_order' => 'nullable|integer|min:0',
         ]);
@@ -262,6 +270,7 @@ class JobPostingController extends Controller
         return [
             'departments' => JobPosting::DEPARTMENTS,
             'countries' => JobPosting::COUNTRIES,
+            'wfhOptions' => JobPosting::WFH_OPTIONS,
             'employmentTypes' => JobPosting::EMPLOYMENT_TYPES,
         ];
     }

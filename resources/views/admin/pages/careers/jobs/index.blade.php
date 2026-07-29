@@ -23,8 +23,9 @@
                             <th>Title</th>
                             <th>Slug</th>
                             <th>Department</th>
-                            <th>Location</th>
+                            <th>City</th>
                             <th>Country</th>
+                            <th>WFH</th>
                             <th>Type</th>
                             <th>Status</th>
                             <th>Published At</th>
@@ -53,6 +54,7 @@
                     { data: 'department', name: 'department' },
                     { data: 'location', name: 'location' },
                     { data: 'country', name: 'country' },
+                    { data: 'wfh', name: 'wfh' },
                     { data: 'employment_type', name: 'employment_type' },
                     { data: 'is_published', name: 'is_published', orderable: false, searchable: false },
                     { data: 'published_at', name: 'published_at' },

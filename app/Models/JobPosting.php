@@ -19,10 +19,15 @@ class JobPosting extends Model
     ];
 
     public const COUNTRIES = [
-        'remote' => 'Remote',
         'us' => 'United States',
         'india' => 'India',
         'uk' => 'United Kingdom',
+    ];
+
+    public const WFH_OPTIONS = [
+        'remote' => 'Remote',
+        'hybrid' => 'Hybrid',
+        'office' => 'Office',
     ];
 
     public const EMPLOYMENT_TYPES = [
@@ -37,6 +42,7 @@ class JobPosting extends Model
         'department',
         'location',
         'country',
+        'wfh',
         'employment_type',
         'description',
         'hero_image',
@@ -74,6 +80,11 @@ class JobPosting extends Model
         return self::COUNTRIES[$this->country] ?? $this->country;
     }
 
+    public function wfhLabel(): string
+    {
+        return self::WFH_OPTIONS[$this->wfh] ?? $this->wfh;
+    }
+
     public function forApi(bool $includeDetails = false): array
     {
         $imageUrlService = app(ImageUrlService::class);
@@ -87,6 +98,8 @@ class JobPosting extends Model
             'location' => $this->location,
             'country' => $this->country,
             'country_label' => $this->countryLabel(),
+            'wfh' => $this->wfh,
+            'wfh_label' => $this->wfhLabel(),
             'employment_type' => $this->employment_type,
             'employment_type_label' => $this->employmentTypeLabel(),
             'hero_image' => $this->hero_image
