@@ -58,7 +58,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
 });
 
-Route::middleware('auth:sanctum')->prefix('tags')->group(function () {
+Route::middleware(['auth:sanctum', 'permission:tags.create,web'])->prefix('tags')->group(function () {
     Route::post('/create', function (Request $request) {
         try {
             $request->validate([
@@ -260,22 +260,24 @@ Route::get('/user/profile/{username}', [UserProfileController::class, 'publicSho
 Route::middleware('auth:sanctum')->group(function () {
 
     // Get user profile (basic)
-    Route::get('/user', function (Request $request) {
-        $user = $request->user();
+    Route::middleware('permission:profile.view,web')->group(function () {
+        Route::get('/user', function (Request $request) {
+            $user = $request->user();
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'user' => $user->toApiAuthPayload(),
-            ]
-        ]);
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'user' => $user->toApiAuthPayload(),
+                ]
+            ]);
+        });
+
+        // Authenticated user profile with paginated products (?products_filter=all|community|non_community&page=&per_page=&include_inactive=)
+        Route::get('/user/profile', [UserProfileController::class, 'show']);
     });
 
-    // Authenticated user profile with paginated products (?products_filter=all|community|non_community&page=&per_page=&include_inactive=)
-    Route::get('/user/profile', [UserProfileController::class, 'show']);
-
     // Update User Profile
-    Route::put('/user', function (Request $request) {
+    Route::middleware('permission:profile.update,web')->put('/user', function (Request $request) {
         try {
             $user = $request->user();
 
@@ -759,18 +761,24 @@ Route::get('/engagements/{engageableType}/{id}', [EngagementController::class, '
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('posts')->group(function () {
-        Route::get('/mine', [FeedPostController::class, 'mine']);
-        Route::post('/', [FeedPostController::class, 'store']);
-        Route::post('/{id}', [FeedPostController::class, 'update'])->whereNumber('id');
-    });
-
-    Route::prefix('post')->group(function () {
-        Route::post('/{id}/engage', [EngagementController::class, 'store'])
-            ->defaults('engageableType', EngageableType::POST)
+        Route::get('/mine', [FeedPostController::class, 'mine'])
+            ->middleware('permission:posts.view,web');
+        Route::post('/', [FeedPostController::class, 'store'])
+            ->middleware('permission:posts.create,web');
+        Route::post('/{id}', [FeedPostController::class, 'update'])
+            ->middleware('permission:posts.update,web')
             ->whereNumber('id');
     });
 
-    Route::post('/engage', [EngagementController::class, 'storeUnified']);
+    Route::middleware('permission:engagements.create,web')->group(function () {
+        Route::prefix('post')->group(function () {
+            Route::post('/{id}/engage', [EngagementController::class, 'store'])
+                ->defaults('engageableType', EngageableType::POST)
+                ->whereNumber('id');
+        });
+
+        Route::post('/engage', [EngagementController::class, 'storeUnified']);
+    });
 });
 
 // Protected Product Routes
@@ -778,6 +786,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 
     // Unified engagement endpoint (like, comment, rating)
     Route::post('/{id}/engage', [EngagementController::class, 'store'])
+        ->middleware('permission:engagements.create,web')
         ->defaults('engageableType', EngageableType::PRODUCT);
     Route::get('/{id}/tags', function ($id) {
         try {
@@ -824,7 +833,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'message' => 'Failed to fetch product tags'
             ], 500);
         }
-    });
+    })->middleware('permission:products.view,web');
 
     // Sync tags assigned to a product (owner-only)
     Route::post('/{id}/tags', function (Request $request, $id) {
@@ -898,7 +907,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'message' => 'Failed to update product tags'
             ], 500);
         }
-    });
+    })->middleware('permission:products.update,web');
 
     // Upload product
     Route::post('/upload', function (Request $request) {
@@ -962,7 +971,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'error' => $e->getMessage()
             ], 500);
         }
-    });
+    })->middleware('permission:products.publish,web');
 
     // Remove product
     Route::post('/{id}/remove', function ($id) {
@@ -1005,7 +1014,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'error' => $e->getMessage()
             ], 500);
         }
-    });
+    })->middleware('permission:products.unpublish,web');
 
     // Post new design (with image upload)
     Route::post('/post-design', function (Request $request) {
@@ -1112,7 +1121,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'message' => 'Failed to post design: ' . $e->getMessage()
             ], 500);
         }
-    });
+    })->middleware('permission:products.create,web');
 
     // Update product details (name, description, meta_data, images)
     Route::post('/{id}/update', function (Request $request, $id) {
@@ -1371,7 +1380,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'message' => 'Failed to update product: ' . $e->getMessage()
             ], 500);
         }
-    });
+    })->middleware('permission:products.update,web');
 
     // Delete product
     Route::delete('/{id}', function ($id) {
@@ -1421,7 +1430,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'message' => 'Failed to delete product: ' . $e->getMessage()
             ], 500);
         }
-    });
+    })->middleware('permission:products.delete,web');
 });
 
 // Order API Routes (Authenticated)
@@ -1803,7 +1812,7 @@ Route::post('/create-checkout-session', function (Request $request) {
             'message' => 'Failed to create checkout session: ' . $e->getMessage()
         ], 500);
     }
-});
+})->middleware('permission:checkout.create,web');
 
 Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
     Route::get('/{id}/stages', function ($id) {
@@ -1851,7 +1860,7 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                     'error' => $e->getMessage()
                 ], 500);
             }
-        });
+        })->middleware('permission:orders.view,web');
 
         Route::get('/{id}/stages/{stage}', function ($id, $stage) {
             try {
@@ -1891,7 +1900,7 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                     'error' => $e->getMessage(),
                 ], 500);
             }
-        });
+        })->middleware('permission:orders.view,web');
 
         Route::post('/{id}/submissions/{submissionId}/approve', function ($id, $submissionId) {
             try {
@@ -1941,7 +1950,7 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                     'message' => 'Failed to approve submission: ' . $e->getMessage()
                 ], 500);
             }
-        });
+        })->middleware('permission:orders.review,web');
 
         Route::post('/{id}/submissions/{submissionId}/reject', function (Request $request, $id, $submissionId) {
             $request->validate([
@@ -1978,7 +1987,7 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                     'message' => 'Failed to reject submission: ' . $e->getMessage()
                 ], 500);
             }
-        });
+        })->middleware('permission:orders.review,web');
     });
 
 Route::get('/checkout-session', function (Request $request) {
@@ -2060,7 +2069,7 @@ Route::get('/checkout-session', function (Request $request) {
             'message' => 'Failed to get checkout session: ' . $e->getMessage()
         ], 500);
     }
-});
+})->middleware('permission:checkout.view,web');
 
 Route::post('/place', function (Request $request) {
     try {
@@ -2453,9 +2462,10 @@ Route::post('/place', function (Request $request) {
             'message' => 'Failed to place order: ' . $e->getMessage(),
         ], 500);
     }
-});
+})->middleware('permission:checkout.create,web');
 
     // Get order stages with detailed information
+    Route::middleware('permission:orders.view,web')->group(function () {
     Route::get('/{id}/stages', function ($id) {
         try {
             $order = Order::with(['orderStages', 'submissions'])
@@ -3314,8 +3324,10 @@ Route::get('/', function (Request $request) {
         ], 500);
     }
 });
+    }); // end permission:orders.view
 
     // Approve CAD submission
+    Route::middleware('permission:orders.review,web')->group(function () {
     Route::post('/{id}/submissions/{submissionId}/approve', function ($id, $submissionId) {
         try {
             $order = Order::findOrFail($id);
@@ -3471,6 +3483,7 @@ Route::get('/', function (Request $request) {
             ], 500);
         }
     });
+    }); // end permission:orders.review
 
     // Get customer previous checkout information
     Route::get('/checkout/customer-info', function () {
@@ -3630,7 +3643,7 @@ Route::get('/', function (Request $request) {
                 'error' => $e->getMessage()
             ], 500);
         }
-    });
+    })->middleware('permission:checkout.view,web');
 });
 
 // Stripe Payment Callback Routes (Public - called by Stripe)
@@ -3865,7 +3878,7 @@ Route::prefix('stripe/callback')->group(function () {
 });
 
 // Renew Payment API Endpoint (Authenticated)
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function () {
     // GET - Redirect directly to Stripe checkout (for browser access)
     Route::get('/renew/{id}', function ($id) {
         try {
@@ -4008,7 +4021,7 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 // Order Payment Callback Routes (Authenticated)
-Route::middleware('auth:sanctum')->prefix('order')->group(function () {
+Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->prefix('order')->group(function () {
 
     // Payment success callback
     Route::get('/{id}/payment/success', function ($id) {
@@ -4130,22 +4143,28 @@ Route::middleware('auth:sanctum')->prefix('order')->group(function () {
 
 // Cart API Routes (Authenticated)
 Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
-    Route::get('/', [CartController::class, 'index']);
-    Route::post('/add', [CartController::class, 'store']);
-    Route::delete('/{id}', [CartController::class, 'destroy']);
+    Route::get('/', [CartController::class, 'index'])
+        ->middleware('permission:cart.view,web');
+    Route::post('/add', [CartController::class, 'store'])
+        ->middleware('permission:cart.update,web');
+    Route::delete('/{id}', [CartController::class, 'destroy'])
+        ->middleware('permission:cart.update,web');
 });
 
 // Wishlist API Routes (Authenticated)
 Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
-    Route::get('/', [ApiWishlistController::class, 'index']);
-    Route::post('/add', [ApiWishlistController::class, 'store']);
-    Route::delete('/{id}', [ApiWishlistController::class, 'destroy']);
+    Route::get('/', [ApiWishlistController::class, 'index'])
+        ->middleware('permission:wishlist.view,web');
+    Route::post('/add', [ApiWishlistController::class, 'store'])
+        ->middleware('permission:wishlist.update,web');
+    Route::delete('/{id}', [ApiWishlistController::class, 'destroy'])
+        ->middleware('permission:wishlist.update,web');
 });
 
 // Legacy inline wishlist routes removed — see CartController and WishlistController.
 
 // My Activity API Routes (Authenticated)
-Route::middleware('auth:sanctum')->prefix('my-activity')->group(function () {
+Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-activity')->group(function () {
 
     // Get all products for authenticated user
     Route::get('/', function (Request $request) {
@@ -4463,7 +4482,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'message' => 'Could not load AI models',
             ], 500);
         }
-    });
+    })->middleware('permission:ai.models.view,web');
 
     // Generate jewelry image
     Route::post('/image', function (Request $request) {
@@ -4599,7 +4618,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'error' => $e->getMessage()
             ], 500);
         }
-    });
+    })->middleware('permission:ai.image.generate,web');
 });
 
 // Blog API Routes (Public)

@@ -49,7 +49,12 @@ class UserPermissions
      */
     public static function canAccessArtisanPortal(?\App\Models\User $user): bool
     {
-        if (! $user || ! $user->active) {
+        if (
+            ! $user
+            || ! $user->active
+            || ! $user->is_artisan
+            || ! $user->artisan_approved_at
+        ) {
             return false;
         }
 
@@ -69,6 +74,20 @@ class UserPermissions
                 ? ($user->artisan_approved_at ?? now())
                 : null,
         ])->save();
+    }
+
+    /**
+     * Ensure every user has the baseline customer role.
+     */
+    public static function assignDefaultCustomerRole(\App\Models\User $user): void
+    {
+        if ($user->hasRole(self::CUSTOMER_ROLE, self::GUARD)) {
+            return;
+        }
+
+        $user->assignRole(
+            \Spatie\Permission\Models\Role::findOrCreate(self::CUSTOMER_ROLE, self::GUARD)
+        );
     }
 
     /**
@@ -237,6 +256,10 @@ class UserPermissions
                 'artisan.posts.delete',
                 'artisan.orders.view',
                 'artisan.orders.update',
+                'artisan.categories.view',
+                'artisan.categories.create',
+                'artisan.categories.update',
+                'artisan.categories.delete',
             ],
         ];
     }

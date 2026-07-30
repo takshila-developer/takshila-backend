@@ -3,15 +3,16 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\WelcomeMail;
 use App\Models\User;
+use App\Support\UserPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\WelcomeMail;
+use Illuminate\Support\Str;
 
 class FacebookAuthController extends Controller
 {
@@ -71,6 +72,8 @@ class FacebookAuthController extends Controller
                     'email_verified_at' => now(), // Facebook emails are pre-verified
                     'active' => true,
                 ]);
+
+                UserPermissions::assignDefaultCustomerRole($user);
                 
                 // Send welcome email for new OAuth users
                 try {
