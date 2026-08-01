@@ -11,10 +11,19 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::connection($this->connection)->table('job_postings', function (Blueprint $table) {
-            $table->string('wfh', 32)->default('office')->after('country');
-            $table->index('wfh');
-        });
+        $schema = Schema::connection($this->connection);
+
+        if (! $schema->hasColumn('job_postings', 'wfh')) {
+            $schema->table('job_postings', function (Blueprint $table) {
+                $table->string('wfh', 32)->default('office')->after('country');
+            });
+        }
+
+        if (! $this->indexExists('job_postings', 'job_postings_wfh_index')) {
+            $schema->table('job_postings', function (Blueprint $table) {
+                $table->index('wfh');
+            });
+        }
 
         DB::connection($this->connection)
             ->table('job_postings')
@@ -27,14 +36,31 @@ return new class extends Migration
 
     public function down(): void
     {
+        $schema = Schema::connection($this->connection);
+
         DB::connection($this->connection)
             ->table('job_postings')
             ->where('wfh', 'remote')
             ->update(['country' => 'remote']);
 
-        Schema::connection($this->connection)->table('job_postings', function (Blueprint $table) {
-            $table->dropIndex(['wfh']);
-            $table->dropColumn('wfh');
-        });
+        if ($this->indexExists('job_postings', 'job_postings_wfh_index')) {
+            $schema->table('job_postings', function (Blueprint $table) {
+                $table->dropIndex(['wfh']);
+            });
+        }
+
+        if ($schema->hasColumn('job_postings', 'wfh')) {
+            $schema->table('job_postings', function (Blueprint $table) {
+                $table->dropColumn('wfh');
+            });
+        }
+    }
+
+    private function indexExists(string $table, string $indexName): bool
+    {
+        return collect(
+            DB::connection($this->connection)
+                ->select("SHOW INDEX FROM `{$table}` WHERE Key_name = ?", [$indexName])
+        )->isNotEmpty();
     }
 };
