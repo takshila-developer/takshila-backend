@@ -21,7 +21,7 @@
 
                 <div class="card mb-4">
                     <div class="card-body">
-                        <form action="{{ route('admin.blogs.update', $blog->id) }}" method="POST" enctype="multipart/form-data">
+                        <form id="blogForm" action="{{ route('admin.blogs.update', $blog->id) }}" method="POST" enctype="multipart/form-data">
                             @csrf
                             @method('PUT')
 
@@ -123,6 +123,26 @@
             } else {
                 $('#published_at_container').hide();
             }
+
+            // Client-side guards: block oversized submissions before they hit the
+            // server (mirrors validation limits and prevents 413 Content Too Large).
+            $('#blogForm').on('submit', function(e) {
+                var MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024; // 2MB — matches validation max:2048
+                var MAX_CONTENT_BYTES = 5 * 1024 * 1024;   // 5MB
+
+                var thumbnailInput = document.querySelector('#blogForm input[name="thumbnail"]');
+                if (thumbnailInput && thumbnailInput.files.length && thumbnailInput.files[0].size > MAX_THUMBNAIL_BYTES) {
+                    e.preventDefault();
+                    window.alert('Thumbnail is too large. Please choose an image of 2MB or less.');
+                    return;
+                }
+
+                var content = document.querySelector('#blogForm textarea[name="content"]');
+                if (content && new Blob([content.value]).size > MAX_CONTENT_BYTES) {
+                    e.preventDefault();
+                    window.alert('The content is too large. Please reduce its size or remove embedded (base64) images.');
+                }
+            });
         });
     </script>
 @endsection
