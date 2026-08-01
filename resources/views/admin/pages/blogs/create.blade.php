@@ -146,6 +146,7 @@ const {
 	HtmlComment,
 	HtmlEmbed,
 	PasteFromOffice,
+	SimpleUploadAdapter,
 	Emoji,
 	Mention
 } = window.CKEDITOR;
@@ -155,6 +156,16 @@ const editorConfig = {
 
 		placeholder: 'Type or paste your content here!',
 
+	// Upload inserted/pasted images to the server (S3 + local fallback) instead of
+	// embedding them as base64 in the content. Keeps the POST body small and avoids 413s.
+	simpleUpload: {
+		uploadUrl: '{{ route('admin.blogs.upload-image') }}',
+		withCredentials: true,
+		headers: {
+			'X-CSRF-TOKEN': '{{ csrf_token() }}',
+			'Accept': 'application/json'
+		}
+	},
 
 	toolbar: {
 		items: [
@@ -221,6 +232,7 @@ const editorConfig = {
 		// PasteFromOfficeEnhanced,
 		PictureEditing,
 		ShowBlocks,
+		SimpleUploadAdapter,
 		// SourceEditingEnhanced,
 		Table,
 		TableCaption,
@@ -357,6 +369,31 @@ ClassicEditor.create(
         console.error(error);
     });
 
+// Client-side guards: block oversized submissions before they leave the browser
+// (mirrors server limits and prevents 413 Content Too Large responses).
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024; // 2MB — matches validation max:2048
+const MAX_CONTENT_BYTES = 5 * 1024 * 1024;   // 5MB — content is plain HTML once images upload separately
+const blogForm = document.querySelector('#blogForm');
+if (blogForm) {
+    blogForm.addEventListener('submit', function (e) {
+        if (editor) {
+            editor.updateSourceElement();
+        }
+
+        const thumbnailInput = blogForm.querySelector('input[name="thumbnail"]');
+        if (thumbnailInput && thumbnailInput.files.length && thumbnailInput.files[0].size > MAX_THUMBNAIL_BYTES) {
+            e.preventDefault();
+            window.alert('Thumbnail is too large. Please choose an image of 2MB or less.');
+            return;
+        }
+
+        const content = editor ? editor.getData() : (document.querySelector('#editor')?.value || '');
+        if (new Blob([content]).size > MAX_CONTENT_BYTES) {
+            e.preventDefault();
+            window.alert('The content is too large. Please insert images using the image button (they upload automatically) instead of pasting them inline.');
+        }
+    });
+}
 
         </script>
 @endpush

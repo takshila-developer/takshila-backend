@@ -169,6 +169,9 @@ Route::middleware(['web', 'admin'])->group(function () {
         Route::post('/order-items/{orderItemId}/production-stages', [App\Http\Controllers\Admin\OrderProductionStageController::class, 'store'])->whereNumber('orderItemId');
     });
 
+    // Inline image uploads for the blog rich-text editor (used by both create & edit forms).
+    Route::post('/blogs/upload-image', [App\Http\Controllers\Admin\BlogController::class, 'uploadImage'])->name('blogs.upload-image');
+
     Route::middleware('permission:blogs.create,admin')->group(function () {
         Route::get('/blogs/create', [App\Http\Controllers\Admin\BlogController::class, 'create'])->name('blogs.create');
         Route::post('/blogs', [App\Http\Controllers\Admin\BlogController::class, 'store'])->name('blogs.store');

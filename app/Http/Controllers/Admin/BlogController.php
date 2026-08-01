@@ -158,6 +158,56 @@ class BlogController extends Controller
         return redirect()->route('admin.blogs.index');
     }
 
+    /**
+     * Handle inline image uploads from the CKEditor rich-text editor.
+     *
+     * Images are stored via S3 (with local fallback) instead of being embedded
+     * as base64 inside the blog content. Returns the public URL in the JSON shape
+     * expected by CKEditor's SimpleUploadAdapter: {"url": "..."} on success or
+     * {"error": {"message": "..."}} on failure.
+     */
+    public function uploadImage(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'upload' => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:20480',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'error' => ['message' => $validator->errors()->first('upload')],
+            ], 422);
+        }
+
+        try {
+            $s3Service = new S3StorageService();
+            $image = $request->file('upload');
+            $fileName = 'blogs/content_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $imageContent = file_get_contents($image->getRealPath());
+            $storageResult = $s3Service->storeFile($fileName, $imageContent, 'public');
+
+            if (!($storageResult['success'] ?? false)) {
+                throw new \Exception($storageResult['error'] ?? 'Unknown storage error');
+            }
+
+            $imageUrl = (new ImageUrlService())->getImageUrl($storageResult['path']);
+
+            Log::info('Blog content image uploaded successfully', [
+                'path' => $storageResult['path'],
+                'storage_type' => $storageResult['storage_type'] ?? 'unknown',
+            ]);
+
+            return response()->json(['url' => $imageUrl]);
+        } catch (\Exception $e) {
+            Log::error('Blog content image upload failed', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'error' => ['message' => 'Failed to upload image. Please try again.'],
+            ], 500);
+        }
+    }
+
     public function show($id)
     {
         $blog = Blog::findOrFail($id);
