@@ -2478,9 +2478,9 @@ Route::post('/place', function (Request $request) {
             // Define all possible stages with their labels
             $stageDefinitions = [
                 'order_placed' => 'Order Status',
-                'cad_approved' => 'Product Approved',
-                'product_approval' => 'Product Approved',
-                'product_approved' => 'Product Approved',
+                'cad_approved' => 'Product Approval',
+                'product_approval' => 'Product Approval',
+                'product_approved' => 'Product Approval',
                 'diamond_sourced' => 'Diamond Sourced',
                 'ring_in_production' => 'Ring Status',
                 'certification' => 'Certification',
@@ -2757,9 +2757,9 @@ Route::post('/place', function (Request $request) {
             // Define stage labels
             $stageDefinitions = [
                 'order_placed' => 'Order Status',
-                'cad_approved' => 'Product Approved',
-                'product_approval' => 'Product Approved',
-                'product_approved' => 'Product Approved',
+                'cad_approved' => 'Product Approval',
+                'product_approval' => 'Product Approval',
+                'product_approved' => 'Product Approval',
                 'diamond_sourced' => 'Diamond Sourced',
                 'ring_in_production' => 'Ring Status',
                 'certification' => 'Certification',
