@@ -352,6 +352,12 @@ class UserController extends Controller
             ->whereIn('id', $roleIds)
             ->get();
 
+        $customerRole = Role::findOrCreate(
+            UserPermissions::CUSTOMER_ROLE,
+            UserPermissions::GUARD
+        );
+        $roles->push($customerRole);
+
         $user->syncRoles($roles);
 
         $user = $user->fresh();

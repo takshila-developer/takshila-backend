@@ -14,6 +14,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class EngagementService
 {
+    public function __construct(
+        private readonly ImageUrlService $imageUrlService,
+    ) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -331,11 +335,13 @@ class EngagementService
      */
     private function formatUser(Engagement $engagement): array
     {
+        $avatar = $engagement->user->avatar ?? null;
+
         return [
             'id' => $engagement->user->id ?? null,
             'name' => $engagement->user->name ?? 'Unknown User',
             'username' => $engagement->user->username ?? null,
-            'avatar' => $engagement->user->avatar ?? null,
+            'avatar' => $avatar ? $this->imageUrlService->getImageUrl($avatar) : null,
         ];
     }
 }

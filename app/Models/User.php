@@ -9,6 +9,7 @@ use Illuminate\Notifications\Notifiable;
 use App\Notifications\CustomVerifyEmailNotification;
 use App\Notifications\CustomResetPasswordNotification;
 use App\Services\ImageUrlService;
+use App\Support\UserPermissions;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -85,6 +86,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function toApiAuthPayload(): array
     {
         $imageUrlService = app(ImageUrlService::class);
+        $this->loadMissing('roles');
 
         return [
             'id' => $this->id,
@@ -110,6 +112,16 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => $this->email_verified_at,
             'has_google' => !empty($this->google_id),
             'has_facebook' => !empty($this->facebook_id),
+            'roles' => $this->roles
+                ->where('guard_name', UserPermissions::GUARD)
+                ->pluck('name')
+                ->values()
+                ->all(),
+            'permissions' => $this->getAllPermissions()
+                ->where('guard_name', UserPermissions::GUARD)
+                ->pluck('name')
+                ->values()
+                ->all(),
             'created_at' => $this->created_at,
         ];
     }

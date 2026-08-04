@@ -148,6 +148,29 @@ class RolePermissionSeeder extends Seeder
             $role = Role::findOrCreate($roleName, $guard);
             $role->syncPermissions($permissions);
         }
+
+        $this->backfillCustomerRole();
+    }
+
+    /**
+     * Ensure every user has the baseline customer web role.
+     */
+    private function backfillCustomerRole(): void
+    {
+        $customerRole = Role::findOrCreate(UserPermissions::CUSTOMER_ROLE, UserPermissions::GUARD);
+
+        User::query()
+            ->whereDoesntHave('roles', function ($query) {
+                $query
+                    ->where('guard_name', UserPermissions::GUARD)
+                    ->where('name', UserPermissions::CUSTOMER_ROLE);
+            })
+            ->orderBy('id')
+            ->chunkById(200, function ($users) use ($customerRole) {
+                foreach ($users as $user) {
+                    $user->assignRole($customerRole);
+                }
+            });
     }
 
     /**

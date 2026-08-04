@@ -28,7 +28,7 @@ return [
                     'submission_types' => [],
                 ],
                 'product_approved' => [
-                    'label' => 'Product Approved',
+                    'label' => 'Product Approval',
                     'order' => 200,
                     'view' => 'product_approved',
                     'submission_types' => ['cad'],

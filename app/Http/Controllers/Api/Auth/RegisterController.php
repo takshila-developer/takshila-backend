@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use App\Models\User;
-use Illuminate\Validation\ValidationException;
+use App\Support\UserPermissions;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 
 class RegisterController extends Controller
@@ -39,6 +40,8 @@ class RegisterController extends Controller
                 'school' => $request->school,
                 'active' => true,
             ]);
+
+            UserPermissions::assignDefaultCustomerRole($user);
 
             $emailSent = true;
             $emailMessage = 'Verification email sent successfully.';
