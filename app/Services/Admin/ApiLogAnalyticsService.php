@@ -51,6 +51,14 @@ class ApiLogAnalyticsService
 
         if ($request->filled('status_code')) {
             $query->where('status_code', (int) $request->get('status_code'));
+        } elseif ($request->filled('status_class')) {
+            $class = strtolower((string) $request->get('status_class'));
+            match ($class) {
+                '4xx' => $query->whereBetween('status_code', [400, 499]),
+                '5xx' => $query->whereBetween('status_code', [500, 599]),
+                'errors' => $query->where('status_code', '>=', 400),
+                default => null,
+            };
         }
 
         if ($request->filled('authenticated')) {
@@ -311,11 +319,15 @@ class ApiLogAnalyticsService
         $stats = (clone $query)->selectRaw('
             COUNT(*) as total,
             SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END) as error_count,
+            SUM(CASE WHEN status_code >= 400 AND status_code < 500 THEN 1 ELSE 0 END) as client_errors,
+            SUM(CASE WHEN status_code >= 500 THEN 1 ELSE 0 END) as server_errors,
             SUM(CASE WHEN status_code >= 200 AND status_code < 300 THEN 1 ELSE 0 END) as success_count
         ')->first();
 
         $total = (int) ($stats->total ?? 0);
         $errors = (int) ($stats->error_count ?? 0);
+        $clientErrors = (int) ($stats->client_errors ?? 0);
+        $serverErrors = (int) ($stats->server_errors ?? 0);
         $success = (int) ($stats->success_count ?? 0);
 
         $trunc = match ($interval) {
@@ -357,8 +369,33 @@ class ApiLogAnalyticsService
             ->get()
             ->map(fn ($r) => ['status_code' => (int) $r->status_code, 'count' => (int) $r->count]);
 
+        $recentErrors = (clone $query)
+            ->where('status_code', '>=', 400)
+            ->latest('requested_at')
+            ->limit(25)
+            ->get([
+                'id',
+                'request_id',
+                'request_method',
+                'request_url',
+                'status_code',
+                'processing_time_ms',
+                'requested_at',
+            ])
+            ->map(fn (ApiLog $log) => [
+                'id' => $log->id,
+                'request_id' => $log->request_id,
+                'request_method' => $log->request_method,
+                'request_url' => $log->request_url,
+                'status_code' => (int) $log->status_code,
+                'processing_time_ms' => $log->processing_time_ms,
+                'requested_at' => ApiLog::formatTimestamp($log->requested_at),
+            ]);
+
         return [
             'total_errors' => $errors,
+            'client_errors' => $clientErrors,
+            'server_errors' => $serverErrors,
             'success_count' => $success,
             'error_count' => $errors,
             'success_rate' => $total > 0 ? round(($success / $total) * 100, 1) : 0,
@@ -366,6 +403,7 @@ class ApiLogAnalyticsService
             'errors_over_time' => $overTime,
             'top_endpoints_by_errors' => $topByErrors,
             'status_code_distribution' => $statusCodes,
+            'recent_errors' => $recentErrors,
         ];
     }
 
