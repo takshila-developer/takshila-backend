@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiModel;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\Product;
@@ -31,15 +32,17 @@ class ProductController extends Controller
         if ($request->ajax()) {
             $imageUrlService = new ImageUrlService();
 
-            return DataTables::of(
-                Product::query()
-                    ->select([
-                        'id', 'name', 'user_id', 'category_id',
-                        'meta_data', 'price', 'is_active', 'is_community_uploaded', 'created_at',
-                    ])
-                    ->with(['user:id,name', 'category.parent', 'mediaItems', 'imageGenerationUsage.aiModel.provider'])
-                    ->latest('created_at')
-            )
+            $query = Product::query()
+                ->select([
+                    'id', 'name', 'user_id', 'category_id',
+                    'meta_data', 'price', 'is_active', 'is_community_uploaded', 'is_certification', 'created_at',
+                ])
+                ->with(['user:id,name', 'category.parent', 'mediaItems', 'imageGenerationUsage.aiModel.provider'])
+                ->latest('created_at');
+
+            $this->applyProductFilters($query, $request);
+
+            return DataTables::of($query)
                 ->addColumn('checkbox', fn ($product) => '<input type="checkbox" class="product-checkbox" value="'.$product->id.'">')
                 ->addColumn('images', function ($product) use ($imageUrlService) {
                     $url = $imageUrlService->getProductImageUrl($product);
@@ -56,16 +59,25 @@ class ProductController extends Controller
                 })
                 ->editColumn('price', fn ($product) => '$'.number_format($product->getDisplayPrice(), 2))
                 ->addColumn('creator_name', fn ($product) => $product->user?->name ?? 'N/A')
-                ->addColumn('is_active', function ($product) {
-                    $class = $product->is_active ? 'btn-success' : 'btn-danger';
-                    $text = $product->is_active ? 'Active' : 'Inactive';
-
-                    return '<button class="btn btn-sm toggle-active '.$class.'" data-id="'.$product->id.'">'.$text.'</button>';
-                })
                 ->addColumn('is_community_uploaded', function ($product) {
                     return $product->is_community_uploaded
                         ? '<span class="badge bg-primary">Yes</span>'
                         : '<span class="badge bg-secondary">No</span>';
+                })
+                ->addColumn('is_certification', function ($product) {
+                    return $product->is_certification
+                        ? '<span class="badge bg-warning">Yes</span>'
+                        : '<span class="badge bg-secondary">No</span>';
+                })
+                ->addColumn('status', function ($product) {
+                    $checked = $product->is_active ? ' checked' : '';
+                    $switchId = 'product-status-'.$product->id;
+
+                    return '
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input toggle-active" id="'.$switchId.'" data-id="'.$product->id.'"'.$checked.'>
+                        <label class="custom-control-label" for="'.$switchId.'"></label>
+                    </div>';
                 })
                 ->addColumn('action', function ($product) {
                     $communityLabel = $product->is_community_uploaded ? 'Remove from Community' : 'Upload to Community';
@@ -85,11 +97,83 @@ class ProductController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['checkbox', 'images', 'generation_model', 'price', 'is_active', 'is_community_uploaded', 'action'])
+                ->rawColumns(['checkbox', 'images', 'generation_model', 'price', 'status', 'is_community_uploaded', 'is_certification', 'action'])
                 ->make(true);
         }
 
-        return view('admin.pages.products.index');
+        return view('admin.pages.products.index', [
+            'stats' => [
+                'total' => Product::count(),
+                'active' => Product::where('is_active', true)->count(),
+                'community' => Product::where('is_community_uploaded', true)->count(),
+                'certification' => Product::where('is_certification', true)->count(),
+                'new_this_month' => Product::where('created_at', '>=', now()->startOfMonth())->count(),
+            ],
+            'categories' => Category::query()->roots()->orderBy('name')->get(['id', 'name']),
+            'aiModels' => AiModel::query()
+                ->with('provider:id,name,code')
+                ->where('type', AiModel::TYPE_IMAGE)
+                ->orderBy('name')
+                ->get(['id', 'name', 'provider_id']),
+        ]);
+    }
+
+    private function applyProductFilters($query, Request $request): void
+    {
+        if ($request->filled('is_active') && in_array($request->input('is_active'), ['0', '1'], true)) {
+            $query->where('is_active', $request->input('is_active') === '1');
+        }
+
+        if ($request->filled('is_community') && in_array($request->input('is_community'), ['0', '1'], true)) {
+            $query->where('is_community_uploaded', $request->input('is_community') === '1');
+        }
+
+        if ($request->filled('is_certification') && in_array($request->input('is_certification'), ['0', '1'], true)) {
+            $query->where('is_certification', $request->input('is_certification') === '1');
+        }
+
+        if ($request->filled('category_id')) {
+            $categoryId = (int) $request->input('category_id');
+            if ($categoryId > 0) {
+                $query->whereMatchesCategoryFilter($categoryId);
+            }
+        }
+
+        if ($request->filled('ai_model_id')) {
+            $aiModelId = (string) $request->input('ai_model_id');
+            if ($aiModelId === 'none') {
+                $query->whereDoesntHave('imageGenerationUsage');
+            } elseif (ctype_digit($aiModelId) && (int) $aiModelId > 0) {
+                $query->whereHas('imageGenerationUsage', function ($q) use ($aiModelId) {
+                    $q->where('ai_model_id', (int) $aiModelId);
+                });
+            }
+        }
+
+        if ($request->filled('designer')) {
+            $designer = trim((string) $request->input('designer'));
+            if ($designer !== '') {
+                $query->whereHas('user', function ($uq) use ($designer) {
+                    $uq->where('name', 'like', '%'.$designer.'%')
+                        ->orWhere('email', 'like', '%'.$designer.'%')
+                        ->orWhere('username', 'like', '%'.$designer.'%');
+                });
+            }
+        }
+
+        if ($request->filled('date_from')) {
+            try {
+                $query->where('created_at', '>=', \Illuminate\Support\Carbon::parse($request->input('date_from'))->startOfDay());
+            } catch (\Exception $e) {
+            }
+        }
+
+        if ($request->filled('date_to')) {
+            try {
+                $query->where('created_at', '<=', \Illuminate\Support\Carbon::parse($request->input('date_to'))->endOfDay());
+            } catch (\Exception $e) {
+            }
+        }
     }
 
     public function create(): View

@@ -21,6 +21,8 @@ class OrderController extends Controller
         if ($request->ajax()) {
             $orders = Order::with('items')->withCount('items')->latest();
 
+            $this->applyOrderFilters($orders, $request);
+
             return DataTables::of($orders)
                 ->addColumn('primary_order_id', function ($order) {
                     return '<a href="' . route('admin.orders.items', $order->id) . '">' . e($order->order_number) . '</a>';
@@ -32,6 +34,9 @@ class OrderController extends Controller
                 ->addColumn('customer_email', function ($order) {
                     $info = is_array($order->customer_info) ? $order->customer_info : json_decode($order->customer_info, true);
                     return $info['email'] ?? 'N/A';
+                })
+                ->addColumn('amount_display', function ($order) {
+                    return '$' . number_format((float) ($order->amount ?? 0), 2);
                 })
                 ->addColumn('items_count', fn($order) => $order->items_count)
                 ->addColumn('payment_status', function ($order) {
@@ -53,20 +58,95 @@ class OrderController extends Controller
                             $badgeClass = 'danger';
                             break;
                         case 'processing':
+                        case 'shipped':
                             $badgeClass = 'info';
                             break;
                     }
 
                     return '<span class="badge bg-' . $badgeClass . '">' . ucfirst($order->payment_status) . '</span>';
                 })
-                ->addColumn('action', function ($order) {
-                    return '<a href="' . route('admin.orders.items', $order->id) . '" class="btn btn-sm btn-success">View Order Items</a>';
+                ->addColumn('nft', function ($order) {
+                    return $order->nft_minted
+                        ? '<span class="badge bg-success">Minted</span>'
+                        : '<span class="text-muted">—</span>';
                 })
-                ->rawColumns(['primary_order_id', 'payment_status', 'action'])
+                ->addColumn('created', function ($order) {
+                    return $order->created_at?->format('Y-m-d H:i') ?? '—';
+                })
+                ->addColumn('action', function ($order) {
+                    return '
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="mdi mdi-dots-vertical"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-right">
+                            <a class="dropdown-item" href="'.route('admin.orders.items', $order->id).'"><i class="mdi mdi-eye-outline mr-1"></i> View Order Items</a>
+                        </div>
+                    </div>';
+                })
+                ->rawColumns(['primary_order_id', 'payment_status', 'nft', 'action'])
                 ->make(true);
         }
 
-        return view('admin.pages.orders.index');
+        $paidStatuses = ['paid', 'completed', 'shipped', 'success'];
+
+        return view('admin.pages.orders.index', [
+            'stats' => [
+                'total' => Order::count(),
+                'pending' => Order::where('payment_status', 'pending')->count(),
+                'paid' => Order::whereIn('payment_status', $paidStatuses)->count(),
+                'cancelled' => Order::whereIn('payment_status', ['cancelled', 'failed', 'refunded'])->count(),
+                'revenue' => (float) Order::whereIn('payment_status', $paidStatuses)->sum('amount'),
+                'nft_minted' => Order::where('nft_minted', true)->count(),
+            ],
+            'paymentStatuses' => Order::query()
+                ->select('payment_status')
+                ->distinct()
+                ->whereNotNull('payment_status')
+                ->orderBy('payment_status')
+                ->pluck('payment_status'),
+        ]);
+    }
+
+    private function applyOrderFilters($query, Request $request): void
+    {
+        if ($request->filled('payment_status')) {
+            $query->where('payment_status', (string) $request->input('payment_status'));
+        }
+
+        if ($request->filled('nft_minted') && in_array($request->input('nft_minted'), ['0', '1'], true)) {
+            $query->where('nft_minted', $request->input('nft_minted') === '1');
+        }
+
+        if ($request->filled('customer')) {
+            $customer = trim((string) $request->input('customer'));
+            if ($customer !== '') {
+                $query->where(function ($q) use ($customer) {
+                    $q->where('order_number', 'like', '%'.$customer.'%')
+                        ->orWhere('customer_info->email', 'like', '%'.$customer.'%')
+                        ->orWhere('customer_info->firstName', 'like', '%'.$customer.'%')
+                        ->orWhere('customer_info->lastName', 'like', '%'.$customer.'%')
+                        ->orWhereHas('user', function ($uq) use ($customer) {
+                            $uq->where('name', 'like', '%'.$customer.'%')
+                                ->orWhere('email', 'like', '%'.$customer.'%');
+                        });
+                });
+            }
+        }
+
+        if ($request->filled('date_from')) {
+            try {
+                $query->where('created_at', '>=', \Illuminate\Support\Carbon::parse($request->input('date_from'))->startOfDay());
+            } catch (\Exception) {
+            }
+        }
+
+        if ($request->filled('date_to')) {
+            try {
+                $query->where('created_at', '<=', \Illuminate\Support\Carbon::parse($request->input('date_to'))->endOfDay());
+            } catch (\Exception) {
+            }
+        }
     }
 
     public function show(Order $order)

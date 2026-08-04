@@ -36,15 +36,58 @@ class UserController extends Controller
                     'avatar',
                     'active',
                     'is_artisan',
+                    'is_onboarded',
                     'email_verified_at',
                     'created_at',
                 ])
+                ->selectSub(function ($query) {
+                    $query->from('sessions')
+                        ->selectRaw('MAX(last_activity)')
+                        ->whereColumn('sessions.user_id', 'users.id');
+                }, 'last_seen_at')
                 ->with('roles')
                 ->latest('id');
 
+            $this->applyUserFilters($users, $request);
+
             return DataTables::of($users)
                 ->editColumn('name', function (User $user) {
-                    return '<a href="'.route('admin.users.show', $user).'" class="text-primary fw-medium">'.e($user->name).'</a>';
+                    $rolesHtml = $user->roles->isEmpty()
+                        ? ''
+                        : '<div class="mt-1">'.$user->roles
+                            ->map(function ($role) {
+                                $class = $role->guard_name === 'web' ? 'bg-info' : 'bg-primary';
+
+                                return '<span class="badge '.$class.' me-1 mb-1" title="'.e($role->name).'">'.e(
+                                    $role->guard_name === 'web'
+                                        ? \App\Support\UserPermissions::roleLabel($role->name)
+                                        : \App\Support\AdminPermissions::roleLabel($role->name)
+                                ).'</span>';
+                            })
+                            ->implode('').'</div>';
+
+                    return '<div>'
+                        .'<a href="'.route('admin.users.show', $user).'" class="text-primary fw-medium">'.e($user->name).'</a>'
+                        .$rolesHtml
+                        .'</div>';
+                })
+                ->addColumn('user_info', function (User $user) {
+                    $username = $user->username
+                        ? '<div class="fw-medium text-dark">@'.e($user->username).'</div>'
+                        : '<div class="text-muted">—</div>';
+
+                    $verifiedBadge = $user->email_verified_at
+                        ? ' <span class="badge bg-success">Verified</span>'
+                        : ' <span class="badge bg-warning">Unverified</span>';
+
+                    $email = $user->email
+                        ? '<div class="text-muted small d-flex align-items-center flex-wrap gap-1">'
+                            .'<span>'.e($user->email).'</span>'
+                            .$verifiedBadge
+                            .'</div>'
+                        : '';
+
+                    return $username.$email;
                 })
                 ->addColumn('avatar', function (User $user) {
                     $url = $this->avatarUrl($user);
@@ -55,60 +98,143 @@ class UserController extends Controller
 
                     return '<div class="rounded-circle d-inline-flex align-items-center justify-content-center bg-label-secondary text-muted" style="width:36px;height:36px;font-size:12px">'.e(mb_strtoupper(mb_substr($user->name ?: 'U', 0, 1))).'</div>';
                 })
-                ->addColumn('roles', function (User $user) {
-                    if ($user->roles->isEmpty()) {
+                ->addColumn('joined', function (User $user) {
+                    if (! $user->created_at) {
                         return '<span class="text-muted">—</span>';
                     }
 
-                    return $user->roles
-                        ->map(function ($role) {
-                            $class = $role->guard_name === 'web' ? 'bg-info' : 'bg-primary';
+                    return '<div>'.e($user->created_at->format('M d, Y')).'</div>'
+                        .'<div class="text-muted small">'.e($user->created_at->format('h:i A')).'</div>';
+                })
+                ->addColumn('last_seen', function (User $user) {
+                    $ts = (int) ($user->last_seen_at ?? 0);
+                    if ($ts <= 0) {
+                        return '<span class="text-muted">Never</span>';
+                    }
 
-                            return '<span class="badge '.$class.' me-1 mb-1" title="'.e($role->name).'">'.e(
-                                $role->guard_name === 'web'
-                                    ? \App\Support\UserPermissions::roleLabel($role->name)
-                                    : \App\Support\AdminPermissions::roleLabel($role->name)
-                            ).'</span>';
-                        })
-                        ->implode(' ');
+                    try {
+                        $date = \Illuminate\Support\Carbon::createFromTimestamp($ts);
+                    } catch (\Exception $e) {
+                        return '<span class="text-muted">—</span>';
+                    }
+
+                    return '<div>'.e($date->diffForHumans()).'</div>'
+                        .'<div class="text-muted small">'.e($date->format('M d, Y h:i A')).'</div>';
                 })
                 ->addColumn('artisan', function (User $user) {
                     return $user->is_artisan
                         ? '<span class="badge bg-success">Yes</span>'
                         : '<span class="text-muted">No</span>';
                 })
-                ->addColumn('email_verified', function (User $user) {
-                    return $user->email_verified_at
-                        ? '<span class="badge bg-success">Verified</span>'
-                        : '<span class="badge bg-warning">Unverified</span>';
-                })
                 ->addColumn('status', function (User $user) {
-                    $btnClass = $user->active ? 'btn-success' : 'btn-secondary';
-                    $label = $user->active ? 'Active' : 'Inactive';
+                    $checked = $user->active ? ' checked' : '';
                     $disabled = Auth::guard('admin')->id() === $user->id ? ' disabled' : '';
+                    $switchId = 'user-status-'.$user->id;
 
-                    return '<button type="button" class="btn btn-sm toggle-status '.$btnClass.'" data-id="'.$user->id.'"'.$disabled.'>'.$label.'</button>';
+                    return '
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input toggle-status" id="'.$switchId.'" data-id="'.$user->id.'"'.$checked.$disabled.'>
+                        <label class="custom-control-label" for="'.$switchId.'"></label>
+                    </div>';
                 })
                 ->addColumn('action', function (User $user) {
-                    $buttons = [];
+                    $items = [];
 
                     if (auth('admin')->user()?->can('users.view')) {
-                        $buttons[] = '<a class="btn btn-sm btn-outline-secondary" href="'.route('admin.users.show', $user).'">View</a>';
+                        $items[] = '<a class="dropdown-item" href="'.route('admin.users.show', $user).'"><i class="mdi mdi-eye-outline mr-1"></i> View</a>';
                     }
                     if (auth('admin')->user()?->can('users.update')) {
-                        $buttons[] = '<a class="btn btn-sm btn-outline-primary" href="'.route('admin.users.edit', $user).'">Edit</a>';
+                        $items[] = '<a class="dropdown-item" href="'.route('admin.users.edit', $user).'"><i class="mdi mdi-pencil-outline mr-1"></i> Edit</a>';
                     }
                     if (auth('admin')->user()?->can('users.delete') && Auth::guard('admin')->id() !== $user->id) {
-                        $buttons[] = '<button type="button" class="btn btn-sm btn-outline-danger delete-user" data-id="'.$user->id.'">Delete</button>';
+                        $items[] = '<div class="dropdown-divider"></div>';
+                        $items[] = '<a class="dropdown-item text-danger delete-user" href="javascript:void(0);" data-id="'.$user->id.'"><i class="mdi mdi-delete-outline mr-1"></i> Delete</a>';
                     }
 
-                    return '<div class="d-flex gap-1 flex-wrap">'.implode('', $buttons).'</div>';
+                    if ($items === []) {
+                        return '<span class="text-muted">—</span>';
+                    }
+
+                    return '
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="mdi mdi-dots-vertical"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-right">
+                            '.implode('', $items).'
+                        </div>
+                    </div>';
                 })
-                ->rawColumns(['name', 'avatar', 'roles', 'artisan', 'email_verified', 'status', 'action'])
+                ->rawColumns(['name', 'user_info', 'avatar', 'joined', 'last_seen', 'artisan', 'status', 'action'])
+                ->filterColumn('user_info', function ($query, $keyword) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('username', 'like', "%{$keyword}%")
+                            ->orWhere('email', 'like', "%{$keyword}%");
+                    });
+                })
+                ->orderColumn('joined', 'created_at $1')
+                ->orderColumn('last_seen', 'last_seen_at $1')
                 ->make(true);
         }
 
-        return view('admin.pages.users.index');
+        return view('admin.pages.users.index', [
+            'stats' => [
+                'total' => User::count(),
+                'active' => User::where('active', true)->count(),
+                'artisans' => User::where('is_artisan', true)->count(),
+                'verified' => User::whereNotNull('email_verified_at')->count(),
+                'onboarded' => User::where('is_onboarded', true)->count(),
+                'new_this_month' => User::where('created_at', '>=', now()->startOfMonth())->count(),
+            ],
+            'roles' => Role::query()
+                ->where('guard_name', UserPermissions::GUARD)
+                ->orderBy('name')
+                ->get(['name']),
+        ]);
+    }
+
+    private function applyUserFilters($query, Request $request): void
+    {
+        if ($request->filled('active') && in_array($request->input('active'), ['0', '1'], true)) {
+            $query->where('active', $request->input('active') === '1');
+        }
+
+        if ($request->filled('is_artisan') && in_array($request->input('is_artisan'), ['0', '1'], true)) {
+            $query->where('is_artisan', $request->input('is_artisan') === '1');
+        }
+
+        if ($request->filled('email_verified') && in_array($request->input('email_verified'), ['0', '1'], true)) {
+            if ($request->input('email_verified') === '1') {
+                $query->whereNotNull('email_verified_at');
+            } else {
+                $query->whereNull('email_verified_at');
+            }
+        }
+
+        if ($request->filled('is_onboarded') && in_array($request->input('is_onboarded'), ['0', '1'], true)) {
+            $query->where('is_onboarded', $request->input('is_onboarded') === '1');
+        }
+
+        if ($request->filled('role')) {
+            $role = (string) $request->input('role');
+            $query->whereHas('roles', function ($q) use ($role) {
+                $q->where('name', $role)->where('guard_name', UserPermissions::GUARD);
+            });
+        }
+
+        if ($request->filled('date_from')) {
+            try {
+                $query->where('created_at', '>=', \Illuminate\Support\Carbon::parse($request->input('date_from'))->startOfDay());
+            } catch (\Exception) {
+            }
+        }
+
+        if ($request->filled('date_to')) {
+            try {
+                $query->where('created_at', '<=', \Illuminate\Support\Carbon::parse($request->input('date_to'))->endOfDay());
+            } catch (\Exception) {
+            }
+        }
     }
 
     public function create(): View
