@@ -105,33 +105,33 @@
         </div>
 
         <div class="card mb-3" id="ordersFilters">
-            <div class="card-body">
-                <div class="row g-2">
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterPayment">Payment</label>
-                        <select id="filterPayment" class="form-control">
+            <div class="card-body py-3">
+                <div class="admin-filters-inline">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterPayment">Payment</label>
+                        <select id="filterPayment" class="form-control form-control-sm">
                             <option value="">All statuses</option>
                             @foreach ($paymentStatuses as $status)
                                 <option value="{{ $status }}">{{ ucfirst($status) }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterNft">NFT</label>
-                        <select id="filterNft" class="form-control">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterNft">NFT</label>
+                        <select id="filterNft" class="form-control form-control-sm">
                             <option value="">All</option>
                             <option value="1">Minted</option>
                             <option value="0">Not minted</option>
                         </select>
                     </div>
-                    <div class="col-lg-3 col-md-4 col-12">
-                        <label class="form-label" for="filterCustomer">Customer / Order #</label>
-                        <input id="filterCustomer" type="text" class="form-control" placeholder="name, email, or order number" />
+                    <div class="admin-filter-item" style="min-width: 200px; flex: 1 1 200px;">
+                        <label class="form-label mb-1 small text-muted" for="filterCustomer">Customer / Order #</label>
+                        <input id="filterCustomer" type="text" class="form-control form-control-sm" placeholder="name, email, or order number" />
                     </div>
                     @include('admin.partials.list-filter-dates')
-                </div>
-                <div class="mt-3">
-                    <button type="button" id="resetFilters" class="btn btn-light">Reset</button>
+                    <div class="admin-filter-actions">
+                        <button type="button" id="resetFilters" class="btn btn-sm btn-light">Reset</button>
+                    </div>
                 </div>
             </div>
         </div>

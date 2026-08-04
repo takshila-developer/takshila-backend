@@ -2,6 +2,30 @@
 @once
     @push('styles')
         <link href="{{ env('ASSET_URL') }}/dashboard/assets/plugins/daterangepicker/daterangepicker.css" rel="stylesheet" type="text/css" />
+        <style>
+            .admin-filters-inline {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                margin: 0 -0.35rem -0.5rem;
+            }
+            .admin-filters-inline .admin-filter-item {
+                padding: 0 0.35rem 0.5rem;
+                flex: 0 1 auto;
+                min-width: 118px;
+            }
+            .admin-filters-inline .admin-filter-item .form-label {
+                white-space: nowrap;
+            }
+            .admin-filters-inline .admin-filter-item .form-control,
+            .admin-filters-inline .admin-filter-item .form-control-sm {
+                min-width: 118px;
+            }
+            .admin-filters-inline .admin-filter-actions {
+                padding: 0 0.35rem 0.5rem;
+                flex: 0 0 auto;
+            }
+        </style>
     @endpush
 
     @push('scripts')

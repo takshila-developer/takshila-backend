@@ -103,44 +103,44 @@
         </div>
 
         <div class="card mb-3" id="productsFilters">
-            <div class="card-body">
-                <div class="row g-2">
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterActive">Status</label>
-                        <select id="filterActive" class="form-control">
+            <div class="card-body py-3">
+                <div class="admin-filters-inline">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterActive">Status</label>
+                        <select id="filterActive" class="form-control form-control-sm">
                             <option value="">All</option>
                             <option value="1">Active</option>
                             <option value="0">Inactive</option>
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterCommunity">Community</label>
-                        <select id="filterCommunity" class="form-control">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterCommunity">Community</label>
+                        <select id="filterCommunity" class="form-control form-control-sm">
                             <option value="">All</option>
                             <option value="1">Yes</option>
                             <option value="0">No</option>
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterCertification">Certification</label>
-                        <select id="filterCertification" class="form-control">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterCertification">Certification</label>
+                        <select id="filterCertification" class="form-control form-control-sm">
                             <option value="">All</option>
                             <option value="1">Yes</option>
                             <option value="0">No</option>
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterCategory">Category</label>
-                        <select id="filterCategory" class="form-control">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterCategory">Category</label>
+                        <select id="filterCategory" class="form-control form-control-sm">
                             <option value="">All categories</option>
                             @foreach ($categories as $category)
                                 <option value="{{ $category->id }}">{{ $category->name }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterAiModel">AI Model</label>
-                        <select id="filterAiModel" class="form-control">
+                    <div class="admin-filter-item" style="min-width: 150px;">
+                        <label class="form-label mb-1 small text-muted" for="filterAiModel">AI Model</label>
+                        <select id="filterAiModel" class="form-control form-control-sm">
                             <option value="">All models</option>
                             <option value="none">No AI model</option>
                             @foreach ($aiModels as $aiModel)
@@ -151,9 +151,9 @@
                         </select>
                     </div>
                     @include('admin.partials.list-filter-dates')
-                </div>
-                <div class="mt-3">
-                    <button type="button" id="resetFilters" class="btn btn-light">Reset</button>
+                    <div class="admin-filter-actions">
+                        <button type="button" id="resetFilters" class="btn btn-sm btn-light">Reset</button>
+                    </div>
                 </div>
             </div>
         </div>

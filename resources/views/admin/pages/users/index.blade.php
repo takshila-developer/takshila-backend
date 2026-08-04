@@ -119,43 +119,43 @@
         </div>
 
         <div class="card mb-3" id="usersFilters">
-            <div class="card-body">
-                <div class="row g-2">
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterActive">Status</label>
-                        <select id="filterActive" class="form-control">
+            <div class="card-body py-3">
+                <div class="admin-filters-inline">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterActive">Status</label>
+                        <select id="filterActive" class="form-control form-control-sm">
                             <option value="">All</option>
                             <option value="1">Active</option>
                             <option value="0">Inactive</option>
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterArtisan">Artisan</label>
-                        <select id="filterArtisan" class="form-control">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterArtisan">Artisan</label>
+                        <select id="filterArtisan" class="form-control form-control-sm">
                             <option value="">All</option>
                             <option value="1">Yes</option>
                             <option value="0">No</option>
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterVerified">Email</label>
-                        <select id="filterVerified" class="form-control">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterVerified">Email</label>
+                        <select id="filterVerified" class="form-control form-control-sm">
                             <option value="">All</option>
                             <option value="1">Verified</option>
                             <option value="0">Unverified</option>
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterOnboarded">Onboarded</label>
-                        <select id="filterOnboarded" class="form-control">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterOnboarded">Onboarded</label>
+                        <select id="filterOnboarded" class="form-control form-control-sm">
                             <option value="">All</option>
                             <option value="1">Yes</option>
                             <option value="0">No</option>
                         </select>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <label class="form-label" for="filterRole">Role</label>
-                        <select id="filterRole" class="form-control">
+                    <div class="admin-filter-item">
+                        <label class="form-label mb-1 small text-muted" for="filterRole">Role</label>
+                        <select id="filterRole" class="form-control form-control-sm">
                             <option value="">All roles</option>
                             @foreach ($roles as $role)
                                 <option value="{{ $role->name }}">{{ \App\Support\UserPermissions::roleLabel($role->name) }}</option>
@@ -163,9 +163,9 @@
                         </select>
                     </div>
                     @include('admin.partials.list-filter-dates')
-                </div>
-                <div class="mt-3">
-                    <button type="button" id="resetFilters" class="btn btn-light">Reset</button>
+                    <div class="admin-filter-actions">
+                        <button type="button" id="resetFilters" class="btn btn-sm btn-light">Reset</button>
+                    </div>
                 </div>
             </div>
         </div>
