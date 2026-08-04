@@ -2,6 +2,8 @@
 
 
 @section('content')
+    @include('admin.partials.list-filter-assets')
+
     <div class="container-xxl flex-grow-1 container-p-y">
         <h4 class="fw-bold py-3 mb-4 text-dark"><span class="text-muted fw-light"></span> All Products</h4>
         <!-- Action Buttons -->
@@ -15,6 +17,147 @@
                 </button>
             </div>
         </div>
+
+        @php $statsMax = max(1, $stats['total'], $stats['active'], $stats['community'], $stats['certification'], $stats['new_this_month']); @endphp
+        <div class="row mb-2">
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-package-variant mdi-36px text-primary mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Total</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['total']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-primary" style="width: 100%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-check-circle mdi-36px text-success mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Active</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['active']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-success" style="width: {{ min(100, ($stats['active'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-account-group mdi-36px text-info mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Community</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['community']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-info" style="width: {{ min(100, ($stats['community'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-certificate mdi-36px text-warning mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Certification</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['certification']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-warning" style="width: {{ min(100, ($stats['certification'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-calendar-plus mdi-36px text-danger mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">New This Month</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['new_this_month']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-danger" style="width: {{ min(100, ($stats['new_this_month'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3" id="productsFilters">
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterActive">Status</label>
+                        <select id="filterActive" class="form-control">
+                            <option value="">All</option>
+                            <option value="1">Active</option>
+                            <option value="0">Inactive</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterCommunity">Community</label>
+                        <select id="filterCommunity" class="form-control">
+                            <option value="">All</option>
+                            <option value="1">Yes</option>
+                            <option value="0">No</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterCertification">Certification</label>
+                        <select id="filterCertification" class="form-control">
+                            <option value="">All</option>
+                            <option value="1">Yes</option>
+                            <option value="0">No</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterCategory">Category</label>
+                        <select id="filterCategory" class="form-control">
+                            <option value="">All categories</option>
+                            @foreach ($categories as $category)
+                                <option value="{{ $category->id }}">{{ $category->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterAiModel">AI Model</label>
+                        <select id="filterAiModel" class="form-control">
+                            <option value="">All models</option>
+                            <option value="none">No AI model</option>
+                            @foreach ($aiModels as $aiModel)
+                                <option value="{{ $aiModel->id }}">
+                                    {{ $aiModel->provider?->name ? $aiModel->provider->name.' · ' : '' }}{{ $aiModel->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @include('admin.partials.list-filter-dates')
+                </div>
+                <div class="mt-3">
+                    <button type="button" id="resetFilters" class="btn btn-light">Reset</button>
+                </div>
+            </div>
+        </div>
+
         <div class="card">
             <h5 class="card-header">Products</h5>
             <div class="table-responsive text-nowrap p-3">
@@ -29,10 +172,11 @@
                             <th>Name</th>
                             <th>Category</th>
                             <th>Image</th>
-                                            <th>Price ($)</th>
-                                            <th>Active</th>
-                            <th>Community Uploaded</th>
+                            <th>Price ($)</th>
+                            <th>Community</th>
+                            <th>Certification</th>
                             <th>AI Model</th>
+                            <th>Status</th>
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -71,6 +215,21 @@
 @section('script')
     <script>
         $(document).ready(function() {
+            var dateControls = AdminListFilters.initDateControls({
+                rangeSelector: '#filterDateRange',
+                onChange: function () { table.ajax.reload(); }
+            });
+
+            function filters() {
+                return Object.assign({
+                    is_active: $('#filterActive').val(),
+                    is_community: $('#filterCommunity').val(),
+                    is_certification: $('#filterCertification').val(),
+                    category_id: $('#filterCategory').val(),
+                    ai_model_id: $('#filterAiModel').val(),
+                }, dateControls.getDates());
+            }
+
             var table = $('#productsTable').DataTable({
                 processing: true,
                 serverSide: true,
@@ -78,7 +237,12 @@
                 order: [
                     [1, 'desc']
                 ], // Order by ID (second column) descending (latest first)
-                ajax: "{{ url('/portal/products') }}",
+                ajax: {
+                    url: "{{ url('/portal/products') }}",
+                    data: function(d) {
+                        Object.assign(d, filters());
+                    }
+                },
                 drawCallback: function() {
                     // Reset select all checkbox when table redraws
                     $('#selectAll').prop('checked', false);
@@ -120,20 +284,26 @@
                         name: 'price'
                     },
                     {
-                        data: 'is_active',
-                        name: 'is_active',
-                        orderable: false,
-                        searchable: false
-                    },
-                    {
                         data: 'is_community_uploaded',
                         name: 'is_community_uploaded',
                         orderable: false,
                         searchable: false
                     },
                     {
+                        data: 'is_certification',
+                        name: 'is_certification',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
                         data: 'generation_model',
                         name: 'generation_model',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'status',
+                        name: 'is_active',
                         orderable: false,
                         searchable: false
                     },
@@ -148,16 +318,31 @@
                 ]
             });
 
+            $('#productsFilters').on('change', 'select', function () {
+                table.ajax.reload();
+            });
+
+            $('#resetFilters').on('click', function() {
+                $('#filterActive, #filterCommunity, #filterCertification, #filterCategory, #filterAiModel').val('');
+                dateControls.reset();
+                table.ajax.reload();
+            });
+
             // Toggle Active Status
-            $(document).on('click', '.toggle-active', function() {
-                let button = $(this);
-                let productId = button.data('id');
+            $(document).on('change', '.toggle-active', function() {
+                var $input = $(this);
+                var productId = $input.data('id');
+                var previous = ! $input.prop('checked');
 
                 $.post("{{ url('/portal/products/toggle-active') }}", {
                     id: productId,
                     _token: "{{ csrf_token() }}"
-                }, function() {
-                    table.ajax.reload();
+                })
+                .done(function() {
+                    table.ajax.reload(null, false);
+                })
+                .fail(function() {
+                    $input.prop('checked', previous);
                 });
             });
 

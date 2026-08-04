@@ -1,6 +1,8 @@
 @extends('admin.layouts.app')
 
 @section('content')
+    @include('admin.partials.list-filter-assets')
+
     <div class="container-xxl flex-grow-1 container-p-y">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h4 class="fw-bold py-3 mb-0 text-dark">Users</h4>
@@ -16,6 +18,158 @@
         @endif
         <div id="usersFlash" class="alert d-none" role="alert"></div>
 
+        @php $statsMax = max(1, $stats['total'], $stats['active'], $stats['artisans'], $stats['verified'], $stats['new_this_month']); @endphp
+        <div class="row mb-2">
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-account-group mdi-36px text-primary mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Total</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['total']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-primary" style="width: 100%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-account-check mdi-36px text-success mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Active</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['active']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-success" style="width: {{ min(100, ($stats['active'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-hammer-wrench mdi-36px text-info mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Artisans</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['artisans']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-info" style="width: {{ min(100, ($stats['artisans'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-email-check mdi-36px text-warning mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Verified</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['verified']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-warning" style="width: {{ min(100, ($stats['verified'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-clipboard-check mdi-36px text-secondary mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">Onboarded</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['onboarded']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-secondary" style="width: {{ min(100, ($stats['onboarded'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-4 col-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <i class="mdi mdi-account-plus mdi-36px text-danger mr-3"></i>
+                            <div>
+                                <span class="fw-semibold d-block mb-1 text-dark">New Month</span>
+                                <h3 class="card-title mb-0">{{ number_format($stats['new_this_month']) }}</h3>
+                            </div>
+                        </div>
+                        <div class="progress shadow-sm mt-3" style="height: 8px;">
+                            <div class="progress-bar bg-danger" style="width: {{ min(100, ($stats['new_this_month'] / $statsMax) * 100) }}%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3" id="usersFilters">
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterActive">Status</label>
+                        <select id="filterActive" class="form-control">
+                            <option value="">All</option>
+                            <option value="1">Active</option>
+                            <option value="0">Inactive</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterArtisan">Artisan</label>
+                        <select id="filterArtisan" class="form-control">
+                            <option value="">All</option>
+                            <option value="1">Yes</option>
+                            <option value="0">No</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterVerified">Email</label>
+                        <select id="filterVerified" class="form-control">
+                            <option value="">All</option>
+                            <option value="1">Verified</option>
+                            <option value="0">Unverified</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterOnboarded">Onboarded</label>
+                        <select id="filterOnboarded" class="form-control">
+                            <option value="">All</option>
+                            <option value="1">Yes</option>
+                            <option value="0">No</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-2 col-md-4 col-6">
+                        <label class="form-label" for="filterRole">Role</label>
+                        <select id="filterRole" class="form-control">
+                            <option value="">All roles</option>
+                            @foreach ($roles as $role)
+                                <option value="{{ $role->name }}">{{ \App\Support\UserPermissions::roleLabel($role->name) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @include('admin.partials.list-filter-dates')
+                </div>
+                <div class="mt-3">
+                    <button type="button" id="resetFilters" class="btn btn-light">Reset</button>
+                </div>
+            </div>
+        </div>
+
         <div class="card">
             <div class="table-responsive text-nowrap p-3">
                 <table id="usersTable" class="table table-striped">
@@ -24,11 +178,10 @@
                             <th>#</th>
                             <th>Avatar</th>
                             <th>Name</th>
-                            <th>Username</th>
-                            <th>Email</th>
-                            <th>Roles</th>
+                            <th>User</th>
                             <th>Artisan</th>
-                            <th>Verified</th>
+                            <th>Joined</th>
+                            <th>Last seen</th>
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -50,28 +203,60 @@
                 .text(message);
         }
 
+        var dateControls = AdminListFilters.initDateControls({
+            rangeSelector: '#filterDateRange',
+            onChange: function () { table.ajax.reload(); }
+        });
+
+        function filters() {
+            return Object.assign({
+                active: $('#filterActive').val(),
+                is_artisan: $('#filterArtisan').val(),
+                email_verified: $('#filterVerified').val(),
+                is_onboarded: $('#filterOnboarded').val(),
+                role: $('#filterRole').val(),
+            }, dateControls.getDates());
+        }
+
         var table = $('#usersTable').DataTable({
             processing: true,
             serverSide: true,
             responsive: false,
             order: [[0, 'desc']],
-            ajax: "{{ route('admin.users.index') }}",
+            ajax: {
+                url: "{{ route('admin.users.index') }}",
+                data: function (d) {
+                    Object.assign(d, filters());
+                }
+            },
             columns: [
                 { data: 'id', name: 'id' },
                 { data: 'avatar', name: 'avatar', orderable: false, searchable: false },
                 { data: 'name', name: 'name' },
-                { data: 'username', name: 'username' },
-                { data: 'email', name: 'email' },
-                { data: 'roles', name: 'roles', orderable: false, searchable: false },
+                { data: 'user_info', name: 'user_info', orderable: false, searchable: true },
                 { data: 'artisan', name: 'is_artisan', orderable: true, searchable: false },
-                { data: 'email_verified', name: 'email_verified_at', orderable: true, searchable: false },
+                { data: 'joined', name: 'joined', searchable: false },
+                { data: 'last_seen', name: 'last_seen', searchable: false },
                 { data: 'status', name: 'active', orderable: false, searchable: false },
                 { data: 'action', name: 'action', orderable: false, searchable: false }
             ]
         });
 
-        $(document).on('click', '.toggle-status', function () {
-            var userId = $(this).data('id');
+        $('#usersFilters').on('change', 'select', function () {
+            table.ajax.reload();
+        });
+
+        $('#resetFilters').on('click', function () {
+            $('#filterActive, #filterArtisan, #filterVerified, #filterOnboarded, #filterRole').val('');
+            dateControls.reset();
+            table.ajax.reload();
+        });
+
+        $(document).on('change', '.toggle-status', function () {
+            var $input = $(this);
+            var userId = $input.data('id');
+            var previous = ! $input.prop('checked');
+
             $.post("{{ route('admin.users.toggle-status') }}", {
                 id: userId,
                 _token: "{{ csrf_token() }}"
@@ -80,6 +265,7 @@
                 table.ajax.reload(null, false);
             })
             .fail(function (xhr) {
+                $input.prop('checked', previous);
                 showFlash('danger', xhr.responseJSON?.message || 'Unable to update status.');
             });
         });
