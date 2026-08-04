@@ -29,6 +29,21 @@
     .api-dash .logs-loader.d-none { display: none !important; }
     .api-dash .nav-tabs .nav-link { color: #566a7f; font-weight: 500; }
     .api-dash .nav-tabs .nav-link.active { color: #556ee6; font-weight: 600; }
+    .api-dash .status-chips .btn { font-size: 12px; padding: 3px 10px; }
+    .api-dash .status-chips .btn.active {
+        background: #556ee6; border-color: #556ee6; color: #fff;
+    }
+    .api-dash .status-chips .btn.active-errors {
+        background: #ef4444; border-color: #ef4444; color: #fff;
+    }
+    .api-dash .status-chips .btn.active-5xx {
+        background: #b91c1c; border-color: #b91c1c; color: #fff;
+    }
+    .api-dash .status-chips .btn.active-4xx {
+        background: #d97706; border-color: #d97706; color: #fff;
+    }
+    .api-dash .err-split { font-size: 12px; }
+    .api-dash .err-split strong { color: #1f2937; }
 </style>
 @endpush
 
@@ -60,7 +75,7 @@
                 </select>
             </div>
             <div class="col-md-2 col-6 mb-2">
-                <label class="form-label small text-muted">Status</label>
+                <label class="form-label small text-muted">Status code</label>
                 <input type="number" id="fStatus" class="form-control form-control-sm" placeholder="e.g. 500">
             </div>
             <div class="col-md-2 col-6 mb-2">
@@ -83,9 +98,20 @@
                 <label class="form-label small text-muted">Endpoint</label>
                 <input type="text" id="fEndpoint" class="form-control form-control-sm" placeholder="Path (/api/v1/...) or full endpoint (GET /api/v1/...)">
             </div>
-            <div class="col-md-4 col-12 mb-2 d-flex">
-                <button class="btn btn-primary btn-sm flex-grow-1 mr-2" id="btnApply">Apply filters</button>
-                <button class="btn btn-light btn-sm flex-grow-1" id="btnReset">Reset</button>
+            <div class="col-md-4 col-12 mb-2">
+                <label class="form-label small text-muted d-block">Status class</label>
+                <input type="hidden" id="fStatusClass" value="">
+                <div class="btn-group btn-group-sm status-chips w-100" role="group" id="statusChips">
+                    <button type="button" class="btn btn-outline-secondary active" data-class="">All</button>
+                    <button type="button" class="btn btn-outline-secondary" data-class="errors">Errors</button>
+                    <button type="button" class="btn btn-outline-secondary" data-class="5xx">5xx</button>
+                    <button type="button" class="btn btn-outline-secondary" data-class="4xx">4xx</button>
+                </div>
+            </div>
+            <div class="col-12 mb-2 d-flex">
+                <button class="btn btn-primary btn-sm mr-2" id="btnApply">Apply filters</button>
+                <button class="btn btn-light btn-sm mr-2" id="btnReset">Reset</button>
+                <button class="btn btn-outline-danger btn-sm" id="btnViewErrorsLog" title="Filter to errors and open Request Log">View errors in log</button>
             </div>
         </div>
         </div>
@@ -211,7 +237,12 @@
                 <div class="card-body">
                     <span class="fw-semibold d-block mb-1 text-dark">Total Errors (4xx + 5xx)</span>
                     <h3 class="card-title mb-0 text-danger" id="totalErrors">—</h3>
-                    <small class="text-muted">Success: <strong id="errSuccess">—</strong>% · Error: <strong id="errRate">—</strong>%</small>
+                    <small class="text-muted d-block">Success: <strong id="errSuccess">—</strong>% · Error: <strong id="errRate">—</strong>%</small>
+                    <div class="err-split text-muted mt-2">
+                        <span>4xx: <strong id="err4xx">—</strong></span>
+                        <span class="mx-2">·</span>
+                        <span>5xx: <strong id="err5xx">—</strong></span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -236,6 +267,26 @@
                 <div class="card-body">
                     <span class="fw-semibold d-block mb-2 text-dark">Top Endpoints by Errors</span>
                     <div class="chart-box sm"><canvas id="chartErrEndpoints"></canvas></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold text-dark">Recent Errors</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="btnOpenRecentInLog">Open in Request Log</button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light"><tr>
+                                <th>ID</th><th>Time</th><th>Method</th><th>URL</th><th>Status</th><th>ms</th>
+                            </tr></thead>
+                            <tbody id="recentErrorsBody">
+                                <tr><td colspan="6" class="text-muted text-center py-3">No recent errors</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
@@ -382,12 +433,45 @@ $(function() {
         }
     }
 
+    function syncStatusChips() {
+        var cls = $('#fStatusClass').val() || '';
+        $('#statusChips .btn').removeClass('active active-errors active-5xx active-4xx');
+        $('#statusChips .btn').each(function() {
+            if (($(this).data('class') || '') === cls) {
+                var activeClass = 'active';
+                if (cls === 'errors') activeClass += ' active-errors';
+                else if (cls === '5xx') activeClass += ' active-5xx';
+                else if (cls === '4xx') activeClass += ' active-4xx';
+                $(this).addClass(activeClass);
+            }
+        });
+    }
+
+    function setStatusClass(cls, clearExact) {
+        $('#fStatusClass').val(cls || '');
+        if (clearExact !== false) {
+            $('#fStatus').val('');
+        }
+        syncStatusChips();
+    }
+
+    function setExactStatus(code) {
+        $('#fStatus').val(code || '');
+        $('#fStatusClass').val('');
+        syncStatusChips();
+    }
+
+    function openLogsTab() {
+        $('#tabLogsLink').tab('show');
+    }
+
     function filters() {
         return {
             date_from: $('#fFrom').val(),
             date_to: $('#fTo').val(),
             request_method: $('#fMethod').val(),
             status_code: $('#fStatus').val(),
+            status_class: $('#fStatusClass').val(),
             authenticated: $('#fAuth').val(),
             endpoint: ($('#fEndpoint').val() || '').trim(),
             interval: $('#fInterval').val()
@@ -502,6 +586,34 @@ $(function() {
         $('html,body').animate({ scrollTop: $('#endpointDetail').offset().top - 80 }, 300);
     }
 
+    function selectErrorEndpoint(ep) {
+        $('#fEndpoint').val(ep);
+        setStatusClass('errors');
+        applyFilters();
+        openLogsTab();
+    }
+
+    function renderRecentErrors(rows) {
+        rows = rows || [];
+        if (!rows.length) {
+            $('#recentErrorsBody').html('<tr><td colspan="6" class="text-muted text-center py-3">No recent errors</td></tr>');
+            return;
+        }
+        $('#recentErrorsBody').html(rows.map(function(l) {
+            return '<tr class="clickable-row" data-id="'+l.id+'">' +
+                '<td>'+l.id+'</td><td>'+(l.requested_at||'—')+'</td><td>'+(l.request_method||'—')+'</td>' +
+                '<td><span class="endpoint-chip">'+(l.request_url||'—')+'</span></td>' +
+                '<td>'+statusBadge(l.status_code)+'</td><td>'+(l.processing_time_ms??'—')+'</td></tr>';
+        }).join(''));
+    }
+
+    function openLogDetail(id) {
+        $.get('{{ url('/portal/api-logs') }}/'+id, function(d){
+            $('#logDetail').text(JSON.stringify(d, null, 2));
+            $('#logModal').modal('show');
+        });
+    }
+
     function loadDashboard() {
         showLoader();
         $('#dashError').addClass('d-none');
@@ -544,14 +656,20 @@ $(function() {
             $('#totalErrors').text(fmt(e.total_errors));
             $('#errSuccess').text(e.success_rate);
             $('#errRate').text(e.error_rate);
+            $('#err4xx').text(fmt(e.client_errors));
+            $('#err5xx').text(fmt(e.server_errors));
+            renderRecentErrors(e.recent_errors);
 
             line('chartErrors', e.errors_over_time.map(function(x){return x.label;}), [{
                 label: 'Errors', data: e.errors_over_time.map(function(x){return x.count;}), borderColor: '#ef4444', tension: .2
             }]);
 
-            donut('chartStatus', e.status_code_distribution.map(function(x){return String(x.status_code);}), e.status_code_distribution.map(function(x){return x.count;}), function(l){ $('#fStatus').val(l); applyFilters(); });
+            donut('chartStatus', e.status_code_distribution.map(function(x){return String(x.status_code);}), e.status_code_distribution.map(function(x){return x.count;}), function(l){
+                setExactStatus(l);
+                applyFilters();
+            });
 
-            hBar('chartErrEndpoints', e.top_endpoints_by_errors.map(function(x){return x.endpoint;}), e.top_endpoints_by_errors.map(function(x){return x.count;}), selectEndpoint);
+            hBar('chartErrEndpoints', e.top_endpoints_by_errors.map(function(x){return x.endpoint;}), e.top_endpoints_by_errors.map(function(x){return x.count;}), selectErrorEndpoint);
 
             $('#dbAvgCount').text(db.avg_query_count);
             $('#dbAvgTime').text(fmtMs(db.avg_query_time_ms));
@@ -606,11 +724,32 @@ $(function() {
     $('#btnReset').on('click', function(){
         $('#fFrom,#fTo,#fMethod,#fStatus,#fAuth,#fEndpoint').val('');
         $('#fInterval').val('hour');
+        setStatusClass('');
         loadDashboard();
     });
     $('#clearEndpoint').on('click', function(){ $('#fEndpoint').val(''); applyFilters(); });
     $('#logsPrev').on('click', function(){ if (logsPage > 1) loadLogs(logsPage - 1); });
     $('#logsNext').on('click', function(){ loadLogs(logsPage + 1); });
+
+    $('#statusChips').on('click', '.btn', function(){
+        setStatusClass($(this).data('class') || '');
+        applyFilters();
+    });
+
+    $('#fStatus').on('input', function(){
+        if ($(this).val()) {
+            $('#fStatusClass').val('');
+            syncStatusChips();
+        }
+    });
+
+    $('#btnViewErrorsLog, #btnOpenRecentInLog').on('click', function(){
+        if (!$('#fStatus').val()) {
+            setStatusClass('errors');
+        }
+        applyFilters();
+        openLogsTab();
+    });
 
     $('a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
         if ($(e.target).attr('href') === '#tabLogs') {
@@ -618,16 +757,21 @@ $(function() {
         }
     });
 
-    $(document).on('click', '#logsBody tr[data-id]', function(){
-        $.get('{{ url('/portal/api-logs') }}/'+$(this).data('id'), function(d){
-            $('#logDetail').text(JSON.stringify(d, null, 2));
-            $('#logModal').modal('show');
-        });
+    $(document).on('click', '#logsBody tr[data-id], #recentErrorsBody tr[data-id]', function(){
+        openLogDetail($(this).data('id'));
     });
 
-    $(document).on('click', '.kpi-card[data-drill="errors"]', function(){ $('#fStatus').val('500'); applyFilters(); });
-    $(document).on('click', '.kpi-card[data-drill="success"]', function(){ $('#fStatus').val('200'); applyFilters(); });
+    $(document).on('click', '.kpi-card[data-drill="errors"]', function(){
+        setStatusClass('errors');
+        applyFilters();
+        openLogsTab();
+    });
+    $(document).on('click', '.kpi-card[data-drill="success"]', function(){
+        setExactStatus('200');
+        applyFilters();
+    });
 
+    syncStatusChips();
     loadDashboard();
 });
 </script>
