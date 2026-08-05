@@ -28,7 +28,7 @@ class OrderManagePresenter
         $selectedOrderItem = $orderItem;
 
         app(OrderItemTrackingService::class)->initialize($selectedOrderItem);
-        $selectedOrderItem->load(['orderedStages', 'stages', 'submissions.orderStage']);
+        $selectedOrderItem->load(['orderedStages', 'stages', 'submissions.orderStage', 'product.user']);
 
         $pipeline = OrderTrackingPipeline::forOrderItem($selectedOrderItem);
         $stepBuilder = new OrderTrackingStepBuilder($pipeline);

@@ -14,7 +14,8 @@ class OrderItemTrackingService
     public function initialize(OrderItem $orderItem): void
     {
         $orderItem->unsetRelation('product');
-        $orderItem->loadMissing(['product.category.parent', 'stages']);
+        // Keep product.user so manage/detail payloads retain the designer after refresh.
+        $orderItem->loadMissing(['product.user', 'product.category.parent', 'stages']);
 
         $pipelineKey = OrderTrackingPipelineResolver::resolveKeyForOrderItem($orderItem);
         $pipeline = OrderTrackingPipeline::forProduct($orderItem->product);
@@ -34,7 +35,7 @@ class OrderItemTrackingService
     public function missingSystemStages(OrderItem $orderItem): array
     {
         $orderItem->unsetRelation('product');
-        $orderItem->loadMissing(['product.category.parent', 'stages']);
+        $orderItem->loadMissing(['product.user', 'product.category.parent', 'stages']);
 
         $pipeline = OrderTrackingPipeline::forProduct($orderItem->product);
         $planned = $pipeline->plannedSystemStageKeys();
