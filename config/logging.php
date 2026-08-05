@@ -118,6 +118,12 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'cloudwatch' => [
+            'driver' => 'custom',
+            'via' => \App\Logging\CloudWatchLoggerFactory::class,
+            'level' => env('CLOUDWATCH_LOG_LEVEL', 'error'),
+        ],
+
         'null' => [
             'driver' => 'monolog',
             'handler' => NullHandler::class,

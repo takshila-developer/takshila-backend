@@ -120,7 +120,9 @@ class CloudWatchService
         try {
             return $callback();
         } catch (Throwable $e) {
-            Log::warning("CloudWatch {$operation} failed.", [
+            // Log to the local file channel only; routing through the default
+            // stack could re-enter the CloudWatch log channel and loop.
+            Log::channel('single')->warning("CloudWatch {$operation} failed.", [
                 'error' => $this->formatError($e),
             ]);
 

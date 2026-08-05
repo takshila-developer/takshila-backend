@@ -25,6 +25,14 @@ return [
 
     'queue' => env('CLOUDWATCH_QUEUE', 'default'),
 
+    /*
+    | When true, records sent through the "cloudwatch" log channel are shipped
+    | synchronously in-request (guaranteed delivery without a queue worker, at
+    | the cost of added latency). When false they are dispatched via the queue
+    | and require a running `php artisan queue:work`.
+    */
+    'log_sync' => (bool) env('CLOUDWATCH_LOG_SYNC', false),
+
     'credentials' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
