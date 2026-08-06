@@ -275,6 +275,7 @@ class ProductController extends Controller
         $productData['image_urls'] = $imageUrls;
         $productData['category_label'] = $this->products->categoryLabel($product);
         $productData['listing_type'] = $product->resolvedListingType();
+        $productData = array_merge($productData, $product->fabricationTypeForApi());
         $productData['generation_model_label'] = $this->products->imageGenerationModelLabel($product);
 
         return response()->json($productData);
@@ -325,6 +326,7 @@ class ProductController extends Controller
                 'category_id' => (int) $validated['category_id'],
                 'meta_data' => json_encode($pricing['meta']),
                 'price' => $pricing['price'],
+                'fabrication_type' => Product::FABRICATION_PRE_FABRICATED,
                 'is_active' => $request->has('is_active'),
                 'is_community_uploaded' => $request->has('is_community_uploaded'),
                 'is_certification' => Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null),
@@ -415,6 +417,7 @@ class ProductController extends Controller
                     'description' => $validated['description'] ?? '',
                 ]),
                 'price' => $validated['price'],
+                'fabrication_type' => Product::FABRICATION_PRE_FABRICATED,
                 'is_active' => $request->has('is_active'),
                 'is_community_uploaded' => $request->has('is_community_uploaded'),
             ]);

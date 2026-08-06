@@ -22,10 +22,15 @@ class Product extends Model
         'is_certification',
         'details', //text field for product details
         'category_id',
+        'fabrication_type',
         'hotmeter_score',
         'likes_count',
         'avg_rating',
     ];
+
+    public const FABRICATION_PRE_FABRICATED = 'pre_fabricated';
+
+    public const FABRICATION_CO_FABRICATED = 'co_fabricated';
 
     protected $casts = [
         'hotmeter_score' => 'float',
@@ -40,6 +45,10 @@ class Product extends Model
         static::saving(function (Product $product) {
             if ($product->isDirty('meta_data')) {
                 $product->syncCertificationFlagFromMeta();
+            }
+
+            if (blank($product->fabrication_type)) {
+                $product->fabrication_type = self::FABRICATION_PRE_FABRICATED;
             }
         });
 
@@ -169,6 +178,73 @@ class Product extends Model
     public function resolvedListingType(): string
     {
         return $this->isCustomListing() ? 'custom' : 'jewellery';
+    }
+
+    /**
+     * Jewellery catalog products (root or leaf under jewellery).
+     */
+    public function isJewelleryProduct(): bool
+    {
+        $this->loadMissing('category.parent');
+
+        if ($this->category && $this->category->isJewelleryLeaf()) {
+            return true;
+        }
+
+        $rootSlug = strtolower(trim((string) ($this->resolvedRootCategorySlug() ?? '')));
+
+        return $rootSlug === 'jewellery';
+    }
+
+    public function isCoFabricated(): bool
+    {
+        return $this->normalizedFabricationType() === self::FABRICATION_CO_FABRICATED;
+    }
+
+    public function isPreFabricated(): bool
+    {
+        return $this->normalizedFabricationType() === self::FABRICATION_PRE_FABRICATED;
+    }
+
+    /**
+     * Stored source of truth: Design Studio → co_fabricated; artisan/admin listings → pre_fabricated.
+     */
+    public function resolvedFabricationType(): string
+    {
+        return $this->normalizedFabricationType();
+    }
+
+    public function normalizedFabricationType(): string
+    {
+        $type = (string) ($this->fabrication_type ?? '');
+
+        if (in_array($type, [self::FABRICATION_PRE_FABRICATED, self::FABRICATION_CO_FABRICATED], true)) {
+            return $type;
+        }
+
+        return self::FABRICATION_PRE_FABRICATED;
+    }
+
+    /**
+     * @deprecated Fabrication type is no longer derived from category.
+     */
+    public function syncFabricationTypeFromCategory(): void
+    {
+        // Kept for backward compatibility; category no longer drives fabrication type.
+    }
+
+    /**
+     * @return array{fabrication_type: string, is_co_fabricated: bool, is_pre_fabricated: bool}
+     */
+    public function fabricationTypeForApi(): array
+    {
+        $type = $this->normalizedFabricationType();
+
+        return [
+            'fabrication_type' => $type,
+            'is_co_fabricated' => $type === self::FABRICATION_CO_FABRICATED,
+            'is_pre_fabricated' => $type === self::FABRICATION_PRE_FABRICATED,
+        ];
     }
 
     /**

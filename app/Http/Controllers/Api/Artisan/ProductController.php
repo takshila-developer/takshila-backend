@@ -22,6 +22,121 @@ class ProductController extends Controller
         private readonly PostService $postService,
     ) {}
 
+    /**
+     * SPA artisan listing create — appendable detail fields + manual pricing (no jewellery calc).
+     */
+    public function storeListing(Request $request): JsonResponse
+    {
+        try {
+            $validated = $this->validateListingProduct($request, requireProductMedia: true);
+
+            $mediaStorage = new ProductMediaStorage;
+            $productMedia = $this->storeProductMedia($request, $mediaStorage, $validated);
+            $storyMedia = $this->postService->storeStoryMedia($request, $validated);
+
+            $categoryId = Product::resolveCategoryIdFromRequest($request, true);
+
+            $product = Product::create([
+                'name' => $validated['name'],
+                'user_id' => Auth::id(),
+                'category_id' => $categoryId,
+                'meta_data' => json_encode($this->listingMetaFromValidated($validated)),
+                'price' => $validated['price'],
+                'fabrication_type' => Product::FABRICATION_PRE_FABRICATED,
+                'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
+            ]);
+
+            $product->syncMediaCollection(Media::COLLECTION_PRODUCT, $productMedia);
+            $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
+            $this->syncListingTags($product, $validated);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Product listing created successfully.',
+                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems', 'tags', 'category']))],
+            ], 201);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Artisan listing create failed', ['error' => $e->getMessage(), 'user_id' => Auth::id()]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to create product listing: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function updateListing(Request $request, int $id): JsonResponse
+    {
+        try {
+            $product = Product::with(['post.mediaItems', 'mediaItems', 'tags'])->findOrFail($id);
+
+            if ($product->user_id !== Auth::id()) {
+                return response()->json(['success' => false, 'message' => 'You do not have permission to update this product'], 403);
+            }
+
+            $validated = $this->validateListingProduct($request, requireProductMedia: false);
+            $mediaStorage = new ProductMediaStorage;
+
+            if ($request->hasFile('product_media')) {
+                $product->syncMediaCollection(
+                    Media::COLLECTION_PRODUCT,
+                    $this->storeProductMedia($request, $mediaStorage, $validated)
+                );
+            }
+
+            $storyMedia = $this->postService->storeStoryMedia($request, $validated);
+
+            $metaData = is_string($product->meta_data)
+                ? (json_decode($product->meta_data, true) ?? [])
+                : (is_array($product->meta_data) ? $product->meta_data : []);
+
+            $product->name = $validated['name'];
+            if ($request->filled('category_slug') || $request->filled('category_id')) {
+                $categoryId = Product::resolveCategoryIdFromRequest($request, false);
+                if ($categoryId !== null) {
+                    $product->category_id = $categoryId;
+                }
+            }
+
+            $product->meta_data = json_encode(array_merge($metaData, $this->listingMetaFromValidated($validated)));
+            $product->price = $validated['price'];
+            $product->is_community_uploaded = $request->boolean('is_community_uploaded', $product->is_community_uploaded);
+            $product->save();
+
+            $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
+            $this->syncListingTags($product, $validated);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Product listing updated successfully.',
+                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems', 'tags', 'category']))],
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json(['success' => false, 'message' => 'Validation failed', 'errors' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            Log::error('Artisan listing update failed', ['error' => $e->getMessage(), 'product_id' => $id, 'user_id' => Auth::id()]);
+
+            return response()->json(['success' => false, 'message' => 'Failed to update product listing: '.$e->getMessage()], 500);
+        }
+    }
+
+    public function listingFormOptions(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'story_content_types' => StoryContentType::options(),
+                'default_story_content_type' => StoryContentType::default(),
+            ],
+        ]);
+    }
+
     public function storeCustom(Request $request): JsonResponse
     {
         try {
@@ -39,6 +154,7 @@ class ProductController extends Controller
                 'category_id' => $categoryId,
                 'meta_data' => json_encode(['description' => $validated['description'] ?? '']),
                 'price' => $validated['price'],
+                'fabrication_type' => Product::FABRICATION_PRE_FABRICATED,
                 'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
             ]);
 
@@ -88,6 +204,7 @@ class ProductController extends Controller
                     ['description' => $validated['description']]
                 )),
                 'price' => $validated['price'],
+                'fabrication_type' => Product::FABRICATION_PRE_FABRICATED,
                 'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
                 'is_certification' => $requiresCertification,
             ]);
@@ -251,18 +368,24 @@ class ProductController extends Controller
         return $mediaStorage->storeMany($request->file('product_media', []), $type);
     }
 
-    private function applyProductMediaFileRules(array &$rules, Request $request, string $field, string $inputKey): void
-    {
+    private function applyProductMediaFileRules(
+        array &$rules,
+        Request $request,
+        string $field,
+        string $inputKey,
+        int $maxKilobytes = 102400,
+    ): void {
         $imageMimes = 'jpeg,png,jpg,gif,webp';
         $videoMimes = 'mp4,mov,quicktime,webm,avi';
         $input = $request->input($inputKey, 'auto');
+        $imageMax = min($maxKilobytes, 10240);
 
         if ($input === 'video') {
-            $rules[$field.'.*'] = ['file', 'mimes:'.$videoMimes, 'max:102400'];
+            $rules[$field.'.*'] = ['file', 'mimes:'.$videoMimes, 'max:'.$maxKilobytes];
         } elseif ($input === 'image') {
-            $rules[$field.'.*'] = ['file', 'image', 'mimes:'.$imageMimes, 'max:10240'];
+            $rules[$field.'.*'] = ['file', 'image', 'mimes:'.$imageMimes, 'max:'.$imageMax];
         } else {
-            $rules[$field.'.*'] = ['file', 'mimes:'.$imageMimes.','.$videoMimes, 'max:102400'];
+            $rules[$field.'.*'] = ['file', 'mimes:'.$imageMimes.','.$videoMimes, 'max:'.$maxKilobytes];
         }
     }
 
@@ -348,6 +471,128 @@ class ProductController extends Controller
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function validateListingProduct(Request $request, bool $requireProductMedia): array
+    {
+        $rules = [
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'max:5000'],
+            'price' => ['required', 'numeric', 'min:0'],
+            'base_price' => ['nullable', 'numeric', 'min:0'],
+            'labor_cost' => ['nullable', 'numeric', 'min:0'],
+            'materials_cost' => ['nullable', 'numeric', 'min:0'],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
+            'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
+            'custom_fields' => ['nullable', 'array', 'max:50'],
+            'custom_fields.*.label' => ['nullable', 'string', 'max:120'],
+            'custom_fields.*.value' => ['nullable', 'string', 'max:500'],
+            'tag_ids' => ['nullable', 'array'],
+            'tag_ids.*' => ['integer', 'exists:tags,id'],
+            'product_story' => ['nullable', 'string', 'max:5000'],
+            'story_content_type' => ['nullable', 'string', Rule::in(StoryContentType::keys())],
+            'product_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
+            'story_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
+            'content_media_input' => ['nullable', Rule::in(['image', 'video', 'auto'])],
+            'is_community_uploaded' => ['sometimes', 'boolean'],
+            'publish_to_feed' => ['sometimes', 'boolean'],
+            'create_post' => ['sometimes', 'boolean'],
+            'story_media' => ['nullable', 'array'],
+            'content_media' => ['nullable', 'array'],
+        ];
+
+        $rules['product_media'] = $requireProductMedia
+            ? ['required', 'array', 'min:1']
+            : ['nullable', 'array'];
+
+        // SPA listing create: 10MB max for product + story media (image or video).
+        $this->applyProductMediaFileRules($rules, $request, 'product_media', 'product_media_input', 10240);
+        $this->postService->applyStoryMediaFileRules($rules, $request, 'story_media', 'story_media_input', false, 10240);
+        $this->postService->applyStoryMediaFileRules($rules, $request, 'content_media', 'content_media_input', false, 10240);
+
+        $validated = $request->validate($rules);
+        $validated['custom_fields'] = $this->normalizeCustomFields($validated['custom_fields'] ?? []);
+
+        return $validated;
+    }
+
+    /**
+     * @param  array<int, mixed>  $fields
+     * @return list<array{label: string, value: string}>
+     */
+    private function normalizeCustomFields(array $fields): array
+    {
+        $normalized = [];
+
+        foreach ($fields as $field) {
+            if (! is_array($field)) {
+                continue;
+            }
+
+            $label = trim((string) ($field['label'] ?? ''));
+            $value = trim((string) ($field['value'] ?? ''));
+
+            if ($label === '' && $value === '') {
+                continue;
+            }
+
+            if ($label === '' || $value === '') {
+                continue;
+            }
+
+            $normalized[] = [
+                'label' => mb_substr($label, 0, 120),
+                'value' => mb_substr($value, 0, 500),
+            ];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function listingMetaFromValidated(array $validated): array
+    {
+        $meta = [
+            'listing_format' => 'appendable',
+            'description' => $validated['description'] ?? '',
+            'custom_fields' => $validated['custom_fields'] ?? [],
+        ];
+
+        foreach (['base_price', 'labor_cost', 'materials_cost'] as $priceKey) {
+            if (array_key_exists($priceKey, $validated) && $validated[$priceKey] !== null && $validated[$priceKey] !== '') {
+                $meta[$priceKey] = (float) $validated[$priceKey];
+            }
+        }
+
+        return $meta;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function syncListingTags(Product $product, array $validated): void
+    {
+        if (! array_key_exists('tag_ids', $validated)) {
+            return;
+        }
+
+        $tagIds = array_values(array_unique(array_filter(
+            array_map('intval', $validated['tag_ids'] ?? []),
+            fn (int $id) => $id > 0
+        )));
+
+        $syncData = [];
+        foreach ($tagIds as $tagId) {
+            $syncData[$tagId] = ['source' => 'manual'];
+        }
+
+        $product->tags()->sync($syncData);
+    }
+
+    /**
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
@@ -415,6 +660,8 @@ class ProductController extends Controller
             'category' => Product::categoryForApi($product->category),
             'product_type' => Product::productTypeForApi($product->category),
             'product_type_label' => $product->resolvedProductTypeLabel(),
+            'is_custom_listing' => $product->isCustomListing(),
+            ...$product->fabricationTypeForApi(),
             'product_media_input' => $firstListing['type'] ?? 'image',
             'story_media_input' => $storyFields['story_media_input'],
             'content_media_input' => $feed['content_media_input'],
@@ -424,6 +671,13 @@ class ProductController extends Controller
             'post_id' => $product->post?->id,
             'is_community_uploaded' => $product->is_community_uploaded,
             'is_certification' => $product->certificationIsRequired(),
+            'tags' => $product->relationLoaded('tags')
+                ? $product->tags->map(fn ($tag) => [
+                    'id' => $tag->id,
+                    'name' => $tag->name,
+                    'slug' => $tag->slug,
+                ])->values()->all()
+                : [],
             'created_at' => $product->created_at?->format('Y-m-d H:i:s'),
         ];
     }

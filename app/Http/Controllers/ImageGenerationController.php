@@ -562,6 +562,7 @@ class ImageGenerationController extends Controller
                     'category_id' => $categoryId,
                     'meta_data' => json_encode($meta_data),
                     'price' => $meta_data['price'] ?? 0,
+                    'fabrication_type' => Product::FABRICATION_CO_FABRICATED,
                     'is_community_uploaded' => false,
                 ]);
 

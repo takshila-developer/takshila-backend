@@ -701,6 +701,7 @@ Route::prefix('product')->group(function () {
                 'product_category' => $product->resolvedRootCategorySlug(),
                 'product_type_label' => $product->resolvedProductTypeLabel(),
                 'is_custom_listing' => $product->isCustomListing(),
+                ...$product->fabricationTypeForApi(),
                 'product_story' => $feed['product_story'] ?? null,
                 'publish_to_feed' => $feed['publish_to_feed'] ?? false,
                 'content_type' => $feed['content_type'],
@@ -1076,6 +1077,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'category_id' => $categoryId,
                 'meta_data' => json_encode($metaData),
                 'price' => $request->price,
+                'fabrication_type' => Product::FABRICATION_CO_FABRICATED,
                 'is_community_uploaded' => $request->boolean('is_community_uploaded', false),
             ]);
 
@@ -3021,6 +3023,7 @@ Route::post('/place', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
+                        ...$item->product->fabricationTypeForApi(),
                         'is_certification' => $item->product->certificationIsRequired(),
                         'meta_data' => Product::metaDataForApiResponse(
                             is_array($item->product->meta_data)
@@ -3271,6 +3274,7 @@ Route::get('/', function (Request $request) {
                         'category' => Product::categoryForApi($item->product->category),
                         'product_category' => $item->product->resolvedRootCategorySlug(),
                         'is_custom_listing' => $item->product->isCustomListing(),
+                        ...$item->product->fabricationTypeForApi(),
                         'is_certification' => $item->product->certificationIsRequired(),
                         'meta_data' => Product::metaDataForApiResponse(
                             is_array($item->product->meta_data)
@@ -4231,6 +4235,7 @@ Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-
                     'product_category' => $product->resolvedRootCategorySlug(),
                     'product_type_label' => $product->resolvedProductTypeLabel(),
                     'is_custom_listing' => $product->isCustomListing(),
+                    ...$product->fabricationTypeForApi(),
                     'product_type' => Product::productTypeForApi($product->category),
                     'category' => Product::categoryForApi($product->category),
                     'likes_count' => $product->getLikesCount(),
