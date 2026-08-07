@@ -217,7 +217,7 @@ class JobPostingController extends Controller
         return Validator::make($request->all(), [
             'title' => 'required|string|max:255',
             'department' => 'required|string|in:' . implode(',', JobPosting::DEPARTMENTS),
-            'location' => 'required|string|max:255',
+            'location' => 'nullable|string|max:255',
             'country' => 'required|string|in:' . implode(',', array_keys(JobPosting::COUNTRIES)),
             'wfh' => 'required|string|in:' . implode(',', array_keys(JobPosting::WFH_OPTIONS)),
             'employment_type' => 'required|string|in:' . implode(',', array_keys(JobPosting::EMPLOYMENT_TYPES)),
