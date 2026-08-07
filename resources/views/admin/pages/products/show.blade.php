@@ -66,6 +66,7 @@
                         <div class="d-flex flex-wrap gap-2 mb-3">
                             <span class="badge bg-{{ $product->is_active ? 'success' : 'danger' }}">{{ $product->is_active ? 'Active' : 'Inactive' }}</span>
                             <span class="badge bg-{{ $product->is_community_uploaded ? 'primary' : 'secondary' }}">{{ $product->is_community_uploaded ? 'Community' : 'Standard' }}</span>
+                            <span class="badge bg-dark">{{ $product->isCoFabricated() ? 'Co-fabricated' : 'Pre-fabricated' }}</span>
                             <span class="badge bg-info text-white">{{ $listingType === 'custom' ? 'Custom listing' : 'Jewellery' }}</span>
                             @if ($product->certificationIsRequired())
                                 <span class="badge bg-warning text-dark">Certification required</span>
@@ -76,6 +77,9 @@
                             <p class="text-dark mb-1"><strong>Sub-type:</strong> {{ $product->resolvedProductTypeLabel() }}</p>
                         @endif
                         <p class="text-dark mb-1"><strong>Price:</strong> ${{ number_format($product->getDisplayPrice(), 2) }}</p>
+                        @if (! empty($productDescription))
+                            <p class="text-dark mb-1"><strong>Description:</strong> {{ $productDescription }}</p>
+                        @endif
                         @if ($generationModelLabel)
                             <p class="text-dark mb-1"><strong>Image model:</strong> {{ $generationModelLabel }}</p>
                         @endif
@@ -143,11 +147,14 @@
 
                 @if (!empty($metaData))
                     <div class="card">
-                        <h5 class="card-header text-dark">{{ $listingType === 'custom' ? 'Details' : 'Specifications' }}</h5>
+                        <h5 class="card-header text-dark">Product Details</h5>
                         <div class="card-body">
                             <ul class="list-unstyled mb-0">
                                 @foreach ($metaData as $key => $value)
-                                    <li class="mb-1 text-dark"><strong>{{ ucfirst(preg_replace('/([A-Z])/', ' $1', $key)) }}:</strong> {{ $value }}</li>
+                                    <li class="mb-2 text-dark d-flex justify-content-between gap-3 border-bottom pb-2">
+                                        <span class="text-muted">{{ $key }}</span>
+                                        <span class="text-end">{{ $value }}</span>
+                                    </li>
                                 @endforeach
                             </ul>
                         </div>

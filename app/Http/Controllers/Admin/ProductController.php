@@ -187,9 +187,7 @@ class ProductController extends Controller
             return back()->withInput()->withErrors($errors);
         }
 
-        return $this->products->listingType($request) === 'custom'
-            ? $this->storeCustom($request)
-            : $this->storeJewellery($request);
+        return $this->storeListing($request);
     }
 
     public function edit(int $id): View
@@ -207,9 +205,7 @@ class ProductController extends Controller
             return back()->withInput()->withErrors($errors);
         }
 
-        return $this->products->listingType($request) === 'custom'
-            ? $this->updateCustom($request, $product)
-            : $this->updateJewellery($request, $product);
+        return $this->updateListing($request, $product);
     }
 
     public function productToggleActive(Request $request)
@@ -246,10 +242,13 @@ class ProductController extends Controller
 
         $feed = $product->feedContentForApi();
 
+        $meta = is_array($rawMeta) ? $rawMeta : [];
+
         return view('admin.pages.products.show', [
             'product' => $product,
             'listingMedia' => $listingMedia,
-            'metaData' => $this->products->metaDataForDisplay(is_array($rawMeta) ? $rawMeta : []),
+            'metaData' => $this->products->metaDataForDisplay($meta),
+            'productDescription' => trim((string) ($meta['description'] ?? '')),
             'productStory' => $feed['product_story'],
             'contentMediaEntries' => $feed['content_media_entries'] ?? [],
             'contentTypeLabel' => isset($feed['content_type'])
@@ -304,17 +303,10 @@ class ProductController extends Controller
         ]);
     }
 
-    private function storeJewellery(Request $request): RedirectResponse
+    private function storeListing(Request $request): RedirectResponse
     {
         try {
-            $validated = $this->validateJewellery($request, requireProductMedia: true);
-            $pricing = $this->products->jewelleryPricing($validated);
-
-            if ($pricing === null) {
-                toastr()->error('Could not calculate price from specifications.', ['title' => 'Error']);
-
-                return back()->withInput();
-            }
+            $validated = $this->validateListing($request, requireProductMedia: true);
 
             $mediaStorage = new ProductMediaStorage;
             $productMedia = $this->storeProductMedia($request, $mediaStorage, $validated);
@@ -324,12 +316,11 @@ class ProductController extends Controller
                 'name' => $validated['name'],
                 'user_id' => Auth::id(),
                 'category_id' => (int) $validated['category_id'],
-                'meta_data' => json_encode($pricing['meta']),
-                'price' => $pricing['price'],
+                'meta_data' => json_encode($this->listingMetaFromValidated($validated)),
+                'price' => $validated['price'],
                 'fabrication_type' => Product::FABRICATION_PRE_FABRICATED,
                 'is_active' => $request->has('is_active'),
                 'is_community_uploaded' => $request->has('is_community_uploaded'),
-                'is_certification' => Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null),
             ]);
 
             $product->syncMediaCollection(Media::COLLECTION_PRODUCT, $productMedia);
@@ -347,18 +338,10 @@ class ProductController extends Controller
         }
     }
 
-    private function updateJewellery(Request $request, Product $product): RedirectResponse
+    private function updateListing(Request $request, Product $product): RedirectResponse
     {
         try {
-            $validated = $this->validateJewellery($request, requireProductMedia: false);
-            $pricing = $this->products->jewelleryPricing($validated);
-
-            if ($pricing === null) {
-                toastr()->error('Could not calculate price from specifications.', ['title' => 'Error']);
-
-                return back()->withInput();
-            }
-
+            $validated = $this->validateListing($request, requireProductMedia: false);
             $mediaStorage = new ProductMediaStorage;
             $product->loadMissing(['post.mediaItems', 'mediaItems']);
 
@@ -375,103 +358,26 @@ class ProductController extends Controller
                 ? (json_decode($product->meta_data, true) ?? [])
                 : ($product->meta_data ?? []);
 
+            $listingMeta = $this->listingMetaFromValidated($validated);
+            $metaData = array_merge(is_array($existingMeta) ? $existingMeta : [], $listingMeta);
+            $metaData['listing_format'] = 'appendable';
+            $metaData['description'] = $listingMeta['description'];
+            $metaData['custom_fields'] = $listingMeta['custom_fields'];
+
             $product->fill([
                 'name' => $validated['name'],
                 'category_id' => (int) $validated['category_id'],
-                'meta_data' => json_encode(array_merge($existingMeta, $pricing['meta'])),
-                'price' => $pricing['price'],
+                'meta_data' => json_encode($metaData),
+                'price' => $validated['price'],
+                'fabrication_type' => Product::FABRICATION_PRE_FABRICATED,
                 'is_active' => $request->has('is_active'),
                 'is_community_uploaded' => $request->has('is_community_uploaded'),
-                'is_certification' => Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null),
             ]);
             $product->save();
 
             $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
 
             toastr()->success('Product updated successfully!');
-
-            return redirect()->route('admin.products.show', $product->id);
-        } catch (ValidationException $e) {
-            return back()->withInput()->withErrors($e->errors());
-        } catch (\Exception $e) {
-            toastr()->error('Failed to update product: '.$e->getMessage(), ['title' => 'Error']);
-
-            return back()->withInput();
-        }
-    }
-
-    private function storeCustom(Request $request): RedirectResponse
-    {
-        try {
-            $validated = $this->validateCustom($request, requireProductMedia: true);
-
-            $mediaStorage = new ProductMediaStorage;
-            $productMedia = $this->storeProductMedia($request, $mediaStorage, $validated);
-            $storyMedia = $this->postService->storeStoryMedia($request, $validated);
-
-            $product = Product::create([
-                'name' => $validated['name'],
-                'user_id' => Auth::id(),
-                'category_id' => (int) ($validated['category_id'] ?? Category::defaultRingId()),
-                'meta_data' => json_encode([
-                    'description' => $validated['description'] ?? '',
-                ]),
-                'price' => $validated['price'],
-                'fabrication_type' => Product::FABRICATION_PRE_FABRICATED,
-                'is_active' => $request->has('is_active'),
-                'is_community_uploaded' => $request->has('is_community_uploaded'),
-            ]);
-
-            $product->syncMediaCollection(Media::COLLECTION_PRODUCT, $productMedia);
-            $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
-
-            toastr()->success('Custom product created successfully!');
-
-            return redirect()->route('admin.products.index');
-        } catch (ValidationException $e) {
-            return back()->withInput()->withErrors($e->errors());
-        } catch (\Exception $e) {
-            toastr()->error('Failed to create product: '.$e->getMessage(), ['title' => 'Error']);
-
-            return back()->withInput();
-        }
-    }
-
-    private function updateCustom(Request $request, Product $product): RedirectResponse
-    {
-        try {
-            $validated = $this->validateCustom($request, requireProductMedia: false);
-            $mediaStorage = new ProductMediaStorage;
-            $product->loadMissing(['post.mediaItems', 'mediaItems']);
-
-            if ($request->hasFile('product_media')) {
-                $product->syncMediaCollection(
-                    Media::COLLECTION_PRODUCT,
-                    $this->storeProductMedia($request, $mediaStorage, $validated)
-                );
-            }
-
-            $storyMedia = $this->postService->storeStoryMedia($request, $validated);
-
-            $metaData = is_string($product->meta_data)
-                ? (json_decode($product->meta_data, true) ?? [])
-                : ($product->meta_data ?? []);
-
-            $metaData['description'] = $validated['description'] ?? '';
-
-            $product->fill([
-                'name' => $validated['name'],
-                'category_id' => (int) ($validated['category_id'] ?? $product->category_id),
-                'meta_data' => json_encode($metaData),
-                'price' => $validated['price'],
-                'is_active' => $request->has('is_active'),
-                'is_community_uploaded' => $request->has('is_community_uploaded'),
-            ]);
-            $product->save();
-
-            $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
-
-            toastr()->success('Custom product updated successfully!');
 
             return redirect()->route('admin.products.show', $product->id);
         } catch (ValidationException $e) {
@@ -504,8 +410,9 @@ class ProductController extends Controller
         $videoMimes = 'mp4,mov,quicktime,webm,avi';
         $input = $request->input($inputKey, 'image');
 
+        // Match frontend pre-fabricated listing: 10MB for image and video.
         if ($input === 'video') {
-            $rules[$field.'.*'] = ['file', 'mimes:'.$videoMimes, 'max:102400'];
+            $rules[$field.'.*'] = ['file', 'mimes:'.$videoMimes, 'max:10240'];
         } else {
             $rules[$field.'.*'] = ['file', 'image', 'mimes:'.$imageMimes, 'max:10240'];
         }
@@ -514,30 +421,22 @@ class ProductController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validateJewellery(Request $request, bool $requireProductMedia): array
+    private function validateListing(Request $request, bool $requireProductMedia): array
     {
         $rules = [
             'listing_type' => ['required', 'in:jewellery,custom'],
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],
+            'price' => ['required', 'numeric', 'min:0'],
+            'custom_fields' => ['nullable', 'array', 'max:50'],
+            'custom_fields.*.label' => ['nullable', 'string', 'max:120'],
+            'custom_fields.*.value' => ['nullable', 'string', 'max:500'],
             'product_story' => ['nullable', 'string', 'max:5000'],
             'story_content_type' => ['nullable', 'string', Rule::in(StoryContentType::keys())],
             'product_media_input' => ['required', Rule::in(['image', 'video'])],
             'story_media_input' => ['nullable', Rule::in(['image', 'video'])],
             'story_media' => ['nullable', 'array'],
-            'goldType' => ['nullable', 'string', 'in:rose,yellow,white'],
-            'goldKarat' => ['nullable', 'string', 'in:10K,14K,18K'],
-            'metalType' => ['required', 'string', 'in:gold,silver'],
-            'stoneType' => ['required', 'string', 'in:diamond,moissanite'],
-            'diamondShape' => ['nullable', 'string', 'max:64'],
-            'quality' => ['nullable', 'string'],
-            'centerStoneCarat' => ['nullable', 'numeric', 'min:0'],
-            'sideStoneCarat' => ['nullable', 'numeric', 'min:0'],
-            'ringSize' => ['nullable', 'numeric', 'min:0'],
-            'weight' => ['nullable', 'numeric', 'min:0'],
-            'lengthInches' => ['nullable', 'numeric', 'min:0'],
-            'royalties' => ['nullable', 'numeric', 'min:0'],
         ];
 
         $rules['product_media'] = $requireProductMedia
@@ -547,34 +446,51 @@ class ProductController extends Controller
         $this->applyProductMediaFileRules($rules, $request, 'product_media', 'product_media_input');
         $this->applyProductMediaFileRules($rules, $request, 'story_media', 'story_media_input');
 
-        return $request->validate($rules);
+        $validated = $request->validate($rules);
+        $validated['custom_fields'] = $this->normalizeCustomFields($validated['custom_fields'] ?? []);
+
+        return $validated;
     }
 
     /**
+     * @param  array<int, mixed>  $fields
+     * @return list<array{label: string, value: string}>
+     */
+    private function normalizeCustomFields(array $fields): array
+    {
+        $normalized = [];
+
+        foreach ($fields as $field) {
+            if (! is_array($field)) {
+                continue;
+            }
+
+            $label = trim((string) ($field['label'] ?? ''));
+            $value = trim((string) ($field['value'] ?? ''));
+
+            if ($label === '' || $value === '') {
+                continue;
+            }
+
+            $normalized[] = [
+                'label' => mb_substr($label, 0, 120),
+                'value' => mb_substr($value, 0, 500),
+            ];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
-    private function validateCustom(Request $request, bool $requireProductMedia): array
+    private function listingMetaFromValidated(array $validated): array
     {
-        $rules = [
-            'listing_type' => ['required', 'in:jewellery,custom'],
-            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
-            'price' => ['required', 'numeric', 'min:0'],
-            'product_story' => ['nullable', 'string', 'max:5000'],
-            'story_content_type' => ['nullable', 'string', Rule::in(StoryContentType::keys())],
-            'product_media_input' => ['required', Rule::in(['image', 'video'])],
-            'story_media_input' => ['nullable', Rule::in(['image', 'video'])],
-            'story_media' => ['nullable', 'array'],
+        return [
+            'listing_format' => 'appendable',
+            'description' => $validated['description'] ?? '',
+            'custom_fields' => $validated['custom_fields'] ?? [],
         ];
-
-        $rules['product_media'] = $requireProductMedia
-            ? ['required', 'array', 'min:1']
-            : ['nullable', 'array'];
-
-        $this->applyProductMediaFileRules($rules, $request, 'product_media', 'product_media_input');
-        $this->applyProductMediaFileRules($rules, $request, 'story_media', 'story_media_input');
-
-        return $request->validate($rules);
     }
 }

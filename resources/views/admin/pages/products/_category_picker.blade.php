@@ -7,26 +7,30 @@
 @endphp
 
 <div class="card mb-4" id="product-category-section">
-    <div class="card-body py-4 px-4">
-        <div class="form-group mb-3">
-            <label for="root_category_id">Category <span class="text-danger">*</span></label>
-            <select name="root_category_id" id="root_category_id" class="form-control category-select" required>
-                <option value="">Select category</option>
-                @foreach ($rootCategories as $root)
-                    <option value="{{ $root['id'] }}"
-                            data-slug="{{ $root['slug'] }}"
-                            {{ (int) $oldRootId === (int) $root['id'] ? 'selected' : '' }}>
-                        {{ $root['name'] }}
-                    </option>
-                @endforeach
-            </select>
-        </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6 mb-3 mb-md-0">
+                <label for="root_category_id" class="form-label">Category <span class="text-danger">*</span></label>
+                <select name="root_category_id" id="root_category_id" class="form-control category-select" required>
+                    <option value="">Select category</option>
+                    @foreach ($rootCategories as $root)
+                        <option value="{{ $root['id'] }}"
+                                data-slug="{{ $root['slug'] }}"
+                                {{ (int) $oldRootId === (int) $root['id'] ? 'selected' : '' }}>
+                            {{ $root['name'] }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
 
-        <div class="form-group mb-0 {{ $oldRootId ? '' : 'd-none' }}" id="subtype-field-wrap">
-            <label for="subtype_id">Sub-type <span class="text-danger">*</span></label>
-            <select name="subtype_id" id="subtype_id" class="form-control category-select" {{ $oldRootId ? '' : 'disabled' }}>
-                <option value="">Select sub-type</option>
-            </select>
+            <div class="col-md-6" id="subtype-field-wrap">
+                <label for="subtype_id" class="form-label">
+                    Sub category <span class="text-danger subtype-required-mark d-none">*</span>
+                </label>
+                <select name="subtype_id" id="subtype_id" class="form-control category-select" {{ $oldRootId ? '' : 'disabled' }}>
+                    <option value="">Select sub category</option>
+                </select>
+            </div>
         </div>
 
         <input type="hidden" name="category_id" id="resolved_category_id" value="{{ old('category_id', $resolvedCategoryId ?? '') }}">
@@ -55,7 +59,6 @@
 
             const $root = jQuery('#root_category_id');
             const $subtype = jQuery('#subtype_id');
-            const $subtypeWrap = jQuery('#subtype-field-wrap');
             const $resolved = jQuery('#resolved_category_id');
 
             const select2Opts = {
@@ -76,7 +79,14 @@
 
             function syncResolvedCategoryId() {
                 const subtypeVal = $subtype.val();
-                $resolved.val(subtypeVal || '').trigger('input');
+                const rootId = $root.val();
+                $resolved.val(subtypeVal || rootId || '').trigger('input');
+            }
+
+            function setSubtypeRequired(required) {
+                $subtype.prop('required', !!required);
+                const mark = document.querySelector('.subtype-required-mark');
+                if (mark) mark.classList.toggle('d-none', !required);
             }
 
             function syncListingPanels() {
@@ -105,7 +115,11 @@
                     $subtype.select2('destroy');
                 }
 
-                $subtype.empty().append(jQuery('<option></option>').val('').text('Select sub-type'));
+                $subtype.empty().append(
+                    jQuery('<option></option>').val('').text(
+                        list.length === 0 && rootId ? 'No sub categories' : 'Select sub category'
+                    )
+                );
 
                 list.forEach(function (st) {
                     $subtype.append(
@@ -122,8 +136,8 @@
                     $subtype.val('');
                 }
 
-                $subtype.prop('disabled', list.length === 0);
-                $subtype.prop('required', list.length > 0);
+                $subtype.prop('disabled', !rootId || list.length === 0);
+                setSubtypeRequired(list.length > 0);
 
                 initSelect2($subtype);
                 syncResolvedCategoryId();
@@ -133,17 +147,19 @@
                 const rootId = $root.val();
 
                 if (!rootId) {
-                    $subtypeWrap.addClass('d-none');
                     if ($subtype.hasClass('select2-hidden-accessible')) {
                         $subtype.select2('destroy');
                     }
-                    $subtype.empty().prop('disabled', true).prop('required', false);
+                    $subtype.empty()
+                        .append(jQuery('<option></option>').val('').text('Select sub category'))
+                        .prop('disabled', true);
+                    setSubtypeRequired(false);
+                    initSelect2($subtype);
                     $resolved.val('').trigger('input');
                     syncListingPanels();
                     return;
                 }
 
-                $subtypeWrap.removeClass('d-none');
                 fillSubtypes(rootId, null);
                 syncListingPanels();
             }
@@ -161,7 +177,6 @@
             });
 
             if (initialRootId) {
-                $subtypeWrap.removeClass('d-none');
                 fillSubtypes(initialRootId, initialSubtypeId);
                 syncListingPanels();
             } else {

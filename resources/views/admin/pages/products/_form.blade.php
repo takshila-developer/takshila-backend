@@ -3,14 +3,8 @@
     $meta = $meta ?? [];
     $jewelleryCategories = $jewelleryCategories ?? [];
     $activeListingType = old('listing_type', $listingType ?? '');
-    $diamondShapes = ['Round', 'Princess', 'Emerald', 'Oval', 'Marquise', 'Cushion', 'Radiant', 'Pear', 'Asscher', 'Heart'];
-    $jewelleryStoneType = old('stoneType', $meta['stoneType'] ?? 'diamond');
-    $jewelleryShape = old('diamondShape', $meta['diamondShape'] ?? 'Round');
-    $jewellerySideCarat = (float) old('sideStoneCarat', $meta['sideStoneCarat'] ?? 0);
-    $jewelleryHasSideStones = $jewellerySideCarat > 0;
     $productMediaInput = old('product_media_input', $productMediaInput ?? 'image');
     $storyMediaInput = old('story_media_input', $storyMediaInput ?? 'image');
-    $showListingPanel = in_array($activeListingType, ['jewellery', 'custom'], true);
 @endphp
 
 @include('admin.pages.products._category_picker')
@@ -24,11 +18,11 @@
     @endforeach
 </div>
 
-<div id="panel-listing" class="{{ $showListingPanel ? '' : 'd-none' }}">
+<div id="panel-listing">
     <div class="row">
         <div class="col-lg-6">
             <div class="card mb-4">
-                <div class="card-body py-4 px-4">
+                <div class="card-body">
                     <h5 class="mb-4">Listing</h5>
 
                     @include('admin.pages.products._media_upload_row', [
@@ -43,29 +37,65 @@
                         'fieldClass' => 'listing-field',
                     ])
 
-                    <div class="form-group mb-4">
-                        <label for="product_name">Name <span class="text-danger">*</span></label>
+                    <div class="mb-3">
+                        <label for="product_name" class="form-label">Name <span class="text-danger">*</span></label>
                         <input type="text" name="name" id="product_name" class="form-control listing-field" required
                                value="{{ old('name', $isEdit ? $product->name : '') }}">
                     </div>
 
-                    <div class="form-group mb-4">
-                        <label for="product_description">Description <span class="text-danger listing-required-star">*</span></label>
-                        <textarea name="description" id="product_description" rows="4" class="form-control listing-field">{{ old('description', $meta['description'] ?? '') }}</textarea>
+                    <div class="mb-3">
+                        <label for="listing_price" class="form-label">Price <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" min="0" name="price" id="listing_price" class="form-control listing-field" required
+                               value="{{ old('price', $isEdit ? $product->price : '') }}">
                     </div>
 
-                    <div id="jewellery-specs-section" class="{{ $activeListingType === 'jewellery' ? '' : 'd-none' }}">
-                        @include('admin.pages.products._form_jewellery_specs')
+                    <div class="mb-3">
+                        <label for="product_description" class="form-label">Description <span class="text-danger">*</span></label>
+                        <textarea name="description" id="product_description" rows="4" class="form-control listing-field" required>{{ old('description', $meta['description'] ?? '') }}</textarea>
                     </div>
 
-                    <div id="custom-only-section" class="{{ $activeListingType === 'custom' ? '' : 'd-none' }}">
-                        <input type="hidden" name="product_type" id="custom_product_type" class="custom-only-field"
-                               value="{{ old('product_type', $isEdit ? ($product->resolvedProductTypeLabel() ?? '') : '') }}">
+                    @php
+                        $oldCustomFields = old('custom_fields');
+                        if (! is_array($oldCustomFields)) {
+                            $oldCustomFields = $meta['custom_fields'] ?? [['label' => '', 'value' => '']];
+                        }
+                        if ($oldCustomFields === []) {
+                            $oldCustomFields = [['label' => '', 'value' => '']];
+                        }
+                    @endphp
 
-                        <div class="form-group mb-0">
-                            <label for="custom_price">Price <span class="text-danger">*</span></label>
-                            <input type="number" step="0.01" min="0" name="price" id="custom_price" class="form-control custom-only-field"
-                                   value="{{ old('price', $isEdit ? $product->price : '') }}">
+                    <div id="custom-fields-section" class="mb-0">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <label class="form-label mb-0">Product details</label>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="add-custom-field-btn">+ Add field</button>
+                        </div>
+                        <div class="row mb-2 d-none d-md-flex">
+                            <div class="col-md-5"><small class="text-muted">Label</small></div>
+                            <div class="col-md-5"><small class="text-muted">Value</small></div>
+                            <div class="col-md-2"></div>
+                        </div>
+                        <div id="custom-fields-list">
+                            @foreach ($oldCustomFields as $index => $field)
+                                <div class="row custom-field-row mb-2" data-index="{{ $index }}">
+                                    <div class="col-md-5 mb-2 mb-md-0">
+                                        <input type="text"
+                                               name="custom_fields[{{ $index }}][label]"
+                                               class="form-control listing-field"
+                                               placeholder="Label"
+                                               value="{{ $field['label'] ?? '' }}">
+                                    </div>
+                                    <div class="col-md-5 mb-2 mb-md-0">
+                                        <input type="text"
+                                               name="custom_fields[{{ $index }}][value]"
+                                               class="form-control listing-field"
+                                               placeholder="Value"
+                                               value="{{ $field['value'] ?? '' }}">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button type="button" class="btn btn-outline-danger btn-sm btn-block remove-custom-field-btn">Remove</button>
+                                    </div>
+                                </div>
+                            @endforeach
                         </div>
                     </div>
                 </div>
@@ -74,7 +104,7 @@
 
         <div class="col-lg-6">
             <div class="card mb-4">
-                <div class="card-body py-4 px-4">
+                <div class="card-body">
                     <h5 class="mb-4">Product story</h5>
                     <p class="text-muted small mb-3">Optional. Story and media are stored on the product. Publish to community also syncs to the profile feed when story or media is provided.</p>
 
@@ -83,8 +113,8 @@
                         $storyContentType = old('story_content_type', $storyContentType ?? config('story_content_types.default', 'product_story'));
                     @endphp
 
-                    <div class="form-group mb-4">
-                        <label for="story_content_type">Content type</label>
+                    <div class="mb-3">
+                        <label for="story_content_type" class="form-label">Content type</label>
                         <select name="story_content_type" id="story_content_type" class="form-control listing-field">
                             @foreach ($storyContentTypes as $value => $label)
                                 <option value="{{ $value }}" {{ $storyContentType === $value ? 'selected' : '' }}>{{ $label }}</option>
@@ -92,8 +122,8 @@
                         </select>
                     </div>
 
-                    <div class="form-group mb-4">
-                        <label for="product_story">Story</label>
+                    <div class="mb-3">
+                        <label for="product_story" class="form-label">Story</label>
                         <textarea name="product_story" id="product_story" rows="4" class="form-control listing-field"
                                   placeholder="Tell the story behind this piece…">{{ old('product_story', $productStory ?? '') }}</textarea>
                     </div>
@@ -108,15 +138,15 @@
                         'fieldClass' => 'listing-field',
                     ])
 
-                    <div class="custom-control custom-checkbox custom-control-inline">
-                        <input type="checkbox" class="custom-control-input listing-field" name="is_active" value="1" id="is_active"
+                    <div class="form-check form-check-inline">
+                        <input type="checkbox" class="form-check-input listing-field" name="is_active" value="1" id="is_active"
                             {{ old('is_active', $isEdit ? $product->is_active : true) ? 'checked' : '' }}>
-                        <label class="custom-control-label" for="is_active">Active</label>
+                        <label class="form-check-label" for="is_active">Active</label>
                     </div>
-                    <div class="custom-control custom-checkbox custom-control-inline">
-                        <input type="checkbox" class="custom-control-input listing-field" name="is_community_uploaded" value="1" id="is_community_uploaded"
+                    <div class="form-check form-check-inline">
+                        <input type="checkbox" class="form-check-input listing-field" name="is_community_uploaded" value="1" id="is_community_uploaded"
                             {{ old('is_community_uploaded', $isEdit ? $product->is_community_uploaded : false) ? 'checked' : '' }}>
-                        <label class="custom-control-label" for="is_community_uploaded">Publish to community</label>
+                        <label class="form-check-label" for="is_community_uploaded">Publish to community</label>
                     </div>
                     <p class="text-muted small mt-2 mb-0">Also adds this story to the profile feed when story or media is provided.</p>
                 </div>
@@ -141,157 +171,62 @@
 @push('scripts')
 <script>
 (function () {
-    const CHAIN = ['necklace', 'bracelet', 'anklet'];
     const isEdit = {{ $isEdit ? 'true' : 'false' }};
-
-    function listingType() {
-        const el = document.getElementById('listing_type_resolved');
-        return el ? el.value : '';
-    }
 
     window.syncListingPanelsFromCategory = function (type) {
         const hidden = document.getElementById('listing_type_resolved');
-        if (hidden) hidden.value = type;
-        syncListingPanels();
-        if (type === 'jewellery' && typeof window.syncJewelleryTypeFromSubtype === 'function') {
-            window.syncJewelleryTypeFromSubtype();
-        }
+        if (hidden) hidden.value = type || '';
+        syncMediaHints();
     };
 
-    function syncListingPanels() {
-        const type = listingType();
-        const isJewellery = type === 'jewellery';
-        const isCustom = type === 'custom';
-        const hasListing = isJewellery || isCustom;
+    window.syncJewelleryTypeFromSubtype = function () {};
+    window.syncCustomProductTypeFromSubtype = function () {};
+    window.syncJewelleryCaratFields = function () {};
+    window.syncJewelleryStoneOptions = function () {};
 
-        const panel = document.getElementById('panel-listing');
-        if (panel) panel.classList.toggle('d-none', !hasListing);
+    const customFieldsList = document.getElementById('custom-fields-list');
+    const addCustomFieldBtn = document.getElementById('add-custom-field-btn');
 
-        const jewellerySpecs = document.getElementById('jewellery-specs-section');
-        const customOnly = document.getElementById('custom-only-section');
-        if (jewellerySpecs) jewellerySpecs.classList.toggle('d-none', !isJewellery);
-        if (customOnly) customOnly.classList.toggle('d-none', !isCustom);
+    function nextCustomFieldIndex() {
+        let max = -1;
+        customFieldsList?.querySelectorAll('.custom-field-row').forEach(function (row) {
+            const idx = parseInt(row.getAttribute('data-index') || '0', 10);
+            if (idx > max) max = idx;
+        });
+        return max + 1;
+    }
 
-        syncCustomProductType();
-
-        const descStar = document.querySelector('.listing-required-star');
-        const descField = document.getElementById('product_description');
-
-        document.querySelectorAll('.listing-field').forEach(function (el) {
-            el.disabled = !hasListing;
-            if (el.id === 'product_name') {
-                el.required = hasListing;
-            } else if (el.id === 'product_description') {
-                el.required = hasListing && isJewellery;
-            } else if (el.type === 'file' && el.id === 'product_media') {
-                const requireOnCreate = el.getAttribute('data-required-on-create') === '1';
-                el.required = hasListing && requireOnCreate && !isEdit;
-            } else if (el.classList.contains('product-media-input-radio')) {
-                el.required = hasListing;
+    function bindRemoveCustomField(btn) {
+        btn.addEventListener('click', function () {
+            const rows = customFieldsList.querySelectorAll('.custom-field-row');
+            if (rows.length <= 1) {
+                rows[0]?.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+                return;
             }
-        });
-
-        if (descStar) descStar.classList.toggle('d-none', !isJewellery);
-        if (descField && isCustom) descField.required = false;
-
-        document.querySelectorAll('.jewellery-field').forEach(function (el) {
-            el.disabled = !isJewellery;
-        });
-
-        document.querySelectorAll('.custom-only-field').forEach(function (el) {
-            el.disabled = !isCustom;
-            if (el.id === 'custom_price') el.required = isCustom;
-        });
-
-        syncProductMediaAccept();
-        syncStoryMediaAccept();
-
-        if (isJewellery && typeof window.syncJewelleryTypeFromSubtype === 'function') {
-            window.syncJewelleryTypeFromSubtype();
-        }
-    }
-
-    function syncCustomProductType() {
-        const hidden = document.getElementById('custom_product_type');
-        const subtype = document.getElementById('subtype_id');
-        if (!hidden || !subtype || !subtype.value) return;
-        hidden.value = (subtype.options[subtype.selectedIndex]?.text || '').trim();
-    }
-
-    window.syncCustomProductTypeFromSubtype = syncCustomProductType;
-
-    function syncJewellerySubtypeRadio(categoryId) {
-        document.querySelectorAll('.jewellery-category-radio').forEach(function (radio) {
-            radio.checked = String(radio.value) === String(categoryId);
+            btn.closest('.custom-field-row')?.remove();
         });
     }
 
-    function jewellerySubtypeSlug() {
-        const subtype = document.getElementById('subtype_id');
-        if (subtype && subtype.value) {
-            const opt = subtype.options[subtype.selectedIndex];
-            const fromSelect = opt && opt.getAttribute('data-slug');
-            if (fromSelect) {
-                return fromSelect;
-            }
-        }
-        const el = document.querySelector('.jewellery-category-radio:checked');
-        return el ? (el.getAttribute('data-slug') || '') : 'ring';
-    }
+    customFieldsList?.querySelectorAll('.remove-custom-field-btn').forEach(bindRemoveCustomField);
 
-    function syncJewelleryType() {
-        if (listingType() !== 'jewellery') return;
-
-        const resolved = document.getElementById('resolved_category_id');
-        if (resolved && resolved.value) syncJewellerySubtypeRadio(resolved.value);
-
-        const s = jewellerySubtypeSlug();
-        document.getElementById('ring-size-group')?.classList.toggle('d-none', s !== 'ring');
-        document.getElementById('weight-group')?.classList.toggle('d-none', s === 'ring');
-        document.getElementById('length-group')?.classList.toggle('d-none', !CHAIN.includes(s));
-
-        const metalType = document.querySelector('.jewellery-field[name="metalType"]:checked');
-        const goldOptions = document.getElementById('gold-options');
-        if (goldOptions) {
-            goldOptions.classList.toggle('d-none', metalType && metalType.value === 'silver');
-        }
-
-        syncJewelleryCaratFields(s);
-        syncJewelleryStoneOptions();
-    }
-
-    function syncJewelleryStoneOptions() {
-        const stoneType = document.querySelector('.jewellery-stone-type:checked');
-        const qualityGroup = document.getElementById('quality-group');
-        if (!qualityGroup) return;
-        qualityGroup.classList.toggle('d-none', !(stoneType && stoneType.value === 'diamond'));
-    }
-
-    function syncJewelleryCaratFields(slug) {
-        const isRing = slug === 'ring';
-        const centerLabel = document.getElementById('center-carat-label');
-        const sideStonesWrap = document.getElementById('side-stones-wrap');
-        const sideCaratWrap = document.getElementById('side-carat-wrap');
-        const hasSideStones = document.getElementById('hasSideStones');
-        const sideCarat = document.getElementById('sideStoneCarat');
-
-        if (centerLabel) {
-            centerLabel.textContent = isRing ? 'Center carat' : 'Total carat weight';
-        }
-        if (sideStonesWrap) sideStonesWrap.classList.toggle('d-none', !isRing);
-        if (sideCaratWrap) sideCaratWrap.classList.toggle('d-none', !isRing);
-
-        if (!isRing) {
-            if (sideCarat) { sideCarat.value = '0'; sideCarat.disabled = true; }
-            if (hasSideStones) hasSideStones.value = 'no';
-        } else if (hasSideStones && sideCarat) {
-            const showSide = hasSideStones.value === 'yes';
-            sideCarat.disabled = !showSide;
-            if (!showSide) sideCarat.value = '0';
-        }
-    }
-
-    window.syncJewelleryTypeFromSubtype = syncJewelleryType;
+    addCustomFieldBtn?.addEventListener('click', function () {
+        const index = nextCustomFieldIndex();
+        const wrap = document.createElement('div');
+        wrap.className = 'row custom-field-row mb-2';
+        wrap.setAttribute('data-index', String(index));
+        wrap.innerHTML =
+            '<div class="col-md-5 mb-2 mb-md-0">' +
+                '<input type="text" name="custom_fields[' + index + '][label]" class="form-control listing-field" placeholder="Label">' +
+            '</div>' +
+            '<div class="col-md-5 mb-2 mb-md-0">' +
+                '<input type="text" name="custom_fields[' + index + '][value]" class="form-control listing-field" placeholder="Value">' +
+            '</div>' +
+            '<div class="col-md-2">' +
+                '<button type="button" class="btn btn-outline-danger btn-sm btn-block remove-custom-field-btn">Remove</button>' +
+            '</div>';
+        customFieldsList.appendChild(wrap);
+        bindRemoveCustomField(wrap.querySelector('.remove-custom-field-btn'));
+    });
 
     function syncMediaPair(kind) {
         const radio = document.querySelector('.' + kind + '-media-input-radio:checked');
@@ -300,15 +235,17 @@
         if (!file) return;
         if (radio && radio.value === 'video') {
             file.accept = 'video/mp4,video/quicktime,video/webm,video/x-msvideo,.mp4,.mov,.webm,.avi';
-            if (hint) hint.textContent = 'Videos only — up to 100MB each.';
+            if (hint) hint.textContent = 'Videos only — up to 10MB each.';
         } else {
             file.accept = 'image/jpeg,image/png,image/jpg,image/gif,image/webp';
             if (hint) hint.textContent = 'Images only — up to 10MB each.';
         }
     }
 
-    function syncProductMediaAccept() { syncMediaPair('product'); }
-    function syncStoryMediaAccept() { syncMediaPair('story'); }
+    function syncMediaHints() {
+        syncMediaPair('product');
+        syncMediaPair('story');
+    }
 
     const mediaFileStores = {};
 
@@ -384,44 +321,22 @@
         if (store && typeof store.clear === 'function') store.clear();
     }
 
-    document.getElementById('resolved_category_id')?.addEventListener('input', syncJewelleryType);
-    document.querySelector('form')?.addEventListener('submit', function () {
-        syncCustomProductType();
-        const sideCarat = document.getElementById('sideStoneCarat');
-        if (sideCarat && sideCarat.disabled) sideCarat.disabled = false;
-        const slug = jewellerySubtypeSlug();
-        if (slug && slug !== 'ring' && sideCarat) sideCarat.value = '0';
-    });
-    document.querySelectorAll('.jewellery-field[name="metalType"]').forEach(function (el) {
-        el.addEventListener('change', syncJewelleryType);
-    });
-    document.querySelectorAll('.jewellery-stone-type').forEach(function (el) {
-        el.addEventListener('change', syncJewelleryStoneOptions);
-    });
-    document.getElementById('hasSideStones')?.addEventListener('change', function () {
-        syncJewelleryCaratFields(jewellerySubtypeSlug() || 'ring');
-    });
     document.querySelectorAll('.product-media-input-radio').forEach(function (r) {
         r.addEventListener('change', function () {
-            syncProductMediaAccept();
+            syncMediaPair('product');
             clearMediaFiles('product_media');
         });
     });
     document.querySelectorAll('.story-media-input-radio').forEach(function (r) {
         r.addEventListener('change', function () {
-            syncStoryMediaAccept();
+            syncMediaPair('story');
             clearMediaFiles('story_media');
         });
     });
 
     initMediaFileChips('product_media');
     initMediaFileChips('story_media');
-
-    syncListingPanels();
-    syncJewelleryType();
-    syncJewelleryStoneOptions();
-    syncProductMediaAccept();
-    syncStoryMediaAccept();
+    syncMediaHints();
 })();
 </script>
 @endpush
