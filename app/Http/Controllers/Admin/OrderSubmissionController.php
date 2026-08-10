@@ -214,38 +214,65 @@ class OrderSubmissionController extends Controller
 
     private function submitContent(Request $request, $orderItemId, $type, bool $allowPdf = false)
     {
-        // Validate: at least one of text or files must be provided
-        $request->validate([
-            'content' => 'nullable|string|max:5000',
-            'label' => 'nullable|string|max:120',
-            'files' => 'nullable|array|min:1',
-            'files.*' => [
-                'file',
-                'max:102400', // 100MB max per file
-                function ($attribute, $value, $fail) use ($allowPdf) {
-                    $extension = strtolower($value->getClientOriginalExtension());
+        $isShippingStage = $type === 'shipping';
+        $isDeliveredStage = $type === 'delivered';
+        $isTrackingStage = $isShippingStage || $isDeliveredStage;
 
-                    if ($allowPdf) {
-                        $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
-                    } else {
-                        $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
-                    }
+        if ($isShippingStage) {
+            $request->validate([
+                'tracking_id' => 'nullable|string|max:255',
+                'tracking_number' => 'nullable|string|max:255',
+                'content' => 'nullable|string|max:5000',
+                'label' => 'nullable|string|max:120',
+            ]);
 
-                    if (! in_array($extension, $allowedExtensions, true)) {
-                        $fail($allowPdf
-                            ? 'The file must be a video, image, or PDF file.'
-                            : 'The file must be a video or image file.');
-                    }
-                },
-            ],
-        ]);
+            $trackingId = trim((string) ($request->input('tracking_number') ?: $request->input('tracking_id') ?: ''));
+            if ($trackingId === '') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Please provide a tracking ID.',
+                ], 400);
+            }
+        } elseif ($isDeliveredStage) {
+            // Delivered is a single confirmation action — no tracking/notes/files required.
+            $request->validate([
+                'content' => 'nullable|string|max:5000',
+                'label' => 'nullable|string|max:120',
+            ]);
+        } else {
+            // Validate: at least one of text or files must be provided
+            $request->validate([
+                'content' => 'nullable|string|max:5000',
+                'label' => 'nullable|string|max:120',
+                'files' => 'nullable|array|min:1',
+                'files.*' => [
+                    'file',
+                    'max:102400', // 100MB max per file
+                    function ($attribute, $value, $fail) use ($allowPdf) {
+                        $extension = strtolower($value->getClientOriginalExtension());
 
-        // Ensure at least one is provided
-        if (empty($request->input('content')) && !$request->hasFile('files')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Please provide at least text content or upload at least one file.'
-            ], 400);
+                        if ($allowPdf) {
+                            $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
+                        } else {
+                            $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
+                        }
+
+                        if (! in_array($extension, $allowedExtensions, true)) {
+                            $fail($allowPdf
+                                ? 'The file must be a video, image, or PDF file.'
+                                : 'The file must be a video or image file.');
+                        }
+                    },
+                ],
+            ]);
+
+            // Ensure at least one is provided
+            if (empty($request->input('content')) && ! $request->hasFile('files')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Please provide at least text content or upload at least one file.',
+                ], 400);
+            }
         }
 
         try {
@@ -307,10 +334,18 @@ class OrderSubmissionController extends Controller
             $nextVersion = $latestSubmission ? $latestSubmission->version + 1 : 1;
 
             $uploadedFiles = [];
-            $contentText = $request->input('content');
+            $contentText = $isDeliveredStage ? null : $request->input('content');
+            $trackingId = $isShippingStage
+                ? trim((string) ($request->input('tracking_number') ?: $request->input('tracking_id') ?: ''))
+                : '';
+
+            // Shipping / delivered: no media uploads.
+            if ($isTrackingStage) {
+                $request->files->remove('files');
+            }
 
             // Handle multiple file uploads (videos/images)
-            if ($request->hasFile('files')) {
+            if (! $isTrackingStage && $request->hasFile('files')) {
                 $s3Service = new S3StorageService();
                 $imageUrlService = new ImageUrlService();
 
@@ -361,11 +396,20 @@ class OrderSubmissionController extends Controller
                 'order_stage_id' => $stage->id,
                 'type' => $stage->submissionType(),
                 'version' => $nextVersion,
-                'files' => !empty($uploadedFiles) ? $uploadedFiles : null,
+                'files' => ! empty($uploadedFiles) ? $uploadedFiles : null,
                 'notes' => $contentText,
                 'status' => 'approved', // Auto-approved, no customer review needed
                 'submitted_at' => now(),
             ]);
+
+            if ($isShippingStage && $trackingId !== '') {
+                $trackingInfo = is_array($orderItem->tracking_info) ? $orderItem->tracking_info : [];
+                $trackingInfo['tracking_number'] = $trackingId;
+                if ($contentText) {
+                    $trackingInfo['tracking_details'] = $contentText;
+                }
+                $orderItem->update(['tracking_info' => $trackingInfo]);
+            }
 
             app(OrderItemTrackingService::class)->completeStage($stage->fresh());
 

@@ -129,6 +129,9 @@ class OrderManagePresenter
 
         $currentStage = $selectedOrderItem->stages()->where('is_active', true)->first();
         $currentStageName = $currentStage ? $currentStage->stage : null;
+        $trackingInfo = is_array($selectedOrderItem->tracking_info)
+            ? $selectedOrderItem->tracking_info
+            : [];
 
         return [
             'order' => $order,
@@ -151,6 +154,8 @@ class OrderManagePresenter
             'currentStageName' => $currentStageName,
             'submissions' => $submissions,
             'canAddProductionStage' => $canAddProductionStage,
+            'tracking_number' => $trackingInfo['tracking_number'] ?? null,
+            'tracking_info' => $trackingInfo,
             'imageUrlService' => $this->imageUrls,
         ];
     }
@@ -195,7 +200,14 @@ class OrderManagePresenter
     {
         $payload = $this->build($orderItem, $artisanUserId);
 
-        return json_decode(json_encode($payload), true) ?? [];
+        unset($payload['imageUrlService']);
+
+        $encoded = json_encode($payload);
+        if ($encoded === false) {
+            throw new \RuntimeException('Failed to serialize order manage payload: '.json_last_error_msg());
+        }
+
+        return json_decode($encoded, true) ?? [];
     }
 
     /**
