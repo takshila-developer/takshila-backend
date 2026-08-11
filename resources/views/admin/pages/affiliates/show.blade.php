@@ -1,0 +1,136 @@
+@extends('admin.layouts.app')
+
+@section('content')
+    <div class="container-xxl flex-grow-1 container-p-y">
+        <div class="row mb-4 align-items-center">
+            <div class="col">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="{{ route('admin.affiliates.index') }}">Affiliates</a></li>
+                        <li class="breadcrumb-item active">{{ $account->slug }}</li>
+                    </ol>
+                </nav>
+                <h4 class="fw-bold py-2 mb-0 text-dark">Affiliate Detail</h4>
+            </div>
+            <div class="col-auto">
+                <a href="{{ route('admin.affiliates.index') }}" class="btn btn-outline-secondary me-2">Back</a>
+                @can('affiliates.update')
+                    <a href="{{ route('admin.affiliates.edit', $account->id) }}" class="btn btn-primary">Edit</a>
+                @endcan
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-7">
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @php
+                                $statusClass = [
+                                    'pending' => 'warning',
+                                    'active' => 'success',
+                                    'suspended' => 'danger',
+                                ][$account->status] ?? 'secondary';
+                            @endphp
+                            <span class="badge bg-{{ $statusClass }}">{{ ucfirst($account->status) }}</span>
+                        </div>
+
+                        <p class="mb-1"><strong>User:</strong>
+                            @if ($account->user)
+                                {{ $account->user->name }} ({{ $account->user->email }})
+                            @else
+                                —
+                            @endif
+                        </p>
+                        <p class="mb-1"><strong>Slug:</strong> <code>{{ $account->slug }}</code></p>
+                        <p class="mb-1"><strong>Share link:</strong></p>
+                        <div class="input-group mb-3">
+                            <input type="text" class="form-control" id="shareUrl" readonly value="{{ $account->shareUrl() }}">
+                            <button type="button" class="btn btn-outline-secondary" id="copyShareUrl">Copy</button>
+                        </div>
+
+                        <p class="mb-1"><strong>Default commission:</strong>
+                            @if ($account->default_commission_type)
+                                {{ str_replace('_', ' ', $account->default_commission_type) }}
+                                — {{ number_format((float) $account->default_commission_value, 2) }}
+                            @else
+                                —
+                            @endif
+                        </p>
+                        <p class="mb-1"><strong>Payout method:</strong> {{ $account->payout_method ? ucfirst($account->payout_method) : '—' }}</p>
+                        <p class="mb-0"><strong>Payout notes:</strong> {{ data_get($account->payout_details, 'notes', '—') }}</p>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header">Linked affiliate discount codes</div>
+                    <div class="card-body p-0">
+                        @if ($account->discounts->isEmpty())
+                            <p class="text-muted p-3 mb-0">No affiliate discount codes yet. Create one under Discounts with kind = Affiliate and this user as owner.</p>
+                        @else
+                            <div class="table-responsive">
+                                <table class="table mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Name</th>
+                                            <th>Status</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($account->discounts as $discount)
+                                            <tr>
+                                                <td><code>{{ $discount->code }}</code></td>
+                                                <td>{{ $discount->name }}</td>
+                                                <td>{{ ucfirst($discount->status) }}</td>
+                                                <td>
+                                                    @can('discounts.view')
+                                                        <a href="{{ route('admin.discounts.show', $discount->id) }}">View</a>
+                                                    @endcan
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h6 class="text-dark mb-3">Balances</h6>
+                        <p class="mb-1"><strong>Pending:</strong> {{ number_format((float) $account->balance_pending, 2) }}</p>
+                        <p class="mb-1"><strong>Available:</strong> {{ number_format((float) $account->balance_available, 2) }}</p>
+                        <p class="mb-1"><strong>Paid:</strong> {{ number_format((float) $account->balance_paid, 2) }}</p>
+                        <p class="mb-0"><strong>Lifetime sales:</strong> {{ number_format((float) $account->lifetime_sales, 2) }}</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-body">
+                        <p class="mb-1"><strong>Created:</strong> {{ $account->created_at?->format('M d, Y H:i') }}</p>
+                        <p class="mb-0"><strong>Updated:</strong> {{ $account->updated_at?->format('M d, Y H:i') }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection
+
+@section('script')
+    <script>
+        $('#copyShareUrl').on('click', function() {
+            var input = document.getElementById('shareUrl');
+            input.select();
+            navigator.clipboard.writeText(input.value).then(function() {
+                toastr.success('Share link copied');
+            }).catch(function() {
+                document.execCommand('copy');
+                toastr.success('Share link copied');
+            });
+        });
+    </script>
+@endsection

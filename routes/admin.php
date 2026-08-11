@@ -189,6 +189,22 @@ Route::middleware(['web', 'admin'])->group(function () {
         ->middleware('permission:blogs.delete,admin')
         ->name('blogs.destroy');
 
+    Route::middleware('permission:affiliates.create,admin')->group(function () {
+        Route::get('/affiliates/create', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'create'])->name('affiliates.create');
+        Route::post('/affiliates', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'store'])->name('affiliates.store');
+    });
+    Route::middleware('permission:affiliates.view,admin')->group(function () {
+        Route::get('/affiliates', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'index'])->name('affiliates.index');
+        Route::get('/affiliates/{id}', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'show'])->name('affiliates.show')->where('id', '[0-9]+');
+    });
+    Route::middleware('permission:affiliates.update,admin')->group(function () {
+        Route::get('/affiliates/{id}/edit', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'edit'])->name('affiliates.edit')->where('id', '[0-9]+');
+        Route::put('/affiliates/{id}', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'update'])->name('affiliates.update')->where('id', '[0-9]+');
+    });
+    Route::delete('/affiliates/{id}', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'destroy'])
+        ->middleware('permission:affiliates.delete,admin')
+        ->name('affiliates.destroy')
+        ->where('id', '[0-9]+');
     Route::middleware('permission:admins.create,admin')->group(function () {
         Route::get('/admins/create', [AdminUserController::class, 'create'])->name('admins.create');
         Route::post('/admins', [AdminUserController::class, 'store'])->name('admins.store');

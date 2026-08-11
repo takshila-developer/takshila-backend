@@ -57,4 +57,25 @@ class AffiliateAccount extends Model
     {
         return $this->hasMany(AffiliateClick::class);
     }
+
+    /**
+     * Affiliate discount codes owned by this account's user.
+     */
+    public function discounts(): HasMany
+    {
+        return $this->hasMany(Discount::class, 'owner_user_id', 'user_id')
+            ->where('kind', Discount::KIND_AFFILIATE);
+    }
+
+    public function shareUrl(): string
+    {
+        $base = rtrim((string) env('API_FRONTEND_URL', config('app.url')), '/');
+
+        return $base.'?ref='.urlencode($this->slug);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE;
+    }
 }

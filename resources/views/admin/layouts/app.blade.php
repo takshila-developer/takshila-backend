@@ -257,6 +257,11 @@
                             <a href="{{ route('admin.blogs.index') }}" class="waves-effect"><i class="far fa-newspaper"></i><span>Blogs</span></a>
                         </li>
                         @endcan
+                        @can('affiliates.view')
+                        <li class="{{ request()->routeIs('admin.affiliates.*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.affiliates.index') }}" class="waves-effect"><i class="mdi mdi-account-cash-outline"></i><span>Affiliates</span></a>
+                        </li>
+                        @endcan
                         @can('api_logs.view')
                         <li class="{{ request()->routeIs('admin.api-logs.*') ? 'mm-active' : '' }}">
                             <a href="{{ route('admin.api-logs.index') }}" class="waves-effect"><i class="mdi mdi-file-document-outline"></i><span>API Logs</span></a>
