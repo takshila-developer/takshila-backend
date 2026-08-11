@@ -387,6 +387,27 @@ class OrderItemTrackingService
     private function activateNextPendingStage(OrderItem $orderItem, string $completedStageKey): void
     {
         $stages = $orderItem->stages->sortBy(fn ($s) => [$s->sort_order ?? 999, $s->id])->values();
+        $completed = $stages->firstWhere('stage', $completedStageKey);
+
+        // Completing a production milestone only opens the next production step.
+        // Final Product / later system stages stay pending until the artisan starts them.
+        if ($completed?->isCustomProduction()) {
+            $found = false;
+            foreach ($stages as $stage) {
+                if ($found && $stage->isCustomProduction() && $stage->status === 'pending') {
+                    $this->markStageInProgress($stage);
+
+                    return;
+                }
+
+                if ($stage->stage === $completedStageKey) {
+                    $found = true;
+                }
+            }
+
+            return;
+        }
+
         $found = false;
 
         foreach ($stages as $stage) {
