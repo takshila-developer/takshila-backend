@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class AffiliateAccount extends Model
+{
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_ACTIVE = 'active';
+    public const STATUS_SUSPENDED = 'suspended';
+
+    public const COMMISSION_PERCENTAGE = 'percentage';
+    public const COMMISSION_FIXED_AMOUNT = 'fixed_amount';
+
+    public const PAYOUT_STRIPE = 'stripe';
+    public const PAYOUT_BANK = 'bank';
+    public const PAYOUT_ONCHAIN = 'onchain';
+    public const PAYOUT_MANUAL = 'manual';
+
+    protected $fillable = [
+        'user_id',
+        'slug',
+        'status',
+        'default_commission_type',
+        'default_commission_value',
+        'payout_method',
+        'payout_details',
+        'balance_pending',
+        'balance_available',
+        'balance_paid',
+        'lifetime_sales',
+    ];
+
+    protected $casts = [
+        'default_commission_value' => 'decimal:2',
+        'payout_details' => 'array',
+        'balance_pending' => 'decimal:2',
+        'balance_available' => 'decimal:2',
+        'balance_paid' => 'decimal:2',
+        'lifetime_sales' => 'decimal:2',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function commissions(): HasMany
+    {
+        return $this->hasMany(AffiliateCommission::class);
+    }
+
+    public function clicks(): HasMany
+    {
+        return $this->hasMany(AffiliateClick::class);
+    }
+}

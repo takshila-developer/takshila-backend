@@ -47,6 +47,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'is_artisan',
         'artisan_approved_at',
         'last_feed_position',
+        'referred_by_user_id',
+        'referral_attributed_at',
+        'signup_discount_id',
     ];
 
     /**
@@ -76,6 +79,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'onboarding_completed_at' => 'datetime',
             'is_artisan' => 'boolean',
             'artisan_approved_at' => 'datetime',
+            'referral_attributed_at' => 'datetime',
         ];
     }
 
@@ -284,5 +288,50 @@ class User extends Authenticatable implements MustVerifyEmail
     public function carts()
     {
         return $this->hasMany(Cart::class);
+    }
+
+    public function affiliateAccount()
+    {
+        return $this->hasOne(AffiliateAccount::class);
+    }
+
+    public function ownedDiscounts()
+    {
+        return $this->hasMany(Discount::class, 'owner_user_id');
+    }
+
+    public function createdDiscounts()
+    {
+        return $this->hasMany(Discount::class, 'created_by');
+    }
+
+    public function referredBy()
+    {
+        return $this->belongsTo(User::class, 'referred_by_user_id');
+    }
+
+    public function referrals()
+    {
+        return $this->hasMany(User::class, 'referred_by_user_id');
+    }
+
+    public function signupDiscount()
+    {
+        return $this->belongsTo(Discount::class, 'signup_discount_id');
+    }
+
+    public function discountRedemptions()
+    {
+        return $this->hasMany(DiscountRedemption::class);
+    }
+
+    public function affiliateCommissions()
+    {
+        return $this->hasMany(AffiliateCommission::class, 'affiliate_user_id');
+    }
+
+    public function affiliateAttributedOrders()
+    {
+        return $this->hasMany(Order::class, 'affiliate_user_id');
     }
 }
