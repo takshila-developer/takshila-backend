@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JobPosting;
 use App\Services\ImageUrlService;
 use App\Services\S3StorageService;
+use App\Support\Countries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -103,7 +104,7 @@ class JobPostingController extends Controller
             'slug' => $slug,
             'department' => $request->department,
             'location' => $request->location,
-            'country' => $request->country,
+            'country' => Countries::normalize($request->input('country', [])),
             'wfh' => $request->wfh,
             'employment_type' => $request->employment_type,
             'description' => $request->description,
@@ -176,7 +177,7 @@ class JobPostingController extends Controller
             'title' => $request->title,
             'department' => $request->department,
             'location' => $request->location,
-            'country' => $request->country,
+            'country' => Countries::normalize($request->input('country', [])),
             'wfh' => $request->wfh,
             'employment_type' => $request->employment_type,
             'description' => $request->description,
@@ -218,7 +219,8 @@ class JobPostingController extends Controller
             'title' => 'required|string|max:255',
             'department' => 'required|string|in:' . implode(',', JobPosting::DEPARTMENTS),
             'location' => 'required|string|max:255',
-            'country' => 'required|string|in:' . implode(',', array_keys(JobPosting::COUNTRIES)),
+            'country' => 'required|array|min:1',
+            'country.*' => 'required|string|in:' . implode(',', array_keys(Countries::ALL)),
             'wfh' => 'required|string|in:' . implode(',', array_keys(JobPosting::WFH_OPTIONS)),
             'employment_type' => 'required|string|in:' . implode(',', array_keys(JobPosting::EMPLOYMENT_TYPES)),
             'description' => 'required|string',
@@ -267,9 +269,12 @@ class JobPostingController extends Controller
 
     private function formOptions(): array
     {
+        $countries = Countries::ALL;
+        asort($countries, SORT_NATURAL | SORT_FLAG_CASE);
+
         return [
             'departments' => JobPosting::DEPARTMENTS,
-            'countries' => JobPosting::COUNTRIES,
+            'countries' => $countries,
             'wfhOptions' => JobPosting::WFH_OPTIONS,
             'employmentTypes' => JobPosting::EMPLOYMENT_TYPES,
         ];

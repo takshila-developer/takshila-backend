@@ -37,7 +37,7 @@ class JobController extends Controller
             }
 
             if ($request->filled('country')) {
-                $query->where('country', $request->input('country'));
+                $query->forCountry($request->input('country'));
             }
 
             if ($request->filled('employment_type')) {

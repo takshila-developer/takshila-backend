@@ -26,6 +26,15 @@
     </div>
 </div>
 
+@php
+    $selectedCountries = old('country', optional($job)->country ?? []);
+    if (! is_array($selectedCountries)) {
+        $selectedCountries = $selectedCountries ? [$selectedCountries] : [];
+    }
+    $selectedCountries = array_map('strval', $selectedCountries);
+    $assetUrl = rtrim(env('ASSET_URL', ''), '/');
+@endphp
+
 <div class="row">
     <div class="col-md-4 mb-3">
         <label class="form-label">City <span class="text-danger">*</span></label>
@@ -34,13 +43,14 @@
     </div>
     <div class="col-md-4 mb-3">
         <label class="form-label">Country <span class="text-danger">*</span></label>
-        <select name="country" class="form-control" required>
-            <option value="">Select country</option>
+        <select name="country[]" id="job_countries" class="form-control" multiple>
             @foreach($countries as $value => $label)
-                <option value="{{ $value }}" @selected(old('country', optional($job)->country) === $value)>{{ $label }}</option>
+                <option value="{{ $value }}" @selected(in_array($value, $selectedCountries, true))>{{ $label }}</option>
             @endforeach
         </select>
+        <small class="text-muted">Search and select one or more countries.</small>
         @error('country')<div class="text-danger">{{ $message }}</div>@enderror
+        @error('country.*')<div class="text-danger">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-4 mb-3">
         <label class="form-label">WFH <span class="text-danger">*</span></label>
@@ -94,3 +104,31 @@
     <input type="datetime-local" name="published_at" class="form-control"
         value="{{ old('published_at', isset($job) && $job->published_at ? $job->published_at->format('Y-m-d\TH:i') : '') }}">
 </div>
+
+@once
+    @push('styles')
+        <link href="{{ $assetUrl }}/dashboard/assets/plugins/select2/select2.min.css" rel="stylesheet">
+        <style>
+            #job_countries + .select2-container {
+                width: 100% !important;
+            }
+            #job_countries + .select2-container .select2-selection--multiple {
+                min-height: 38px;
+            }
+        </style>
+    @endpush
+    @push('scripts')
+        <script src="{{ $assetUrl }}/dashboard/assets/plugins/select2/select2.min.js"></script>
+        <script>
+        (function () {
+            if (!window.jQuery) return;
+            jQuery('#job_countries').select2({
+                width: '100%',
+                placeholder: 'Search countries…',
+                allowClear: true,
+                closeOnSelect: false,
+            });
+        })();
+        </script>
+    @endpush
+@endonce
