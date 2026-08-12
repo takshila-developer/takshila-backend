@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Artisan;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\CloudWatch\MonitoringContext;
 use App\Support\UserPermissions;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -47,6 +48,8 @@ class AuthController extends Controller
                 ? $response
                 : response()->json(['success' => false, 'message' => 'Login failed'], $response->getStatusCode());
         } catch (\Exception $e) {
+            app(MonitoringContext::class)->reportHandledException($e, 'Artisan login failed');
+
             return response()->json([
                 'success' => false,
                 'message' => 'Login failed. Please try again.',
@@ -85,6 +88,8 @@ class AuthController extends Controller
                 ? $response
                 : response()->json(['success' => false, 'message' => 'Login failed'], $response->getStatusCode());
         } catch (\Exception $e) {
+            app(MonitoringContext::class)->reportHandledException($e, 'Artisan SPA login failed');
+
             return response()->json([
                 'success' => false,
                 'message' => 'Login failed. Please try again.',
@@ -118,6 +123,8 @@ class AuthController extends Controller
                 'message' => 'Successfully logged out',
             ]);
         } catch (\Exception $e) {
+            app(MonitoringContext::class)->reportHandledException($e, 'Artisan SPA logout failed');
+
             return response()->json([
                 'success' => false,
                 'message' => 'Logout failed',
@@ -144,6 +151,8 @@ class AuthController extends Controller
                 'message' => 'Successfully logged out',
             ]);
         } catch (\Exception $e) {
+            app(MonitoringContext::class)->reportHandledException($e, 'Artisan logout failed');
+
             return response()->json([
                 'success' => false,
                 'message' => 'Logout failed',

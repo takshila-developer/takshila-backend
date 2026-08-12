@@ -42,6 +42,12 @@ return [
 
     'max_payload_bytes' => (int) env('CLOUDWATCH_MAX_PAYLOAD_BYTES', 65536),
 
+    /*
+    | When true, structured request logs include a masked/truncated copy of the
+    | API JSON response body. HTML success pages and binary downloads are omitted.
+    */
+    'log_response_body' => (bool) env('CLOUDWATCH_LOG_RESPONSE_BODY', true),
+
     'application_name' => env('CLOUDWATCH_APPLICATION_NAME', env('APP_NAME', 'Laravel')),
 
     /*

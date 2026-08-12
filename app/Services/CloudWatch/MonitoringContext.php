@@ -3,6 +3,7 @@
 namespace App\Services\CloudWatch;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -159,6 +160,24 @@ class MonitoringContext
     public function setException(Throwable $exception): void
     {
         $this->exception = $exception;
+    }
+
+    /**
+     * Attach a caught exception to the current request log and ship details
+     * through the application log channel (CloudWatch when enabled).
+     */
+    public function reportHandledException(Throwable $exception, string $message = 'Handled exception'): void
+    {
+        $this->setException($exception);
+
+        try {
+            $details = ExceptionLogFormatter::format($exception) ?? [];
+            $details['request_id'] = $this->requestId !== '' ? $this->requestId : null;
+
+            Log::error($message, $details);
+        } catch (Throwable) {
+            // Logging must never break the request.
+        }
     }
 
     private function sanitizeSql(string $sql): string

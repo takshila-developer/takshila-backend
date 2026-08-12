@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\CloudWatch\MonitoringContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -70,6 +71,8 @@ class SpaAuthController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
+            app(MonitoringContext::class)->reportHandledException($e, 'SPA login failed');
+
             return response()->json([
                 'success' => false,
                 'message' => 'Login failed. Please try again.',
@@ -91,6 +94,8 @@ class SpaAuthController extends Controller
                 'message' => 'Successfully logged out',
             ]);
         } catch (\Exception $e) {
+            app(MonitoringContext::class)->reportHandledException($e, 'SPA logout failed');
+
             return response()->json([
                 'success' => false,
                 'message' => 'Logout failed',
