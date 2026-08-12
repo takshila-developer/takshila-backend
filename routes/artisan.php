@@ -45,11 +45,14 @@ Route::prefix('artisan')->group(function () {
         });
 
         Route::middleware('permission:artisan.products.create,web')->group(function () {
+            Route::get('/products/listing/form-options', [ProductController::class, 'listingFormOptions']);
+            Route::post('/products/listing', [ProductController::class, 'storeListing']);
             Route::post('/products/custom', [ProductController::class, 'storeCustom']);
             Route::post('/products/jewellery', [ProductController::class, 'storeJewellery']);
         });
 
         Route::middleware('permission:artisan.products.update,web')->group(function () {
+            Route::post('/products/listing/{id}', [ProductController::class, 'updateListing'])->whereNumber('id');
             Route::post('/products/custom/{id}', [ProductController::class, 'updateCustom']);
             Route::post('/products/jewellery/{id}', [ProductController::class, 'updateJewellery'])->whereNumber('id');
         });

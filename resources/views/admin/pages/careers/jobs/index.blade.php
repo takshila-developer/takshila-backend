@@ -63,12 +63,25 @@
                 ]
             });
 
-            $(document).on('click', '.toggle-published', function() {
+            $(document).on('change', '.toggle-published', function() {
+                const $input = $(this);
+                const previous = ! $input.prop('checked');
+
                 $.post("{{ route('admin.careers.jobs.toggle-published') }}", {
-                    id: $(this).data('id'),
+                    id: $input.data('id'),
                     _token: "{{ csrf_token() }}"
-                }, function() {
-                    table.ajax.reload();
+                })
+                .done(function(response) {
+                    table.ajax.reload(null, false);
+                    if (typeof toastr !== 'undefined') {
+                        toastr.success(response.status ? 'Job published.' : 'Job unpublished.');
+                    }
+                })
+                .fail(function(xhr) {
+                    $input.prop('checked', previous);
+                    if (typeof toastr !== 'undefined') {
+                        toastr.error(xhr.responseJSON?.message || 'Unable to update status.');
+                    }
                 });
             });
 
@@ -76,11 +89,11 @@
                 const jobId = $(this).data('id');
                 if (confirm('Are you sure you want to delete this job posting?')) {
                     $.ajax({
-                        url: "{{ url('/admin/careers/jobs') }}/" + jobId,
+                        url: "{{ url('/portal/careers/jobs') }}/" + jobId,
                         type: 'DELETE',
                         data: { _token: "{{ csrf_token() }}" },
                         success: function() {
-                            table.ajax.reload();
+                            table.ajax.reload(null, false);
                             toastr.success('Job deleted successfully!');
                         },
                         error: function() {

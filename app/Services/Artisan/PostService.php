@@ -314,21 +314,23 @@ class PostService
         string $field = 'story_media',
         string $inputKey = 'story_media_input',
         bool $requireFiles = false,
+        int $maxKilobytes = 102400,
     ): void {
         $imageMimes = 'jpeg,png,jpg,gif,webp';
         $videoMimes = 'mp4,mov,quicktime,webm,avi';
         $input = $request->input($inputKey, $request->input('content_media_input', 'auto'));
+        $imageMax = min($maxKilobytes, 10240);
 
         $rules[$field] = $requireFiles
             ? ['required', 'array', 'min:1']
             : ['nullable', 'array'];
 
         if ($input === 'video') {
-            $rules[$field.'.*'] = ['file', 'mimes:'.$videoMimes, 'max:102400'];
+            $rules[$field.'.*'] = ['file', 'mimes:'.$videoMimes, 'max:'.$maxKilobytes];
         } elseif ($input === 'image') {
-            $rules[$field.'.*'] = ['file', 'image', 'mimes:'.$imageMimes, 'max:10240'];
+            $rules[$field.'.*'] = ['file', 'image', 'mimes:'.$imageMimes, 'max:'.$imageMax];
         } else {
-            $rules[$field.'.*'] = ['file', 'mimes:'.$imageMimes.','.$videoMimes, 'max:102400'];
+            $rules[$field.'.*'] = ['file', 'mimes:'.$imageMimes.','.$videoMimes, 'max:'.$maxKilobytes];
         }
     }
 

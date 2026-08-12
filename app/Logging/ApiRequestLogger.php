@@ -2,11 +2,15 @@
 
 namespace App\Logging;
 
+use App\Services\CloudWatch\ExceptionLogFormatter;
 use App\Services\CloudWatch\MonitoringContext;
 use App\Services\CloudWatch\SensitiveDataMasker;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class ApiRequestLogger
@@ -105,17 +109,27 @@ class ApiRequestLogger
         if ($response === null) {
             return [
                 'status_code' => null,
+                'successful' => null,
                 'headers' => [],
+                'content_type' => null,
                 'response_size_bytes' => 0,
+                'body' => null,
+                'error_message' => null,
             ];
         }
 
-        $content = $response->getContent();
+        $status = $response->getStatusCode();
+        $content = $this->safeResponseContent($response);
+        $body = $this->extractResponseBody($response, $content, $status);
 
         return [
-            'status_code' => $response->getStatusCode(),
+            'status_code' => $status,
+            'successful' => $status >= 200 && $status < 300,
             'headers' => $this->masker->maskHeaders($response->headers->all()),
+            'content_type' => $response->headers->get('Content-Type'),
             'response_size_bytes' => is_string($content) ? strlen($content) : 0,
+            'body' => $body,
+            'error_message' => $this->extractErrorMessage($status, $body),
         ];
     }
 
@@ -165,17 +179,95 @@ class ApiRequestLogger
      */
     private function buildExceptionSection(?Throwable $exception): ?array
     {
-        if ($exception === null) {
+        return ExceptionLogFormatter::format($exception);
+    }
+
+    private function safeResponseContent(Response $response): ?string
+    {
+        if ($response instanceof BinaryFileResponse || $response instanceof StreamedResponse) {
             return null;
         }
 
-        return [
-            'class' => $exception::class,
-            'message' => $exception->getMessage(),
-            'file' => $exception->getFile(),
-            'line' => $exception->getLine(),
-            'stack_trace' => $exception->getTraceAsString(),
-        ];
+        try {
+            $content = $response->getContent();
+
+            return is_string($content) ? $content : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|string|null
+     */
+    private function extractResponseBody(Response $response, ?string $content, int $status): mixed
+    {
+        if (! config('cloudwatch.log_response_body', true)) {
+            return ['_omitted' => true, 'reason' => 'disabled'];
+        }
+
+        if ($response instanceof BinaryFileResponse || $response instanceof StreamedResponse) {
+            return ['_omitted' => true, 'reason' => 'streamed_or_binary'];
+        }
+
+        $contentType = strtolower((string) $response->headers->get('Content-Type', ''));
+        $isJson = str_contains($contentType, 'json') || $response instanceof JsonResponse;
+        $isBinary = preg_match('/^(image|audio|video)\\/|application\\/(octet-stream|pdf|zip|gzip)/', $contentType) === 1;
+
+        if ($isBinary) {
+            return ['_omitted' => true, 'reason' => 'binary_content_type'];
+        }
+
+        if (! $isJson && $status < 400 && str_contains($contentType, 'html')) {
+            return ['_omitted' => true, 'reason' => 'html_success'];
+        }
+
+        if (($content === null || $content === '') && $response instanceof JsonResponse) {
+            try {
+                return $this->masker->mask($response->getData(true));
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
+        if ($content === null || $content === '') {
+            return null;
+        }
+
+        $maxBytes = (int) config('cloudwatch.max_payload_bytes', 65536);
+
+        if (strlen($content) > $maxBytes) {
+            return [
+                '_truncated' => true,
+                'size_bytes' => strlen($content),
+                'preview' => substr($content, 0, min(2048, $maxBytes)),
+            ];
+        }
+
+        $decoded = json_decode($content, true);
+
+        if (json_last_error() === JSON_ERROR_NONE) {
+            return $this->masker->mask($decoded);
+        }
+
+        if (! mb_check_encoding($content, 'UTF-8')) {
+            return ['_omitted' => true, 'reason' => 'non_utf8'];
+        }
+
+        return $content;
+    }
+
+    private function extractErrorMessage(int $status, mixed $body): ?string
+    {
+        if ($status < 400) {
+            return null;
+        }
+
+        if (is_array($body) && isset($body['message']) && is_string($body['message'])) {
+            return $body['message'];
+        }
+
+        return 'HTTP '.$status;
     }
 
     /**

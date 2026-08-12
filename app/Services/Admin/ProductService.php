@@ -111,8 +111,12 @@ class ProductService
         if ($subtype) {
             $categoryId = (int) $subtype['id'];
             $productType = (string) $subtype['name'];
+        } elseif ($subtypes !== []) {
+            return ['subtype_id' => 'Please select a sub category.'];
         } elseif ($categoryId < 1) {
-            return ['subtype_id' => 'Please select a sub-type.'];
+            // No child categories — use the root category itself.
+            $categoryId = $rootId;
+            $productType = (string) ($root['name'] ?? '');
         } else {
             $productType = (string) (collect($subtypes)->firstWhere('id', $categoryId)['name'] ?? '');
         }
@@ -160,12 +164,36 @@ class ProductService
     }
 
     /**
+     * Flatten meta for admin product show — prefer appendable custom_fields (PDP-style).
+     *
      * @param  array<string, mixed>  $metaData
      * @return array<string, scalar>
      */
     public function metaDataForDisplay(array $metaData): array
     {
         $metaData = Product::metaDataForApiResponse($metaData);
+
+        $customRows = [];
+        if (! empty($metaData['custom_fields']) && is_array($metaData['custom_fields'])) {
+            foreach ($metaData['custom_fields'] as $field) {
+                if (! is_array($field)) {
+                    continue;
+                }
+
+                $label = trim((string) ($field['label'] ?? ''));
+                $value = trim((string) ($field['value'] ?? ''));
+
+                if ($label === '' || $value === '') {
+                    continue;
+                }
+
+                $customRows[$label] = $value;
+            }
+        }
+
+        if ($customRows !== []) {
+            return $customRows;
+        }
 
         foreach ([
             'story',
@@ -177,6 +205,9 @@ class ProductService
             'product_type_slug',
             'credential_id',
             'price',
+            'listing_format',
+            'custom_fields',
+            'description',
         ] as $key) {
             unset($metaData[$key]);
         }

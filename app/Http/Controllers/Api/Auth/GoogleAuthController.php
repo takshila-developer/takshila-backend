@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\WelcomeMail;
 use App\Models\User;
+use App\Services\CloudWatch\MonitoringContext;
 use App\Support\UserPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -81,7 +82,10 @@ class GoogleAuthController extends Controller
                 try {
                     Mail::to($user->email)->send(new WelcomeMail($user));
                 } catch (\Exception $e) {
-                    Log::error('Welcome email failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
+                    app(MonitoringContext::class)->reportHandledException(
+                        $e,
+                        'Welcome email failed for user ID '.$user->id
+                    );
                 }
             }
 
@@ -119,7 +123,7 @@ class GoogleAuthController extends Controller
                 'errors' => $e->errors()
             ], 422);
         } catch (\Exception $e) {
-            Log::error('Google API Auth Error: ' . $e->getMessage());
+            app(MonitoringContext::class)->reportHandledException($e, 'Google API Auth Error');
 
             return response()->json([
                 'success' => false,
@@ -167,7 +171,7 @@ class GoogleAuthController extends Controller
             ];
 
         } catch (\Exception $e) {
-            Log::error('Google token verification exception: ' . $e->getMessage());
+            app(MonitoringContext::class)->reportHandledException($e, 'Google token verification exception');
             return null;
         }
     }

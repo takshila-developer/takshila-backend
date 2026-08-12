@@ -14,9 +14,9 @@
     $fieldClass = $fieldClass ?? 'listing-field';
 @endphp
 
-<div class="form-group mb-4">
+<div class="mb-3">
     @if (! empty($sectionLabel))
-        <label class="d-block mb-2">{!! $sectionLabel !!}</label>
+        <label class="form-label d-block">{!! $sectionLabel !!}</label>
     @endif
 
     <div class="row align-items-center">

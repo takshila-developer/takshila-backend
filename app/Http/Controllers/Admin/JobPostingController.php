@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JobPosting;
 use App\Services\ImageUrlService;
 use App\Services\S3StorageService;
+use App\Support\Countries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,10 +39,14 @@ class JobPostingController extends Controller
 
             return DataTables::of($jobs)
                 ->addColumn('is_published', function (JobPosting $job) {
-                    $btnClass = $job->is_published ? 'btn-success' : 'btn-secondary';
-                    $statusText = $job->is_published ? 'Published' : 'Draft';
+                    $checked = $job->is_published ? ' checked' : '';
+                    $switchId = 'job-status-' . $job->id;
 
-                    return '<button class="btn btn-sm toggle-published ' . $btnClass . '" data-id="' . $job->id . '">' . $statusText . '</button>';
+                    return '
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input toggle-published" id="' . $switchId . '" data-id="' . $job->id . '"' . $checked . '>
+                        <label class="custom-control-label" for="' . $switchId . '"></label>
+                    </div>';
                 })
                 ->editColumn('title', function (JobPosting $job) {
                     return '<a href="' . route('admin.careers.jobs.show', $job->id) . '" class="text-primary fw-medium">' . e(Str::limit($job->title, 50)) . '</a>';
@@ -103,7 +108,7 @@ class JobPostingController extends Controller
             'slug' => $slug,
             'department' => $request->department,
             'location' => $request->location,
-            'country' => $request->country,
+            'country' => Countries::normalize($request->input('country', [])),
             'wfh' => $request->wfh,
             'employment_type' => $request->employment_type,
             'description' => $request->description,
@@ -176,7 +181,7 @@ class JobPostingController extends Controller
             'title' => $request->title,
             'department' => $request->department,
             'location' => $request->location,
-            'country' => $request->country,
+            'country' => Countries::normalize($request->input('country', [])),
             'wfh' => $request->wfh,
             'employment_type' => $request->employment_type,
             'description' => $request->description,
@@ -217,8 +222,9 @@ class JobPostingController extends Controller
         return Validator::make($request->all(), [
             'title' => 'required|string|max:255',
             'department' => 'required|string|in:' . implode(',', JobPosting::DEPARTMENTS),
-            'location' => 'nullable|string|max:255',
-            'country' => 'required|string|in:' . implode(',', array_keys(JobPosting::COUNTRIES)),
+            'location' => 'required|string|max:255',
+            'country' => 'required|array|min:1',
+            'country.*' => 'required|string|in:' . implode(',', array_keys(Countries::ALL)),
             'wfh' => 'required|string|in:' . implode(',', array_keys(JobPosting::WFH_OPTIONS)),
             'employment_type' => 'required|string|in:' . implode(',', array_keys(JobPosting::EMPLOYMENT_TYPES)),
             'description' => 'required|string',
@@ -267,9 +273,12 @@ class JobPostingController extends Controller
 
     private function formOptions(): array
     {
+        $countries = Countries::ALL;
+        asort($countries, SORT_NATURAL | SORT_FLAG_CASE);
+
         return [
             'departments' => JobPosting::DEPARTMENTS,
-            'countries' => JobPosting::COUNTRIES,
+            'countries' => $countries,
             'wfhOptions' => JobPosting::WFH_OPTIONS,
             'employmentTypes' => JobPosting::EMPLOYMENT_TYPES,
         ];

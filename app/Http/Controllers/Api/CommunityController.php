@@ -213,6 +213,7 @@ class CommunityController extends Controller
             'product_category' => $item->resolvedRootCategorySlug(),
             'product_type_label' => $item->resolvedProductTypeLabel(),
             'is_custom_listing' => $item->isCustomListing(),
+            ...$item->fabricationTypeForApi(),
             'product_type' => Product::productTypeForApi($item->category),
             'category' => Product::categoryForApi($item->category),
             'meta_data' => $metaForApi,
