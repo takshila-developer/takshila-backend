@@ -39,10 +39,14 @@ class JobPostingController extends Controller
 
             return DataTables::of($jobs)
                 ->addColumn('is_published', function (JobPosting $job) {
-                    $btnClass = $job->is_published ? 'btn-success' : 'btn-secondary';
-                    $statusText = $job->is_published ? 'Published' : 'Draft';
+                    $checked = $job->is_published ? ' checked' : '';
+                    $switchId = 'job-status-' . $job->id;
 
-                    return '<button class="btn btn-sm toggle-published ' . $btnClass . '" data-id="' . $job->id . '">' . $statusText . '</button>';
+                    return '
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input toggle-published" id="' . $switchId . '" data-id="' . $job->id . '"' . $checked . '>
+                        <label class="custom-control-label" for="' . $switchId . '"></label>
+                    </div>';
                 })
                 ->editColumn('title', function (JobPosting $job) {
                     return '<a href="' . route('admin.careers.jobs.show', $job->id) . '" class="text-primary fw-medium">' . e(Str::limit($job->title, 50)) . '</a>';
