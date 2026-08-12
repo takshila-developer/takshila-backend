@@ -189,6 +189,23 @@ Route::middleware(['web', 'admin'])->group(function () {
         ->middleware('permission:blogs.delete,admin')
         ->name('blogs.destroy');
 
+    Route::middleware('permission:discounts.create,admin')->group(function () {
+        Route::get('/discounts/create', [App\Http\Controllers\Admin\DiscountController::class, 'create'])->name('discounts.create');
+        Route::post('/discounts', [App\Http\Controllers\Admin\DiscountController::class, 'store'])->name('discounts.store');
+    });
+    Route::middleware('permission:discounts.view,admin')->group(function () {
+        Route::get('/discounts', [App\Http\Controllers\Admin\DiscountController::class, 'index'])->name('discounts.index');
+        Route::get('/discounts/{id}', [App\Http\Controllers\Admin\DiscountController::class, 'show'])->name('discounts.show')->where('id', '[0-9]+');
+    });
+    Route::middleware('permission:discounts.update,admin')->group(function () {
+        Route::get('/discounts/{id}/edit', [App\Http\Controllers\Admin\DiscountController::class, 'edit'])->name('discounts.edit')->where('id', '[0-9]+');
+        Route::put('/discounts/{id}', [App\Http\Controllers\Admin\DiscountController::class, 'update'])->name('discounts.update')->where('id', '[0-9]+');
+    });
+    Route::delete('/discounts/{id}', [App\Http\Controllers\Admin\DiscountController::class, 'destroy'])
+        ->middleware('permission:discounts.delete,admin')
+        ->name('discounts.destroy')
+        ->where('id', '[0-9]+');
+
     Route::middleware('permission:affiliates.create,admin')->group(function () {
         Route::get('/affiliates/create', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'create'])->name('affiliates.create');
         Route::post('/affiliates', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'store'])->name('affiliates.store');
@@ -205,6 +222,7 @@ Route::middleware(['web', 'admin'])->group(function () {
         ->middleware('permission:affiliates.delete,admin')
         ->name('affiliates.destroy')
         ->where('id', '[0-9]+');
+
     Route::middleware('permission:admins.create,admin')->group(function () {
         Route::get('/admins/create', [AdminUserController::class, 'create'])->name('admins.create');
         Route::post('/admins', [AdminUserController::class, 'store'])->name('admins.store');
