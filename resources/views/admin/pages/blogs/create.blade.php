@@ -32,6 +32,14 @@
                             </div>
 
                             <div class="mb-3">
+                                <label class="form-label">Author Name</label>
+                                <input type="text" name="author_name" class="form-control" value="{{ old('author_name') }}" maxlength="255">
+                                @error('author_name')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
                                 <label class="form-label">Content <span class="text-danger">*</span></label>
                                 <textarea id="editor" name="content" class="form-control" rows="10" required>{{ old('content') }}</textarea>
                                 @error('content')

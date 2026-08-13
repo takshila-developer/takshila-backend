@@ -24,25 +24,24 @@ class MonitoringExceptionReporter
             $this->context->ensureBootstrapped();
             $this->context->setException($exception);
 
+            $request = app()->bound(Request::class) ? app(Request::class) : null;
+
             $this->logsService->send([
                 'event' => 'api_exception',
                 'request_id' => $this->context->requestId,
                 'request_id_source' => $this->context->requestIdSource,
-                'exception' => [
-                    'class' => $exception::class,
-                    'message' => $exception->getMessage(),
-                    'file' => $exception->getFile(),
-                    'line' => $exception->getLine(),
-                    'stack_trace' => $exception->getTraceAsString(),
+                'request' => [
+                    'method' => $request?->getMethod(),
+                    'url' => $request ? '/'.$request->path() : null,
+                    'full_url' => $request?->fullUrl(),
                 ],
+                'exception' => ExceptionLogFormatter::format($exception),
                 'context' => [
                     'application_name' => config('cloudwatch.application_name'),
                     'release_version' => config('cloudwatch.release_version'),
                     'environment' => app()->environment(),
                 ],
             ]);
-
-            $request = app()->bound(Request::class) ? app(Request::class) : null;
             $route = $request?->route();
             $action = $route?->getActionName();
             $controller = is_string($action) && str_contains($action, '@')

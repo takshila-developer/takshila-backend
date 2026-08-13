@@ -789,6 +789,11 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     Route::post('/{id}/engage', [EngagementController::class, 'store'])
         ->middleware('permission:engagements.create,web')
         ->defaults('engageableType', EngageableType::PRODUCT);
+
+    // Delete a community product (DB + S3 media) — super admin only, checked in controller
+    Route::delete('/{id}', [ApiCommunityController::class, 'destroy'])
+        ->whereNumber('id');
+
     Route::get('/{id}/tags', function ($id) {
         try {
             $product = Product::with('tags')->findOrFail($id);
@@ -4644,6 +4649,7 @@ Route::prefix('blog')->group(function () {
                 return [
                     'id' => $blog->id,
                     'title' => $blog->title,
+                    'author_name' => $blog->author_name,
                     'slug' => $blog->slug,
                     'content' => $blog->content,
                     'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
@@ -4692,6 +4698,7 @@ Route::prefix('blog')->group(function () {
                     'blog' => [
                         'id' => $blog->id,
                         'title' => $blog->title,
+                        'author_name' => $blog->author_name,
                         'slug' => $blog->slug,
                         'content' => $blog->content,
                         'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,

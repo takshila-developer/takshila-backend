@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\WelcomeMail;
 use App\Models\User;
+use App\Services\CloudWatch\MonitoringContext;
 use App\Support\UserPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,7 +80,10 @@ class FacebookAuthController extends Controller
                 try {
                     Mail::to($user->email)->send(new WelcomeMail($user));
                 } catch (\Exception $e) {
-                    Log::error('Welcome email failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
+                    app(MonitoringContext::class)->reportHandledException(
+                        $e,
+                        'Welcome email failed for user ID '.$user->id
+                    );
                 }
             }
 
@@ -117,7 +121,7 @@ class FacebookAuthController extends Controller
                 'errors' => $e->errors()
             ], 422);
         } catch (\Exception $e) {
-            Log::error('Facebook API Auth Error: ' . $e->getMessage());
+            app(MonitoringContext::class)->reportHandledException($e, 'Facebook API Auth Error');
 
             return response()->json([
                 'success' => false,
@@ -162,7 +166,7 @@ class FacebookAuthController extends Controller
             ];
 
         } catch (\Exception $e) {
-            Log::error('Facebook token verification exception: ' . $e->getMessage());
+            app(MonitoringContext::class)->reportHandledException($e, 'Facebook token verification exception');
             return null;
         }
     }

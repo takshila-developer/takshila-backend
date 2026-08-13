@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\User;
-use Illuminate\Validation\ValidationException;
+use App\Services\CloudWatch\MonitoringContext;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 
 class LoginController extends Controller
@@ -65,6 +66,8 @@ class LoginController extends Controller
                 'errors' => $e->errors()
             ], 422);
         } catch (\Exception $e) {
+            app(MonitoringContext::class)->reportHandledException($e, 'Login failed');
+
             return response()->json([
                 'success' => false,
                 'message' => 'Login failed. Please try again.'

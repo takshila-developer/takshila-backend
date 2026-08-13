@@ -8,6 +8,7 @@ class Blog extends Model
 {
     protected $fillable = [
         'title',
+        'author_name',
         'slug',
         'content',
         'thumbnail',

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\ImageUrlService;
+use App\Support\Countries;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -18,11 +19,8 @@ class JobPosting extends Model
         'Others',
     ];
 
-    public const COUNTRIES = [
-        'us' => 'United States',
-        'india' => 'India',
-        'uk' => 'United Kingdom',
-    ];
+    /** @deprecated Use Countries::ALL — kept for any legacy references */
+    public const COUNTRIES = Countries::ALL;
 
     public const WFH_OPTIONS = [
         'remote' => 'Remote',
@@ -56,6 +54,7 @@ class JobPosting extends Model
     protected function casts(): array
     {
         return [
+            'country' => 'array',
             'is_published' => 'boolean',
             'published_at' => 'datetime',
             'sort_order' => 'integer',
@@ -72,14 +71,29 @@ class JobPosting extends Model
         return $query->where('is_published', true);
     }
 
+    public function scopeForCountry($query, string $country)
+    {
+        $code = strtolower(trim($country));
+
+        return $query->whereJsonContains('country', $code);
+    }
+
     public function employmentTypeLabel(): string
     {
         return self::EMPLOYMENT_TYPES[$this->employment_type] ?? $this->employment_type;
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function countryCodes(): array
+    {
+        return Countries::normalize($this->country);
+    }
+
     public function countryLabel(): string
     {
-        return self::COUNTRIES[$this->country] ?? $this->country;
+        return implode(', ', Countries::labels($this->countryCodes()));
     }
 
     public function wfhLabel(): string
@@ -90,6 +104,8 @@ class JobPosting extends Model
     public function forApi(bool $includeDetails = false): array
     {
         $imageUrlService = app(ImageUrlService::class);
+        $codes = $this->countryCodes();
+        $labels = Countries::labels($codes);
 
         $data = [
             'id' => $this->id,
@@ -98,8 +114,10 @@ class JobPosting extends Model
             'department' => $this->department,
             'department_slug' => \Illuminate\Support\Str::slug($this->department),
             'location' => $this->location,
-            'country' => $this->country,
-            'country_label' => $this->countryLabel(),
+            'country' => $codes,
+            'countries' => $codes,
+            'country_labels' => $labels,
+            'country_label' => implode(', ', $labels),
             'wfh' => $this->wfh,
             'wfh_label' => $this->wfhLabel(),
             'employment_type' => $this->employment_type,

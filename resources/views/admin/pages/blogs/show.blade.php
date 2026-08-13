@@ -35,6 +35,9 @@
                                 <span class="text-muted small">{{ $blog->published_at->format('M d, Y H:i') }}</span>
                             @endif
                         </div>
+                        @if ($blog->author_name)
+                            <p class="text-muted small mb-1">Author: {{ $blog->author_name }}</p>
+                        @endif
                         <p class="text-muted small mb-2">Slug: {{ $blog->slug }}</p>
                         <hr>
                         <div class="blog-content text-dark" style="white-space: pre-wrap;">{{ $blog->content }}</div>

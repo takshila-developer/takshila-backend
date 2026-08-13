@@ -17,7 +17,7 @@ class BlogController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $blogs = Blog::select(['id', 'title', 'slug', 'thumbnail', 'is_published', 'published_at', 'created_at'])
+            $blogs = Blog::select(['id', 'title', 'author_name', 'slug', 'thumbnail', 'is_published', 'published_at', 'created_at'])
                 ->latest('created_at');
             $imageUrlService = new ImageUrlService();
 
@@ -63,6 +63,9 @@ class BlogController extends Controller
                 ->editColumn('title', function ($blog) {
                     return '<a href="' . route('admin.blogs.show', $blog->id) . '" class="text-primary fw-medium">' . e(Str::limit($blog->title, 50)) . '</a>';
                 })
+                ->editColumn('author_name', function ($blog) {
+                    return $blog->author_name ? e($blog->author_name) : '—';
+                })
                 ->rawColumns(['thumbnail', 'title', 'is_published', 'action'])
                 ->make(true);
         }
@@ -78,6 +81,7 @@ class BlogController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
+            'author_name' => 'nullable|string|max:255',
             'content' => 'required|string',
             'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'is_published' => 'boolean',
@@ -147,6 +151,7 @@ class BlogController extends Controller
 
         Blog::create([
             'title' => $request->title,
+            'author_name' => $request->author_name,
             'slug' => $slug,
             'content' => $request->content,
             'thumbnail' => $thumbnailPath,
@@ -230,6 +235,7 @@ class BlogController extends Controller
 
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
+            'author_name' => 'nullable|string|max:255',
             'content' => 'required|string',
             'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'is_published' => 'boolean',
@@ -311,6 +317,7 @@ class BlogController extends Controller
         }
 
         $blog->title = $request->title;
+        $blog->author_name = $request->author_name;
         $blog->content = $request->content;
         $blog->is_published = $request->has('is_published');
         $blog->published_at = $publishedAt;

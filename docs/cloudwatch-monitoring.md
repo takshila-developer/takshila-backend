@@ -66,11 +66,13 @@ AWS Console → **CloudWatch** → **Logs** → **Log groups** → `laravel-api`
 Use **Logs Insights** to query JSON fields, for example:
 
 ```sql
-fields @timestamp, request_id, request.method, request.url, response.status_code, timing.response_time_ms
+fields @timestamp, request_id, request.method, request.url, response.status_code, response.error_message, timing.response_time_ms
 | filter event = "api_request"
 | sort @timestamp desc
 | limit 50
 ```
+
+Error responses include `response.body` (masked JSON) and `response.error_message`. Unhandled and caught exceptions include class, message, file, line, stack trace, and previous exception under `exception`.
 
 ## How metrics are sent
 
@@ -123,7 +125,7 @@ These fields are never logged in plain text (replaced with `***`):
 
 `password`, `password_confirmation`, `token`, `access_token`, `refresh_token`, `authorization`, `cookie`, `secret`, `api_key`, `credit_card`, `cvv`
 
-Applies to request payload, query parameters, route parameters, and headers.
+Applies to request payload, query parameters, route parameters, headers, and response bodies.
 
 ## Database monitoring
 
