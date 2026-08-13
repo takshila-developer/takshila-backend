@@ -41,6 +41,12 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // This app is API/SPA-only and has no named "login" route. Without this
+        // override, Laravel's default redirectGuestsTo(fn () => route('login'))
+        // throws RouteNotFoundException on every unauthenticated request instead
+        // of returning a normal 401 JSON response.
+        $middleware->redirectGuestsTo(fn () => null);
+
         // IMPORTANT:
         // Don't replace the default "web" middleware stack. Sanctum's SPA cookie auth
         // relies on the normal cookie + session middleware pipeline.
