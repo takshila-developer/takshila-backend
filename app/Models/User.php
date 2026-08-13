@@ -9,6 +9,7 @@ use Illuminate\Notifications\Notifiable;
 use App\Notifications\CustomVerifyEmailNotification;
 use App\Notifications\CustomResetPasswordNotification;
 use App\Services\ImageUrlService;
+use App\Support\AdminPermissions;
 use App\Support\UserPermissions;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
@@ -122,6 +123,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 ->pluck('name')
                 ->values()
                 ->all(),
+            'is_super_admin' => $this->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD),
             'created_at' => $this->created_at,
         ];
     }
