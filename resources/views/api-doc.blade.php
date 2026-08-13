@@ -3213,6 +3213,7 @@ page (optional, default: 1) - Page number</pre>
             {
                 "id": 1,
                 "title": "Blog Title",
+                "author_name": "Jane Doe",
                 "slug": "blog-title",
                 "content": "Blog content here...",
                 "thumbnail": "https://...",
@@ -3276,6 +3277,7 @@ page (optional, default: 1) - Page number</pre>
         "blog": {
             "id": 1,
             "title": "Blog Title",
+            "author_name": "Jane Doe",
             "slug": "blog-title",
             "content": "Full blog content here...",
             "thumbnail": "https://...",
