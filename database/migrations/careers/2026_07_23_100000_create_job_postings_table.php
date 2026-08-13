@@ -10,7 +10,13 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::connection($this->connection)->create('job_postings', function (Blueprint $table) {
+        $schema = Schema::connection($this->connection);
+
+        if ($schema->hasTable('job_postings')) {
+            return;
+        }
+
+        $schema->create('job_postings', function (Blueprint $table) {
             $table->id();
             $table->string('title');
             $table->string('slug')->unique();
