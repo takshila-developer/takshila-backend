@@ -20,6 +20,7 @@
                             <th>#</th>
                             <th>Thumbnail</th>
                             <th>Title</th>
+                            <th>Author</th>
                             <th>Slug</th>
                             <th>Status</th>
                             <th>Published At</th>
@@ -57,6 +58,10 @@
                     {
                         data: 'title',
                         name: 'title'
+                    },
+                    {
+                        data: 'author_name',
+                        name: 'author_name'
                     },
                     {
                         data: 'slug',

@@ -4644,6 +4644,7 @@ Route::prefix('blog')->group(function () {
                 return [
                     'id' => $blog->id,
                     'title' => $blog->title,
+                    'author_name' => $blog->author_name,
                     'slug' => $blog->slug,
                     'content' => $blog->content,
                     'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
@@ -4692,6 +4693,7 @@ Route::prefix('blog')->group(function () {
                     'blog' => [
                         'id' => $blog->id,
                         'title' => $blog->title,
+                        'author_name' => $blog->author_name,
                         'slug' => $blog->slug,
                         'content' => $blog->content,
                         'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,

@@ -34,6 +34,14 @@
                             </div>
 
                             <div class="mb-3">
+                                <label class="form-label">Author Name</label>
+                                <input type="text" name="author_name" class="form-control" value="{{ old('author_name', $blog->author_name) }}" maxlength="255">
+                                @error('author_name')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
                                 <label class="form-label">Slug</label>
                                 <input type="text" class="form-control" value="{{ $blog->slug }}" disabled>
                                 <small class="text-muted">Slug is auto-generated from title</small>
