@@ -38,6 +38,9 @@ use App\Services\ImageUrlService;
 use App\Services\Order\OrderCustomerTrackingPresenter;
 use App\Services\S3StorageService;
 use App\Services\PinataService;
+use App\Services\DiscountService;
+use App\Http\Controllers\Api\CheckoutDiscountController;
+use App\Http\Controllers\Api\AffiliateController;
 use App\Services\BlockchainApiService;
 use App\Support\EngageableType;
 use App\Models\AiModel;
@@ -1765,7 +1768,9 @@ Route::post('/create-checkout-session', function (Request $request) {
         $checkoutSession = \App\Models\CheckoutSession::create([
             'user_id' => $user->id,
             'status' => 'INITIATED',
+            'subtotal_amount' => $totalAmount,
             'total_amount' => $totalAmount,
+            'discount_amount' => 0,
             'currency' => $currency,
             'expires_at' => now()->addMinutes(20),
         ]);
@@ -1788,14 +1793,13 @@ Route::post('/create-checkout-session', function (Request $request) {
         return response()->json([
             'success' => true,
             'message' => 'Proceeding to checkout',
-            'data' => [
+            'data' => array_merge([
                 'checkout_session_id' => $checkoutSession->id,
                 'status' => $checkoutSession->status,
-                'total_amount' => $checkoutSession->total_amount,
                 'currency' => $checkoutSession->currency,
                 'expires_at' => $checkoutSession->expires_at,
                 'items_count' => $carts->count(),
-            ]
+            ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession))
         ], 201);
 
     } catch (\Illuminate\Validation\ValidationException $e) {
@@ -2026,14 +2030,14 @@ Route::get('/checkout-session', function (Request $request) {
             ->get();
 
         $imageUrlService = new ImageUrlService();
+        $checkoutSession->loadMissing('discount');
 
         return response()->json([
             'success' => true,
             'message' => 'Checkout session retrieved successfully',
-            'data' => [
+            'data' => array_merge([
                 'checkout_session_id' => $checkoutSession->id,
                 'status' => $checkoutSession->status,
-                'total_amount' => $checkoutSession->total_amount,
                 'currency' => $checkoutSession->currency,
                 'expires_at' => $checkoutSession->expires_at,
                 'items' => $items->map(function ($item) use ($imageUrlService) {
@@ -2063,7 +2067,7 @@ Route::get('/checkout-session', function (Request $request) {
                     ];
                 }),
                 'items_count' => $items->count(),
-            ]
+            ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession))
         ], 200);
 
     } catch (\Exception $e) {
@@ -2077,6 +2081,13 @@ Route::get('/checkout-session', function (Request $request) {
         ], 500);
     }
 })->middleware('permission:checkout.view,web');
+
+Route::post('/apply-discount', [CheckoutDiscountController::class, 'apply'])
+    ->middleware('permission:checkout.create,web');
+Route::post('/remove-discount', [CheckoutDiscountController::class, 'remove'])
+    ->middleware('permission:checkout.create,web');
+Route::post('/preview-discount', [CheckoutDiscountController::class, 'preview'])
+    ->middleware('permission:checkout.view,web');
 
 Route::post('/place', function (Request $request) {
     try {
@@ -2306,8 +2317,36 @@ Route::post('/place', function (Request $request) {
             ];
         }
 
-        // Persist the correct total on the parent order
-        $order->update(['amount' => $totalAmount]);
+        // Persist the correct total on the parent order (with discount if applied)
+        $user = Auth::user();
+        $discountService = app(DiscountService::class);
+        $pricing = $discountService->resolveForCheckoutSession(
+            $checkoutSession,
+            $user,
+            (float) $totalAmount
+        );
+
+        $order->update([
+            'subtotal_amount' => $pricing['subtotal'],
+            'discount_id' => $pricing['discount']?->id,
+            'discount_code' => $pricing['discount']?->code,
+            'discount_amount' => $pricing['discount_amount'],
+            'affiliate_user_id' => $pricing['affiliate_user_id'],
+            'amount' => $pricing['total'],
+        ]);
+
+        if ($pricing['discount']) {
+            $discountService->reserveRedemption(
+                $pricing['discount'],
+                $user,
+                $order,
+                $checkoutSession,
+                $pricing['subtotal'],
+                $pricing['discount_amount']
+            );
+        }
+
+        $totalAmount = $pricing['total'];
 
         // Mark checkout session as completed
         $checkoutSession->update(['status' => 'COMPLETED']);
@@ -3700,6 +3739,15 @@ Route::prefix('stripe/callback')->group(function () {
                     'payment_status' => 'paid',
                 ]);
 
+                try {
+                    app(DiscountService::class)->finalizePaidOrder($order);
+                } catch (\Exception $e) {
+                    Log::error('Failed to finalize discount / affiliate commission', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+
                 // Create order_placed status history
                 try {
                     $order->updateOrderStatus('order_placed');
@@ -4158,6 +4206,13 @@ Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
         ->middleware('permission:cart.update,web');
     Route::delete('/{id}', [CartController::class, 'destroy'])
         ->middleware('permission:cart.update,web');
+});
+
+Route::middleware('auth:sanctum')->prefix('affiliate')->group(function () {
+    Route::get('/account', [AffiliateController::class, 'account'])
+        ->middleware('permission:affiliate.account.view,web');
+    Route::get('/earnings', [AffiliateController::class, 'earnings'])
+        ->middleware('permission:affiliate.earnings.view,web');
 });
 
 // Wishlist API Routes (Authenticated)
