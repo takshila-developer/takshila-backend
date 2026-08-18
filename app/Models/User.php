@@ -27,6 +27,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $fillable = [
         'name',
         'username',
+        'referral_code',
         'email',
         'password',
         'google_id',
@@ -97,6 +98,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'id' => $this->id,
             'name' => $this->name,
             'username' => $this->username,
+            'referral_code' => $this->referral_code,
             'email' => $this->email,
             'phone' => $this->phone,
             'dob' => $this->dob ? $this->dob->format('Y-m-d') : null,
@@ -222,9 +224,50 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(\App\Models\Engagement::class)->where('type', 'comment');
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (filled($user->referral_code)) {
+                $user->referral_code = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) $user->referral_code) ?? '');
+            }
+
+            if (blank($user->referral_code)) {
+                $user->referral_code = static::generateReferralCode($user->username ?: $user->name);
+            }
+        });
+    }
+
+    /**
+     * Unique invite code every customer can share. Stable even if username changes.
+     */
+    public static function generateReferralCode(?string $seed = null): string
+    {
+        $base = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) \Illuminate\Support\Str::slug((string) $seed, '')) ?? '');
+
+        if (strlen($base) < 4) {
+            $base = 'TK'.strtoupper(\Illuminate\Support\Str::random(6));
+        }
+
+        $base = substr($base, 0, 12);
+        $code = $base;
+        $attempts = 0;
+
+        while (self::where('referral_code', $code)->exists()) {
+            $attempts++;
+            $code = substr($base, 0, 8).strtoupper(\Illuminate\Support\Str::random(4));
+
+            if ($attempts > 50) {
+                $code = 'TK'.strtoupper(\Illuminate\Support\Str::random(8));
+                break;
+            }
+        }
+
+        return $code;
+    }
+
     /**
      * Generate a unique username from a name
-     * 
+     *
      * @param string $name
      * @return string
      */

@@ -41,6 +41,7 @@ use App\Services\PinataService;
 use App\Services\DiscountService;
 use App\Http\Controllers\Api\CheckoutDiscountController;
 use App\Http\Controllers\Api\AffiliateController;
+use App\Http\Controllers\Api\ReferralController;
 use App\Services\BlockchainApiService;
 use App\Support\EngageableType;
 use App\Models\AiModel;
@@ -1774,6 +1775,9 @@ Route::post('/create-checkout-session', function (Request $request) {
             'currency' => $currency,
             'expires_at' => now()->addMinutes(20),
         ]);
+
+        app(DiscountService::class)->applyAssignedSignupDiscount($checkoutSession, $user);
+        $checkoutSession->refresh();
 
         // Create checkout items for each cart
         foreach ($carts as $cart) {
@@ -4214,6 +4218,8 @@ Route::middleware('auth:sanctum')->prefix('affiliate')->group(function () {
     Route::get('/earnings', [AffiliateController::class, 'earnings'])
         ->middleware('permission:affiliate.earnings.view,web');
 });
+
+Route::middleware('auth:sanctum')->get('/referrals', [ReferralController::class, 'index']);
 
 // Wishlist API Routes (Authenticated)
 Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {

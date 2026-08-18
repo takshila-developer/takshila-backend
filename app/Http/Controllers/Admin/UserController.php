@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AffiliateCommission;
 use App\Models\Engagement;
+use App\Models\OrderItem;
 use App\Models\User;
 use App\Services\ImageUrlService;
 use App\Support\AdminPermissions;
@@ -274,36 +276,112 @@ class UserController extends Controller
 
     public function show(User $user): View
     {
-        $user->load('roles');
-        $user->loadCount(['products', 'orders', 'engagements', 'likes', 'comments', 'reviews']);
+        $user->load(['roles', 'affiliateAccount', 'referredBy:id,name,email']);
+        $user->loadCount([
+            'products',
+            'orders',
+            'engagements',
+            'likes',
+            'comments',
+            'reviews',
+            'posts',
+            'wishlists',
+            'referrals',
+            'discountRedemptions',
+        ]);
+
+        $orderAgg = $user->orders()
+            ->selectRaw("
+                count(*) as total,
+                sum(case when payment_status = 'paid' then 1 else 0 end) as paid,
+                coalesce(sum(case when payment_status = 'paid' then amount else 0 end), 0) as spent
+            ")
+            ->first();
+
+        $communityProducts = (int) $user->products()->where('is_community_uploaded', true)->count();
+        $activeProducts = (int) $user->products()->where('is_active', true)->count();
+
+        $artisanAgg = OrderItem::query()
+            ->whereHas('product', fn ($q) => $q->where('user_id', $user->id))
+            ->selectRaw('
+                count(*) as items,
+                coalesce(sum(amount), 0) as sales,
+                coalesce(sum(commission), 0) as commission,
+                coalesce(sum(royalties), 0) as royalties
+            ')
+            ->first();
+
+        $affiliateAgg = AffiliateCommission::query()
+            ->where('affiliate_user_id', $user->id)
+            ->selectRaw("
+                count(*) as total,
+                coalesce(sum(case when status = 'paid' then commission_amount else 0 end), 0) as paid,
+                coalesce(sum(case when status in ('pending','approved') then commission_amount else 0 end), 0) as outstanding
+            ")
+            ->first();
+
+        $stats = [
+            'products' => (int) ($user->products_count ?? 0),
+            'community_products' => $communityProducts,
+            'active_products' => $activeProducts,
+            'posts' => (int) ($user->posts_count ?? 0),
+            'orders' => (int) ($orderAgg->total ?? $user->orders_count ?? 0),
+            'paid_orders' => (int) ($orderAgg->paid ?? 0),
+            'spent' => (float) ($orderAgg->spent ?? 0),
+            'likes' => (int) ($user->likes_count ?? 0),
+            'comments' => (int) ($user->comments_count ?? 0),
+            'reviews' => (int) ($user->reviews_count ?? 0),
+            'wishlists' => (int) ($user->wishlists_count ?? 0),
+            'referrals' => (int) ($user->referrals_count ?? 0),
+            'redemptions' => (int) ($user->discount_redemptions_count ?? 0),
+            'artisan_items' => (int) ($artisanAgg->items ?? 0),
+            'artisan_sales' => (float) ($artisanAgg->sales ?? 0),
+            'artisan_commission' => (float) ($artisanAgg->commission ?? 0),
+            'artisan_royalties' => (float) ($artisanAgg->royalties ?? 0),
+            'affiliate_commissions' => (int) ($affiliateAgg->total ?? 0),
+            'affiliate_paid' => (float) ($affiliateAgg->paid ?? 0),
+            'affiliate_outstanding' => (float) ($affiliateAgg->outstanding ?? 0),
+        ];
 
         $engagements = Engagement::where('user_id', $user->id)
             ->with('engageable')
             ->latest('created_at')
-            ->limit(50)
-            ->get();
-
-        $orders = $user->orders()
-            ->with('product')
-            ->latest('created_at')
             ->limit(20)
             ->get();
 
-        $products = $user->products()
+        $orders = $user->orders()
+            ->with(['items.product:id,name'])
             ->latest('created_at')
-            ->limit(24)
+            ->limit(10)
             ->get();
 
+        $products = $user->products()
+            ->with('mediaItems')
+            ->latest('created_at')
+            ->limit(12)
+            ->get();
+
+        $posts = $user->posts()
+            ->latest('created_at')
+            ->limit(8)
+            ->get();
+
+        $artisanApplication = $user->artisanApplications()->latest('id')->first();
         $avatarUrl = $this->avatarUrl($user);
         $imageUrlService = $this->imageUrlService;
+        $socialLinks = is_array($user->social_links) ? array_filter($user->social_links) : [];
 
         return view('admin.pages.users.show', compact(
             'user',
+            'stats',
             'engagements',
             'orders',
             'products',
+            'posts',
+            'artisanApplication',
             'imageUrlService',
             'avatarUrl',
+            'socialLinks',
         ));
     }
 

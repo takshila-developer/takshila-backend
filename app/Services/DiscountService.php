@@ -217,6 +217,34 @@ class DiscountService
     }
 
     /**
+     * Apply the invitee's stored signup discount, if it is still valid.
+     */
+    public function applyAssignedSignupDiscount(CheckoutSession $session, User $user): void
+    {
+        $user->loadMissing('signupDiscount');
+        $discount = $user->signupDiscount;
+
+        if (! $discount || $session->status !== 'INITIATED') {
+            return;
+        }
+
+        try {
+            $subtotal = (float) ($session->subtotal_amount ?? $session->total_amount);
+            $result = $this->evaluate($discount->code, $user, $subtotal, Discount::SCOPE_SIGNUP);
+
+            $session->update([
+                'subtotal_amount' => $result['subtotal'],
+                'discount_id' => $result['discount']->id,
+                'discount_code' => $result['discount']->code,
+                'discount_amount' => $result['discount_amount'],
+                'total_amount' => $result['total'],
+            ]);
+        } catch (ValidationException $e) {
+            // Already used, expired, or no longer valid — checkout continues without it.
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function clearFromCheckoutSession(CheckoutSession $session): array
