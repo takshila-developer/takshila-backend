@@ -794,10 +794,6 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         ->middleware('permission:engagements.create,web')
         ->defaults('engageableType', EngageableType::PRODUCT);
 
-    // Delete a community product (DB + S3 media) — super admin only, checked in controller
-    Route::delete('/{id}', [ApiCommunityController::class, 'destroy'])
-        ->whereNumber('id');
-
     Route::get('/{id}/tags', function ($id) {
         try {
             $product = Product::with('tags')->findOrFail($id);
@@ -1393,13 +1389,15 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         }
     })->middleware('permission:products.update,web');
 
-    // Delete product
+    // Delete product (owner, or super admin for community moderation)
     Route::delete('/{id}', function ($id) {
         try {
             $product = Product::findOrFail($id);
 
-            // Check if user owns the product
-            if ($product->user_id !== Auth::id()) {
+            $isOwner = $product->user_id === Auth::id();
+            $isSuperAdmin = Auth::user()?->hasRole(\App\Support\AdminPermissions::SUPER_ADMIN_ROLE, \App\Support\AdminPermissions::GUARD);
+
+            if (! $isOwner && ! $isSuperAdmin) {
                 return response()->json([
                     'success' => false,
                     'message' => 'You do not have permission to delete this product'
@@ -1409,6 +1407,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             // Store product info before soft delete for response
             $productId = $product->id;
             $productName = $product->name;
+
+            // Permanently remove S3/local media before soft-deleting the product row
+            $product->deleteAllMedia(\App\Models\Media::COLLECTION_PRODUCT);
 
             // Soft delete: keeps the row so related orders and history stay intact
             $product->delete();

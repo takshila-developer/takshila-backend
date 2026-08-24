@@ -9,7 +9,6 @@ use App\Models\Post;
 use App\Models\Product;
 use App\Services\ImageUrlService;
 use App\Services\ProductMediaStorage;
-use App\Support\AdminPermissions;
 use App\Support\EngageableType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -170,46 +169,6 @@ class CommunityController extends Controller
                 'success' => false,
                 'message' => 'Failed to fetch community feed',
                 'error' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Permanently remove a community product's media from S3 and soft-delete the
-     * product record. Restricted to super admins only.
-     */
-    public function destroy(Request $request, int $id): JsonResponse
-    {
-        $user = $request->user();
-
-        if (! $user || ! $user->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Only super admins can delete products.',
-            ], 403);
-        }
-
-        try {
-            $product = Product::findOrFail($id);
-
-            $product->deleteAllMedia(Media::COLLECTION_PRODUCT);
-            $product->delete();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Product deleted successfully.',
-            ]);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Product not found.',
-            ], 404);
-        } catch (\Exception $e) {
-            Log::error('Failed to delete community product: '.$e->getMessage(), ['product_id' => $id]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to delete product.',
             ], 500);
         }
     }
