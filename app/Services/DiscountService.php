@@ -202,7 +202,12 @@ class DiscountService
         }
 
         $subtotal = (float) ($session->subtotal_amount ?? $session->total_amount);
-        $result = $this->evaluate($code, $user, $subtotal, Discount::SCOPE_CHECKOUT);
+        $result = $this->evaluate(
+            $code,
+            $user,
+            $subtotal,
+            $this->evaluationScopeForCode($code)
+        );
 
         $session->update([
             'subtotal_amount' => $result['subtotal'],
@@ -213,41 +218,75 @@ class DiscountService
             'total_amount' => $result['total'],
         ]);
 
-        return $this->sessionDiscountPayload($session->fresh('discount'));
+        return $this->sessionDiscountPayload($session->fresh('discount'), $user);
     }
 
     /**
-     * Apply the invitee's stored signup discount, if it is still valid.
+     * Describe the user's assigned signup discount without applying it.
+     * Used so checkout can offer the code as an optional Apply action.
+     *
+     * @return array<string, mixed>|null
      */
-    public function applyAssignedSignupDiscount(CheckoutSession $session, User $user): void
+    public function availableSignupDiscountFor(User $user, ?float $subtotal = null): ?array
     {
         $user->loadMissing('signupDiscount');
         $discount = $user->signupDiscount;
 
-        if (! $discount || $session->status !== 'INITIATED') {
-            return;
+        if (! $discount) {
+            return null;
         }
 
         try {
-            $subtotal = (float) ($session->subtotal_amount ?? $session->total_amount);
-            $result = $this->evaluate($discount->code, $user, $subtotal, Discount::SCOPE_SIGNUP);
-
-            $session->update([
-                'subtotal_amount' => $result['subtotal'],
-                'discount_id' => $result['discount']->id,
-                'discount_code' => $result['discount']->code,
-                'discount_amount' => $result['discount_amount'],
-                'total_amount' => $result['total'],
-            ]);
+            $this->assertValid(
+                $discount,
+                $user,
+                max(0, (float) ($subtotal ?? 0)),
+                $discount->scope === Discount::SCOPE_CHECKOUT
+                    ? Discount::SCOPE_CHECKOUT
+                    : Discount::SCOPE_SIGNUP
+            );
         } catch (ValidationException $e) {
-            // Already used, expired, or no longer valid — checkout continues without it.
+            return null;
         }
+
+        return [
+            'id' => $discount->id,
+            'code' => $discount->code,
+            'name' => $discount->name,
+            'discount_type' => $discount->discount_type,
+            'discount_value' => (float) $discount->discount_value,
+            'max_discount_amount' => $discount->max_discount_amount !== null
+                ? (float) $discount->max_discount_amount
+                : null,
+        ];
+    }
+
+    /**
+     * Signup-scoped codes must be evaluated with signup scope; checkout codes with checkout.
+     */
+    public function evaluationScopeForCode(string $code): string
+    {
+        $discount = $this->findByCode($code);
+
+        if ($discount && $discount->scope === Discount::SCOPE_SIGNUP) {
+            return Discount::SCOPE_SIGNUP;
+        }
+
+        return Discount::SCOPE_CHECKOUT;
+    }
+
+    /**
+     * @deprecated Auto-apply removed — checkout offers the code for the user to apply.
+     */
+    public function applyAssignedSignupDiscount(CheckoutSession $session, User $user): void
+    {
+        // Kept for backwards compatibility; no longer used by checkout create.
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function clearFromCheckoutSession(CheckoutSession $session): array
+    public function clearFromCheckoutSession(CheckoutSession $session, ?User $user = null): array
     {
         $subtotal = (float) ($session->subtotal_amount ?? $session->total_amount);
 
@@ -260,7 +299,7 @@ class DiscountService
             'total_amount' => $subtotal,
         ]);
 
-        return $this->sessionDiscountPayload($session->fresh());
+        return $this->sessionDiscountPayload($session->fresh(), $user);
     }
 
     /**
@@ -300,7 +339,12 @@ class DiscountService
             ]);
         }
 
-        $result = $this->evaluate($code, $user, $itemsSubtotal, Discount::SCOPE_CHECKOUT);
+        $result = $this->evaluate(
+            $code,
+            $user,
+            $itemsSubtotal,
+            $this->evaluationScopeForCode($code)
+        );
 
         return [
             'subtotal' => $result['subtotal'],
@@ -418,7 +462,7 @@ class DiscountService
     /**
      * @return array<string, mixed>
      */
-    public function sessionDiscountPayload(?CheckoutSession $session): array
+    public function sessionDiscountPayload(?CheckoutSession $session, ?User $user = null): array
     {
         if (! $session) {
             return [
@@ -428,18 +472,35 @@ class DiscountService
                 'discount_amount' => 0,
                 'affiliate_ref' => null,
                 'total_amount' => null,
+                'available_signup_discount' => null,
             ];
         }
 
+        $subtotal = $session->subtotal_amount !== null
+            ? (float) $session->subtotal_amount
+            : (float) $session->total_amount;
+
+        $availableSignup = null;
+        if ($user) {
+            $availableSignup = $this->availableSignupDiscountFor($user, $subtotal);
+            // Hide suggestion once that code is already applied on the session.
+            if (
+                $availableSignup
+                && $session->discount_code
+                && strcasecmp((string) $session->discount_code, (string) $availableSignup['code']) === 0
+            ) {
+                $availableSignup = null;
+            }
+        }
+
         return [
-            'subtotal_amount' => $session->subtotal_amount !== null
-                ? (float) $session->subtotal_amount
-                : (float) $session->total_amount,
+            'subtotal_amount' => $subtotal,
             'discount_id' => $session->discount_id,
             'discount_code' => $session->discount_code,
             'discount_amount' => (float) ($session->discount_amount ?? 0),
             'affiliate_ref' => $session->affiliate_ref,
             'total_amount' => (float) $session->total_amount,
+            'available_signup_discount' => $availableSignup,
             'discount' => $session->relationLoaded('discount') && $session->discount
                 ? [
                     'id' => $session->discount->id,

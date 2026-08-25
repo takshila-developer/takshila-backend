@@ -1777,9 +1777,6 @@ Route::post('/create-checkout-session', function (Request $request) {
             'expires_at' => now()->addMinutes(20),
         ]);
 
-        app(DiscountService::class)->applyAssignedSignupDiscount($checkoutSession, $user);
-        $checkoutSession->refresh();
-
         // Create checkout items for each cart
         foreach ($carts as $cart) {
             \App\Models\CheckoutItem::create([
@@ -1804,7 +1801,7 @@ Route::post('/create-checkout-session', function (Request $request) {
                 'currency' => $checkoutSession->currency,
                 'expires_at' => $checkoutSession->expires_at,
                 'items_count' => $carts->count(),
-            ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession))
+            ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession, $user))
         ], 201);
 
     } catch (\Illuminate\Validation\ValidationException $e) {
@@ -2072,7 +2069,7 @@ Route::get('/checkout-session', function (Request $request) {
                     ];
                 }),
                 'items_count' => $items->count(),
-            ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession))
+            ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession, $user))
         ], 200);
 
     } catch (\Exception $e) {

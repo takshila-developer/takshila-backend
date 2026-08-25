@@ -23,6 +23,7 @@
             <option value="promo" @selected($oldKind === 'promo')>Promo</option>
             <option value="affiliate" @selected($oldKind === 'affiliate')>Affiliate</option>
         </select>
+        <small class="text-muted d-block mt-1">Affiliate codes need an owner and commission fields below.</small>
         @error('kind')<div class="text-danger">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-4 mb-3">

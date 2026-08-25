@@ -55,7 +55,7 @@ class CheckoutDiscountController extends Controller
     {
         try {
             $session = $this->activeSession($request);
-            $payload = $this->discounts->clearFromCheckoutSession($session);
+            $payload = $this->discounts->clearFromCheckoutSession($session, $request->user());
 
             return response()->json([
                 'success' => true,

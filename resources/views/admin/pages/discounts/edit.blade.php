@@ -9,6 +9,21 @@
                 <form action="{{ route('admin.discounts.update', $discount->id) }}" method="POST">
                     @csrf
                     @method('PUT')
+                    @if ($errors->any())
+                        <div class="alert alert-danger">
+                            <strong>Could not update discount.</strong>
+                            <ul class="mb-0 mt-2">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                            <p class="mb-0 mt-2 small">
+                                To set Kind to <strong>Affiliate</strong>, you must also choose an
+                                <strong>Owner user</strong>, <strong>Commission type</strong>, and
+                                <strong>Commission value</strong>.
+                            </p>
+                        </div>
+                    @endif
                     @include('admin.pages.discounts._form')
                     <button type="submit" class="btn btn-primary">
                         <i class="mdi mdi-content-save me-1"></i> Update Discount
