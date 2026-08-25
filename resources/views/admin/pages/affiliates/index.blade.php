@@ -25,6 +25,7 @@
                             <th>Slug</th>
                             <th>Share link</th>
                             <th>Status</th>
+                            <th>Commission</th>
                             <th>Balances</th>
                             <th>Lifetime sales</th>
                             <th>Created</th>
@@ -52,6 +53,7 @@
                     { data: 'slug', name: 'slug' },
                     { data: 'share_link', name: 'slug', orderable: false, searchable: false },
                     { data: 'status_label', name: 'status', orderable: false, searchable: false },
+                    { data: 'commission_label', name: 'default_commission_value', orderable: false, searchable: false },
                     { data: 'balances', name: 'balance_pending', orderable: false, searchable: false },
                     { data: 'lifetime_sales', name: 'lifetime_sales' },
                     { data: 'created_at', name: 'created_at' },

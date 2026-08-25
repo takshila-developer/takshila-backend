@@ -14,6 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 class DiscountService
 {
+    public function __construct(
+        private AffiliateCommissionResolver $commissionResolver
+    ) {}
+
     /**
      * Validate a discount code and compute the discount for a subtotal.
      *
@@ -421,13 +425,20 @@ class DiscountService
                 return;
             }
 
+            $affiliateUser = User::query()->find($order->affiliate_user_id);
+            if (! $affiliateUser) {
+                return;
+            }
+
             $subtotal = (float) ($order->subtotal_amount ?? $order->amount);
-            $commissionType = $discount->commission_type
-                ?? $affiliateAccount->default_commission_type
-                ?? AffiliateCommission::TYPE_PERCENTAGE;
-            $commissionRate = (float) ($discount->commission_value
-                ?? $affiliateAccount->default_commission_value
-                ?? 0);
+            $resolved = $this->commissionResolver->resolve(
+                $affiliateUser,
+                $discount,
+                $affiliateAccount
+            );
+
+            $commissionType = $resolved['type'];
+            $commissionRate = $resolved['rate'];
 
             if ($commissionType === AffiliateCommission::TYPE_PERCENTAGE) {
                 $commissionAmount = round($subtotal * ($commissionRate / 100), 2);

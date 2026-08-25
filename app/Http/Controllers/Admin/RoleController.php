@@ -55,13 +55,14 @@ class RoleController extends Controller
         $role = Role::create([
             'name' => $validated['name'],
             'guard_name' => $validated['guard_name'],
+            'affiliate_bonus_percentage' => $validated['affiliate_bonus_percentage'] ?? 0,
         ]);
 
         $role->syncPermissions($validated['permissions'] ?? []);
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         return redirect()
-            ->route('admin.roles.index')
+            ->route('admin.roles.index', ['guard' => $role->guard_name])
             ->with('success', 'Role created successfully.');
     }
 
@@ -85,6 +86,9 @@ class RoleController extends Controller
             $role->syncPermissions(AdminPermissions::all());
         } else {
             $role->name = $validated['name'];
+            if ($role->guard_name === UserPermissions::GUARD) {
+                $role->affiliate_bonus_percentage = $validated['affiliate_bonus_percentage'] ?? 0;
+            }
             $role->save();
             $role->syncPermissions($validated['permissions'] ?? []);
         }
@@ -92,7 +96,7 @@ class RoleController extends Controller
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         return redirect()
-            ->route('admin.roles.index')
+            ->route('admin.roles.index', ['guard' => $role->guard_name])
             ->with('success', 'Role updated successfully.');
     }
 
@@ -150,7 +154,9 @@ class RoleController extends Controller
 
         $guard = $lockedGuard ?? $request->input('guard_name', AdminPermissions::GUARD);
 
-        $validated = $request->validate([
+        $maxBonus = (float) config('affiliate.max_commission_percentage', 15);
+
+        $rules = [
             'name' => [
                 'required',
                 'string',
@@ -168,11 +174,31 @@ class RoleController extends Controller
                 'string',
                 Rule::in($this->permissionNamesForGuard($guard)),
             ],
-        ], [
+        ];
+
+        if ($guard === UserPermissions::GUARD) {
+            $rules['affiliate_bonus_percentage'] = [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:'.$maxBonus,
+            ];
+        }
+
+        $validated = $request->validate($rules, [
             'name.regex' => 'Role name may only contain lowercase letters, numbers, and underscores.',
         ]);
 
         $validated['guard_name'] = $lockedGuard ?? $validated['guard_name'];
+
+        if ($validated['guard_name'] !== UserPermissions::GUARD) {
+            $validated['affiliate_bonus_percentage'] = 0;
+        } else {
+            $validated['affiliate_bonus_percentage'] = round(
+                (float) ($validated['affiliate_bonus_percentage'] ?? 0),
+                2
+            );
+        }
 
         return $validated;
     }

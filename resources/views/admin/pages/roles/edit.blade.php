@@ -53,6 +53,27 @@
                             <input type="text" class="form-control" value="{{ $role->guard_name }}" readonly>
                             <small class="text-muted">Cannot change after create.</small>
                         </div>
+                        @if ($role->guard_name === \App\Support\UserPermissions::GUARD)
+                            <div class="col-md-6">
+                                <label class="form-label">Affiliate bonus %</label>
+                                <input
+                                    type="number"
+                                    name="affiliate_bonus_percentage"
+                                    class="form-control"
+                                    value="{{ old('affiliate_bonus_percentage', $role->affiliate_bonus_percentage ?? 0) }}"
+                                    min="0"
+                                    max="{{ (float) config('affiliate.max_commission_percentage', 15) }}"
+                                    step="0.01"
+                                    {{ $isSuperAdmin ? 'readonly' : '' }}
+                                >
+                                <small class="text-muted">
+                                    Added to percentage commissions for affiliates with this role (capped at {{ config('affiliate.max_commission_percentage', 15) }}% total).
+                                </small>
+                                @error('affiliate_bonus_percentage')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>

@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AffiliateAccount;
+use App\Models\AffiliateCommission;
 use App\Models\User;
+use App\Services\AffiliateCommissionResolver;
 use App\Support\UserPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,11 +17,15 @@ use Yajra\DataTables\Facades\DataTables;
 
 class AffiliateAccountController extends Controller
 {
+    public function __construct(
+        private AffiliateCommissionResolver $commissionResolver
+    ) {}
+
     public function index(Request $request)
     {
         if ($request->ajax()) {
             $accounts = AffiliateAccount::query()
-                ->with(['user:id,name,email'])
+                ->with(['user:id,name,email', 'user.roles'])
                 ->latest('created_at');
 
             return DataTables::of($accounts)
@@ -46,9 +52,12 @@ class AffiliateAccountController extends Controller
 
                     return '<span class="badge bg-'.$class.'">'.e(ucfirst($account->status)).'</span>';
                 })
+                ->addColumn('commission_label', function (AffiliateAccount $account) {
+                    return $this->commissionLabelHtml($account);
+                })
                 ->addColumn('balances', function (AffiliateAccount $account) {
-                    return 'P: '.e(number_format((float) $account->balance_pending, 2))
-                        .'<br>A: '.e(number_format((float) $account->balance_available, 2))
+                    return 'Pending: '.e(number_format((float) $account->balance_pending, 2))
+                        .'<br>Available: '.e(number_format((float) $account->balance_available, 2))
                         .'<br>Paid: '.e(number_format((float) $account->balance_paid, 2));
                 })
                 ->editColumn('created_at', function (AffiliateAccount $account) {
@@ -85,7 +94,7 @@ class AffiliateAccountController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['user_label', 'share_link', 'status_label', 'balances', 'action'])
+                ->rawColumns(['user_label', 'share_link', 'status_label', 'commission_label', 'balances', 'action'])
                 ->make(true);
         }
 
@@ -126,11 +135,15 @@ class AffiliateAccountController extends Controller
 
     public function show(int $id)
     {
-        $account = AffiliateAccount::with(['user', 'discounts', 'commissions' => function ($query) {
+        $account = AffiliateAccount::with(['user.roles', 'discounts', 'commissions' => function ($query) {
             $query->latest()->limit(10);
         }])->findOrFail($id);
 
-        return view('admin.pages.affiliates.show', compact('account'));
+        $commission = $account->user
+            ? $this->commissionResolver->resolveAccountDefault($account->user, $account)
+            : null;
+
+        return view('admin.pages.affiliates.show', compact('account', 'commission'));
     }
 
     public function edit(int $id)
@@ -286,5 +299,32 @@ class AffiliateAccountController extends Controller
             })
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
+    }
+
+    private function commissionLabelHtml(AffiliateAccount $account): string
+    {
+        if (! $account->user) {
+            return '—';
+        }
+
+        $resolved = $this->commissionResolver->resolveAccountDefault($account->user, $account);
+        $fmt = fn (float $n) => rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.');
+
+        if ($resolved['type'] === AffiliateCommission::TYPE_FIXED_AMOUNT) {
+            return '<strong>$'.$fmt($resolved['rate']).'</strong>'
+                .'<br><small class="text-muted">fixed per order</small>';
+        }
+
+        $html = '<strong>'.$fmt($resolved['rate']).'%</strong>';
+
+        if ($resolved['role_bonus'] > 0) {
+            $html .= '<br><small class="text-muted">'
+                .$fmt($resolved['base_rate']).'% base + '.$fmt($resolved['role_bonus']).'% role'
+                .'</small>';
+        } elseif ($resolved['base_rate'] <= 0) {
+            $html .= '<br><small class="text-muted">no default set</small>';
+        }
+
+        return $html;
     }
 }

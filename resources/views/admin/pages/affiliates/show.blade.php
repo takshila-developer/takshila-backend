@@ -57,6 +57,57 @@
                                 —
                             @endif
                         </p>
+                        @if ($commission)
+                            @if ($commission['type'] === \App\Models\AffiliateCommission::TYPE_FIXED_AMOUNT)
+                                <p class="mb-3"><strong>Effective commission:</strong>
+                                    ${{ number_format($commission['rate'], 2) }} fixed per order
+                                    <span class="text-muted">(role bonuses do not apply to fixed amounts)</span>
+                                </p>
+                            @else
+                                <div class="mb-3">
+                                    <strong class="d-block mb-2">Commission breakdown</strong>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered mb-2">
+                                            <thead>
+                                                <tr>
+                                                    <th>Source</th>
+                                                    <th class="text-end">%</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Account default</td>
+                                                    <td class="text-end">{{ number_format($commission['base_rate'], 2) }}%</td>
+                                                </tr>
+                                                @forelse ($commission['breakdown'] as $row)
+                                                    <tr>
+                                                        <td>
+                                                            Role:
+                                                            <strong>{{ \App\Support\UserPermissions::roleLabel($row['role']) }}</strong>
+                                                            <code class="small text-muted ms-1">{{ $row['role'] }}</code>
+                                                        </td>
+                                                        <td class="text-end">+{{ number_format($row['percentage'], 2) }}%</td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="2" class="text-muted">No role bonuses on this user</td>
+                                                    </tr>
+                                                @endforelse
+                                                <tr class="table-light">
+                                                    <td><strong>Effective total</strong>
+                                                        @if ($commission['role_bonus'] > 0 && ($commission['base_rate'] + $commission['role_bonus']) > $commission['rate'])
+                                                            <small class="text-muted d-block">Capped at {{ config('affiliate.max_commission_percentage', 15) }}%</small>
+                                                        @endif
+                                                    </td>
+                                                    <td class="text-end"><strong>{{ number_format($commission['rate'], 2) }}%</strong></td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <small class="text-muted">Discount codes can override the account default; role bonuses still apply to percentage commissions.</small>
+                                </div>
+                            @endif
+                        @endif
                         <p class="mb-1"><strong>Payout method:</strong> {{ $account->payout_method ? ucfirst($account->payout_method) : '—' }}</p>
                         <p class="mb-0"><strong>Payout notes:</strong> {{ data_get($account->payout_details, 'notes', '—') }}</p>
                     </div>
