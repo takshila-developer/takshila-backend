@@ -430,6 +430,21 @@
             });
         }
 
+        function completeProductionHub() {
+            $.ajax({
+                url: `/portal/order-items/${orderItemId}/production-hub/complete`,
+                method: 'POST',
+                data: { _token: csrfToken },
+                success: function(response) {
+                    if (response.success) location.reload();
+                    else Swal.fire({ icon: 'error', title: 'Error', text: response.message });
+                },
+                error: function(xhr) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Could not complete In Production' });
+                }
+            });
+        }
+
         function submitContentMultiple(type) {
             const map = {
                 certification: 'product-verified',

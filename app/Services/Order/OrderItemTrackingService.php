@@ -133,6 +133,12 @@ class OrderItemTrackingService
     {
         $orderItem->loadMissing(['stages']);
 
+        if ($this->isProductionHubComplete($orderItem)) {
+            throw ValidationException::withMessages([
+                'label' => ['In Production is already complete. Final Product is unlocked.'],
+            ]);
+        }
+
         $label = trim($label);
         if ($label === '') {
             throw ValidationException::withMessages([
@@ -382,6 +388,44 @@ class OrderItemTrackingService
         }
 
         return true;
+    }
+
+    public function isProductionHubComplete(OrderItem $orderItem): bool
+    {
+        return $orderItem->production_hub_completed_at !== null;
+    }
+
+    /**
+     * Explicitly finish the optional In Production hub so Final Product can unlock.
+     * Requires production gate open and all custom production milestones (if any) completed.
+     */
+    public function completeProductionHub(OrderItem $orderItem): void
+    {
+        $orderItem->loadMissing(['stages', 'submissions']);
+
+        if ($this->isProductionHubComplete($orderItem)) {
+            return;
+        }
+
+        if (! $this->isProductionGateOpen($orderItem)) {
+            throw ValidationException::withMessages([
+                'production_hub' => 'Confirm the order (and product approval when required) before completing In Production.',
+            ]);
+        }
+
+        $incomplete = $orderItem->stages
+            ->filter(fn (OrderStage $s) => $s->isCustomProduction())
+            ->filter(fn (OrderStage $s) => $s->status !== 'completed' && $s->completed_at === null);
+
+        if ($incomplete->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'production_hub' => 'Complete all production milestones before finishing In Production.',
+            ]);
+        }
+
+        $orderItem->forceFill([
+            'production_hub_completed_at' => now(),
+        ])->save();
     }
 
     private function activateNextPendingStage(OrderItem $orderItem, string $completedStageKey): void

@@ -167,6 +167,7 @@ Route::middleware(['web', 'admin'])->group(function () {
         Route::post('/order-items/{orderItemId}/submissions/delivered', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDelivered'])->name('order-items.submissions.delivered');
         Route::post('/order-items/{orderItemId}/submissions/production-stages/{orderStageId}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitProductionStage'])->whereNumber(['orderItemId', 'orderStageId']);
         Route::post('/order-items/{orderItemId}/production-stages', [App\Http\Controllers\Admin\OrderProductionStageController::class, 'store'])->whereNumber('orderItemId');
+        Route::post('/order-items/{orderItemId}/production-hub/complete', [App\Http\Controllers\Admin\OrderProductionStageController::class, 'completeHub'])->whereNumber('orderItemId');
     });
 
     // Inline image uploads for the blog rich-text editor (used by both create & edit forms).

@@ -73,6 +73,7 @@ class OrderManagePresenter
         $finalKey = $finalRecord?->stage ?? OrderStage::KEY_FINAL_PRODUCT;
 
         $canAddProductionStage = $productionGateOpen
+            && ! $trackingService->isProductionHubComplete($selectedOrderItem)
             && ! ($availableSteps[$finalKey]['is_completed'] ?? false);
 
         $manageSections = $displayBuilder->buildManageSections(

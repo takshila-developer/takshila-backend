@@ -158,7 +158,7 @@ class OrderTrackingStepBuilder
                 return false;
             }
 
-            return $this->allCustomProductionComplete($orderItem);
+            return app(OrderItemTrackingService::class)->isProductionHubComplete($orderItem);
         }
 
         if ($previousKey === null) {

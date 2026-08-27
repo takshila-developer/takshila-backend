@@ -22,4 +22,11 @@ class OrderProductionStageController extends Controller
 
         return $this->admin->store($request, $orderItemId);
     }
+
+    public function completeHub(Request $request, int $orderItemId): JsonResponse
+    {
+        $this->findArtisanOrderItem($orderItemId);
+
+        return $this->admin->completeHub($request, $orderItemId);
+    }
 }

@@ -108,6 +108,7 @@ Route::prefix('artisan')->group(function () {
             Route::post('/order-items/{orderItemId}/submissions/delivered', [OrderSubmissionController::class, 'submitDelivered'])->whereNumber('orderItemId');
             Route::post('/order-items/{orderItemId}/submissions/production-stages/{orderStageId}', [OrderSubmissionController::class, 'submitProductionStage'])->whereNumber(['orderItemId', 'orderStageId']);
             Route::post('/order-items/{orderItemId}/production-stages', [OrderProductionStageController::class, 'store'])->whereNumber('orderItemId');
+            Route::post('/order-items/{orderItemId}/production-hub/complete', [OrderProductionStageController::class, 'completeHub'])->whereNumber('orderItemId');
         });
     });
 });

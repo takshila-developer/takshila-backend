@@ -65,4 +65,31 @@ class OrderProductionStageController extends Controller
             ], 500);
         }
     }
+
+    public function completeHub(Request $request, int $orderItemId): JsonResponse
+    {
+        try {
+            $orderItem = OrderItem::with(['stages', 'submissions'])->findOrFail($orderItemId);
+            app(OrderItemTrackingService::class)->initialize($orderItem);
+            $orderItem->refresh()->load(['stages', 'submissions']);
+
+            app(OrderItemTrackingService::class)->completeProductionHub($orderItem);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'In Production marked complete.',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to complete In Production: '.$e->getMessage(),
+            ], 500);
+        }
+    }
 }
