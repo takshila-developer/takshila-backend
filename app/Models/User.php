@@ -99,6 +99,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'name' => $this->name,
             'username' => $this->username,
             'referral_code' => $this->referral_code,
+            'share_promo_code' => $this->primarySharePromoCode(),
             'email' => $this->email,
             'phone' => $this->phone,
             'dob' => $this->dob ? $this->dob->format('Y-m-d') : null,
@@ -235,6 +236,10 @@ class User extends Authenticatable implements MustVerifyEmail
                 $user->referral_code = static::generateReferralCode($user->username ?: $user->name);
             }
         });
+
+        static::created(function (User $user) {
+            app(\App\Services\AffiliateSignupService::class)->ensureForUserQuietly($user);
+        });
     }
 
     /**
@@ -338,6 +343,27 @@ class User extends Authenticatable implements MustVerifyEmail
     public function affiliateAccount()
     {
         return $this->hasOne(AffiliateAccount::class);
+    }
+
+    /**
+     * Active affiliate promo code for product share links (?ref=CODE).
+     * Prefers an active affiliate-kind discount; falls back to null (caller may use referral_code).
+     */
+    public function primarySharePromoCode(): ?string
+    {
+        $account = $this->affiliateAccount;
+        if (! $account || $account->status !== AffiliateAccount::STATUS_ACTIVE) {
+            return null;
+        }
+
+        $code = Discount::query()
+            ->where('owner_user_id', $this->id)
+            ->where('kind', Discount::KIND_AFFILIATE)
+            ->where('status', Discount::STATUS_ACTIVE)
+            ->orderBy('id')
+            ->value('code');
+
+        return $code ? strtoupper((string) $code) : null;
     }
 
     public function ownedDiscounts()

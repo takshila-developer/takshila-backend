@@ -109,7 +109,18 @@
                             @endif
                         @endif
                         <p class="mb-1"><strong>Payout method:</strong> {{ $account->payout_method ? ucfirst($account->payout_method) : '—' }}</p>
-                        <p class="mb-0"><strong>Payout notes:</strong> {{ data_get($account->payout_details, 'notes', '—') }}</p>
+                        <p class="mb-3"><strong>Payout notes:</strong> {{ data_get($account->payout_details, 'notes', '—') }}</p>
+
+                        <h6 class="text-dark mb-2">Referral commission limits</h6>
+                        <p class="mb-1"><strong>Months after signup:</strong>
+                            {{ (int) $account->referral_commission_months > 0 ? (int) $account->referral_commission_months.' months' : 'No limit' }}
+                        </p>
+                        <p class="mb-1"><strong>Max paid orders:</strong>
+                            {{ (int) $account->referral_commission_max_orders > 0 ? (int) $account->referral_commission_max_orders : 'No limit' }}
+                        </p>
+                        <p class="mb-0"><strong>Max commission ($):</strong>
+                            {{ (float) $account->referral_commission_max_amount > 0 ? number_format((float) $account->referral_commission_max_amount, 2) : 'No limit' }}
+                        </p>
                     </div>
                 </div>
 

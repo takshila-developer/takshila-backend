@@ -1735,6 +1735,10 @@ Route::post('/create-checkout-session', function (Request $request) {
         $request->validate([
             'cart_ids' => 'required|array|min:1',
             'cart_ids.*' => 'exists:carts,id',
+            'promo_code' => 'nullable|string|max:64',
+            'discount_code' => 'nullable|string|max:64',
+            'ref' => 'nullable|string|max:64',
+            'affiliate_ref' => 'nullable|string|max:64',
         ]);
 
         $user = auth()->user();
@@ -1790,6 +1794,29 @@ Route::post('/create-checkout-session', function (Request $request) {
                 'quantity' => $cart->quantity,
                 'item_total' => $cart->amount,
             ]);
+        }
+
+        // Auto-apply shared affiliate promo (?ref=CODE stored on the storefront) when present.
+        $promoCode = trim((string) (
+            $request->input('promo_code')
+            ?: $request->input('discount_code')
+            ?: $request->input('ref')
+            ?: ''
+        ));
+        $affiliateRef = trim((string) ($request->input('affiliate_ref') ?: $promoCode));
+
+        if ($promoCode !== '') {
+            try {
+                app(\App\Services\DiscountService::class)->applyToCheckoutSession(
+                    $checkoutSession,
+                    $user,
+                    $promoCode,
+                    $affiliateRef !== '' ? $affiliateRef : null
+                );
+                $checkoutSession->refresh();
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                // Referral-only codes / invalid promos should not block checkout.
+            }
         }
 
         return response()->json([
@@ -2333,7 +2360,10 @@ Route::post('/place', function (Request $request) {
             'discount_id' => $pricing['discount']?->id,
             'discount_code' => $pricing['discount']?->code,
             'discount_amount' => $pricing['discount_amount'],
-            'affiliate_user_id' => $pricing['affiliate_user_id'],
+            'affiliate_user_id' => $pricing['affiliate_user_id']
+                ?: (config('affiliate.referral_lifetime_commission', true)
+                    ? $user->referred_by_user_id
+                    : null),
             'amount' => $pricing['total'],
         ]);
 
@@ -4211,6 +4241,8 @@ Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->prefix('affiliate')->group(function () {
+    Route::get('/signup', [AffiliateController::class, 'signupStatus']);
+    Route::post('/signup', [AffiliateController::class, 'signup']);
     Route::get('/account', [AffiliateController::class, 'account'])
         ->middleware('permission:affiliate.account.view,web');
     Route::get('/earnings', [AffiliateController::class, 'earnings'])

@@ -3,12 +3,96 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AffiliateAccount;
 use App\Models\AffiliateCommission;
+use App\Services\AffiliateSignupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AffiliateController extends Controller
 {
+    public function __construct(
+        private AffiliateSignupService $signupService
+    ) {}
+
+    public function signupStatus(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $status = $this->signupService->statusFor($user);
+        $account = $status['account'];
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Affiliate signup status',
+            'data' => [
+                'signup_enabled' => (bool) config('affiliate.signup_enabled', true),
+                'already_affiliate' => $status['already_affiliate'],
+                'suggested_slug' => $status['suggested_slug'],
+                'defaults' => $status['defaults'],
+                'account' => $account ? [
+                    'id' => $account->id,
+                    'slug' => $account->slug,
+                    'status' => $account->status,
+                    'share_url' => $account->shareUrl(),
+                ] : null,
+            ],
+        ]);
+    }
+
+    public function signup(Request $request): JsonResponse
+    {
+        $request->validate([
+            'slug' => ['nullable', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_-]+$/'],
+            'payout_method' => [
+                'nullable',
+                Rule::in([
+                    AffiliateAccount::PAYOUT_STRIPE,
+                    AffiliateAccount::PAYOUT_BANK,
+                    AffiliateAccount::PAYOUT_ONCHAIN,
+                    AffiliateAccount::PAYOUT_MANUAL,
+                ]),
+            ],
+            'payout_notes' => ['nullable', 'string', 'max:1000'],
+            'agree' => ['nullable'],
+        ]);
+
+        $result = $this->signupService->ensureForUser($request->user());
+        $account = $result['account'];
+        $discount = $result['discount'];
+        $referralCode = $request->user()->fresh()?->referral_code;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Affiliate account ready.',
+            'data' => [
+                'account' => [
+                    'id' => $account->id,
+                    'slug' => $account->slug,
+                    'status' => $account->status,
+                    'referral_code' => $referralCode,
+                    'share_url' => $referralCode
+                        ? rtrim((string) env('API_FRONTEND_URL', config('app.url')), '/').'/signup?ref='.urlencode($referralCode)
+                        : $account->shareUrl(),
+                    'share_path' => $referralCode ? '?ref='.$referralCode : '?ref='.$account->slug,
+                    'default_commission_type' => $account->default_commission_type,
+                    'default_commission_value' => $account->default_commission_value !== null
+                        ? (float) $account->default_commission_value
+                        : null,
+                ],
+                'discount_code' => $discount ? [
+                    'code' => $discount->code,
+                    'discount_type' => $discount->discount_type,
+                    'discount_value' => (float) $discount->discount_value,
+                    'commission_type' => $discount->commission_type,
+                    'commission_value' => $discount->commission_value !== null
+                        ? (float) $discount->commission_value
+                        : null,
+                ] : null,
+            ],
+        ], 201);
+    }
+
     public function account(Request $request): JsonResponse
     {
         $user = $request->user();

@@ -49,7 +49,7 @@
                 ajax: "{{ route('admin.affiliates.index') }}",
                 columns: [
                     { data: 'id', name: 'id' },
-                    { data: 'user_label', name: 'user.name', orderable: false, searchable: false },
+                    { data: 'user_label', name: 'user_label', orderable: false, searchable: true },
                     { data: 'slug', name: 'slug' },
                     { data: 'share_link', name: 'slug', orderable: false, searchable: false },
                     { data: 'status_label', name: 'status', orderable: false, searchable: false },

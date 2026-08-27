@@ -151,7 +151,7 @@ class RolePermissionSeeder extends Seeder
                     'guard_name' => $guard,
                 ],
                 [
-                    'affiliate_bonus_percentage' => $roleName === UserPermissions::MERCHANT_ROLE ? 2 : 0,
+                    'affiliate_bonus_percentage' => $roleName === UserPermissions::AFFILIATE_ROLE ? 1 : 0,
                 ]
             );
             $role->syncPermissions($permissions);

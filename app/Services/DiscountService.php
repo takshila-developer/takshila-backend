@@ -190,6 +190,7 @@ class DiscountService
 
     /**
      * Apply a validated discount onto an INITIATED checkout session.
+     * Accepts a discount code OR a referral/affiliate share token (?ref=).
      *
      * @return array<string, mixed>
      */
@@ -205,12 +206,19 @@ class DiscountService
             ]);
         }
 
+        $resolved = $this->resolveApplicablePromoCode($code);
+        if (! $resolved) {
+            throw ValidationException::withMessages([
+                'code' => ['Discount code not found.'],
+            ]);
+        }
+
         $subtotal = (float) ($session->subtotal_amount ?? $session->total_amount);
         $result = $this->evaluate(
-            $code,
+            $resolved,
             $user,
             $subtotal,
-            $this->evaluationScopeForCode($code)
+            $this->evaluationScopeForCode($resolved)
         );
 
         $session->update([
@@ -223,6 +231,32 @@ class DiscountService
         ]);
 
         return $this->sessionDiscountPayload($session->fresh('discount'), $user);
+    }
+
+    /**
+     * Map a shared ?ref= token (referral code, slug, or promo) to an applicable discount code.
+     */
+    public function resolveApplicablePromoCode(string $input): ?string
+    {
+        $trimmed = trim($input);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $direct = $this->findByCode($trimmed);
+        if ($direct) {
+            return $direct->code;
+        }
+
+        $referrer = app(ReferralService::class)->findReferrer($trimmed);
+        if (! $referrer) {
+            return null;
+        }
+
+        app(AffiliateSignupService::class)->ensureForUserQuietly($referrer);
+        $referrer->refresh();
+
+        return $referrer->primarySharePromoCode();
     }
 
     /**
@@ -383,6 +417,10 @@ class DiscountService
 
     /**
      * Finalize discount usage and affiliate commission after successful payment.
+     *
+     * Commission sources (one per order):
+     * 1) Affiliate promo applied on the order
+     * 2) Else lifetime referral: buyer's referred_by_user_id (no promo required)
      */
     public function finalizePaidOrder(Order $order): void
     {
@@ -403,39 +441,54 @@ class DiscountService
                     ->increment('used_count');
             }
 
-            if (! $order->affiliate_user_id || ! $order->discount_id) {
-                return;
-            }
-
             if (AffiliateCommission::query()->where('order_id', $order->id)->exists()) {
                 return;
             }
 
-            $discount = Discount::query()->find($order->discount_id);
-            if (! $discount || $discount->kind !== Discount::KIND_AFFILIATE) {
+            $attribution = $this->resolveCommissionAttribution($order, $redemption);
+            if (! $attribution) {
                 return;
             }
 
-            $affiliateAccount = AffiliateAccount::query()
-                ->where('user_id', $order->affiliate_user_id)
-                ->lockForUpdate()
-                ->first();
-
-            if (! $affiliateAccount) {
-                return;
-            }
-
-            $affiliateUser = User::query()->find($order->affiliate_user_id);
-            if (! $affiliateUser) {
-                return;
-            }
+            /** @var User $affiliateUser */
+            $affiliateUser = $attribution['affiliate_user'];
+            /** @var AffiliateAccount $affiliateAccount */
+            $affiliateAccount = $attribution['affiliate_account'];
+            /** @var Discount|null $discount */
+            $discount = $attribution['discount'];
 
             $subtotal = (float) ($order->subtotal_amount ?? $order->amount);
-            $resolved = $this->commissionResolver->resolve(
-                $affiliateUser,
-                $discount,
-                $affiliateAccount
-            );
+
+            $usedPromoOnOrder = $discount
+                && $order->discount_id
+                && (int) $order->discount_id === (int) $discount->id;
+
+            if ($attribution['source'] === 'promo' || $usedPromoOnOrder) {
+                $resolved = $this->commissionResolver->resolve(
+                    $affiliateUser,
+                    $discount,
+                    $affiliateAccount
+                );
+            } else {
+                $resolved = $this->commissionResolver->resolveAccountDefault(
+                    $affiliateUser,
+                    $affiliateAccount
+                );
+            }
+
+            // Referral lifetime: commission is the affiliate role rate (1%).
+            if ($resolved['rate'] <= 0 && $attribution['source'] === 'referral') {
+                $bonus = $this->commissionResolver->roleBonusFor($affiliateUser);
+                $rate = $bonus['total'] > 0 ? $bonus['total'] : 1.0;
+                $max = (float) config('affiliate.max_commission_percentage', 15);
+                $resolved = [
+                    'type' => AffiliateCommission::TYPE_PERCENTAGE,
+                    'rate' => min($max, round($rate, 2)),
+                    'base_rate' => 0.0,
+                    'role_bonus' => $bonus['total'],
+                    'breakdown' => $bonus['breakdown'],
+                ];
+            }
 
             $commissionType = $resolved['type'];
             $commissionRate = $resolved['rate'];
@@ -450,10 +503,26 @@ class DiscountService
                 return;
             }
 
+            if ($attribution['source'] === 'referral') {
+                $commissionAmount = $this->capReferralCommissionAmount(
+                    $order,
+                    $affiliateUser,
+                    $affiliateAccount,
+                    $commissionAmount
+                );
+                if ($commissionAmount <= 0) {
+                    return;
+                }
+            }
+
+            if (! $order->affiliate_user_id) {
+                $order->forceFill(['affiliate_user_id' => $affiliateUser->id])->save();
+            }
+
             $commission = AffiliateCommission::create([
                 'affiliate_account_id' => $affiliateAccount->id,
-                'affiliate_user_id' => $order->affiliate_user_id,
-                'discount_id' => $discount->id,
+                'affiliate_user_id' => $affiliateUser->id,
+                'discount_id' => $discount?->id,
                 'order_id' => $order->id,
                 'redemption_id' => $redemption?->id,
                 'order_subtotal' => $subtotal,
@@ -468,6 +537,186 @@ class DiscountService
             $affiliateAccount->increment('balance_pending', $commission->commission_amount);
             $affiliateAccount->increment('lifetime_sales', $subtotal);
         });
+    }
+
+    /**
+     * @return array{
+     *     source: string,
+     *     affiliate_user: User,
+     *     affiliate_account: AffiliateAccount,
+     *     discount: ?Discount
+     * }|null
+     */
+    private function resolveCommissionAttribution(Order $order, ?DiscountRedemption $redemption): ?array
+    {
+        $buyer = User::query()->find($order->user_id);
+
+        // 1) Referral attribution — paid orders by an invited buyer (no promo required),
+        //    subject to time / order / earnings limits in config.
+        if (
+            config('affiliate.referral_lifetime_commission', true)
+            && $buyer?->referred_by_user_id
+            && (int) $buyer->referred_by_user_id !== (int) $buyer->id
+        ) {
+            $referrer = User::query()->find($buyer->referred_by_user_id);
+            if ($referrer) {
+                app(AffiliateSignupService::class)->ensureForUserQuietly($referrer);
+
+                $affiliateAccount = AffiliateAccount::query()
+                    ->where('user_id', $referrer->id)
+                    ->where('status', AffiliateAccount::STATUS_ACTIVE)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($affiliateAccount) {
+                    if (! $this->referralCommissionWithinLimits($buyer, $referrer, $affiliateAccount)) {
+                        // Fall through to promo path if any; otherwise no commission.
+                    } else {
+                        $discount = null;
+                        if ($order->discount_id) {
+                            $orderDiscount = Discount::query()->find($order->discount_id);
+                            if (
+                                $orderDiscount
+                                && $orderDiscount->kind === Discount::KIND_AFFILIATE
+                                && (int) $orderDiscount->owner_user_id === (int) $referrer->id
+                            ) {
+                                $discount = $orderDiscount;
+                            }
+                        }
+
+                        if (! $discount) {
+                            $discount = Discount::query()
+                                ->where('owner_user_id', $referrer->id)
+                                ->where('kind', Discount::KIND_AFFILIATE)
+                                ->where('status', Discount::STATUS_ACTIVE)
+                                ->orderBy('id')
+                                ->first();
+                        }
+
+                        return [
+                            'source' => 'referral',
+                            'affiliate_user' => $referrer,
+                            'affiliate_account' => $affiliateAccount,
+                            'discount' => $discount,
+                        ];
+                    }
+                }
+            }
+        }
+
+        // 2) Affiliate promo on the order (buyers with no referrer / referral limit reached)
+        if ($order->affiliate_user_id && $order->discount_id) {
+            $discount = Discount::query()->find($order->discount_id);
+            if ($discount && $discount->kind === Discount::KIND_AFFILIATE) {
+                $affiliateUser = User::query()->find($order->affiliate_user_id);
+                $affiliateAccount = AffiliateAccount::query()
+                    ->where('user_id', $order->affiliate_user_id)
+                    ->where('status', AffiliateAccount::STATUS_ACTIVE)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($affiliateUser && $affiliateAccount && (int) $affiliateUser->id !== (int) $order->user_id) {
+                    return [
+                        'source' => 'promo',
+                        'affiliate_user' => $affiliateUser,
+                        'affiliate_account' => $affiliateAccount,
+                        'discount' => $discount,
+                    ];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Time + order-count limits for referral commissions from a given invitee.
+     * Uses per-affiliate account values (seeded from config defaults).
+     * Earnings $ cap is applied later once the amount is known.
+     */
+    private function referralCommissionWithinLimits(
+        User $buyer,
+        User $referrer,
+        AffiliateAccount $affiliateAccount
+    ): bool {
+        $months = (int) $affiliateAccount->referral_commission_months;
+        if ($months > 0) {
+            $attributedAt = $buyer->referral_attributed_at ?? $buyer->created_at;
+            if (! $attributedAt || now()->greaterThan($attributedAt->copy()->addMonths($months))) {
+                return false;
+            }
+        }
+
+        $maxOrders = (int) $affiliateAccount->referral_commission_max_orders;
+        if ($maxOrders > 0) {
+            $priorOrders = AffiliateCommission::query()
+                ->where('affiliate_user_id', $referrer->id)
+                ->whereNotIn('status', [
+                    AffiliateCommission::STATUS_REVERSED,
+                    AffiliateCommission::STATUS_CANCELLED,
+                ])
+                ->whereHas('order', function ($query) use ($buyer) {
+                    $query->where('user_id', $buyer->id);
+                })
+                ->count();
+
+            if ($priorOrders >= $maxOrders) {
+                return false;
+            }
+        }
+
+        $maxAmount = (float) $affiliateAccount->referral_commission_max_amount;
+        if ($maxAmount > 0) {
+            $earned = (float) AffiliateCommission::query()
+                ->where('affiliate_user_id', $referrer->id)
+                ->whereNotIn('status', [
+                    AffiliateCommission::STATUS_REVERSED,
+                    AffiliateCommission::STATUS_CANCELLED,
+                ])
+                ->whereHas('order', function ($query) use ($buyer) {
+                    $query->where('user_id', $buyer->id);
+                })
+                ->sum('commission_amount');
+
+            if ($earned >= $maxAmount) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Soft-cap this order's referral commission so total from invitee does not exceed max $.
+     */
+    private function capReferralCommissionAmount(
+        Order $order,
+        User $referrer,
+        AffiliateAccount $affiliateAccount,
+        float $amount
+    ): float {
+        $maxAmount = (float) $affiliateAccount->referral_commission_max_amount;
+        if ($maxAmount <= 0) {
+            return $amount;
+        }
+
+        $earned = (float) AffiliateCommission::query()
+            ->where('affiliate_user_id', $referrer->id)
+            ->whereNotIn('status', [
+                AffiliateCommission::STATUS_REVERSED,
+                AffiliateCommission::STATUS_CANCELLED,
+            ])
+            ->whereHas('order', function ($query) use ($order) {
+                $query->where('user_id', $order->user_id);
+            })
+            ->sum('commission_amount');
+
+        $remaining = round($maxAmount - $earned, 2);
+        if ($remaining <= 0) {
+            return 0;
+        }
+
+        return min($amount, $remaining);
     }
 
     /**

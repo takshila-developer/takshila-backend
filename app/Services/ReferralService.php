@@ -64,7 +64,19 @@ class ReferralService
             ->where('status', AffiliateAccount::STATUS_ACTIVE)
             ->first();
 
-        return $affiliate?->user;
+        if ($affiliate?->user) {
+            return $affiliate->user;
+        }
+
+        // Product share links use affiliate promo codes as ?ref=CODE
+        $discount = Discount::query()
+            ->whereRaw('UPPER(code) = ?', [$normalized])
+            ->where('kind', Discount::KIND_AFFILIATE)
+            ->where('status', Discount::STATUS_ACTIVE)
+            ->whereNotNull('owner_user_id')
+            ->first();
+
+        return $discount?->owner;
     }
 
     public function attributeSignup(User $user, ?string $code): void

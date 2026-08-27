@@ -32,6 +32,9 @@ class AffiliateAccount extends Model
         'balance_available',
         'balance_paid',
         'lifetime_sales',
+        'referral_commission_months',
+        'referral_commission_max_orders',
+        'referral_commission_max_amount',
     ];
 
     protected $casts = [
@@ -41,7 +44,24 @@ class AffiliateAccount extends Model
         'balance_available' => 'decimal:2',
         'balance_paid' => 'decimal:2',
         'lifetime_sales' => 'decimal:2',
+        'referral_commission_months' => 'integer',
+        'referral_commission_max_orders' => 'integer',
+        'referral_commission_max_amount' => 'decimal:2',
     ];
+
+    /**
+     * Code-side defaults for new affiliate accounts (also used when admin omits fields).
+     *
+     * @return array{referral_commission_months: int, referral_commission_max_orders: int, referral_commission_max_amount: float}
+     */
+    public static function defaultReferralLimits(): array
+    {
+        return [
+            'referral_commission_months' => (int) config('affiliate.referral_commission_months', 0),
+            'referral_commission_max_orders' => (int) config('affiliate.referral_commission_max_orders', 3),
+            'referral_commission_max_amount' => (float) config('affiliate.referral_commission_max_amount', 0),
+        ];
+    }
 
     public function user(): BelongsTo
     {

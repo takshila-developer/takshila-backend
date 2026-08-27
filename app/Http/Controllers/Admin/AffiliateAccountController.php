@@ -36,6 +36,12 @@ class AffiliateAccountController extends Controller
 
                     return e($account->user->name).'<br><small class="text-muted">'.e($account->user->email).'</small>';
                 })
+                ->filterColumn('user_label', function ($query, $keyword) {
+                    $query->whereHas('user', function ($q) use ($keyword) {
+                        $q->where('name', 'like', "%{$keyword}%")
+                            ->orWhere('email', 'like', "%{$keyword}%");
+                    });
+                })
                 ->addColumn('share_link', function (AffiliateAccount $account) {
                     $url = $account->shareUrl();
 
@@ -151,7 +157,7 @@ class AffiliateAccountController extends Controller
         $account = AffiliateAccount::with('user')->findOrFail($id);
 
         return view('admin.pages.affiliates.edit', [
-            'account' => $account,
+            'account' => $account->load('discounts'),
             'users' => $this->availableUsers($account->user_id),
         ]);
     }
@@ -168,7 +174,7 @@ class AffiliateAccountController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
-        $account->update($this->validatedPayload($request, lockUserId: true));
+        $account->update($this->validatedPayload($request, lockUserId: true, existing: $account));
         $this->syncRoleForAccount($account->fresh());
 
         toastr()->success('Affiliate account updated successfully!');
@@ -226,6 +232,9 @@ class AffiliateAccountController extends Controller
                 ]),
             ],
             'default_commission_value' => ['nullable', 'numeric', 'min:0'],
+            'referral_commission_months' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'referral_commission_max_orders' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'referral_commission_max_amount' => ['nullable', 'numeric', 'min:0'],
             'payout_method' => [
                 'nullable',
                 Rule::in([
@@ -242,9 +251,10 @@ class AffiliateAccountController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validatedPayload(Request $request, bool $lockUserId = false): array
+    private function validatedPayload(Request $request, bool $lockUserId = false, ?AffiliateAccount $existing = null): array
     {
         $slug = Str::lower(trim((string) $request->input('slug')));
+        $defaults = AffiliateAccount::defaultReferralLimits();
 
         $payload = [
             'slug' => $slug,
@@ -255,6 +265,15 @@ class AffiliateAccountController extends Controller
             'default_commission_value' => $request->filled('default_commission_value')
                 ? $request->input('default_commission_value')
                 : null,
+            'referral_commission_months' => $request->filled('referral_commission_months')
+                ? (int) $request->input('referral_commission_months')
+                : (int) ($existing?->referral_commission_months ?? $defaults['referral_commission_months']),
+            'referral_commission_max_orders' => $request->filled('referral_commission_max_orders')
+                ? (int) $request->input('referral_commission_max_orders')
+                : (int) ($existing?->referral_commission_max_orders ?? $defaults['referral_commission_max_orders']),
+            'referral_commission_max_amount' => $request->filled('referral_commission_max_amount')
+                ? (float) $request->input('referral_commission_max_amount')
+                : (float) ($existing?->referral_commission_max_amount ?? $defaults['referral_commission_max_amount']),
             'payout_method' => $request->filled('payout_method')
                 ? $request->input('payout_method')
                 : null,
