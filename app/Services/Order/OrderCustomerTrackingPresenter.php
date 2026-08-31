@@ -72,9 +72,16 @@ class OrderCustomerTrackingPresenter
         $systemKey = $stageRecord?->systemKey() ?? OrderStage::normalizeSystemKey($stageKey) ?? $stageKey;
 
         if (in_array($systemKey, [OrderStage::KEY_ORDER_CONFIRMED, 'order_placed'], true)) {
+            $order = $orderItem->order;
             $stageData['details'] = [
-                'order_amount' => (float) ($orderItem->amount ?? 0),
-                'order_number' => $orderItem->order_number ?? $orderItem->order->order_number,
+                'item_amount' => (float) ($orderItem->amount ?? 0),
+                'order_amount' => (float) ($order->amount ?? $orderItem->amount ?? 0),
+                'subtotal_amount' => $order->subtotal_amount !== null
+                    ? (float) $order->subtotal_amount
+                    : (float) ($order->amount ?? $orderItem->amount ?? 0),
+                'discount_code' => $order->discount_code,
+                'discount_amount' => (float) ($order->discount_amount ?? 0),
+                'order_number' => $orderItem->order_number ?? $order->order_number,
             ];
 
             return $stageData;

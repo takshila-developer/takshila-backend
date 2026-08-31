@@ -2646,6 +2646,11 @@ Route::post('/place', function (Request $request) {
                         // Order details modal data
                         $stageData['details'] = [
                             'order_amount' => (float) $order->amount,
+                            'subtotal_amount' => $order->subtotal_amount !== null
+                                ? (float) $order->subtotal_amount
+                                : (float) $order->amount,
+                            'discount_code' => $order->discount_code,
+                            'discount_amount' => (float) ($order->discount_amount ?? 0),
                             'order_number' => $order->order_number,
                             'order_details_link' => url("/orders/{$order->id}/details"),
                         ];
@@ -2917,6 +2922,11 @@ Route::post('/place', function (Request $request) {
                 case 'order_placed':
                     $stageData['details'] = [
                         'order_amount' => (float) $order->amount,
+                        'subtotal_amount' => $order->subtotal_amount !== null
+                            ? (float) $order->subtotal_amount
+                            : (float) $order->amount,
+                        'discount_code' => $order->discount_code,
+                        'discount_amount' => (float) ($order->discount_amount ?? 0),
                         'order_number' => $order->order_number,
                         'order_details_link' => url("/orders/{$order->id}/details"),
                     ];
@@ -3125,6 +3135,13 @@ Route::post('/place', function (Request $request) {
                         'order_number' => $order->order_number,
                         'items' => $itemsData,
                         'amount' => $order->amount,
+                        'subtotal_amount' => $order->subtotal_amount !== null
+                            ? (float) $order->subtotal_amount
+                            : (float) $order->amount,
+                        'discount_id' => $order->discount_id,
+                        'discount_code' => $order->discount_code,
+                        'discount_amount' => (float) ($order->discount_amount ?? 0),
+                        'affiliate_user_id' => $order->affiliate_user_id,
                         'commission' => $order->commission,
                         'royalties' => $order->royalties,
                         'payment_status' => $order->payment_status,
@@ -3377,6 +3394,12 @@ Route::get('/', function (Request $request) {
                 'id' => $order->id,
                 'order_number' => $order->order_number,
                 'amount'=> $order->amount,
+                'subtotal_amount' => $order->subtotal_amount !== null
+                    ? (float) $order->subtotal_amount
+                    : (float) $order->amount,
+                'discount_code' => $order->discount_code,
+                'discount_amount' => (float) ($order->discount_amount ?? 0),
+                'affiliate_user_id' => $order->affiliate_user_id,
                 'payment_status' => $order->payment_status,
                 'complete_payment_url' => $completePaymentUrl,
                 'created_at' => $order->created_at->format('Y-m-d H:i:s'),
@@ -4126,9 +4149,20 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->prefix('order'
             }
 
             // Update payment status
-            $order->update([
-                'payment_status' => 'paid',
-            ]);
+            if ($order->payment_status !== 'paid') {
+                $order->update([
+                    'payment_status' => 'paid',
+                ]);
+
+                try {
+                    app(\App\Services\DiscountService::class)->finalizePaidOrder($order);
+                } catch (\Exception $e) {
+                    Log::error('Failed to finalize discount / affiliate commission', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
 
             // Create order_placed status history
             try {
@@ -4167,6 +4201,12 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->prefix('order'
                         'id' => $order->id,
                         'order_number' => $order->order_number,
                         'payment_status' => $order->payment_status,
+                        'subtotal_amount' => $order->subtotal_amount !== null
+                            ? (float) $order->subtotal_amount
+                            : (float) $order->amount,
+                        'discount_code' => $order->discount_code,
+                        'discount_amount' => (float) ($order->discount_amount ?? 0),
+                        'amount' => $order->amount,
                     ]
                 ]
             ]);
