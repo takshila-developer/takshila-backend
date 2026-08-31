@@ -419,8 +419,10 @@ class DiscountService
      * Finalize discount usage and affiliate commission after successful payment.
      *
      * Commission sources (one per order):
-     * 1) Affiliate promo applied on the order
-     * 2) Else lifetime referral: buyer's referred_by_user_id (no promo required)
+     * 1) Lifetime referral: buyer's referred_by_user_id (no promo required)
+     * 2) Else affiliate promo applied on the order
+     *
+     * Commission base excludes line items whose product was uploaded by the affiliate.
      */
     public function finalizePaidOrder(Order $order): void
     {
@@ -457,7 +459,11 @@ class DiscountService
             /** @var Discount|null $discount */
             $discount = $attribution['discount'];
 
-            $subtotal = (float) ($order->subtotal_amount ?? $order->amount);
+            // Affiliates cannot earn commission on products they uploaded themselves.
+            $subtotal = $this->eligibleCommissionSubtotal($order, $affiliateUser);
+            if ($subtotal <= 0) {
+                return;
+            }
 
             $usedPromoOnOrder = $discount
                 && $order->discount_id
@@ -537,6 +543,32 @@ class DiscountService
             $affiliateAccount->increment('balance_pending', $commission->commission_amount);
             $affiliateAccount->increment('lifetime_sales', $subtotal);
         });
+    }
+
+    /**
+     * Order-item subtotal eligible for affiliate commission.
+     * Products owned/uploaded by the affiliate themselves are excluded.
+     */
+    private function eligibleCommissionSubtotal(Order $order, User $affiliateUser): float
+    {
+        $order->loadMissing(['items.product']);
+
+        $items = $order->items;
+        if ($items->isEmpty()) {
+            return (float) ($order->subtotal_amount ?? $order->amount ?? 0);
+        }
+
+        $eligible = 0.0;
+        foreach ($items as $item) {
+            $productOwnerId = $item->product?->user_id;
+            if ($productOwnerId !== null && (int) $productOwnerId === (int) $affiliateUser->id) {
+                continue;
+            }
+
+            $eligible += (float) ($item->amount ?? 0);
+        }
+
+        return round($eligible, 2);
     }
 
     /**
