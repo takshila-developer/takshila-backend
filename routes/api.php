@@ -4249,6 +4249,10 @@ Route::middleware('auth:sanctum')->prefix('affiliate')->group(function () {
         ->middleware('permission:affiliate.earnings.view,web');
 });
 
+Route::middleware('auth:sanctum')->prefix('designer')->group(function () {
+    Route::get('/earnings', [\App\Http\Controllers\Api\DesignerEarningsController::class, 'earnings']);
+});
+
 Route::middleware('auth:sanctum')->get('/referrals', [ReferralController::class, 'index']);
 
 // Wishlist API Routes (Authenticated)
