@@ -255,23 +255,29 @@ class ImageGenerationController extends Controller
             $editPrompt = trim((string) ($data['editPrompt'] ?? ''));
             $referenceImageUrl = trim((string) ($data['referenceImageUrl'] ?? ''));
             $isRefinement = $editPrompt !== '';
+            // "Generate more like this": a fresh divergent batch grounded on a picked image, no edit instruction.
+            $isVariantsFromReference = !$isRefinement && $referenceImageUrl !== '';
 
             if ($isRefinement) {
                 $data['prompt'] = $prompt
                     . "\n\nRefinement instruction: {$editPrompt}. Preserve the overall design composition, geometry, "
                     . "and framing from the reference image; apply only the requested change. Maintain consistent "
                     . "studio lighting (soft key light from the upper-left, subtle rim light) and photographic perspective.";
+            } elseif ($isVariantsFromReference) {
+                $data['prompt'] = $prompt
+                    . "\n\nUse the attached reference image as inspiration for its overall style and materials, but "
+                    . "create a genuinely fresh, distinct interpretation rather than a copy of it.";
+            }
 
-                if ($referenceImageUrl !== '') {
-                    try {
-                        $refResponse = Http::timeout(30)->get($referenceImageUrl);
-                        if ($refResponse->successful()) {
-                            $data['_reference_image_base64'] = base64_encode($refResponse->body());
-                            $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
-                        }
-                    } catch (\Exception $e) {
-                        Log::warning('Failed to download reference image for refinement', ['error' => $e->getMessage()]);
+            if ($referenceImageUrl !== '') {
+                try {
+                    $refResponse = Http::timeout(30)->get($referenceImageUrl);
+                    if ($refResponse->successful()) {
+                        $data['_reference_image_base64'] = base64_encode($refResponse->body());
+                        $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
                     }
+                } catch (\Exception $e) {
+                    Log::warning('Failed to download reference image for generation', ['error' => $e->getMessage()]);
                 }
             }
 
