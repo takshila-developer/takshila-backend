@@ -17,6 +17,7 @@ class OrderItem extends Model
         'order_id',
         'product_id',
         'tracking_pipeline',
+        'production_hub_completed_at',
         'order_number',
         'amount',
         'commission',
@@ -31,6 +32,7 @@ class OrderItem extends Model
         'amount' => 'decimal:2',
         'commission' => 'decimal:2',
         'royalties' => 'decimal:2',
+        'production_hub_completed_at' => 'datetime',
     ];
 
     public function order()

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ReferralService;
 use App\Support\UserPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -26,6 +27,8 @@ class RegisterController extends Controller
                 'dob' => 'nullable|date',
                 'avatar' => 'nullable|url',
                 'school' => 'nullable|string|max:255',
+                'ref' => 'nullable|string|max:64',
+                'referral_code' => 'nullable|string|max:64',
             ]);
 
             // Create user
@@ -42,6 +45,15 @@ class RegisterController extends Controller
             ]);
 
             UserPermissions::assignDefaultCustomerRole($user);
+
+            try {
+                app(ReferralService::class)->attributeSignup(
+                    $user,
+                    $request->input('ref') ?: $request->input('referral_code')
+                );
+            } catch (\Exception $e) {
+                Log::warning('Referral attribution failed for user ID '.$user->id.' | '.$e->getMessage());
+            }
 
             $emailSent = true;
             $emailMessage = 'Verification email sent successfully.';

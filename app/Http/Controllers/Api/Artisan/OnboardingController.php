@@ -38,11 +38,18 @@ class OnboardingController extends Controller
         $user = Auth::user();
 
         if ($user->is_artisan) {
+            $approvedApplication = ArtisanApplication::query()
+                ->where('user_id', $user->id)
+                ->where('status', ArtisanApplication::STATUS_APPROVED)
+                ->latest('reviewed_at')
+                ->latest('id')
+                ->first();
+
             return response()->json([
                 'success' => true,
                 'data' => [
                     'user' => $this->userSummary($user),
-                    'application' => null,
+                    'application' => $approvedApplication?->forApi(),
                     'is_artisan' => true,
                     'artisan_portal_url' => $this->artisanPortalUrl(),
                 ],

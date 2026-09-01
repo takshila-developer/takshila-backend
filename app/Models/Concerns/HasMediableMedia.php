@@ -134,6 +134,33 @@ trait HasMediableMedia
         }
     }
 
+    /**
+     * Permanently remove every media item in a collection from S3/local storage and the media table.
+     */
+    public function deleteAllMedia(string $collection): void
+    {
+        $s3 = new S3StorageService();
+
+        foreach ($this->mediaItems()->where('collection', $collection)->get() as $item) {
+            try {
+                $storageType = str_starts_with($item->path, 'http')
+                    && (str_contains($item->path, '.s3.')
+                        || str_contains($item->path, 'amazonaws.com')
+                        || str_contains($item->path, 'digitaloceanspaces.com'))
+                    ? 's3'
+                    : null;
+                $s3->deleteFile($this->storagePathFromUrl($item->path), $storageType);
+            } catch (\Exception $e) {
+                Log::warning('Failed to delete media file', [
+                    'path' => $item->path,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            $item->delete();
+        }
+    }
+
     private function storagePathFromUrl(string $value): string
     {
         if (preg_match('/^(designs\/|uploads\/|storage\/|orders\/|blogs\/)/', $value)) {

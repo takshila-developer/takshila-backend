@@ -10,7 +10,13 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::connection($this->connection)->create('job_applications', function (Blueprint $table) {
+        $schema = Schema::connection($this->connection);
+
+        if ($schema->hasTable('job_applications')) {
+            return;
+        }
+
+        $schema->create('job_applications', function (Blueprint $table) {
             $table->id();
             $table->foreignId('job_posting_id')->constrained('job_postings')->cascadeOnDelete();
             $table->string('application_number')->unique();

@@ -167,6 +167,7 @@ Route::middleware(['web', 'admin'])->group(function () {
         Route::post('/order-items/{orderItemId}/submissions/delivered', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitDelivered'])->name('order-items.submissions.delivered');
         Route::post('/order-items/{orderItemId}/submissions/production-stages/{orderStageId}', [App\Http\Controllers\Admin\OrderSubmissionController::class, 'submitProductionStage'])->whereNumber(['orderItemId', 'orderStageId']);
         Route::post('/order-items/{orderItemId}/production-stages', [App\Http\Controllers\Admin\OrderProductionStageController::class, 'store'])->whereNumber('orderItemId');
+        Route::post('/order-items/{orderItemId}/production-hub/complete', [App\Http\Controllers\Admin\OrderProductionStageController::class, 'completeHub'])->whereNumber('orderItemId');
     });
 
     // Inline image uploads for the blog rich-text editor (used by both create & edit forms).
@@ -188,6 +189,40 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::delete('/blogs/{id}', [App\Http\Controllers\Admin\BlogController::class, 'destroy'])
         ->middleware('permission:blogs.delete,admin')
         ->name('blogs.destroy');
+
+    Route::middleware('permission:discounts.create,admin')->group(function () {
+        Route::get('/discounts/create', [App\Http\Controllers\Admin\DiscountController::class, 'create'])->name('discounts.create');
+        Route::post('/discounts', [App\Http\Controllers\Admin\DiscountController::class, 'store'])->name('discounts.store');
+    });
+    Route::middleware('permission:discounts.view,admin')->group(function () {
+        Route::get('/discounts', [App\Http\Controllers\Admin\DiscountController::class, 'index'])->name('discounts.index');
+        Route::get('/discounts/{id}', [App\Http\Controllers\Admin\DiscountController::class, 'show'])->name('discounts.show')->where('id', '[0-9]+');
+    });
+    Route::middleware('permission:discounts.update,admin')->group(function () {
+        Route::get('/discounts/{id}/edit', [App\Http\Controllers\Admin\DiscountController::class, 'edit'])->name('discounts.edit')->where('id', '[0-9]+');
+        Route::put('/discounts/{id}', [App\Http\Controllers\Admin\DiscountController::class, 'update'])->name('discounts.update')->where('id', '[0-9]+');
+    });
+    Route::delete('/discounts/{id}', [App\Http\Controllers\Admin\DiscountController::class, 'destroy'])
+        ->middleware('permission:discounts.delete,admin')
+        ->name('discounts.destroy')
+        ->where('id', '[0-9]+');
+
+    Route::middleware('permission:affiliates.create,admin')->group(function () {
+        Route::get('/affiliates/create', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'create'])->name('affiliates.create');
+        Route::post('/affiliates', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'store'])->name('affiliates.store');
+    });
+    Route::middleware('permission:affiliates.view,admin')->group(function () {
+        Route::get('/affiliates', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'index'])->name('affiliates.index');
+        Route::get('/affiliates/{id}', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'show'])->name('affiliates.show')->where('id', '[0-9]+');
+    });
+    Route::middleware('permission:affiliates.update,admin')->group(function () {
+        Route::get('/affiliates/{id}/edit', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'edit'])->name('affiliates.edit')->where('id', '[0-9]+');
+        Route::put('/affiliates/{id}', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'update'])->name('affiliates.update')->where('id', '[0-9]+');
+    });
+    Route::delete('/affiliates/{id}', [App\Http\Controllers\Admin\AffiliateAccountController::class, 'destroy'])
+        ->middleware('permission:affiliates.delete,admin')
+        ->name('affiliates.destroy')
+        ->where('id', '[0-9]+');
 
     Route::middleware('permission:admins.create,admin')->group(function () {
         Route::get('/admins/create', [AdminUserController::class, 'create'])->name('admins.create');

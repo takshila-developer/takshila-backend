@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\WelcomeMail;
 use App\Models\User;
 use App\Services\CloudWatch\MonitoringContext;
+use App\Services\ReferralService;
 use App\Support\UserPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +31,8 @@ class FacebookAuthController extends Controller
         try {
             $request->validate([
                 'token' => 'required|string', // Facebook access token
+                'ref' => 'nullable|string|max:64',
+                'referral_code' => 'nullable|string|max:64',
             ]);
 
             $accessToken = $request->input('token');
@@ -75,6 +78,15 @@ class FacebookAuthController extends Controller
                 ]);
 
                 UserPermissions::assignDefaultCustomerRole($user);
+
+                try {
+                    app(ReferralService::class)->attributeSignup(
+                        $user,
+                        $request->input('ref') ?: $request->input('referral_code')
+                    );
+                } catch (\Exception $e) {
+                    Log::warning('Referral attribution failed for user ID '.$user->id.' | '.$e->getMessage());
+                }
                 
                 // Send welcome email for new OAuth users
                 try {

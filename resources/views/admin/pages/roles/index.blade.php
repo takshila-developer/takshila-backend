@@ -156,6 +156,9 @@
                             <th>Role</th>
                             <th>Permissions</th>
                             <th>Users</th>
+                            @if ($guard === 'web')
+                                <th>Affiliate bonus</th>
+                            @endif
                             <th class="text-end">Action</th>
                         </tr>
                     </thead>
@@ -186,6 +189,12 @@
                                 </td>
                                 <td>{{ $role->permissions_count }}</td>
                                 <td>{{ $role->users_count }}</td>
+                                @if ($guard === 'web')
+                                    <td>
+                                        @php $bonus = (float) ($role->affiliate_bonus_percentage ?? 0); @endphp
+                                        {{ $bonus > 0 ? '+'.rtrim(rtrim(number_format($bonus, 2, '.', ''), '0'), '.').'%' : '—' }}
+                                    </td>
+                                @endif
                                 <td class="text-end role-actions">
                                     @can('roles.update')
                                         <a href="{{ route('admin.roles.edit', $role) }}" class="btn btn-sm btn-outline-primary">Edit</a>
@@ -203,7 +212,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="text-center text-muted py-4">
+                                <td colspan="{{ $guard === 'web' ? 5 : 4 }}" class="text-center text-muted py-4">
                                     No roles found. Run <code>php artisan db:seed --class=RolePermissionSeeder</code>.
                                 </td>
                             </tr>

@@ -155,11 +155,30 @@
                     Order Summary</h3>
             </td>
         </tr>
+        @php
+            $emailSubtotal = $order->subtotal_amount !== null
+                ? (float) $order->subtotal_amount
+                : (float) $order->amount;
+            $emailDiscount = (float) ($order->discount_amount ?? 0);
+            $emailTotal = (float) $order->amount;
+        @endphp
         <tr>
             <td
-                style="font-family: 'Montserrat', sans-serif; font-size: 22px; text-align: right; padding: 18px 15px; border-left: 1px solid #cecece; border-right: 1px solid #cecece;">
-                <strong style="font-family: 'Montserrat', sans-serif; color: #000;">Total:</strong>
-                ${{ number_format($order->amount, 2) }}
+                style="font-family: 'Montserrat', sans-serif; font-size: 16px; text-align: right; padding: 18px 15px; border-left: 1px solid #cecece; border-right: 1px solid #cecece;">
+                @if ($emailDiscount > 0)
+                    <p style="margin: 0 0 8px 0;">
+                        <strong style="color: #000;">Subtotal:</strong>
+                        ${{ number_format($emailSubtotal, 2) }}
+                    </p>
+                    <p style="margin: 0 0 8px 0; color: #0a7a2f;">
+                        <strong>Discount{{ $order->discount_code ? ' ('.$order->discount_code.')' : '' }}:</strong>
+                        -${{ number_format($emailDiscount, 2) }}
+                    </p>
+                @endif
+                <p style="margin: 0; font-size: 22px;">
+                    <strong style="font-family: 'Montserrat', sans-serif; color: #000;">Total:</strong>
+                    ${{ number_format($emailTotal, 2) }}
+                </p>
             </td>
         </tr>
 

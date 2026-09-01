@@ -92,6 +92,20 @@ class AdminPermissions
                 'blogs.update' => 'Update blogs',
                 'blogs.delete' => 'Delete blogs',
             ],
+            'Discounts' => [
+                'discounts.view' => 'View promo and affiliate discount codes',
+                'discounts.create' => 'Create discount codes',
+                'discounts.update' => 'Update discount codes',
+                'discounts.delete' => 'Delete / archive discount codes',
+            ],
+            'Affiliates' => [
+                'affiliates.view' => 'View affiliate accounts',
+                'affiliates.create' => 'Create affiliate accounts',
+                'affiliates.update' => 'Update affiliate accounts (status, slug, payout)',
+                'affiliates.delete' => 'Delete affiliate accounts',
+                'affiliates.commissions.view' => 'View affiliate commissions',
+                'affiliates.commissions.update' => 'Approve / mark commissions paid',
+            ],
             'Careers' => [
                 'careers.view' => 'View job postings',
                 'careers.create' => 'Create job postings',
@@ -192,6 +206,9 @@ class AdminPermissions
                 'artisan_applications.update',
                 'careers.applications.view',
                 'careers.applications.update',
+                'discounts.view',
+                'affiliates.view',
+                'affiliates.commissions.view',
             ],
         ];
     }

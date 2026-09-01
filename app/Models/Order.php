@@ -23,6 +23,11 @@ class Order extends Model
         'payment_status',
         'stripe_payment_id',
         'amount',
+        'subtotal_amount',
+        'discount_id',
+        'discount_code',
+        'discount_amount',
+        'affiliate_user_id',
         'chain_network',
         'chain_status',
         'chain_tx_hash',
@@ -45,6 +50,8 @@ class Order extends Model
         'shipping_address' => 'array',
         'billing_address' => 'array',
         'attachments' => 'array',
+        'subtotal_amount' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
         'chain_block_number' => 'integer',
         'chain_recorded_at' => 'datetime',
         'nft_minted' => 'boolean',
@@ -55,6 +62,26 @@ class Order extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function discount()
+    {
+        return $this->belongsTo(Discount::class);
+    }
+
+    public function affiliateUser()
+    {
+        return $this->belongsTo(User::class, 'affiliate_user_id');
+    }
+
+    public function discountRedemptions()
+    {
+        return $this->hasMany(DiscountRedemption::class);
+    }
+
+    public function affiliateCommission()
+    {
+        return $this->hasOne(AffiliateCommission::class);
     }
 
     public function items()

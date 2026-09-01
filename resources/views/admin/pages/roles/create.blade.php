@@ -39,11 +39,31 @@
                         @enderror
                     </div>
 
-                    <div class="mb-0">
+                    <div class="mb-3">
                         <label class="form-label">Role Name <span class="text-danger">*</span></label>
                         <input type="text" name="name" class="form-control" value="{{ old('name') }}" placeholder="e.g. order_manager" required autocomplete="off">
                         <small class="text-muted">Lowercase letters, numbers, and underscores only.</small>
                         @error('name')
+                            <div class="text-danger">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="mb-0" id="affiliate-bonus-wrap">
+                        <label class="form-label">Affiliate bonus %</label>
+                        <input
+                            type="number"
+                            name="affiliate_bonus_percentage"
+                            id="affiliate_bonus_percentage"
+                            class="form-control"
+                            value="{{ old('affiliate_bonus_percentage', 0) }}"
+                            min="0"
+                            max="{{ (float) config('affiliate.max_commission_percentage', 15) }}"
+                            step="0.01"
+                        >
+                        <small class="text-muted">
+                            Added to percentage commissions when this web role is on the affiliate (capped at {{ config('affiliate.max_commission_percentage', 15) }}% total). Staff roles ignore this.
+                        </small>
+                        @error('affiliate_bonus_percentage')
                             <div class="text-danger">{{ $message }}</div>
                         @enderror
                     </div>
@@ -130,6 +150,10 @@
             var card = radio.closest('label');
             if (card) card.classList.toggle('border-primary', radio.checked);
         });
+        var bonusWrap = document.getElementById('affiliate-bonus-wrap');
+        var bonusInput = document.getElementById('affiliate_bonus_percentage');
+        if (bonusWrap) bonusWrap.classList.toggle('d-none', guard !== 'web');
+        if (bonusInput) bonusInput.disabled = guard !== 'web';
         updateSelectedCount();
     }
 

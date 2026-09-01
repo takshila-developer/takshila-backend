@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ReferralService;
 use App\Support\AdminPermissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +19,10 @@ class GoogleController extends Controller
     {
         if ($request->has('redirect')) {
             session(['google_redirect' => $request->get('redirect')]);
+        }
+
+        if ($request->filled('ref')) {
+            session(['referral_code' => $request->string('ref')->toString()]);
         }
 
         if ($request->get('intent') === self::INTENT_ADMIN || session('google_auth_intent') === self::INTENT_ADMIN) {
@@ -123,6 +128,9 @@ class GoogleController extends Controller
                 'password' => 'password',
                 'email_verified_at' => now(),
             ]);
+
+            app(ReferralService::class)->attributeSignup($user, session('referral_code'));
+            session()->forget('referral_code');
         }
 
         if (! $user->active) {

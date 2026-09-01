@@ -64,7 +64,12 @@ class OrderTrackingDisplayBuilder
         $productionRecords = $this->productionStageRecords($orderItem);
         $sections = [];
         $productionGateOpen = app(OrderItemTrackingService::class)->isProductionGateOpen($orderItem);
+        $tracking = app(OrderItemTrackingService::class);
+        $hubComplete = $tracking->isProductionHubComplete($orderItem);
         $allProductionDone = $this->allProductionStepsComplete($orderItem, $availableSteps);
+        // Empty milestones count as "done" for eligibility; hub still needs explicit complete.
+        $milestonesReady = $productionRecords->isEmpty() || $allProductionDone;
+        $canCompleteHub = $productionGateOpen && ! $hubComplete && $milestonesReady;
 
         foreach ($systemKeys as $systemKey) {
             if ($systemKey === OrderStage::KEY_FINAL_PRODUCT) {
@@ -73,12 +78,12 @@ class OrderTrackingDisplayBuilder
                     'key' => self::SECTION_IN_PRODUCTION,
                     'label' => 'In Production',
                     'optional' => true,
-                    'optional_skipped' => $productionRecords->isEmpty() && $productionGateOpen,
-                    'is_completed' => $productionRecords->isEmpty()
-                        ? $productionGateOpen
-                        : $allProductionDone,
+                    'optional_skipped' => $hubComplete && $productionRecords->isEmpty(),
+                    'is_completed' => $hubComplete,
                     'can_access' => $productionGateOpen,
-                    'can_add' => $canAddProductionStage && $productionGateOpen,
+                    'can_complete' => $canCompleteHub,
+                    'can_add' => $canAddProductionStage && $productionGateOpen && ! $hubComplete,
+                    'completed_at' => $orderItem->production_hub_completed_at?->toIso8601String(),
                     'steps' => $this->productionStepCards($productionRecords, $availableSteps, $pipeline, $orderItem),
                 ];
             }
@@ -148,25 +153,17 @@ class OrderTrackingDisplayBuilder
     private function buildInProductionSection($productionRecords, array $steps, OrderItem $orderItem, OrderTrackingPipeline $pipeline): array
     {
         $subStages = [];
-        $anyCurrent = false;
-        $allCompleted = $productionRecords->isNotEmpty();
         $productionGateOpen = app(OrderItemTrackingService::class)->isProductionGateOpen($orderItem);
+        $hubComplete = app(OrderItemTrackingService::class)->isProductionHubComplete($orderItem);
 
         foreach ($productionRecords as $record) {
             $step = $steps[$record->stage] ?? null;
             if (! $step) {
-                $allCompleted = false;
                 continue;
             }
 
             $meta = OrderStageMetadata::forRecord($record, $pipeline);
             $subStages[] = $this->progressRow($record, $step, $meta, $pipeline, $orderItem);
-            $anyCurrent = $anyCurrent || $step['is_current'];
-            $allCompleted = $allCompleted && $step['is_completed'];
-        }
-
-        if ($productionRecords->isEmpty()) {
-            $allCompleted = $productionGateOpen;
         }
 
         return [
@@ -175,14 +172,17 @@ class OrderTrackingDisplayBuilder
             'label' => 'In Production',
             'section' => true,
             'optional' => true,
-            'optional_skipped' => $productionRecords->isEmpty() && $productionGateOpen,
+            'optional_skipped' => $hubComplete && $productionRecords->isEmpty(),
             'can_access' => $productionGateOpen,
             'tracking_pipeline' => $pipeline->key,
             'sub_stages' => $subStages,
-            'is_completed' => $allCompleted,
-            'is_current' => $anyCurrent,
+            'is_completed' => $hubComplete,
+            'is_current' => $productionGateOpen && ! $hubComplete,
             'started_at' => collect($subStages)->pluck('started_at')->filter()->sort()->first(),
-            'completed_at' => $allCompleted ? collect($subStages)->pluck('completed_at')->filter()->sort()->last() : null,
+            'completed_at' => $hubComplete
+                ? ($orderItem->production_hub_completed_at?->toIso8601String()
+                    ?? collect($subStages)->pluck('completed_at')->filter()->sort()->last())
+                : null,
         ];
     }
 

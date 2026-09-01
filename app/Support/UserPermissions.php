@@ -10,6 +10,8 @@ class UserPermissions
 
     public const MERCHANT_ROLE = 'merchant';
 
+    public const AFFILIATE_ROLE = 'affiliate';
+
     /** @deprecated Use MERCHANT_ROLE — merchant is the artisan portal role. */
     public const ARTISAN_ROLE = self::MERCHANT_ROLE;
 
@@ -23,6 +25,7 @@ class UserPermissions
         return [
             self::CUSTOMER_ROLE => 'Customer',
             self::MERCHANT_ROLE => 'Artisan',
+            self::AFFILIATE_ROLE => 'Affiliate',
         ];
     }
 
@@ -36,6 +39,7 @@ class UserPermissions
         return [
             self::CUSTOMER_ROLE => 'Standard web shopper — profile, cart, checkout, and designs.',
             self::MERCHANT_ROLE => 'Artisan portal access for products, posts, and orders.',
+            self::AFFILIATE_ROLE => 'Affiliate access to share link and earnings APIs.',
         ];
     }
 
@@ -74,6 +78,38 @@ class UserPermissions
                 ? ($user->artisan_approved_at ?? now())
                 : null,
         ])->save();
+    }
+
+    /**
+     * Grant or revoke the affiliate web role (used when admin activates/suspends an affiliate account).
+     */
+    public static function syncAffiliateRole(\App\Models\User $user, bool $shouldHaveRole): void
+    {
+        $role = \Spatie\Permission\Models\Role::findOrCreate(self::AFFILIATE_ROLE, self::GUARD);
+
+        if ($shouldHaveRole) {
+            if (! $user->hasRole(self::AFFILIATE_ROLE, self::GUARD)) {
+                $user->assignRole($role);
+            }
+
+            return;
+        }
+
+        if ($user->hasRole(self::AFFILIATE_ROLE, self::GUARD)) {
+            $user->removeRole($role);
+        }
+    }
+
+    /**
+     * Whether the user may use affiliate APIs (active affiliate role).
+     */
+    public static function canAccessAffiliateApis(?\App\Models\User $user): bool
+    {
+        if (! $user || ! $user->active) {
+            return false;
+        }
+
+        return $user->hasRole(self::AFFILIATE_ROLE, self::GUARD);
     }
 
     /**
@@ -176,6 +212,11 @@ class UserPermissions
                 'artisan.categories.update' => 'Update categories in artisan API',
                 'artisan.categories.delete' => 'Delete categories in artisan API',
             ],
+            'Affiliate' => [
+                'affiliate.access' => 'Access affiliate APIs',
+                'affiliate.account.view' => 'View own affiliate account and share link',
+                'affiliate.earnings.view' => 'View own commissions and balances',
+            ],
         ];
     }
 
@@ -260,6 +301,11 @@ class UserPermissions
                 'artisan.categories.create',
                 'artisan.categories.update',
                 'artisan.categories.delete',
+            ],
+            self::AFFILIATE_ROLE => [
+                'affiliate.access',
+                'affiliate.account.view',
+                'affiliate.earnings.view',
             ],
         ];
     }

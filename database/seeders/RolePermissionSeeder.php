@@ -145,7 +145,15 @@ class RolePermissionSeeder extends Seeder
             ->delete();
 
         foreach (UserPermissions::starterRolePermissions() as $roleName => $permissions) {
-            $role = Role::findOrCreate($roleName, $guard);
+            $role = Role::firstOrCreate(
+                [
+                    'name' => $roleName,
+                    'guard_name' => $guard,
+                ],
+                [
+                    'affiliate_bonus_percentage' => $roleName === UserPermissions::AFFILIATE_ROLE ? 1 : 0,
+                ]
+            );
             $role->syncPermissions($permissions);
         }
 

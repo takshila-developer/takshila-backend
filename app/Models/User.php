@@ -9,6 +9,7 @@ use Illuminate\Notifications\Notifiable;
 use App\Notifications\CustomVerifyEmailNotification;
 use App\Notifications\CustomResetPasswordNotification;
 use App\Services\ImageUrlService;
+use App\Support\AdminPermissions;
 use App\Support\UserPermissions;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
@@ -26,6 +27,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $fillable = [
         'name',
         'username',
+        'referral_code',
         'email',
         'password',
         'google_id',
@@ -47,6 +49,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'is_artisan',
         'artisan_approved_at',
         'last_feed_position',
+        'referred_by_user_id',
+        'referral_attributed_at',
+        'signup_discount_id',
     ];
 
     /**
@@ -76,6 +81,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'onboarding_completed_at' => 'datetime',
             'is_artisan' => 'boolean',
             'artisan_approved_at' => 'datetime',
+            'referral_attributed_at' => 'datetime',
         ];
     }
 
@@ -92,6 +98,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'id' => $this->id,
             'name' => $this->name,
             'username' => $this->username,
+            'referral_code' => $this->referral_code,
+            'share_promo_code' => $this->primarySharePromoCode(),
             'email' => $this->email,
             'phone' => $this->phone,
             'dob' => $this->dob ? $this->dob->format('Y-m-d') : null,
@@ -122,6 +130,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 ->pluck('name')
                 ->values()
                 ->all(),
+            'is_super_admin' => $this->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD),
             'created_at' => $this->created_at,
         ];
     }
@@ -216,9 +225,54 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(\App\Models\Engagement::class)->where('type', 'comment');
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (filled($user->referral_code)) {
+                $user->referral_code = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) $user->referral_code) ?? '');
+            }
+
+            if (blank($user->referral_code)) {
+                $user->referral_code = static::generateReferralCode($user->username ?: $user->name);
+            }
+        });
+
+        static::created(function (User $user) {
+            app(\App\Services\AffiliateSignupService::class)->ensureForUserQuietly($user);
+        });
+    }
+
+    /**
+     * Unique invite code every customer can share. Stable even if username changes.
+     */
+    public static function generateReferralCode(?string $seed = null): string
+    {
+        $base = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) \Illuminate\Support\Str::slug((string) $seed, '')) ?? '');
+
+        if (strlen($base) < 4) {
+            $base = 'TK'.strtoupper(\Illuminate\Support\Str::random(6));
+        }
+
+        $base = substr($base, 0, 12);
+        $code = $base;
+        $attempts = 0;
+
+        while (self::where('referral_code', $code)->exists()) {
+            $attempts++;
+            $code = substr($base, 0, 8).strtoupper(\Illuminate\Support\Str::random(4));
+
+            if ($attempts > 50) {
+                $code = 'TK'.strtoupper(\Illuminate\Support\Str::random(8));
+                break;
+            }
+        }
+
+        return $code;
+    }
+
     /**
      * Generate a unique username from a name
-     * 
+     *
      * @param string $name
      * @return string
      */
@@ -284,5 +338,71 @@ class User extends Authenticatable implements MustVerifyEmail
     public function carts()
     {
         return $this->hasMany(Cart::class);
+    }
+
+    public function affiliateAccount()
+    {
+        return $this->hasOne(AffiliateAccount::class);
+    }
+
+    /**
+     * Active affiliate promo code for product share links (?ref=CODE).
+     * Prefers an active affiliate-kind discount; falls back to null (caller may use referral_code).
+     */
+    public function primarySharePromoCode(): ?string
+    {
+        $account = $this->affiliateAccount;
+        if (! $account || $account->status !== AffiliateAccount::STATUS_ACTIVE) {
+            return null;
+        }
+
+        $code = Discount::query()
+            ->where('owner_user_id', $this->id)
+            ->where('kind', Discount::KIND_AFFILIATE)
+            ->where('status', Discount::STATUS_ACTIVE)
+            ->orderBy('id')
+            ->value('code');
+
+        return $code ? strtoupper((string) $code) : null;
+    }
+
+    public function ownedDiscounts()
+    {
+        return $this->hasMany(Discount::class, 'owner_user_id');
+    }
+
+    public function createdDiscounts()
+    {
+        return $this->hasMany(Discount::class, 'created_by');
+    }
+
+    public function referredBy()
+    {
+        return $this->belongsTo(User::class, 'referred_by_user_id');
+    }
+
+    public function referrals()
+    {
+        return $this->hasMany(User::class, 'referred_by_user_id');
+    }
+
+    public function signupDiscount()
+    {
+        return $this->belongsTo(Discount::class, 'signup_discount_id');
+    }
+
+    public function discountRedemptions()
+    {
+        return $this->hasMany(DiscountRedemption::class);
+    }
+
+    public function affiliateCommissions()
+    {
+        return $this->hasMany(AffiliateCommission::class, 'affiliate_user_id');
+    }
+
+    public function affiliateAttributedOrders()
+    {
+        return $this->hasMany(Order::class, 'affiliate_user_id');
     }
 }

@@ -38,6 +38,10 @@ use App\Services\ImageUrlService;
 use App\Services\Order\OrderCustomerTrackingPresenter;
 use App\Services\S3StorageService;
 use App\Services\PinataService;
+use App\Services\DiscountService;
+use App\Http\Controllers\Api\CheckoutDiscountController;
+use App\Http\Controllers\Api\AffiliateController;
+use App\Http\Controllers\Api\ReferralController;
 use App\Services\BlockchainApiService;
 use App\Support\EngageableType;
 use App\Models\AiModel;
@@ -789,6 +793,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
     Route::post('/{id}/engage', [EngagementController::class, 'store'])
         ->middleware('permission:engagements.create,web')
         ->defaults('engageableType', EngageableType::PRODUCT);
+
     Route::get('/{id}/tags', function ($id) {
         try {
             $product = Product::with('tags')->findOrFail($id);
@@ -1384,13 +1389,15 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         }
     })->middleware('permission:products.update,web');
 
-    // Delete product
+    // Delete product (owner, or super admin for community moderation)
     Route::delete('/{id}', function ($id) {
         try {
             $product = Product::findOrFail($id);
 
-            // Check if user owns the product
-            if ($product->user_id !== Auth::id()) {
+            $isOwner = $product->user_id === Auth::id();
+            $isSuperAdmin = Auth::user()?->hasRole(\App\Support\AdminPermissions::SUPER_ADMIN_ROLE, \App\Support\AdminPermissions::GUARD);
+
+            if (! $isOwner && ! $isSuperAdmin) {
                 return response()->json([
                     'success' => false,
                     'message' => 'You do not have permission to delete this product'
@@ -1400,6 +1407,9 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             // Store product info before soft delete for response
             $productId = $product->id;
             $productName = $product->name;
+
+            // Permanently remove S3/local media before soft-deleting the product row
+            $product->deleteAllMedia(\App\Models\Media::COLLECTION_PRODUCT);
 
             // Soft delete: keeps the row so related orders and history stay intact
             $product->delete();
@@ -1725,6 +1735,10 @@ Route::post('/create-checkout-session', function (Request $request) {
         $request->validate([
             'cart_ids' => 'required|array|min:1',
             'cart_ids.*' => 'exists:carts,id',
+            'promo_code' => 'nullable|string|max:64',
+            'discount_code' => 'nullable|string|max:64',
+            'ref' => 'nullable|string|max:64',
+            'affiliate_ref' => 'nullable|string|max:64',
         ]);
 
         $user = auth()->user();
@@ -1760,7 +1774,9 @@ Route::post('/create-checkout-session', function (Request $request) {
         $checkoutSession = \App\Models\CheckoutSession::create([
             'user_id' => $user->id,
             'status' => 'INITIATED',
+            'subtotal_amount' => $totalAmount,
             'total_amount' => $totalAmount,
+            'discount_amount' => 0,
             'currency' => $currency,
             'expires_at' => now()->addMinutes(20),
         ]);
@@ -1780,17 +1796,39 @@ Route::post('/create-checkout-session', function (Request $request) {
             ]);
         }
 
+        // Auto-apply shared affiliate promo (?ref=CODE stored on the storefront) when present.
+        $promoCode = trim((string) (
+            $request->input('promo_code')
+            ?: $request->input('discount_code')
+            ?: $request->input('ref')
+            ?: ''
+        ));
+        $affiliateRef = trim((string) ($request->input('affiliate_ref') ?: $promoCode));
+
+        if ($promoCode !== '') {
+            try {
+                app(\App\Services\DiscountService::class)->applyToCheckoutSession(
+                    $checkoutSession,
+                    $user,
+                    $promoCode,
+                    $affiliateRef !== '' ? $affiliateRef : null
+                );
+                $checkoutSession->refresh();
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                // Referral-only codes / invalid promos should not block checkout.
+            }
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Proceeding to checkout',
-            'data' => [
+            'data' => array_merge([
                 'checkout_session_id' => $checkoutSession->id,
                 'status' => $checkoutSession->status,
-                'total_amount' => $checkoutSession->total_amount,
                 'currency' => $checkoutSession->currency,
                 'expires_at' => $checkoutSession->expires_at,
                 'items_count' => $carts->count(),
-            ]
+            ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession, $user))
         ], 201);
 
     } catch (\Illuminate\Validation\ValidationException $e) {
@@ -2021,14 +2059,14 @@ Route::get('/checkout-session', function (Request $request) {
             ->get();
 
         $imageUrlService = new ImageUrlService();
+        $checkoutSession->loadMissing('discount');
 
         return response()->json([
             'success' => true,
             'message' => 'Checkout session retrieved successfully',
-            'data' => [
+            'data' => array_merge([
                 'checkout_session_id' => $checkoutSession->id,
                 'status' => $checkoutSession->status,
-                'total_amount' => $checkoutSession->total_amount,
                 'currency' => $checkoutSession->currency,
                 'expires_at' => $checkoutSession->expires_at,
                 'items' => $items->map(function ($item) use ($imageUrlService) {
@@ -2058,7 +2096,7 @@ Route::get('/checkout-session', function (Request $request) {
                     ];
                 }),
                 'items_count' => $items->count(),
-            ]
+            ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession, $user))
         ], 200);
 
     } catch (\Exception $e) {
@@ -2072,6 +2110,13 @@ Route::get('/checkout-session', function (Request $request) {
         ], 500);
     }
 })->middleware('permission:checkout.view,web');
+
+Route::post('/apply-discount', [CheckoutDiscountController::class, 'apply'])
+    ->middleware('permission:checkout.create,web');
+Route::post('/remove-discount', [CheckoutDiscountController::class, 'remove'])
+    ->middleware('permission:checkout.create,web');
+Route::post('/preview-discount', [CheckoutDiscountController::class, 'preview'])
+    ->middleware('permission:checkout.view,web');
 
 Route::post('/place', function (Request $request) {
     try {
@@ -2301,8 +2346,39 @@ Route::post('/place', function (Request $request) {
             ];
         }
 
-        // Persist the correct total on the parent order
-        $order->update(['amount' => $totalAmount]);
+        // Persist the correct total on the parent order (with discount if applied)
+        $user = Auth::user();
+        $discountService = app(DiscountService::class);
+        $pricing = $discountService->resolveForCheckoutSession(
+            $checkoutSession,
+            $user,
+            (float) $totalAmount
+        );
+
+        $order->update([
+            'subtotal_amount' => $pricing['subtotal'],
+            'discount_id' => $pricing['discount']?->id,
+            'discount_code' => $pricing['discount']?->code,
+            'discount_amount' => $pricing['discount_amount'],
+            'affiliate_user_id' => $pricing['affiliate_user_id']
+                ?: (config('affiliate.referral_lifetime_commission', true)
+                    ? $user->referred_by_user_id
+                    : null),
+            'amount' => $pricing['total'],
+        ]);
+
+        if ($pricing['discount']) {
+            $discountService->reserveRedemption(
+                $pricing['discount'],
+                $user,
+                $order,
+                $checkoutSession,
+                $pricing['subtotal'],
+                $pricing['discount_amount']
+            );
+        }
+
+        $totalAmount = $pricing['total'];
 
         // Mark checkout session as completed
         $checkoutSession->update(['status' => 'COMPLETED']);
@@ -2570,6 +2646,11 @@ Route::post('/place', function (Request $request) {
                         // Order details modal data
                         $stageData['details'] = [
                             'order_amount' => (float) $order->amount,
+                            'subtotal_amount' => $order->subtotal_amount !== null
+                                ? (float) $order->subtotal_amount
+                                : (float) $order->amount,
+                            'discount_code' => $order->discount_code,
+                            'discount_amount' => (float) ($order->discount_amount ?? 0),
                             'order_number' => $order->order_number,
                             'order_details_link' => url("/orders/{$order->id}/details"),
                         ];
@@ -2841,6 +2922,11 @@ Route::post('/place', function (Request $request) {
                 case 'order_placed':
                     $stageData['details'] = [
                         'order_amount' => (float) $order->amount,
+                        'subtotal_amount' => $order->subtotal_amount !== null
+                            ? (float) $order->subtotal_amount
+                            : (float) $order->amount,
+                        'discount_code' => $order->discount_code,
+                        'discount_amount' => (float) ($order->discount_amount ?? 0),
                         'order_number' => $order->order_number,
                         'order_details_link' => url("/orders/{$order->id}/details"),
                     ];
@@ -3049,6 +3135,13 @@ Route::post('/place', function (Request $request) {
                         'order_number' => $order->order_number,
                         'items' => $itemsData,
                         'amount' => $order->amount,
+                        'subtotal_amount' => $order->subtotal_amount !== null
+                            ? (float) $order->subtotal_amount
+                            : (float) $order->amount,
+                        'discount_id' => $order->discount_id,
+                        'discount_code' => $order->discount_code,
+                        'discount_amount' => (float) ($order->discount_amount ?? 0),
+                        'affiliate_user_id' => $order->affiliate_user_id,
                         'commission' => $order->commission,
                         'royalties' => $order->royalties,
                         'payment_status' => $order->payment_status,
@@ -3301,6 +3394,12 @@ Route::get('/', function (Request $request) {
                 'id' => $order->id,
                 'order_number' => $order->order_number,
                 'amount'=> $order->amount,
+                'subtotal_amount' => $order->subtotal_amount !== null
+                    ? (float) $order->subtotal_amount
+                    : (float) $order->amount,
+                'discount_code' => $order->discount_code,
+                'discount_amount' => (float) ($order->discount_amount ?? 0),
+                'affiliate_user_id' => $order->affiliate_user_id,
                 'payment_status' => $order->payment_status,
                 'complete_payment_url' => $completePaymentUrl,
                 'created_at' => $order->created_at->format('Y-m-d H:i:s'),
@@ -3695,6 +3794,15 @@ Route::prefix('stripe/callback')->group(function () {
                     'payment_status' => 'paid',
                 ]);
 
+                try {
+                    app(DiscountService::class)->finalizePaidOrder($order);
+                } catch (\Exception $e) {
+                    Log::error('Failed to finalize discount / affiliate commission', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+
                 // Create order_placed status history
                 try {
                     $order->updateOrderStatus('order_placed');
@@ -4041,9 +4149,20 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->prefix('order'
             }
 
             // Update payment status
-            $order->update([
-                'payment_status' => 'paid',
-            ]);
+            if ($order->payment_status !== 'paid') {
+                $order->update([
+                    'payment_status' => 'paid',
+                ]);
+
+                try {
+                    app(\App\Services\DiscountService::class)->finalizePaidOrder($order);
+                } catch (\Exception $e) {
+                    Log::error('Failed to finalize discount / affiliate commission', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
 
             // Create order_placed status history
             try {
@@ -4082,6 +4201,12 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->prefix('order'
                         'id' => $order->id,
                         'order_number' => $order->order_number,
                         'payment_status' => $order->payment_status,
+                        'subtotal_amount' => $order->subtotal_amount !== null
+                            ? (float) $order->subtotal_amount
+                            : (float) $order->amount,
+                        'discount_code' => $order->discount_code,
+                        'discount_amount' => (float) ($order->discount_amount ?? 0),
+                        'amount' => $order->amount,
                     ]
                 ]
             ]);
@@ -4154,6 +4279,21 @@ Route::middleware('auth:sanctum')->prefix('cart')->group(function () {
     Route::delete('/{id}', [CartController::class, 'destroy'])
         ->middleware('permission:cart.update,web');
 });
+
+Route::middleware('auth:sanctum')->prefix('affiliate')->group(function () {
+    Route::get('/signup', [AffiliateController::class, 'signupStatus']);
+    Route::post('/signup', [AffiliateController::class, 'signup']);
+    Route::get('/account', [AffiliateController::class, 'account'])
+        ->middleware('permission:affiliate.account.view,web');
+    Route::get('/earnings', [AffiliateController::class, 'earnings'])
+        ->middleware('permission:affiliate.earnings.view,web');
+});
+
+Route::middleware('auth:sanctum')->prefix('designer')->group(function () {
+    Route::get('/earnings', [\App\Http\Controllers\Api\DesignerEarningsController::class, 'earnings']);
+});
+
+Route::middleware('auth:sanctum')->get('/referrals', [ReferralController::class, 'index']);
 
 // Wishlist API Routes (Authenticated)
 Route::middleware('auth:sanctum')->prefix('wishlist')->group(function () {
