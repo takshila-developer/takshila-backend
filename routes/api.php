@@ -3419,7 +3419,12 @@ Route::get('/', function (Request $request) {
             ]
         ]);
 
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
+        Log::error('Orders list API failed', [
+            'user_id' => Auth::id(),
+            'error' => $e->getMessage(),
+        ]);
+
         return response()->json([
             'success' => false,
             'message' => 'Failed to fetch orders',
