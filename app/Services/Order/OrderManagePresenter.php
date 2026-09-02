@@ -5,6 +5,7 @@ namespace App\Services\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStage;
 use App\Services\ImageUrlService;
+use App\Services\Order\OrderItemPricingAllocator;
 
 class OrderManagePresenter
 {
@@ -134,10 +135,14 @@ class OrderManagePresenter
             ? $selectedOrderItem->tracking_info
             : [];
 
+        $order->loadMissing('items');
+        $itemPricing = app(OrderItemPricingAllocator::class)->forItem($order, $selectedOrderItem);
+
         return [
             'order' => $order,
             'orderItems' => $orderItems,
             'selectedOrderItem' => $selectedOrderItem,
+            'itemPricing' => $itemPricing,
             'orderItemId' => $selectedOrderItem->id,
             'customer' => $customer,
             'shipping' => $shipping,
@@ -208,7 +213,20 @@ class OrderManagePresenter
             throw new \RuntimeException('Failed to serialize order manage payload: '.json_last_error_msg());
         }
 
-        return json_decode($encoded, true) ?? [];
+        $decoded = json_decode($encoded, true) ?? [];
+
+        $orderItem->loadMissing('order.items');
+        $paidAllocations = app(OrderItemPricingAllocator::class)->allocate($orderItem->order);
+        $itemId = (int) ($decoded['selectedOrderItem']['id'] ?? $orderItem->id);
+
+        if (isset($paidAllocations[$itemId])) {
+            $decoded['selectedOrderItem']['amount'] = $paidAllocations[$itemId]['paid_amount'];
+            $decoded['selectedOrderItem']['list_amount'] = $paidAllocations[$itemId]['list_amount'];
+            $decoded['selectedOrderItem']['discount_share'] = $paidAllocations[$itemId]['discount_share'];
+            $decoded['selectedOrderItem']['discount_code'] = $orderItem->order->discount_code;
+        }
+
+        return $decoded;
     }
 
     /**

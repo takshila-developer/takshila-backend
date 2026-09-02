@@ -74,7 +74,13 @@
                         <table class="table table-sm table-borderless mb-0">
                             <tr>
                                 <td class="text-muted">Item amount</td>
-                                <td class="text-end fw-semibold">${{ number_format($orderItem->amount ?? 0, 2) }}</td>
+                                <td class="text-end">
+                                    @include('admin.pages.orders.partials.item-price-inline', [
+                                        'order' => $order,
+                                        'item' => $orderItem,
+                                        'pricing' => $itemPricing ?? null,
+                                    ])
+                                </td>
                             </tr>
                             <tr>
                                 <td class="text-muted">Commission</td>
@@ -158,7 +164,7 @@
                 <div class="card">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h5 class="mb-0">Cost Breakdown</h5>
-                        <span class="fw-semibold text-dark">Total: ${{ number_format($orderItem->amount ?? 0, 2) }}</span>
+                        <span class="fw-semibold text-dark">List total: ${{ number_format($costBreakdown['itemTotal'] ?? 0, 2) }}</span>
                     </div>
                     <div class="card-body p-0">
                         @if ($hasCostBreakdown)

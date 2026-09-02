@@ -13,7 +13,13 @@
                 </tr>
                 <tr>
                     <td><strong>Amount:</strong></td>
-                    <td>${{ number_format($selectedOrderItem->amount ?? 0, 2) }}</td>
+                    <td>
+                        @include('admin.pages.orders.partials.item-price-inline', [
+                            'order' => $order,
+                            'item' => $selectedOrderItem,
+                            'pricing' => $itemPricing ?? null,
+                        ])
+                    </td>
                 </tr>
                 <tr>
                     <td><strong>Payment Status:</strong></td>
