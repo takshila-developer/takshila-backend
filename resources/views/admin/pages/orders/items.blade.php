@@ -79,7 +79,8 @@
                     {
                         data: 'amount',
                         name: 'amount',
-                        render: data => '$' + data
+                        orderable: false,
+                        searchable: false
                     },
                     {
                         data: 'commission',

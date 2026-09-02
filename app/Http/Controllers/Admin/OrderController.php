@@ -9,6 +9,7 @@ use App\Models\OrderItem;
 use Yajra\DataTables\DataTables;
 use App\Services\ImageUrlService;
 use App\Services\Order\OrderItemDetailPresenter;
+use App\Services\Order\OrderItemPricingAllocator;
 use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderManagePresenter;
 use App\Services\Order\OrderStageMetadata;
@@ -36,7 +37,7 @@ class OrderController extends Controller
                     return $info['email'] ?? 'N/A';
                 })
                 ->addColumn('amount_display', function ($order) {
-                    return '$' . number_format((float) ($order->amount ?? 0), 2);
+                    return app(OrderItemPricingAllocator::class)->formatOrderAmountHtml($order);
                 })
                 ->addColumn('items_count', fn($order) => $order->items_count)
                 ->addColumn('payment_status', function ($order) {
@@ -84,7 +85,7 @@ class OrderController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['primary_order_id', 'payment_status', 'nft', 'action'])
+                ->rawColumns(['primary_order_id', 'amount_display', 'payment_status', 'nft', 'action'])
                 ->make(true);
         }
 
@@ -154,6 +155,8 @@ class OrderController extends Controller
         $order->load('user', 'items.product.user', 'items.stages');
         $imageUrlService = new ImageUrlService();
         $trackingService = app(OrderItemTrackingService::class);
+        $allocator = app(OrderItemPricingAllocator::class);
+        $paidAllocations = $allocator->allocate($order);
 
         $customer = is_array($order->customer_info) ? $order->customer_info : (is_string($order->customer_info) ? json_decode($order->customer_info, true) : []);
         $shipping = is_array($order->shipping_address) ? $order->shipping_address : (is_string($order->shipping_address) ? json_decode($order->shipping_address, true) : []);
@@ -168,7 +171,7 @@ class OrderController extends Controller
             $attachmentUrls[] = $imageUrlService->getImageUrl($attachment);
         }
 
-        $items = $order->items->map(function (OrderItem $item) use ($trackingService) {
+        $items = $order->items->map(function (OrderItem $item) use ($trackingService, $order, $allocator, $paidAllocations) {
             $trackingService->initialize($item);
             $item->load('stages');
             $pipeline = OrderTrackingPipeline::forOrderItem($item);
@@ -180,11 +183,15 @@ class OrderController extends Controller
                 $currentStageLabel = $meta['label'] ?? $currentStage->label ?? ucfirst(str_replace('_', ' ', $currentStage->stage));
             }
 
+            $pricing = $paidAllocations[(int) $item->id] ?? $allocator->forItem($order, $item);
+
             return [
                 'id' => $item->id,
                 'order_item_number' => $item->order_item_number,
                 'product_name' => $item->product?->name ?? 'N/A',
-                'amount' => (float) ($item->amount ?? 0),
+                'amount' => (float) $pricing['paid_amount'],
+                'list_amount' => (float) $pricing['list_amount'],
+                'discount_share' => (float) $pricing['discount_share'],
                 'tracking_pipeline' => $pipeline->key,
                 'tracking_pipeline_label' => $pipeline->label(),
                 'current_stage' => $currentStage?->stage,
@@ -199,6 +206,9 @@ class OrderController extends Controller
                 'order_number' => $order->order_number,
                 'payment_status' => $order->payment_status,
                 'amount' => $order->amount,
+                'subtotal_amount' => $order->subtotal_amount,
+                'discount_code' => $order->discount_code,
+                'discount_amount' => $order->discount_amount,
                 'created_at' => $order->created_at?->format('Y-m-d H:i:s'),
                 'additional_details' => $order->additional_details,
             ],
@@ -212,6 +222,10 @@ class OrderController extends Controller
 
     public function items(Request $request, Order $order)
     {
+        $order->loadMissing('items');
+        $allocator = app(OrderItemPricingAllocator::class);
+        $paidAllocations = $allocator->allocate($order);
+
         if ($request->ajax()) {
             $items = $order->items()->with(['product.user', 'stages'])->latest();
             $trackingService = app(OrderItemTrackingService::class);
@@ -247,7 +261,11 @@ class OrderController extends Controller
 
                     return e($pipeline->label());
                 })
-                ->addColumn('amount', fn ($item) => $item->amount ?? 0)
+                ->addColumn('amount', function ($item) use ($order, $allocator, $paidAllocations) {
+                    $pricing = $paidAllocations[(int) $item->id] ?? $allocator->forItem($order, $item);
+
+                    return $allocator->formatItemAmountHtml($order, $pricing);
+                })
                 ->addColumn('commission', fn ($item) => $item->commission ?? 0)
                 ->addColumn('royalties', fn ($item) => $item->royalties ?? 0)
                 ->addColumn('action', function ($item) {
@@ -257,7 +275,7 @@ class OrderController extends Controller
                     return '<a href="'.$detailsUrl.'" class="btn btn-sm btn-info mr-1">View Details</a>'
                         .'<a href="'.$manageUrl.'" class="btn btn-sm btn-primary">Manage Tracking</a>';
                 })
-                ->rawColumns(['current_stage', 'action'])
+                ->rawColumns(['current_stage', 'amount', 'action'])
                 ->make(true);
         }
 

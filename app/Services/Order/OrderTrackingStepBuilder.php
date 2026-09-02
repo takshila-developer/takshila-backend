@@ -59,6 +59,10 @@ class OrderTrackingStepBuilder
      */
     private function isStageCompleted(OrderItem $orderItem, OrderStage $stageRecord, array $def): bool
     {
+        if ($this->isBlockedByProductionHub($orderItem, $stageRecord)) {
+            return false;
+        }
+
         if ($stageRecord->status === 'completed' || $stageRecord->completed_at !== null) {
             return true;
         }
@@ -96,6 +100,10 @@ class OrderTrackingStepBuilder
         array $def,
     ): bool {
         if ($isCompleted) {
+            return false;
+        }
+
+        if ($this->isBlockedByProductionHub($orderItem, $stageRecord)) {
             return false;
         }
 
@@ -141,6 +149,10 @@ class OrderTrackingStepBuilder
             return true;
         }
 
+        if ($this->isBlockedByProductionHub($orderItem, $stageRecord)) {
+            return false;
+        }
+
         if ($isCompleted) {
             return true;
         }
@@ -154,11 +166,7 @@ class OrderTrackingStepBuilder
         }
 
         if ($systemKey === OrderStage::KEY_FINAL_PRODUCT) {
-            if (! app(OrderItemTrackingService::class)->isProductionGateOpen($orderItem)) {
-                return false;
-            }
-
-            return app(OrderItemTrackingService::class)->isProductionHubComplete($orderItem);
+            return app(OrderItemTrackingService::class)->isProductionGateOpen($orderItem);
         }
 
         if ($previousKey === null) {
@@ -173,6 +181,31 @@ class OrderTrackingStepBuilder
         $previousDef = OrderStageMetadata::forRecord($previousRecord, $this->pipeline);
 
         return $this->isStageCompleted($orderItem, $previousRecord, $previousDef);
+    }
+
+    /**
+     * Final Product and later system stages stay locked until the artisan explicitly
+     * completes the In Production hub (matches artisan manage UI gating).
+     */
+    private function isBlockedByProductionHub(OrderItem $orderItem, OrderStage $stageRecord): bool
+    {
+        $systemKey = $stageRecord->systemKey();
+        if ($systemKey === null) {
+            return false;
+        }
+
+        $postHubKeys = [
+            OrderStage::KEY_FINAL_PRODUCT,
+            OrderStage::KEY_PRODUCT_VERIFIED,
+            OrderStage::KEY_SHIPPING,
+            OrderStage::KEY_DELIVERED,
+        ];
+
+        if (! in_array($systemKey, $postHubKeys, true)) {
+            return false;
+        }
+
+        return ! app(OrderItemTrackingService::class)->isProductionHubComplete($orderItem);
     }
 
     private function isPriorCustomProductionComplete(OrderItem $orderItem, string $stageKey): bool

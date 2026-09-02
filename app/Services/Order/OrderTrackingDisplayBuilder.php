@@ -207,6 +207,19 @@ class OrderTrackingDisplayBuilder
         return $cards;
     }
 
+    private function formatProgressTimestamp(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d H:i:s');
+        }
+
+        return (string) $value;
+    }
+
     /**
      * @param  array<string, array<string, mixed>>  $availableSteps
      */
@@ -240,6 +253,8 @@ class OrderTrackingDisplayBuilder
             $startedAt = $firstSubmission?->submitted_at;
         }
 
+        $canAccess = (bool) ($step['can_access'] ?? true);
+
         return [
             'stage' => $record->stage,
             'view' => $meta['view'] ?? $record->stage,
@@ -249,9 +264,9 @@ class OrderTrackingDisplayBuilder
             'tracking_pipeline' => $pipeline->key,
             'is_completed' => (bool) $step['is_completed'],
             'is_current' => (bool) $step['is_current'],
-            'can_access' => (bool) ($step['can_access'] ?? true),
-            'started_at' => $startedAt ? $startedAt->format('Y-m-d H:i:s') : null,
-            'completed_at' => $record->completed_at ? $record->completed_at->format('Y-m-d H:i:s') : null,
+            'can_access' => $canAccess,
+            'started_at' => $canAccess ? $this->formatProgressTimestamp($startedAt) : null,
+            'completed_at' => $canAccess ? $this->formatProgressTimestamp($record->completed_at) : null,
         ];
     }
 }
