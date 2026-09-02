@@ -5,6 +5,7 @@ namespace App\Services\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\ImageUrlService;
+use App\Services\Order\OrderItemPricingAllocator;
 
 class OrderItemDetailPresenter
 {
@@ -18,6 +19,7 @@ class OrderItemDetailPresenter
     public function build(OrderItem $orderItem): array
     {
         $orderItem->load([
+            'order.items',
             'order.user',
             'product.user',
             'product.category.parent',
@@ -29,6 +31,14 @@ class OrderItemDetailPresenter
         $options = $this->mergedOptions($orderItem, $product);
         $commission = (float) ($orderItem->commission ?? $options['commission'] ?? 0);
         $royalties = (float) ($orderItem->royalties ?? $options['royalties'] ?? 0);
+        $listAmount = (float) ($orderItem->amount ?? 0);
+        $paidAllocations = app(OrderItemPricingAllocator::class)->allocate($order);
+        $pricing = $paidAllocations[(int) $orderItem->id] ?? [
+            'list_amount' => $listAmount,
+            'paid_amount' => $listAmount,
+            'discount_share' => 0.0,
+        ];
+        $paidAmount = (float) $pricing['paid_amount'];
 
         $productTypeSlug = $product?->category?->slug ?? 'ring';
 
@@ -40,7 +50,9 @@ class OrderItemDetailPresenter
             'productImage' => $this->imageUrls->getProductImageUrl($product),
             'productImages' => array_values($this->imageUrls->getProductImageUrls($product)),
             'productSpecs' => $this->productSpecs($options, $productTypeSlug),
-            'costBreakdown' => $this->costBreakdown($options, (float) $orderItem->amount, $commission, $royalties),
+            'costBreakdown' => $this->costBreakdown($options, $listAmount, $commission, $royalties),
+            'paidAmount' => $paidAmount,
+            'itemPricing' => $pricing,
             'hasCostBreakdown' => $this->hasCostBreakdown($options),
             'designerName' => $product?->user?->name,
             'designerEmail' => $product?->user?->email,
@@ -61,11 +73,16 @@ class OrderItemDetailPresenter
         /** @var \App\Models\Product|null $product */
         $product = $data['product'];
 
+        $pricing = $data['itemPricing'] ?? app(OrderItemPricingAllocator::class)->forItem($order, $orderItem);
+        $paidAmount = (float) ($pricing['paid_amount'] ?? $data['paidAmount'] ?? 0);
+
         return [
             'orderItem' => [
                 'id' => (int) $orderItem->id,
                 'order_item_number' => (string) $orderItem->order_item_number,
-                'amount' => (float) ($orderItem->amount ?? 0),
+                'amount' => round($paidAmount, 2),
+                'list_amount' => round((float) $pricing['list_amount'], 2),
+                'discount_share' => round((float) $pricing['discount_share'], 2),
                 'commission' => (float) ($orderItem->commission ?? 0),
                 'royalties' => (float) ($orderItem->royalties ?? 0),
                 'created_at' => $orderItem->created_at?->format('Y-m-d H:i:s'),
@@ -74,6 +91,7 @@ class OrderItemDetailPresenter
                 'id' => (int) $order->id,
                 'order_number' => (string) $order->order_number,
                 'payment_status' => (string) $order->payment_status,
+                'discount_code' => $order->discount_code,
             ],
             'product' => $product ? [
                 'id' => (int) $product->id,

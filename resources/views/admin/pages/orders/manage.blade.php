@@ -45,7 +45,13 @@
                             </div>
                         @endif
                         <p class="mb-0 text-dark">{{ $selectedOrderItem?->product?->name ?? 'N/A' }}</p>
-                        <small class="text-dark">Amount: ${{ number_format($selectedOrderItem->amount ?? 0, 2) }}</small>
+                        <small class="text-dark">Amount:
+                            @include('admin.pages.orders.partials.item-price-inline', [
+                                'order' => $order,
+                                'item' => $selectedOrderItem,
+                                'pricing' => $itemPricing ?? null,
+                            ])
+                        </small>
                     </div>
                     <div class="col-md-3">
                         <h6 class="text-dark mb-1">Payment Status</h6>
