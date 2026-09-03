@@ -13,11 +13,10 @@
         </div>
     @endif
 
-    @if ($trackingNumber)
-        <p class="mb-3 text-dark">
-            <strong>Tracking ID:</strong> {{ $trackingNumber }}
-        </p>
-    @endif
+    @include('admin.pages.orders.partials.tracking-value', [
+        'trackingValue' => $trackingNumber,
+        'wrapperClass' => 'mb-3 text-dark',
+    ])
 
     @if ($existing->count() > 0)
         @foreach ($existing as $submission)
@@ -30,9 +29,10 @@
                         @endif
                     </div>
                 @endif
-                @if ($trackingNumber)
-                    <p class="mb-1 text-dark"><strong>Tracking ID:</strong> {{ $trackingNumber }}</p>
-                @endif
+                @include('admin.pages.orders.partials.tracking-value', [
+                    'trackingValue' => $trackingNumber,
+                    'wrapperClass' => 'mb-1 text-dark',
+                ])
                 @if (!empty($submission['notes']))
                     <p class="mb-0 text-dark"><strong>Notes:</strong> {{ $submission['notes'] }}</p>
                 @endif
@@ -44,10 +44,12 @@
         <div class="mt-4 pt-3 border-top border-secondary">
             <h6 class="mb-3 text-dark">Submit Shipping</h6>
             <div class="mb-3">
-                <label class="form-label">Tracking ID <span class="text-danger">*</span></label>
+                <label class="form-label">Tracking ID/Link <span class="text-danger">*</span></label>
                 <input type="text" id="shippingTrackingInput" class="form-control"
-                    placeholder="Enter courier tracking ID"
+                    placeholder="Enter tracking ID or tracking link"
+                    required
                     {{ !$canAccess ? 'disabled' : '' }}>
+                <small class="text-muted">Required. Paste a courier tracking ID or a full tracking URL.</small>
             </div>
             <div class="mb-3">
                 <label class="form-label">Notes (Optional)</label>

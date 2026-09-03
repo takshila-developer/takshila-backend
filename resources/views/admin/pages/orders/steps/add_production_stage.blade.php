@@ -23,10 +23,10 @@
             </div>
             <div class="mb-3">
                 <label class="form-label">Media</label>
-                <input type="file" id="newProductionStageFiles" class="form-control" accept="video/*,image/*,.pdf" multiple
+                <input type="file" id="newProductionStageFiles" class="form-control" accept="image/*,video/*,.pdf,.zip,.glb,.stl" multiple
                     onchange="previewFiles(this, 'newProductionStagePreview')"
                     {{ !$canAdd ? 'disabled' : '' }}>
-                <small class="text-muted">Provide notes and/or images, videos, or PDF.</small>
+                <small class="text-muted">Select multiple files at once, or add more anytime. Images, videos, PDF, ZIP, GLB, or STL.</small>
             </div>
             <div id="newProductionStagePreview" class="file-preview-container"></div>
             <button type="button" class="btn btn-outline-primary" onclick="addProductionStage()"

@@ -12,11 +12,10 @@
         </div>
     @endif
 
-    @if ($trackingNumber)
-        <p class="mb-3 text-dark">
-            <strong>Tracking ID:</strong> {{ $trackingNumber }}
-        </p>
-    @endif
+    @include('admin.pages.orders.partials.tracking-value', [
+        'trackingValue' => $trackingNumber,
+        'wrapperClass' => 'mb-3 text-dark',
+    ])
 
     @if (!$isCompleted)
         <button type="button" class="btn btn-primary"

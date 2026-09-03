@@ -21,10 +21,14 @@ class OrderProductionStageController extends Controller
                 'max:102400',
                 function ($attribute, $value, $fail) {
                     $extension = strtolower($value->getClientOriginalExtension());
-                    $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
+                    $allowedExtensions = [
+                        'jpg', 'jpeg', 'png', 'gif', 'webp',
+                        'mp4', 'mov', 'avi', 'mkv', 'webm',
+                        'pdf', 'zip', 'glb', 'stl',
+                    ];
 
                     if (! in_array($extension, $allowedExtensions, true)) {
-                        $fail('Each file must be a video, image, or PDF.');
+                        $fail('Each file must be an image, video, PDF, ZIP, GLB, or STL.');
                     }
                 },
             ],

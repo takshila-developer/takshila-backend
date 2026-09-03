@@ -27,12 +27,15 @@
                             $extension = strtolower($file['extension'] ?? pathinfo($file['url'] ?? '', PATHINFO_EXTENSION));
                             $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
                             $isVideo = in_array($extension, ['mp4', 'mov', 'avi', 'mkv', 'webm']);
+                            $is3D = in_array($extension, ['stl', 'glb']);
                         @endphp
                         <div class="file-preview-item">
                             @if ($isImage)
                                 <img src="{{ $file['url'] }}" alt="{{ $file['name'] ?? 'File' }}" onclick="window.open('{{ $file['url'] }}', '_blank')" style="cursor:pointer;">
                             @elseif($isVideo)
                                 <video controls style="width:100%;height:150px;"><source src="{{ $file['url'] }}" type="video/{{ $extension }}"></video>
+                            @elseif($is3D)
+                                <div class="file-icon"><i class="fas fa-cube"></i></div>
                             @else
                                 <div class="file-icon"><i class="fas fa-file"></i></div>
                             @endif
@@ -63,9 +66,9 @@
             <div class="mb-3">
                 <label class="form-label">Media</label>
                 <input type="file" id="{{ $submissionKey }}FilesInput" class="form-control"
-                    accept="video/*,image/*,.pdf" multiple
+                    accept="image/*,video/*,.pdf,.zip,.glb,.stl" multiple
                     onchange="previewFiles(this, '{{ $submissionKey }}PreviewContainer')">
-                <small class="text-muted">Images, videos, or PDF. At least notes or one media file is required.</small>
+                <small class="text-muted">Images, videos, PDF, ZIP, GLB, or STL. Select multiple at once, or add more anytime. At least notes or one media file is required.</small>
             </div>
             <div id="{{ $submissionKey }}PreviewContainer" class="file-preview-container"></div>
             <button type="button" class="btn btn-primary mt-3"

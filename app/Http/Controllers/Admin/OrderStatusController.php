@@ -172,7 +172,7 @@ class OrderStatusController extends Controller
     public function markAsShipped(Request $request, $orderItemId)
     {
         $request->validate([
-            'tracking_number' => 'nullable|string|max:255',
+            'tracking_number' => 'nullable|string|max:2048',
             'tracking_details' => 'nullable|string|max:1000',
         ]);
 
