@@ -164,6 +164,27 @@ class ProductService
     }
 
     /**
+     * @param  array<string, mixed>|null  $meta
+     * @return array{commission: float, royalties: float, designer_pay: float}
+     */
+    public function designerPayBreakdown(Product $product, ?array $meta = null): array
+    {
+        if ($meta === null) {
+            $raw = $product->meta_data;
+            $meta = is_array($raw) ? $raw : (json_decode($raw ?? '[]', true) ?: []);
+        }
+
+        $commission = round((float) ($meta['commission'] ?? 0), 2);
+        $royalties = round((float) ($meta['royalties'] ?? 0), 2);
+
+        return [
+            'commission' => $commission,
+            'royalties' => $royalties,
+            'designer_pay' => round($commission + $royalties, 2),
+        ];
+    }
+
+    /**
      * Flatten meta for admin product show — prefer appendable custom_fields (PDP-style).
      *
      * @param  array<string, mixed>  $metaData
@@ -208,6 +229,9 @@ class ProductService
             'listing_format',
             'custom_fields',
             'description',
+            // Shown in dedicated Pricing / Designer pay section on product detail.
+            'commission',
+            'royalties',
         ] as $key) {
             unset($metaData[$key]);
         }

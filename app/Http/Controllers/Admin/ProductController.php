@@ -58,6 +58,11 @@ class ProductController extends Controller
                         : '<span class="text-muted">—</span>';
                 })
                 ->editColumn('price', fn ($product) => '$'.number_format($product->getDisplayPrice(), 2))
+                ->addColumn('designer_commission', function ($product) {
+                    $pay = $this->products->designerPayBreakdown($product);
+
+                    return '$'.number_format($pay['commission'], 2);
+                })
                 ->addColumn('creator_name', fn ($product) => $product->user?->name ?? 'N/A')
                 ->addColumn('is_community_uploaded', function ($product) {
                     return $product->is_community_uploaded
@@ -243,6 +248,7 @@ class ProductController extends Controller
         $feed = $product->feedContentForApi();
 
         $meta = is_array($rawMeta) ? $rawMeta : [];
+        $designerPay = $this->products->designerPayBreakdown($product, $meta);
 
         return view('admin.pages.products.show', [
             'product' => $product,
@@ -257,6 +263,7 @@ class ProductController extends Controller
             'categoryLabel' => $this->products->categoryLabel($product),
             'listingType' => $product->resolvedListingType(),
             'generationModelLabel' => $this->products->imageGenerationModelLabel($product),
+            'designerPay' => $designerPay,
         ]);
     }
 
@@ -276,6 +283,8 @@ class ProductController extends Controller
         $productData['listing_type'] = $product->resolvedListingType();
         $productData = array_merge($productData, $product->fabricationTypeForApi());
         $productData['generation_model_label'] = $this->products->imageGenerationModelLabel($product);
+        $productData['price'] = $product->getDisplayPrice();
+        $productData['designer_pay'] = $this->products->designerPayBreakdown($product);
 
         return response()->json($productData);
     }

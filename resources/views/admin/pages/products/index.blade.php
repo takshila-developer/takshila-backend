@@ -173,6 +173,7 @@
                             <th>Category</th>
                             <th>Image</th>
                             <th>Price ($)</th>
+                            <th>Commission ($)</th>
                             <th>Community</th>
                             <th>Certification</th>
                             <th>AI Model</th>
@@ -198,7 +199,12 @@
                 </div>
                 <div class="modal-body">
                     <p class="text-dark mb-1"><strong>Name:</strong> <span id="productName"></span></p>
-                    <p class="text-dark"><strong>Price:</strong> <span id="productPrice"></span></p>
+                    <p class="text-dark mb-1"><strong>Price:</strong> <span id="productPrice"></span></p>
+                    <p class="text-dark mb-1"><strong>Designer commission:</strong> <span id="productCommission"></span></p>
+                    <p class="text-dark mb-1"><strong>Royalties:</strong> <span id="productRoyalties"></span></p>
+                    <p class="text-dark"><strong>Designer pay:</strong> <span id="productDesignerPay"></span>
+                        <small class="text-muted">(commission + royalties)</small>
+                    </p>
                     <hr class="border-secondary">
                     <p class="text-dark"><strong>Meta Data:</strong></p>
                     <div id="productMetaData" class="text-dark text-capitalize"></div>
@@ -284,6 +290,12 @@
                         name: 'price'
                     },
                     {
+                        data: 'designer_commission',
+                        name: 'designer_commission',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
                         data: 'is_community_uploaded',
                         name: 'is_community_uploaded',
                         orderable: false,
@@ -367,10 +379,20 @@
                     $('#productName').text(product.name);
                     $('#productPrice').text('$' + product.price);
 
+                    var pay = product.designer_pay || {};
+                    $('#productCommission').text('$' + Number(pay.commission || 0).toFixed(2));
+                    $('#productRoyalties').text('$' + Number(pay.royalties || 0).toFixed(2));
+                    $('#productDesignerPay').text('$' + Number(pay.designer_pay || 0).toFixed(2));
+
                     // Format Meta Data
-                    let metaData = JSON.parse(product.meta_data);
+                    let metaData = typeof product.meta_data === 'string'
+                        ? JSON.parse(product.meta_data || '{}')
+                        : (product.meta_data || {});
                     let metaHtml = "<ul>";
                     for (let key in metaData) {
+                        if (key === 'commission' || key === 'royalties') {
+                            continue;
+                        }
                         metaHtml +=
                             `<li><strong>${key}:</strong> ${metaData[key] ? metaData[key] : 'N/A'}</li>`;
                     }
