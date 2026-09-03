@@ -190,10 +190,8 @@
                         name: 'id'
                     },
                     {
-                        data: 'primary_order_id',
-                        name: 'primary_order_id',
-                        orderable: false,
-                        searchable: false
+                        data: 'order_number',
+                        name: 'order_number'
                     },
                     {
                         data: 'customer',
@@ -210,7 +208,9 @@
                     },
                     {
                         data: 'items_count',
-                        name: 'items_count'
+                        name: 'items_count',
+                        searchable: false,
+                        orderable: false
                     },
                     {
                         data: 'payment_status',

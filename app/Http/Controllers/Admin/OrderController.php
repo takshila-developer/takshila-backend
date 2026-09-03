@@ -25,7 +25,7 @@ class OrderController extends Controller
             $this->applyOrderFilters($orders, $request);
 
             return DataTables::of($orders)
-                ->addColumn('primary_order_id', function ($order) {
+                ->editColumn('order_number', function ($order) {
                     return '<a href="' . route('admin.orders.items', $order->id) . '">' . e($order->order_number) . '</a>';
                 })
                 ->addColumn('customer', function ($order) {
@@ -39,7 +39,7 @@ class OrderController extends Controller
                 ->addColumn('amount_display', function ($order) {
                     return app(OrderItemPricingAllocator::class)->formatOrderAmountHtml($order);
                 })
-                ->addColumn('items_count', fn($order) => $order->items_count)
+                ->addColumn('items_count', fn ($order) => $order->items_count)
                 ->addColumn('payment_status', function ($order) {
                     $status = strtolower($order->payment_status);
                     $badgeClass = 'secondary';
@@ -85,7 +85,23 @@ class OrderController extends Controller
                         </div>
                     </div>';
                 })
-                ->rawColumns(['primary_order_id', 'amount_display', 'payment_status', 'nft', 'action'])
+                ->filterColumn('order_number', function ($query, $keyword) {
+                    $query->where('order_number', 'like', '%'.$keyword.'%');
+                })
+                ->filterColumn('customer', function ($query, $keyword) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('customer_info->firstName', 'like', '%'.$keyword.'%')
+                            ->orWhere('customer_info->lastName', 'like', '%'.$keyword.'%')
+                            ->orWhereRaw(
+                                "CONCAT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_info, '$.firstName')), ''), ' ', COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_info, '$.lastName')), '')) LIKE ?",
+                                ['%'.$keyword.'%']
+                            );
+                    });
+                })
+                ->filterColumn('customer_email', function ($query, $keyword) {
+                    $query->where('customer_info->email', 'like', '%'.$keyword.'%');
+                })
+                ->rawColumns(['order_number', 'amount_display', 'payment_status', 'nft', 'action'])
                 ->make(true);
         }
 
