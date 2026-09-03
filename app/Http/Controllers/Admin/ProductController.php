@@ -64,6 +64,11 @@ class ProductController extends Controller
                     return '$'.number_format($pay['commission'], 2);
                 })
                 ->addColumn('creator_name', fn ($product) => $product->user?->name ?? 'N/A')
+                ->filterColumn('creator_name', function ($query, $keyword) {
+                    $query->whereHas('user', function ($q) use ($keyword) {
+                        $q->where('name', 'like', '%'.$keyword.'%');
+                    });
+                })
                 ->addColumn('is_community_uploaded', function ($product) {
                     return $product->is_community_uploaded
                         ? '<span class="badge bg-primary">Yes</span>'
