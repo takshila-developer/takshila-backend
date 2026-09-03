@@ -19,7 +19,10 @@
                     @endif
                 </p>
             </div>
-            <div class="col-auto">
+            <div class="col-auto d-flex gap-2">
+                <a href="{{ route('admin.order-items.show', $selectedOrderItem->id) }}" class="btn btn-outline-primary">
+                    <i class="fas fa-eye me-1"></i> View Details
+                </a>
                 <a href="{{ route('admin.orders.items', $order->id) }}" class="btn btn-primary">
                     <i class="fas fa-arrow-left me-1"></i> Back to Order Items
                 </a>
@@ -368,7 +371,7 @@
             });
         }
 
-        // Stage content submissions
+        // Stage content submissions (notes/files — not shipping/delivered)
         function submitStageContent(submissionKey, endpoint) {
             const textInput = document.getElementById(`${submissionKey}TextInput`);
             const filesInput = document.getElementById(`${submissionKey}FilesInput`);
@@ -403,6 +406,65 @@
             });
         }
 
+        // Shipping — tracking ID required (matches artisan manage)
+        function submitShippingStage() {
+            const trackingId = document.getElementById('shippingTrackingInput')?.value?.trim() || '';
+            const notes = document.getElementById('shippingTextInput')?.value?.trim() || '';
+            if (!trackingId) {
+                Swal.fire({ icon: 'warning', title: 'Tracking ID required', text: 'Please enter a tracking ID.' });
+                return;
+            }
+            const formData = new FormData();
+            formData.append('tracking_id', trackingId);
+            formData.append('tracking_number', trackingId);
+            if (notes) formData.append('content', notes);
+            formData.append('_token', csrfToken);
+            $.ajax({
+                url: `/portal/order-items/${orderItemId}/submissions/shipping`,
+                method: 'POST', data: formData, processData: false, contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({ icon: 'success', title: 'Success!', text: response.message, timer: 2000, showConfirmButton: false })
+                            .then(() => location.reload());
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Failed', text: response.message });
+                    }
+                },
+                error: function(xhr) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to submit shipping' });
+                }
+            });
+        }
+
+        // Delivered — confirmation only via /completed (matches artisan manage)
+        function markOrderAsDelivered() {
+            Swal.fire({
+                icon: 'question',
+                title: 'Mark as Delivered?',
+                text: 'This will mark the order item as delivered.',
+                showCancelButton: true,
+                confirmButtonText: 'Mark as Delivered',
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                $.ajax({
+                    url: `/portal/order-items/${orderItemId}/completed`,
+                    method: 'POST',
+                    data: { _token: csrfToken },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({ icon: 'success', title: 'Success!', text: response.message || 'Order marked as delivered', timer: 2000, showConfirmButton: false })
+                                .then(() => location.reload());
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Failed', text: response.message });
+                        }
+                    },
+                    error: function(xhr) {
+                        Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to mark as delivered' });
+                    }
+                });
+            });
+        }
+
         function addProductionStage() {
             const label = document.getElementById('newProductionStageLabel')?.value?.trim();
             if (!label) {
@@ -411,6 +473,10 @@
             }
             const notes = document.getElementById('newProductionStageNotes')?.value?.trim() || '';
             const filesInput = document.getElementById('newProductionStageFiles');
+            if (!notes && !(filesInput?.files?.length)) {
+                Swal.fire({ icon: 'warning', title: 'Content required', text: 'Please provide notes or at least one media file.' });
+                return;
+            }
             const formData = new FormData();
             formData.append('label', label);
             formData.append('_token', csrfToken);

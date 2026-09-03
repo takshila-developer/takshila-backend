@@ -4,6 +4,11 @@
     $hubAccessible = !empty($section['can_access']);
     $hubCanComplete = !empty($section['can_complete']);
     $hubLocked = !$hubAccessible && !$hubCompleted;
+    $productionCards = $section['steps'] ?? [];
+    $skipLabel = count($productionCards) > 0 ? 'Complete Step' : 'Skip Step';
+    $skipHint = count($productionCards) > 0
+        ? 'All milestones done — click to unlock Final Product'
+        : 'No production steps required — click to complete this step';
 @endphp
 <div class="order-step-card mb-4 border border-secondary {{ $hubLocked ? 'opacity-75' : '' }} {{ $hubCompleted ? 'step-completed' : '' }}">
     <div class="step-header d-flex align-items-center mb-3">
@@ -16,7 +21,7 @@
         </div>
         <div class="flex-grow-1">
             <h6 class="mb-0 fw-semibold text-dark">In Production</h6>
-            <small class="text-muted">Optional — add custom milestones, then mark this step complete to unlock Final Product.</small>
+            <small class="text-muted">Optional — add custom milestones or skip when none are added</small>
         </div>
         <div class="flex-shrink-0">
             @if ($hubCompleted && $hubSkipped)
@@ -31,14 +36,27 @@
         </div>
     </div>
 
+    @if ($hubCanComplete)
+        <div class="ms-4 mb-3 p-3 border rounded bg-light d-flex flex-wrap align-items-center gap-3">
+            <button type="button" class="btn btn-primary btn-sm" onclick="completeProductionHub()">
+                <i class="fas fa-check me-1"></i> {{ $skipLabel }}
+            </button>
+            <span class="small text-muted mb-0">{{ $skipHint }}</span>
+        </div>
+    @elseif($hubAccessible && !$hubCompleted && !empty($productionCards))
+        <p class="text-muted small ms-4 mb-3">
+            Finish all production milestones below, then you can complete this step.
+        </p>
+    @endif
+
     @if ($hubCompleted && $hubSkipped)
         <p class="text-muted small ms-4 mb-3">
             Completed with no production milestones.
         </p>
     @endif
 
-    @if (!empty($section['steps']))
-        @foreach ($section['steps'] as $prodCard)
+    @if (!empty($productionCards))
+        @foreach ($productionCards as $prodCard)
             @php
                 $stepKey = $prodCard['key'];
                 $step = $prodCard['step'];
@@ -63,24 +81,7 @@
 
     @if (!empty($section['can_add']))
         @include('admin.pages.orders.steps.add_production_stage', ['canAddProductionStage' => true])
-    @endif
-
-    @if ($hubCanComplete)
-        <div class="ms-4 mt-3 p-3 border rounded bg-light">
-            <p class="small text-muted mb-2">
-                @if (!empty($section['steps']))
-                    All production milestones are done. Mark In Production complete to unlock Final Product.
-                @else
-                    No production milestones added. Mark In Production complete to unlock Final Product.
-                @endif
-            </p>
-            <button type="button" class="btn btn-primary btn-sm" onclick="completeProductionHub()">
-                Complete In Production
-            </button>
-        </div>
-    @elseif($hubAccessible && !$hubCompleted && !empty($section['steps']))
-        <p class="text-muted small ms-4 mt-2 mb-0">
-            Finish all production milestones above, then you can complete this step.
-        </p>
+    @elseif($hubAccessible && !$hubCompleted)
+        @include('admin.pages.orders.steps.add_production_stage', ['canAddProductionStage' => false, 'showDisabled' => true])
     @endif
 </div>

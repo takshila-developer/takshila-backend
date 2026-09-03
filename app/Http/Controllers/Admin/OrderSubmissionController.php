@@ -13,6 +13,7 @@ use App\Services\BlockchainApiService;
 use App\Services\ImageUrlService;
 use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderTrackingPipeline;
+use App\Services\Order\OrderTrackingStepBuilder;
 use App\Services\S3StorageService;
 
 class OrderSubmissionController extends Controller
@@ -313,6 +314,23 @@ class OrderSubmissionController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'This stage was not set up for this order item.',
+                ], 400);
+            }
+
+            $stepBuilder = new OrderTrackingStepBuilder($pipeline);
+            if (! $stepBuilder->canTransitionTo($orderItem, $stage->stage)) {
+                $hubIncomplete = in_array($stage->systemKey(), [
+                    OrderStage::KEY_FINAL_PRODUCT,
+                    OrderStage::KEY_PRODUCT_VERIFIED,
+                    OrderStage::KEY_SHIPPING,
+                    OrderStage::KEY_DELIVERED,
+                ], true) && ! app(OrderItemTrackingService::class)->isProductionHubComplete($orderItem);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $hubIncomplete
+                        ? 'Cannot proceed. Complete In Production first to unlock this stage.'
+                        : 'This stage is locked. Complete the previous step first.',
                 ], 400);
             }
 

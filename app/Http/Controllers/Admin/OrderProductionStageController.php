@@ -30,6 +30,13 @@ class OrderProductionStageController extends Controller
             ],
         ]);
 
+        if (! $request->filled('content') && ! $request->hasFile('files')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please provide notes or at least one media file.',
+            ], 400);
+        }
+
         try {
             $orderItem = OrderItem::with('stages')->findOrFail($orderItemId);
             app(OrderItemTrackingService::class)->initialize($orderItem);
@@ -39,19 +46,11 @@ class OrderProductionStageController extends Controller
                 $request->input('label')
             );
 
-            if ($request->filled('content') || $request->hasFile('files')) {
-                return app(OrderSubmissionController::class)->submitProductionStage(
-                    $request,
-                    $orderItemId,
-                    $stage->id
-                );
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Production stage added.',
-                'stage' => $stage,
-            ]);
+            return app(OrderSubmissionController::class)->submitProductionStage(
+                $request,
+                $orderItemId,
+                $stage->id
+            );
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
