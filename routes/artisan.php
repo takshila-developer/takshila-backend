@@ -44,6 +44,9 @@ Route::prefix('artisan')->group(function () {
             Route::post('/spa/logout', [AuthController::class, 'spaLogout']);
         });
 
+        Route::get('/products', [ProductController::class, 'index'])
+            ->middleware('permission:artisan.products.create|artisan.products.update,web');
+
         Route::middleware('permission:artisan.products.create,web')->group(function () {
             Route::get('/products/listing/form-options', [ProductController::class, 'listingFormOptions']);
             Route::post('/products/listing', [ProductController::class, 'storeListing']);

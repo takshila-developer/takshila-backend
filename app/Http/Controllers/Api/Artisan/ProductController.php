@@ -23,6 +23,90 @@ class ProductController extends Controller
     ) {}
 
     /**
+     * Artisan product management — own pre-fabricated listings only.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $perPage = min(max((int) $request->input('per_page', 50), 1), 100);
+        $search = trim((string) $request->input('search', ''));
+
+        $query = Product::query()
+            ->where('user_id', Auth::id())
+            ->where(function ($q) {
+                $q->where('fabrication_type', Product::FABRICATION_PRE_FABRICATED)
+                    ->orWhereNull('fabrication_type');
+            })
+            ->with(['category.parent', 'mediaItems'])
+            ->withCount('orderItems');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%'.$search.'%');
+
+                if (ctype_digit($search)) {
+                    $q->orWhere('id', (int) $search);
+                }
+            });
+        }
+
+        $status = strtolower(trim((string) $request->input('status', '')));
+        if (in_array($status, ['active', 'paused'], true)) {
+            $query->where('is_active', $status === 'active');
+        } elseif ($request->filled('is_active')) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
+
+        $community = strtolower(trim((string) $request->input('community', '')));
+        if (in_array($community, ['yes', 'posted', '1'], true)) {
+            $query->where('is_community_uploaded', true);
+        } elseif (in_array($community, ['no', 'not_posted', '0'], true)) {
+            $query->where('is_community_uploaded', false);
+        }
+
+        $categoryIds = Product::categoryIdsFromRequest($request);
+        if ($categoryIds !== []) {
+            $query->whereMatchesCategoryIdsFilter($categoryIds);
+        } elseif ($request->filled('root_category_id')) {
+            $query->whereMatchesRootCategoryFilter((int) $request->input('root_category_id'));
+        }
+
+        $datePreset = strtolower(trim((string) $request->input('date', $request->input('date_range', 'all'))));
+        $this->applyDatePresetFilter($query, $datePreset);
+
+        $sortBy = strtolower(trim((string) $request->input('sort', $request->input('sort_by', 'updated_at'))));
+        $sortDir = strtolower(trim((string) $request->input('sort_dir', 'desc'))) === 'asc' ? 'asc' : 'desc';
+        $this->applyManagementSort($query, $sortBy, $sortDir);
+
+        $products = $query->paginate($perPage);
+
+        $items = $products->getCollection()
+            ->map(fn (Product $product) => $this->managementListItem($product))
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'products' => $items,
+                'pagination' => [
+                    'current_page' => $products->currentPage(),
+                    'last_page' => $products->lastPage(),
+                    'per_page' => $products->perPage(),
+                    'total' => $products->total(),
+                ],
+                'filters' => [
+                    'status' => $status !== '' ? $status : 'all',
+                    'community' => $community !== '' ? $community : 'all',
+                    'date' => $datePreset !== '' ? $datePreset : 'all',
+                    'sort' => $sortBy,
+                    'sort_dir' => $sortDir,
+                    'category_id' => $request->input('category_id'),
+                    'root_category_id' => $request->input('root_category_id'),
+                ],
+            ],
+        ]);
+    }
+
+    /**
      * SPA artisan listing create — appendable detail fields + manual pricing (no jewellery calc).
      */
     public function storeListing(Request $request): JsonResponse
@@ -619,6 +703,81 @@ class ProductController extends Controller
             'lengthInches' => $validated['lengthInches'] ?? null,
             'royalties' => $validated['royalties'] ?? 0,
             'commission' => $validated['commission'] ?? 0,
+        ];
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     */
+    private function applyDatePresetFilter($query, string $preset): void
+    {
+        $preset = strtolower(trim($preset));
+        if ($preset === '' || $preset === 'all') {
+            return;
+        }
+
+        $now = now();
+
+        match ($preset) {
+            'today' => $query->whereDate('products.updated_at', $now->toDateString()),
+            'week' => $query->where('products.updated_at', '>=', $now->copy()->startOfWeek()),
+            'month' => $query->where('products.updated_at', '>=', $now->copy()->startOfMonth()),
+            'year' => $query->where('products.updated_at', '>=', $now->copy()->startOfYear()),
+            default => null,
+        };
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     */
+    private function applyManagementSort($query, string $sortBy, string $sortDir): void
+    {
+        $dir = $sortDir === 'asc' ? 'asc' : 'desc';
+
+        match ($sortBy) {
+            'name' => $query->orderBy('products.name', $dir),
+            'price' => $query->orderBy('products.price', $dir),
+            'sales', 'order_items_count' => $query->orderBy('order_items_count', $dir),
+            'created_at', 'created' => $query->orderBy('products.created_at', $dir),
+            'status' => $query->orderBy('products.is_active', $dir),
+            default => $query->orderBy('products.updated_at', $dir),
+        };
+
+        $query->orderBy('products.id', 'desc');
+    }
+
+    /**
+     * Compact row for artisan product-management table.
+     *
+     * @return array<string, mixed>
+     */
+    private function managementListItem(Product $product): array
+    {
+        $imageUrlService = new ImageUrlService;
+        $product->loadMissing(['category.parent', 'mediaItems']);
+
+        $categoryLabel = $product->resolvedProductTypeLabel()
+            ?: ($product->category?->name ?: '—');
+
+        $dateSource = $product->updated_at ?? $product->created_at;
+        $isActive = (bool) $product->is_active;
+
+        return [
+            'id' => $product->id,
+            'name' => $product->name ?? 'Untitled',
+            'image' => $imageUrlService->getProductImageUrl($product),
+            'price' => $product->isCustomListing()
+                ? round((float) ($product->price ?? 0), 2)
+                : round((float) $product->getDisplayPrice(), 2),
+            'sales' => (int) ($product->order_items_count ?? 0),
+            'category' => $categoryLabel,
+            'date' => $dateSource?->format('d/m/Y'),
+            'created_at' => $product->created_at?->toIso8601String(),
+            'updated_at' => $product->updated_at?->toIso8601String(),
+            'status' => $isActive ? 'Active' : 'Paused',
+            'is_active' => $isActive,
+            'is_community_uploaded' => (bool) $product->is_community_uploaded,
+            ...$product->fabricationTypeForApi(),
         ];
     }
 
