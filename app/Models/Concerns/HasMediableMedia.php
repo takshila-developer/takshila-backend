@@ -97,6 +97,24 @@ trait HasMediableMedia
     }
 
     /**
+     * @param  list<int>  $ids
+     */
+    public function deleteMediaByIds(string $collection, array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if ($ids === []) {
+            return;
+        }
+
+        $s3 = new S3StorageService();
+
+        foreach ($this->mediaItems()->where('collection', $collection)->whereIn('id', $ids)->get() as $item) {
+            $this->deleteStoredMediaFile($s3, $item->path);
+            $item->delete();
+        }
+    }
+
+    /**
      * @param  list<string>  $fileNames
      */
     public function deleteMediaByFileNames(string $collection, array $fileNames): void
@@ -113,24 +131,28 @@ trait HasMediableMedia
                     continue;
                 }
 
-                try {
-                    $storageType = str_starts_with($item->path, 'http')
-                        && (str_contains($item->path, '.s3.')
-                            || str_contains($item->path, 'amazonaws.com')
-                            || str_contains($item->path, 'digitaloceanspaces.com'))
-                        ? 's3'
-                        : null;
-                    $s3->deleteFile($this->storagePathFromUrl($item->path), $storageType);
-                } catch (\Exception $e) {
-                    Log::warning('Failed to delete media file', [
-                        'path' => $item->path,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-
+                $this->deleteStoredMediaFile($s3, $item->path);
                 $item->delete();
                 break;
             }
+        }
+    }
+
+    private function deleteStoredMediaFile(S3StorageService $s3, string $path): void
+    {
+        try {
+            $storageType = str_starts_with($path, 'http')
+                && (str_contains($path, '.s3.')
+                    || str_contains($path, 'amazonaws.com')
+                    || str_contains($path, 'digitaloceanspaces.com'))
+                ? 's3'
+                : null;
+            $s3->deleteFile($this->storagePathFromUrl($path), $storageType);
+        } catch (\Exception $e) {
+            Log::warning('Failed to delete media file', [
+                'path' => $path,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 

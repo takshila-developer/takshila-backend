@@ -46,6 +46,9 @@ Route::prefix('artisan')->group(function () {
 
         Route::get('/products', [ProductController::class, 'index'])
             ->middleware('permission:artisan.products.create|artisan.products.update,web');
+        Route::get('/products/{id}', [ProductController::class, 'show'])
+            ->middleware('permission:artisan.products.create|artisan.products.update,web')
+            ->whereNumber('id');
 
         Route::middleware('permission:artisan.products.create,web')->group(function () {
             Route::get('/products/listing/form-options', [ProductController::class, 'listingFormOptions']);
@@ -58,6 +61,11 @@ Route::prefix('artisan')->group(function () {
             Route::post('/products/listing/{id}', [ProductController::class, 'updateListing'])->whereNumber('id');
             Route::post('/products/custom/{id}', [ProductController::class, 'updateCustom']);
             Route::post('/products/jewellery/{id}', [ProductController::class, 'updateJewellery'])->whereNumber('id');
+        });
+
+        Route::middleware('permission:artisan.products.delete,web')->group(function () {
+            Route::delete('/products/{id}', [ProductController::class, 'destroy'])->whereNumber('id');
+            Route::post('/products/bulk-delete', [ProductController::class, 'bulkDestroy']);
         });
 
         Route::middleware('permission:artisan.posts.view,web')->group(function () {

@@ -34,12 +34,57 @@ class PostService
             ? (json_decode($product->meta_data, true) ?? [])
             : (is_array($product->meta_data) ? $product->meta_data : []);
 
-        $storyMedia = $newStoryMedia;
-        if ($storyMedia === []) {
-            $existingMetaMedia = is_array($meta['story_media'] ?? null) ? $meta['story_media'] : [];
-            $storyMedia = $existingMetaMedia !== []
-                ? $existingMetaMedia
-                : $this->existingStoryMediaFromPost($product);
+        $deleteStoryMediaIds = array_values(array_filter(array_map(
+            'intval',
+            (array) ($validated['delete_story_media_ids'] ?? $request->input('delete_story_media_ids', []))
+        )));
+        $deleteStoryImages = array_values(array_filter(array_map(
+            'strval',
+            (array) ($validated['delete_story_images'] ?? $request->input('delete_story_images', []))
+        )));
+
+        $product->loadMissing('post.mediaItems');
+        if ($product->post) {
+            if ($deleteStoryMediaIds !== []) {
+                $product->post->deleteMediaByIds(Media::COLLECTION_CONTENT, $deleteStoryMediaIds);
+            }
+            if ($deleteStoryImages !== []) {
+                $product->post->deleteMediaByFileNames(Media::COLLECTION_CONTENT, $deleteStoryImages);
+            }
+            $product->unsetRelation('post');
+            $product->load('post.mediaItems');
+        }
+
+        $existingMetaMedia = is_array($meta['story_media'] ?? null) ? $meta['story_media'] : [];
+        if ($deleteStoryImages !== [] && $existingMetaMedia !== []) {
+            $existingMetaMedia = array_values(array_filter(
+                $existingMetaMedia,
+                function ($entry) use ($deleteStoryImages) {
+                    $path = ProductMediaStorage::entryUrl($entry);
+                    foreach ($deleteStoryImages as $fileName) {
+                        if ($fileName !== '' && str_contains($path, $fileName)) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }
+            ));
+        }
+
+        $existingStoryMedia = $this->existingStoryMediaFromPost($product);
+        if ($existingStoryMedia === []) {
+            $existingStoryMedia = $existingMetaMedia;
+        }
+
+        // Append new uploads onto remaining media (do not wipe gallery on add).
+        if ($newStoryMedia !== []) {
+            $storyMedia = array_values(array_merge(
+                array_values($existingStoryMedia),
+                array_values($newStoryMedia)
+            ));
+        } else {
+            $storyMedia = array_values($existingStoryMedia);
         }
 
         if ($story !== '') {
@@ -60,7 +105,7 @@ class PostService
             if ($input) {
                 $meta['story_media_input'] = $input;
             }
-        } elseif ($story === '') {
+        } else {
             unset($meta['story_media'], $meta['story_media_input']);
         }
 

@@ -107,6 +107,112 @@ class ProductController extends Controller
     }
 
     /**
+     * Artisan product detail — own listing only.
+     */
+    public function show(int $id): JsonResponse
+    {
+        $product = Product::query()
+            ->with(['post.mediaItems', 'mediaItems', 'tags', 'category.parent'])
+            ->withCount('orderItems')
+            ->findOrFail($id);
+
+        if ((int) $product->user_id !== (int) Auth::id()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to view this product',
+            ], 403);
+        }
+
+        $isPreFabricated = $product->fabrication_type === Product::FABRICATION_PRE_FABRICATED
+            || blank($product->fabrication_type);
+
+        if (! $isPreFabricated) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only pre-fabricated listings can be managed here.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'product' => $this->productPayload($product),
+            ],
+        ]);
+    }
+
+    /**
+     * Soft-delete own product listing (keeps order history).
+     */
+    public function destroy(int $id): JsonResponse
+    {
+        $product = Product::query()->findOrFail($id);
+
+        if ((int) $product->user_id !== (int) Auth::id()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to delete this product',
+            ], 403);
+        }
+
+        $productId = $product->id;
+        $productName = $product->name;
+
+        $product->deleteAllMedia(Media::COLLECTION_PRODUCT);
+        $product->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Product removed successfully',
+            'data' => [
+                'product' => [
+                    'id' => $productId,
+                    'name' => $productName,
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Soft-delete multiple owned products.
+     */
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+
+        $products = Product::query()
+            ->where('user_id', Auth::id())
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($products->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No matching products found to delete.',
+            ], 404);
+        }
+
+        foreach ($products as $product) {
+            $product->deleteAllMedia(Media::COLLECTION_PRODUCT);
+            $product->delete();
+        }
+
+        $deletedCount = $products->count();
+
+        return response()->json([
+            'success' => true,
+            'message' => $deletedCount.' product(s) deleted successfully.',
+            'deleted_count' => $deletedCount,
+            'deleted_ids' => $products->pluck('id')->values()->all(),
+        ]);
+    }
+
+    /**
      * SPA artisan listing create — appendable detail fields + manual pricing (no jewellery calc).
      */
     public function storeListing(Request $request): JsonResponse
@@ -167,10 +273,27 @@ class ProductController extends Controller
             $validated = $this->validateListingProduct($request, requireProductMedia: false);
             $mediaStorage = new ProductMediaStorage;
 
+            $deleteMediaIds = array_values(array_filter(array_map(
+                'intval',
+                (array) ($validated['delete_media_ids'] ?? $request->input('delete_media_ids', []))
+            )));
+            if ($deleteMediaIds !== []) {
+                $product->deleteMediaByIds(Media::COLLECTION_PRODUCT, $deleteMediaIds);
+            }
+
+            if ($request->has('delete_images') && is_array($request->delete_images)) {
+                $product->deleteMediaByFileNames(
+                    Media::COLLECTION_PRODUCT,
+                    array_values(array_filter(array_map('strval', $request->delete_images)))
+                );
+            }
+
             if ($request->hasFile('product_media')) {
+                // Append new uploads; use delete_media_ids / delete_images to remove existing items.
                 $product->syncMediaCollection(
                     Media::COLLECTION_PRODUCT,
-                    $this->storeProductMedia($request, $mediaStorage, $validated)
+                    $this->storeProductMedia($request, $mediaStorage, $validated),
+                    replace: false
                 );
             }
 
@@ -583,6 +706,14 @@ class ProductController extends Controller
             'create_post' => ['sometimes', 'boolean'],
             'story_media' => ['nullable', 'array'],
             'content_media' => ['nullable', 'array'],
+            'delete_media_ids' => ['nullable', 'array'],
+            'delete_media_ids.*' => ['integer', 'min:1'],
+            'delete_images' => ['nullable', 'array'],
+            'delete_images.*' => ['string', 'max:255'],
+            'delete_story_media_ids' => ['nullable', 'array'],
+            'delete_story_media_ids.*' => ['integer', 'min:1'],
+            'delete_story_images' => ['nullable', 'array'],
+            'delete_story_images.*' => ['string', 'max:255'],
         ];
 
         $rules['product_media'] = $requireProductMedia
@@ -793,7 +924,27 @@ class ProductController extends Controller
             ? (json_decode($product->meta_data, true) ?? [])
             : ($product->meta_data ?? []);
 
-        $listing = ProductMediaStorage::entriesForApi($product->getLegacyMediaMap(Media::COLLECTION_PRODUCT));
+        $listing = $product->mediaItems
+            ->where('collection', Media::COLLECTION_PRODUCT)
+            ->sortBy('sort_order')
+            ->values()
+            ->map(function (Media $item) use ($imageUrlService) {
+                $path = (string) $item->path;
+                $pathForName = parse_url($path, PHP_URL_PATH) ?: $path;
+
+                return [
+                    'id' => $item->id,
+                    'url' => $imageUrlService->getImageUrl($path),
+                    'type' => $item->type ?: 'image',
+                    'file' => basename((string) $pathForName),
+                ];
+            })
+            ->all();
+
+        if ($listing === []) {
+            $listing = ProductMediaStorage::entriesForApi($product->getLegacyMediaMap(Media::COLLECTION_PRODUCT));
+        }
+
         $feed = $product->feedContentForApi();
         $firstListing = $listing[0] ?? null;
         $storyFields = PostService::storyFieldsForForm($product);
@@ -802,6 +953,7 @@ class ProductController extends Controller
             'id' => $product->id,
             'name' => $product->name,
             'description' => $meta['description'] ?? '',
+            'custom_fields' => is_array($meta['custom_fields'] ?? null) ? $meta['custom_fields'] : [],
             'meta_data' => Product::metaDataForApiResponse($meta),
             'image' => $firstListing
                 ? $firstListing['url']
@@ -815,8 +967,15 @@ class ProductController extends Controller
             'content_media' => $feed['content_media'],
             'content_media_entries' => $feed['content_media_entries'] ?? [],
             'price' => $product->price,
+            'category_id' => $product->category_id,
+            'root_category_id' => $product->category?->parent_id ?: $product->category_id,
             'product_category' => $product->resolvedRootCategorySlug(),
             'category' => Product::categoryForApi($product->category),
+            'category_parent' => $product->category?->relationLoaded('parent') && $product->category->parent
+                ? Product::categoryForApi($product->category->parent)
+                : ($product->category?->parent
+                    ? Product::categoryForApi($product->category->parent)
+                    : null),
             'product_type' => Product::productTypeForApi($product->category),
             'product_type_label' => $product->resolvedProductTypeLabel(),
             'is_custom_listing' => $product->isCustomListing(),
@@ -828,8 +987,10 @@ class ProductController extends Controller
             'create_post' => $storyFields['publish_to_feed'],
             'has_post' => $storyFields['publish_to_feed'],
             'post_id' => $product->post?->id,
-            'is_community_uploaded' => $product->is_community_uploaded,
+            'is_active' => (bool) $product->is_active,
+            'is_community_uploaded' => (bool) $product->is_community_uploaded,
             'is_certification' => $product->certificationIsRequired(),
+            'sales' => (int) ($product->order_items_count ?? 0),
             'tags' => $product->relationLoaded('tags')
                 ? $product->tags->map(fn ($tag) => [
                     'id' => $tag->id,
@@ -838,6 +999,7 @@ class ProductController extends Controller
                 ])->values()->all()
                 : [],
             'created_at' => $product->created_at?->format('Y-m-d H:i:s'),
+            'updated_at' => $product->updated_at?->format('Y-m-d H:i:s'),
         ];
     }
 }

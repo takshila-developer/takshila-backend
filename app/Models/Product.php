@@ -498,8 +498,29 @@ class Product extends Model
         $post = $this->relationLoaded('post') ? $this->post : $this->post()->with('mediaItems')->first();
         if ($post?->is_published) {
             $post->loadMissing('mediaItems');
-            $raw = $post->getLegacyMediaMap(Media::COLLECTION_CONTENT);
-            $entries = \App\Services\ProductMediaStorage::entriesForApi($raw);
+            $imageUrlService = new \App\Services\ImageUrlService;
+            $entries = $post->mediaItems
+                ->where('collection', Media::COLLECTION_CONTENT)
+                ->sortBy('sort_order')
+                ->values()
+                ->map(function (Media $item) use ($imageUrlService) {
+                    $path = (string) $item->path;
+                    $pathForName = parse_url($path, PHP_URL_PATH) ?: $path;
+
+                    return [
+                        'id' => $item->id,
+                        'url' => $imageUrlService->getImageUrl($path),
+                        'type' => $item->type ?: 'image',
+                        'file' => basename((string) $pathForName),
+                    ];
+                })
+                ->all();
+
+            if ($entries === []) {
+                $raw = $post->getLegacyMediaMap(Media::COLLECTION_CONTENT);
+                $entries = \App\Services\ProductMediaStorage::entriesForApi($raw);
+            }
+
             $firstType = $entries[0]['type'] ?? null;
 
             return [
@@ -508,7 +529,7 @@ class Product extends Model
                 'content_media_input' => $firstType,
                 'content_media' => array_column($entries, 'url'),
                 'content_media_entries' => $entries,
-                'content_media_raw' => $raw,
+                'content_media_raw' => $post->getLegacyMediaMap(Media::COLLECTION_CONTENT),
                 'publish_to_feed' => true,
             ];
         }
@@ -518,6 +539,15 @@ class Product extends Model
             : ($this->meta_data ?? []);
         $raw = is_array($meta['story_media'] ?? null) ? $meta['story_media'] : [];
         $entries = \App\Services\ProductMediaStorage::entriesForApi($raw);
+        $entries = array_map(function (array $entry, int $index) {
+            $pathForName = parse_url($entry['url'] ?? '', PHP_URL_PATH) ?: ($entry['url'] ?? '');
+
+            return [
+                ...$entry,
+                'id' => 'meta-'.$index,
+                'file' => $entry['file'] ?? basename((string) $pathForName),
+            ];
+        }, $entries, array_keys($entries));
         $firstType = $entries[0]['type'] ?? ($meta['story_media_input'] ?? null);
 
         return [
