@@ -111,7 +111,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'bio' => $this->bio,
             'intro_video' => $this->intro_video ? $imageUrlService->getImageUrl($this->intro_video) : null,
             'social_links' => $this->social_links,
-            'is_onboarded' => (bool) $this->is_onboarded,
+            'is_onboarded' => !config('onboarding.enabled') || (bool) $this->is_onboarded,
             'onboarding_completed_at' => $this->onboarding_completed_at,
             'is_artisan' => (bool) $this->is_artisan,
             'artisan_approved_at' => $this->artisan_approved_at,

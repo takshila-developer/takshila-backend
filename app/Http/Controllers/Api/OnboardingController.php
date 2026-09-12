@@ -30,7 +30,7 @@ class OnboardingController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'is_onboarded' => $user->is_onboarded ?? false,
+                'is_onboarded' => !config('onboarding.enabled') || ($user->is_onboarded ?? false),
                 'onboarding_completed_at' => $user->onboarding_completed_at,
                 'has_selections' => $selectionsCount > 0,
                 'selections_count' => $selectionsCount,
