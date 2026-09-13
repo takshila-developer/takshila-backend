@@ -159,7 +159,7 @@ class CartProductOptionsService
      */
     private function breakdownFromCalculation(array $calculationResult, float $royalties = 0): array
     {
-        $platformFee = round($calculationResult['markupAmount'] - $calculationResult['commission'], 2);
+        $platformFee = round($calculationResult['markupAmount'], 2);
 
         return [
             'commission' => $calculationResult['commission'],

@@ -7,10 +7,15 @@ use Illuminate\Support\Facades\Log;
 
 class JewelryCalculationService
 {
+    public const MARKUP_RATE = 0.10;
+    public const COMMISSION_RATE = 0.035;
+
     private $jewelryCosts;
     private $ringSizeWeights;
     private $goldPurity;
     private $qualityPrices;
+    private $markupRate;
+    private $commissionRate;
 
     public function __construct()
     {
@@ -42,6 +47,20 @@ class JewelryCalculationService
             foreach ($qualitySettings as $item) {
                 $this->qualityPrices[$item->name] = (float) $item->value;
             }
+
+            $pricing = $settings->where('category', 'pricing')->pluck('value', 'name');
+            $legacyCommission = $settings->where('category', 'commission')->firstWhere('name', 'commission');
+
+            $this->markupRate = $this->percentToRate(
+                isset($pricing['markup']) ? (float) $pricing['markup'] : null,
+                self::MARKUP_RATE
+            );
+            $this->commissionRate = $this->percentToRate(
+                isset($pricing['commission'])
+                    ? (float) $pricing['commission']
+                    : (isset($legacyCommission->value) ? (float) $legacyCommission->value : null),
+                self::COMMISSION_RATE
+            );
 
         } catch (\Exception $e) {
             Log::error('Failed to load jewelry settings: ' . $e->getMessage());
@@ -91,7 +110,26 @@ class JewelryCalculationService
                 'excellent' => 800.00
             ];
 
+            $this->markupRate = self::MARKUP_RATE;
+            $this->commissionRate = self::COMMISSION_RATE;
         }
+    }
+
+    /**
+     * Convert a stored percentage (10 = 10%) into a decimal rate.
+     * Values between 0 and 1 are treated as already-decimal (legacy 0.035).
+     */
+    private function percentToRate(?float $percent, float $fallback): float
+    {
+        if ($percent === null || $percent < 0) {
+            return $fallback;
+        }
+
+        if ($percent > 0 && $percent < 1) {
+            return $percent;
+        }
+
+        return $percent / 100;
     }
 
     /**
@@ -172,17 +210,19 @@ class JewelryCalculationService
                 $settingCost
             );
             
-            // Calculate markup (30%)
-            $markupAmount = $baseSubtotal * 0.3;
-            
-            // Base total price without certification and shipment costs (with markup)
-            $baseTotalPrice = $baseSubtotal * 1.3;
+            $markupRate = $this->markupRate ?? self::MARKUP_RATE;
+            $commissionRate = $this->commissionRate ?? self::COMMISSION_RATE;
 
-            // Add certification and shipment costs separately
-            $totalPrice = $baseTotalPrice + $certificationCost + $shipmentCost;
-            
-            // Calculate commission (3.5%)
-            $commission = $totalPrice * 0.035;
+            // Markup is the full platform fee
+            $markupAmount = $baseSubtotal * $markupRate;
+
+            // Base total price without certification and shipment costs (with markup)
+            $baseTotalPrice = $baseSubtotal * (1 + $markupRate);
+
+            // Commission is a % of the ring price (marked-up piece), not cert/shipment/total
+            $commission = $baseTotalPrice * $commissionRate;
+
+            $totalPrice = $baseTotalPrice + $certificationCost + $shipmentCost + $commission;
             
             return [
                 'success' => true,
@@ -247,7 +287,9 @@ class JewelryCalculationService
             'ringSizeWeights' => $this->ringSizeWeights,
             'goldPurity' => $this->goldPurity,
             'qualityPrices' => $this->qualityPrices,
-            'qualityOptions' => $this->getQualityOptions()
+            'qualityOptions' => $this->getQualityOptions(),
+            'markupRate' => $this->markupRate,
+            'commissionRate' => $this->commissionRate,
         ];
     }
 }

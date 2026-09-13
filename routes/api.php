@@ -4522,8 +4522,8 @@ Route::prefix('calculate')->group(function () {
             // Calculate total price including royalties
             $totalPriceWithRoyalties = $result['totalPrice'] + $royalties;
 
-            // Calculate net platform fee (markup - commission) as shown in UI
-            $platformFee = $result['markupAmount'] - $result['commission'];
+            // Platform fee is the full markup; commission is 3.5% of ring price (not deducted from markup)
+            $platformFee = $result['markupAmount'];
 
             return response()->json([
                 'success' => true,

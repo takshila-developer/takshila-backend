@@ -29,35 +29,56 @@
 
                             @foreach ($settings->groupBy('category') as $category => $group)
                                 <h5 class="mt-4 text-primary">{{ ucfirst(str_replace('_', ' ', $category)) }}</h5>
+                                @if ($category === 'pricing')
+                                    <p class="text-muted small mb-3">Enter percentages. Markup is the platform fee on ring cost. Commission is taken from ring price (after markup), not from certification or shipment.</p>
+                                @endif
                                 @foreach ($group as $setting)
                                     <input type="hidden" name="settings[{{ $setting->id }}][id]"
                                         value="{{ $setting->id }}">
 
-                                    <div class="row mb-2 align-items-center">
-                                        <label class="col-sm-2 col-form-label">Name</label>
-                                        <div class="col-sm-2">
-                                            <input type="text" name="settings[{{ $setting->id }}][name]"
-                                                class="form-control" value="{{ $setting->name }}">
+                                    @if ($category === 'pricing')
+                                        <input type="hidden" name="settings[{{ $setting->id }}][name]"
+                                            value="{{ $setting->name }}">
+                                        <input type="hidden" name="settings[{{ $setting->id }}][sub_name]"
+                                            value="{{ $setting->sub_name }}">
+                                        <div class="row mb-2 align-items-center">
+                                            <label class="col-sm-3 col-form-label">{{ ucfirst($setting->name) }}</label>
+                                            <div class="col-sm-2">
+                                                <input type="number" min="0" step="0.01"
+                                                    name="settings[{{ $setting->id }}][value]" class="form-control"
+                                                    value="{{ $setting->value }}">
+                                            </div>
+                                            <div class="col-sm-2">
+                                                <span class="badge bg-light text-dark">%</span>
+                                            </div>
                                         </div>
+                                    @else
+                                        <div class="row mb-2 align-items-center">
+                                            <label class="col-sm-2 col-form-label">Name</label>
+                                            <div class="col-sm-2">
+                                                <input type="text" name="settings[{{ $setting->id }}][name]"
+                                                    class="form-control" value="{{ $setting->name }}">
+                                            </div>
 
-                                        <label class="col-sm-2 col-form-label">Sub Name</label>
-                                        <div class="col-sm-2">
-                                            <input type="text" name="settings[{{ $setting->id }}][sub_name]"
-                                                class="form-control" value="{{ $setting->sub_name }}">
-                                        </div>
+                                            <label class="col-sm-2 col-form-label">Sub Name</label>
+                                            <div class="col-sm-2">
+                                                <input type="text" name="settings[{{ $setting->id }}][sub_name]"
+                                                    class="form-control" value="{{ $setting->sub_name }}">
+                                            </div>
 
-                                        <label class="col-sm-1 col-form-label">Value</label>
-                                        <div class="col-sm-1">
-                                            <input type="number" min="0" step="0.0001"
-                                            name="settings[{{ $setting->id }}][value]" class="form-control"
-                                            value="{{ $setting->value }}">
-                                        
-                                        </div>
+                                            <label class="col-sm-1 col-form-label">Value</label>
+                                            <div class="col-sm-1">
+                                                <input type="number" min="0" step="0.0001"
+                                                name="settings[{{ $setting->id }}][value]" class="form-control"
+                                                value="{{ $setting->value }}">
+                                            
+                                            </div>
 
-                                        <div class="col-sm-2">
-                                            <span class="badge bg-light text-dark">{{ $setting->unit }}</span>
+                                            <div class="col-sm-2">
+                                                <span class="badge bg-light text-dark">{{ $setting->unit }}</span>
+                                            </div>
                                         </div>
-                                    </div>
+                                    @endif
                                 @endforeach
                             @endforeach
 
