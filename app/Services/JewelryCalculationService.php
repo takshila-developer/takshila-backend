@@ -213,14 +213,12 @@ class JewelryCalculationService
             $markupRate = $this->markupRate ?? self::MARKUP_RATE;
             $commissionRate = $this->commissionRate ?? self::COMMISSION_RATE;
 
-            // Markup is the full platform fee
+            // Platform fee is markup on piece cost only
             $markupAmount = $baseSubtotal * $markupRate;
-
-            // Base total price without certification and shipment costs (with markup)
             $baseTotalPrice = $baseSubtotal * (1 + $markupRate);
 
-            // Commission is a % of the ring price (marked-up piece), not cert/shipment/total
-            $commission = $baseTotalPrice * $commissionRate;
+            // Designer commission is a % of piece cost only — not markup, cert, shipment, or royalties
+            $commission = $baseSubtotal * $commissionRate;
 
             $totalPrice = $baseTotalPrice + $certificationCost + $shipmentCost + $commission;
             

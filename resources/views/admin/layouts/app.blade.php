@@ -289,8 +289,11 @@
                         <li class="menu-title">Settings</li>
                         @endcanany
                         @can('jewelry_settings.view')
-                        <li>
-                            <a href="{{ route('admin.jewelry_settings.edit_all') }}" class="waves-effect"><i class="mdi mdi-diamond-stone"></i><span>Jewelry Settings</span></a>
+                        <li class="{{ request()->routeIs('admin.jewelry_settings.edit_all') || request()->is('portal/jewelry-settings/*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.jewelry_settings.edit_all') }}" class="waves-effect"><i class="mdi mdi-tune-vertical"></i><span>Pricing Settings</span></a>
+                        </li>
+                        <li class="{{ request()->routeIs('admin.jewelry_settings.calculator') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.jewelry_settings.calculator') }}" class="waves-effect"><i class="mdi mdi-calculator"></i><span>Price Calculator</span></a>
                         </li>
                         @endcan
                         @can('integrations.view')

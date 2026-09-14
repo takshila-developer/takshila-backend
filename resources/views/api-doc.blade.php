@@ -2916,7 +2916,7 @@ Content-Type: application/json</pre>
                                     class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not used for
                                 moissanite.</li>
                             <li>Calculation includes metal cost, stone/quality cost, working charges, rodium, setting,
-                                certification, shipment, markup, and commission. Markup and commission percentages are configured in Jewelry Settings (pricing). Commission is a percent of ring price and is not deducted from markup.</li>
+                                certification, shipment, markup, and commission. Markup and commission percentages are configured in Pricing Settings. Commission is a percent of piece cost only (not markup, certification, or shipment).</li>
                             <li>Royalties are added to the total price if provided</li>
                             <li>Silver uses different pricing structure: metalSilver ($2/gram), workingChargesSilver
                                 ($5/gram), rodiumSilver ($40 fixed)</li>
