@@ -186,13 +186,6 @@ class AuthController extends Controller
             ], 401));
         }
 
-        if (is_null($user->email_verified_at)) {
-            throw new HttpResponseException(response()->json([
-                'success' => false,
-                'message' => 'Your email is not verified. Please verify your email before login.',
-            ], 403));
-        }
-
         if (! UserPermissions::canAccessArtisanPortal($user)) {
             throw new HttpResponseException(response()->json([
                 'success' => false,

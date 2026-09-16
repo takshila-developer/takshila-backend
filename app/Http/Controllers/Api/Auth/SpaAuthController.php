@@ -45,13 +45,6 @@ class SpaAuthController extends Controller
                 ], 401);
             }
 
-            if (is_null($user->email_verified_at)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Your email is not verified. Please verify your email before login.',
-                ], 403);
-            }
-
             Auth::guard('web')->login($user);
             if ($request->hasSession()) {
                 $request->session()->regenerate();

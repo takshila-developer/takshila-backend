@@ -88,7 +88,7 @@
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "name": "string (required)",
-    "username": "string (required)(unique)",
+    "username": "string (required, unique)",
     "email": "string (required, unique)",
     "password": "string (required, min:8)",
     "password_confirmation": "string (required)",
@@ -4395,8 +4395,7 @@ submissionId - Submission ID (required)</pre>
                     <span class="text-yellow-400 font-medium">401</span> - Unauthorized
                 </div>
                 <div class="bg-gray-800 rounded-lg p-4">
-                    <span class="text-yellow-400 font-medium">403</span> - Forbidden (Email not verified / No
-                    permission)
+                    <span class="text-yellow-400 font-medium">403</span> - Forbidden (No permission)
                 </div>
                 <div class="bg-gray-800 rounded-lg p-4">
                     <span class="text-orange-400 font-medium">404</span> - Not Found

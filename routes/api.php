@@ -140,17 +140,24 @@ Route::prefix('auth/facebook')->group(function () {
 Route::prefix('email')->group(function () {
     // Verify email
     Route::get('/verify/{id}/{hash}', function (Request $request, $id, $hash) {
+        $frontendUrl = rtrim((string) env('API_FRONTEND_URL', 'https://takshila.cloud'), '/');
+        $verifiedPage = function (string $status = 'verified') use ($frontendUrl) {
+            $query = $status === 'verified' ? '' : '?status='.urlencode($status);
+
+            return redirect()->away($frontendUrl.'/email-verified'.$query);
+        };
+
         try {
             $user = User::findOrFail($id);
 
             // Validate hash
             if (!hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=invalid');
+                return $verifiedPage('invalid');
             }
 
             // If already verified → redirect
             if ($user->hasVerifiedEmail()) {
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=already_verified');
+                return $verifiedPage('already_verified');
             }
 
             // Mark email as verified
@@ -161,15 +168,15 @@ Route::prefix('email')->group(function () {
                 } catch (\Exception $e) {
                     Log::error('Welcome email failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
                 }
-                
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=verified');
+
+                return $verifiedPage();
             }
 
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=failed');
+            return $verifiedPage('failed');
 
         } catch (\Exception $e) {
             Log::error('Email verification error: ' . $e->getMessage());
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=error');
+            return $verifiedPage('error');
         }
     })->name('api.verification.verify')->middleware('signed');
 
