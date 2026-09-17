@@ -51,6 +51,8 @@ use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
 
 Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register']);
+Route::get('/register/availability', [App\Http\Controllers\Api\Auth\RegisterController::class, 'availability'])
+    ->middleware('throttle:30,1');
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
 Route::post('/spa/login', [SpaAuthController::class, 'login']);
