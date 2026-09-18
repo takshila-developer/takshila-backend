@@ -696,6 +696,7 @@ Route::prefix('product')->group(function () {
             $productData = [
                 'id' => $product->id,
                 'name' => $product->name ?? 'Untitled',
+                'slug' => $product->slug,
                 'user' => [
                     'id' => $product->user->id ?? null,
                     'name' => $product->user->name ?? 'Unknown User',

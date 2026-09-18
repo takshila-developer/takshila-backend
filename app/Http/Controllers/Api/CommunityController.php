@@ -196,6 +196,7 @@ class CommunityController extends Controller
             'item_type' => 'product',
             'id' => $item->id,
             'name' => $item->name ?? 'Untitled',
+            'slug' => $item->slug,
             'preference_score' => isset($item->preference_score) ? (float) $item->preference_score : 0,
             'user' => [
                 'id' => $item->user->id ?? null,
