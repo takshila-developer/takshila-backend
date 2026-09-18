@@ -6,6 +6,7 @@ use App\Models\Concerns\HasEngagements;
 use App\Models\Concerns\HasMediableMedia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 use App\Services\JewelryCalculationService;
 
 class Product extends Model
@@ -14,6 +15,7 @@ class Product extends Model
 
     protected $fillable = [
         'name',
+        'slug',
         'user_id',
         'meta_data', //data store in json format
         'price',
@@ -42,6 +44,12 @@ class Product extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (Product $product) {
+            if (blank($product->slug)) {
+                $product->slug = static::generateUniqueSlug($product->name);
+            }
+        });
+
         static::saving(function (Product $product) {
             if ($product->isDirty('meta_data')) {
                 $product->syncCertificationFlagFromMeta();
@@ -65,6 +73,20 @@ class Product extends Model
     public static function isCertificationRequiredForStoneType(?string $stoneType): bool
     {
         return strtolower(trim((string) $stoneType)) === 'diamond';
+    }
+
+    public static function generateUniqueSlug(?string $name): string
+    {
+        $base = Str::slug($name) ?: 'product';
+        $slug = $base;
+        $suffix = 2;
+
+        while (static::withTrashed()->where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$suffix;
+            $suffix++;
+        }
+
+        return $slug;
     }
 
     /**
