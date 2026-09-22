@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -17,7 +18,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, MustVerifyEmailTrait, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -73,6 +74,9 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_verify_reminder_1_sent_at' => 'datetime',
+            'email_verify_reminder_3_sent_at' => 'datetime',
+            'email_verify_reminder_7_sent_at' => 'datetime',
             'password' => 'hashed',
             'active' => 'boolean',
             'dob' => 'date',
@@ -118,6 +122,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_feed_position' => $this->last_feed_position,
             'active' => (bool) $this->active,
             'email_verified_at' => $this->email_verified_at,
+            'can_create_design' => $this->canCreateStudioDesign(),
+            'has_created_design' => $this->hasCreatedStudioDesign(),
             'has_google' => !empty($this->google_id),
             'has_facebook' => !empty($this->facebook_id),
             'roles' => $this->roles
@@ -191,6 +197,29 @@ class User extends Authenticatable implements MustVerifyEmail
     public function products()
     {
         return $this->hasMany(\App\Models\Product::class);
+    }
+
+    public function studioDesigns()
+    {
+        return $this->products()->where('fabrication_type', Product::FABRICATION_CO_FABRICATED);
+    }
+
+    public function hasStartedStudioDesign(): bool
+    {
+        return $this->studioDesigns()->exists();
+    }
+
+    public function hasCreatedStudioDesign(): bool
+    {
+        return $this->studioDesigns()
+            ->whereNotNull('name')
+            ->where('name', '!=', '')
+            ->exists();
+    }
+
+    public function canCreateStudioDesign(): bool
+    {
+        return $this->email_verified_at !== null || !$this->hasStartedStudioDesign();
     }
 
     /**

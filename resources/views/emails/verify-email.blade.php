@@ -33,6 +33,11 @@
                 <p
                     style="font-family: 'Montserrat', sans-serif; line-height:1.6; display: inline-block; font-size: 15px;">
                     <span> {{ $notifiable->name }},</span> <br /><br />
+                    @if (!empty($reminderDay))
+                    This is a reminder that your Takshila email is still unverified.
+                    Please verify it to keep using all features.
+                    <br /><br />
+                    @endif
                     To complete your registration and access all features, please verify your email address by clicking
                     the button below: <br /><br />
                     <a href="{{ $verificationUrl }}"

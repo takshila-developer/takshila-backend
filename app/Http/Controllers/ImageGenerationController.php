@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
 use App\Services\ProductTaggingService;
+use App\Support\UnverifiedDesignLimit;
 
 
 class ImageGenerationController extends Controller
@@ -194,6 +195,15 @@ class ImageGenerationController extends Controller
                     'success' => false,
                     'message' => 'Invalid request data. Please try again.',
                 ], 400);
+            }
+
+            $editPrompt = trim((string) ($data['editPrompt'] ?? ''));
+            $referenceImageUrl = trim((string) ($data['referenceImageUrl'] ?? ''));
+            $isRefinement = $editPrompt !== '';
+            $isVariantsFromReference = !$isRefinement && $referenceImageUrl !== '';
+            $user = Auth::user();
+            if ($user && UnverifiedDesignLimit::blocksNewDesign($user, $isRefinement || $isVariantsFromReference)) {
+                return UnverifiedDesignLimit::deniedResponse();
             }
 
             // Check for required fields

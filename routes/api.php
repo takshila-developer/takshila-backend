@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\AffiliateController;
 use App\Http\Controllers\Api\ReferralController;
 use App\Services\BlockchainApiService;
 use App\Support\EngageableType;
+use App\Support\UnverifiedDesignLimit;
 use App\Models\AiModel;
 use App\Models\Account;
 use App\Models\Provider;
@@ -1048,6 +1049,11 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'product_type_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
                 'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
             ]);
+
+            $user = Auth::user();
+            if ($user && UnverifiedDesignLimit::blocksNewUpload($user)) {
+                return UnverifiedDesignLimit::deniedResponse();
+            }
 
             $images = [];
             if ($request->hasFile('images')) {
@@ -4718,11 +4724,19 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
             $responseData = json_decode($response->getContent(), true);
 
             if ($response->getStatusCode() !== 200 || !($responseData['success'] ?? false)) {
-                return response()->json([
+                $payload = [
                     'success' => false,
                     'message' => $responseData['message'] ?? 'Image generation failed',
-                    'error' => $responseData['error'] ?? 'Unknown error'
-                ], $response->getStatusCode() !== 200 ? $response->getStatusCode() : 500);
+                    'error' => $responseData['error'] ?? 'Unknown error',
+                ];
+                if (!empty($responseData['code'])) {
+                    $payload['code'] = $responseData['code'];
+                }
+
+                return response()->json(
+                    $payload,
+                    $response->getStatusCode() !== 200 ? $response->getStatusCode() : 500
+                );
             }
 
             // Get the created product(s) — variants[] holds every divergent-batch candidate (Stage 4/5),
