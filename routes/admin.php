@@ -70,12 +70,21 @@ Route::middleware(['web', 'admin'])->group(function () {
         Route::post('/products/bulk-delete', [App\Http\Controllers\Admin\ProductController::class, 'bulkDelete'])->name('products.bulk-delete');
     });
 
-    Route::get('/jewelry-settings/edit-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'editAll'])
+    Route::get('/pricing-settings', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'editAll'])
         ->middleware('permission:jewelry_settings.view,admin')
         ->name('jewelry_settings.edit_all');
-    Route::post('/jewelry-settings/update-all', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'updateAll'])
+    Route::get('/pricing-calculator', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'calculator'])
+        ->middleware('permission:jewelry_settings.view,admin')
+        ->name('jewelry_settings.calculator');
+    Route::post('/pricing-calculator', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'calculate'])
+        ->middleware('permission:jewelry_settings.view,admin')
+        ->name('jewelry_settings.calculate');
+    Route::post('/pricing-settings', [App\Http\Controllers\Admin\JewelrySettingsController::class, 'updateAll'])
         ->middleware('permission:jewelry_settings.update,admin')
         ->name('jewelry_settings.update_all');
+    Route::get('/jewelry-settings/edit-all', function () {
+        return redirect()->route('admin.jewelry_settings.edit_all');
+    })->middleware('permission:jewelry_settings.view,admin');
 
     Route::middleware('permission:integrations.view,admin')->group(function () {
         Route::get('/integrations', [App\Http\Controllers\Admin\IntegrationSettingsController::class, 'index'])->name('integrations.index');

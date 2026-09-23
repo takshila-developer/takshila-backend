@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Post;
 use App\Services\Artisan\PostService;
+use App\Support\UnverifiedDesignLimit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -57,6 +58,10 @@ class PostController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
+        if (UnverifiedDesignLimit::isUnverified(Auth::user())) {
+            return UnverifiedDesignLimit::deniedResponse();
+        }
+
         try {
             $post = $this->findOwnedStandalonePost($id);
             $validated = $this->validatePost($request, $post);
@@ -81,6 +86,10 @@ class PostController extends Controller
 
     private function persist(Request $request): JsonResponse
     {
+        if (UnverifiedDesignLimit::isUnverified(Auth::user())) {
+            return UnverifiedDesignLimit::deniedResponse();
+        }
+
         try {
             $validated = $this->validatePost($request);
             $post = $this->postService->storeStandalone($request, $validated);

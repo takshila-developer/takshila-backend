@@ -88,7 +88,7 @@
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
     "name": "string (required)",
-    "username": "string (required)(unique)",
+    "username": "string (required, unique)",
     "email": "string (required, unique)",
     "password": "string (required, min:8)",
     "password_confirmation": "string (required)",
@@ -2916,7 +2916,7 @@ Content-Type: application/json</pre>
                                     class="bg-gray-800 px-1 py-0.5 rounded">stoneType=diamond</code>. Not used for
                                 moissanite.</li>
                             <li>Calculation includes metal cost, stone/quality cost, working charges, rodium, setting,
-                                certification, shipment, and markup (30%)</li>
+                                certification, shipment, markup, and commission. Markup and commission percentages are configured in Pricing Settings. Commission is a percent of piece cost only (not markup, certification, or shipment).</li>
                             <li>Royalties are added to the total price if provided</li>
                             <li>Silver uses different pricing structure: metalSilver ($2/gram), workingChargesSilver
                                 ($5/gram), rodiumSilver ($40 fixed)</li>
@@ -4395,8 +4395,7 @@ submissionId - Submission ID (required)</pre>
                     <span class="text-yellow-400 font-medium">401</span> - Unauthorized
                 </div>
                 <div class="bg-gray-800 rounded-lg p-4">
-                    <span class="text-yellow-400 font-medium">403</span> - Forbidden (Email not verified / No
-                    permission)
+                    <span class="text-yellow-400 font-medium">403</span> - Forbidden (No permission)
                 </div>
                 <div class="bg-gray-800 rounded-lg p-4">
                     <span class="text-orange-400 font-medium">404</span> - Not Found

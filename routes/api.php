@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\AffiliateController;
 use App\Http\Controllers\Api\ReferralController;
 use App\Services\BlockchainApiService;
 use App\Support\EngageableType;
+use App\Support\UnverifiedDesignLimit;
 use App\Models\AiModel;
 use App\Models\Account;
 use App\Models\Provider;
@@ -51,6 +52,8 @@ use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
 
 Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register']);
+Route::get('/register/availability', [App\Http\Controllers\Api\Auth\RegisterController::class, 'availability'])
+    ->middleware('throttle:30,1');
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
 Route::post('/spa/login', [SpaAuthController::class, 'login']);
@@ -140,17 +143,24 @@ Route::prefix('auth/facebook')->group(function () {
 Route::prefix('email')->group(function () {
     // Verify email
     Route::get('/verify/{id}/{hash}', function (Request $request, $id, $hash) {
+        $frontendUrl = rtrim((string) env('API_FRONTEND_URL', 'https://takshila.cloud'), '/');
+        $verifiedPage = function (string $status = 'verified') use ($frontendUrl) {
+            $query = $status === 'verified' ? '' : '?status='.urlencode($status);
+
+            return redirect()->away($frontendUrl.'/email-verified'.$query);
+        };
+
         try {
             $user = User::findOrFail($id);
 
             // Validate hash
             if (!hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=invalid');
+                return $verifiedPage('invalid');
             }
 
             // If already verified → redirect
             if ($user->hasVerifiedEmail()) {
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=already_verified');
+                return $verifiedPage('already_verified');
             }
 
             // Mark email as verified
@@ -161,15 +171,15 @@ Route::prefix('email')->group(function () {
                 } catch (\Exception $e) {
                     Log::error('Welcome email failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
                 }
-                
-                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=verified');
+
+                return $verifiedPage();
             }
 
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=failed');
+            return $verifiedPage('failed');
 
         } catch (\Exception $e) {
             Log::error('Email verification error: ' . $e->getMessage());
-            return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.cloud') . '?status=error');
+            return $verifiedPage('error');
         }
     })->name('api.verification.verify')->middleware('signed');
 
@@ -1039,6 +1049,11 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'product_type_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
                 'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
             ]);
+
+            $user = Auth::user();
+            if ($user && UnverifiedDesignLimit::blocksNewUpload($user)) {
+                return UnverifiedDesignLimit::deniedResponse();
+            }
 
             $images = [];
             if ($request->hasFile('images')) {
@@ -4523,8 +4538,8 @@ Route::prefix('calculate')->group(function () {
             // Calculate total price including royalties
             $totalPriceWithRoyalties = $result['totalPrice'] + $royalties;
 
-            // Calculate net platform fee (markup - commission) as shown in UI
-            $platformFee = $result['markupAmount'] - $result['commission'];
+            // Platform fee is the full markup on piece cost; commission is a separate % of piece cost
+            $platformFee = $result['markupAmount'];
 
             return response()->json([
                 'success' => true,
@@ -4656,6 +4671,9 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
                 'product_type_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
                 'product_type_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
+                'variantCount' => 'sometimes|integer|min:1|max:3',
+                'editPrompt' => 'sometimes|nullable|string|max:2000',
+                'referenceImageUrl' => 'sometimes|nullable|string|max:2048',
             ]);
 
             // Validate carat weights
@@ -4691,6 +4709,9 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'category_slug' => $request->input('product_type_slug') ?? $request->input('category_slug'),
                 'product_type_id' => $request->input('product_type_id'),
                 'product_type_slug' => $request->input('product_type_slug'),
+                'variantCount' => $request->input('variantCount', 1),
+                'editPrompt' => $request->input('editPrompt'),
+                'referenceImageUrl' => $request->input('referenceImageUrl'),
                 ];
 
             // Create a request with JSON content (as controller expects)
@@ -4703,44 +4724,74 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
             $responseData = json_decode($response->getContent(), true);
 
             if ($response->getStatusCode() !== 200 || !($responseData['success'] ?? false)) {
-                return response()->json([
+                $payload = [
                     'success' => false,
                     'message' => $responseData['message'] ?? 'Image generation failed',
-                    'error' => $responseData['error'] ?? 'Unknown error'
-                ], $response->getStatusCode() !== 200 ? $response->getStatusCode() : 500);
+                    'error' => $responseData['error'] ?? 'Unknown error',
+                ];
+                if (!empty($responseData['code'])) {
+                    $payload['code'] = $responseData['code'];
+                }
+
+                return response()->json(
+                    $payload,
+                    $response->getStatusCode() !== 200 ? $response->getStatusCode() : 500
+                );
             }
 
-            // Get the created product
-            $product = Product::find($responseData['item_id'] ?? null);
+            // Get the created product(s) — variants[] holds every divergent-batch candidate (Stage 4/5),
+            // falling back to a single item_id for plain single-image requests and refinement edits (Stage 6).
+            $variantRows = $responseData['variants'] ?? [[
+                'item_id' => $responseData['item_id'] ?? null,
+                'prompt' => $responseData['prompt'] ?? null,
+                'ai_model_id' => $responseData['ai_model_id'] ?? null,
+                'provider_code' => $responseData['provider_code'] ?? null,
+                'model_name' => $responseData['model_name'] ?? null,
+            ]];
 
-            if ($product) {
-                $imageUrlService = new ImageUrlService();
+            $imageUrlService = new ImageUrlService();
+            $buildSummary = function (array $row) use ($imageUrlService) {
+                $product = Product::find($row['item_id'] ?? null);
+                if (!$product) {
+                    return null;
+                }
+
                 $metaData = json_decode($product->meta_data, true) ?? [];
-                $metaForApi = Product::metaDataForApiResponse($metaData);
                 $generationUsage = $product->imageGenerationUsage()->with('aiModel.provider')->first();
 
+                return [
+                    'product' => [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'image' => $imageUrlService->getProductImageUrl($product),
+                        'images' => array_values($imageUrlService->getProductImageUrls($product)),
+                        'price' => $product->getDisplayPrice(),
+                        'meta_data' => Product::metaDataForApiResponse($metaData),
+                        'is_community_uploaded' => $product->is_community_uploaded,
+                        'product_type' => Product::productTypeForApi($product->loadMissing('category')->category),
+                        'created_at' => $product->created_at->format('Y-m-d H:i:s'),
+                    ],
+                    'prompt' => $row['prompt'] ?? null,
+                    'generation' => [
+                        'ai_model_id' => $generationUsage?->ai_model_id ?? ($row['ai_model_id'] ?? null),
+                        'provider_code' => $generationUsage?->provider_code ?? ($row['provider_code'] ?? null),
+                        'model_name' => $generationUsage?->model_name ?? ($row['model_name'] ?? null),
+                    ],
+                ];
+            };
+
+            $variants = array_values(array_filter(array_map($buildSummary, $variantRows)));
+
+            if (!empty($variants)) {
                 return response()->json([
                     'success' => true,
                     'message' => 'success',
                     'data' => [
-                        'product' => [
-                            'id' => $product->id,
-                            'name' => $product->name,
-                            'image' => $imageUrlService->getProductImageUrl($product),
-                            'images' => array_values($imageUrlService->getProductImageUrls($product)),
-                            'price' => $product->getDisplayPrice(),
-                            'meta_data' => $metaForApi,
-                            'is_community_uploaded' => $product->is_community_uploaded,
-                            'product_type' => Product::productTypeForApi($product->loadMissing('category')->category),
-                            'created_at' => $product->created_at->format('Y-m-d H:i:s'),
-                        ],
-                        'prompt' => $responseData['prompt'] ?? null,
-                        'image_url' => $responseData['image_path'] ?? null,
-                        'generation' => [
-                            'ai_model_id' => $generationUsage?->ai_model_id ?? ($responseData['ai_model_id'] ?? null),
-                            'provider_code' => $generationUsage?->provider_code ?? ($responseData['provider_code'] ?? null),
-                            'model_name' => $generationUsage?->model_name ?? ($responseData['model_name'] ?? null),
-                        ],
+                        'product' => $variants[0]['product'],
+                        'prompt' => $variants[0]['prompt'],
+                        'image_url' => $variants[0]['product']['image'] ?? null,
+                        'generation' => $variants[0]['generation'],
+                        'variants' => $variants,
                     ]
                 ], 201);
             }

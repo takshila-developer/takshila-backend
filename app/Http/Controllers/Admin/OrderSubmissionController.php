@@ -13,6 +13,7 @@ use App\Services\BlockchainApiService;
 use App\Services\ImageUrlService;
 use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderTrackingPipeline;
+use App\Services\Order\OrderTrackingStepBuilder;
 use App\Services\S3StorageService;
 
 class OrderSubmissionController extends Controller
@@ -160,7 +161,7 @@ class OrderSubmissionController extends Controller
 
     public function submitProductVerified(Request $request, $orderItemId)
     {
-        return $this->submitContent($request, $orderItemId, 'product_verified', allowPdf: true);
+        return $this->submitContent($request, $orderItemId, 'product_verified');
     }
 
     public function submitShipping(Request $request, $orderItemId)
@@ -175,7 +176,7 @@ class OrderSubmissionController extends Controller
 
     public function submitProductionStage(Request $request, $orderItemId, int $orderStageId)
     {
-        return $this->submitContent($request, $orderItemId, 'production_stage_'.$orderStageId, allowPdf: true);
+        return $this->submitContent($request, $orderItemId, 'production_stage_'.$orderStageId);
     }
 
     /** @deprecated legacy route */
@@ -218,10 +219,17 @@ class OrderSubmissionController extends Controller
         $isDeliveredStage = $type === 'delivered';
         $isTrackingStage = $isShippingStage || $isDeliveredStage;
 
+        // Same media set used across CAD / production / final / certification steps.
+        $stageMediaExtensions = [
+            'jpg', 'jpeg', 'png', 'gif', 'webp',
+            'mp4', 'mov', 'avi', 'mkv', 'webm',
+            'pdf', 'zip', 'glb', 'stl',
+        ];
+
         if ($isShippingStage) {
             $request->validate([
-                'tracking_id' => 'nullable|string|max:255',
-                'tracking_number' => 'nullable|string|max:255',
+                'tracking_id' => 'nullable|string|max:2048',
+                'tracking_number' => 'nullable|string|max:2048',
                 'content' => 'nullable|string|max:5000',
                 'label' => 'nullable|string|max:120',
             ]);
@@ -230,7 +238,7 @@ class OrderSubmissionController extends Controller
             if ($trackingId === '') {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Please provide a tracking ID.',
+                    'message' => 'Please provide a tracking ID or tracking link.',
                 ], 400);
             }
         } elseif ($isDeliveredStage) {
@@ -248,19 +256,11 @@ class OrderSubmissionController extends Controller
                 'files.*' => [
                     'file',
                     'max:102400', // 100MB max per file
-                    function ($attribute, $value, $fail) use ($allowPdf) {
+                    function ($attribute, $value, $fail) use ($stageMediaExtensions) {
                         $extension = strtolower($value->getClientOriginalExtension());
 
-                        if ($allowPdf) {
-                            $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
-                        } else {
-                            $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
-                        }
-
-                        if (! in_array($extension, $allowedExtensions, true)) {
-                            $fail($allowPdf
-                                ? 'The file must be a video, image, or PDF file.'
-                                : 'The file must be a video or image file.');
+                        if (! in_array($extension, $stageMediaExtensions, true)) {
+                            $fail('The file must be an image, video, PDF, ZIP, GLB, or STL file.');
                         }
                     },
                 ],
@@ -316,6 +316,23 @@ class OrderSubmissionController extends Controller
                 ], 400);
             }
 
+            $stepBuilder = new OrderTrackingStepBuilder($pipeline);
+            if (! $stepBuilder->canTransitionTo($orderItem, $stage->stage)) {
+                $hubIncomplete = in_array($stage->systemKey(), [
+                    OrderStage::KEY_FINAL_PRODUCT,
+                    OrderStage::KEY_PRODUCT_VERIFIED,
+                    OrderStage::KEY_SHIPPING,
+                    OrderStage::KEY_DELIVERED,
+                ], true) && ! app(OrderItemTrackingService::class)->isProductionHubComplete($orderItem);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $hubIncomplete
+                        ? 'Cannot proceed. Complete In Production first to unlock this stage.'
+                        : 'This stage is locked. Complete the previous step first.',
+                ], 400);
+            }
+
             if ($stage->status === 'pending') {
                 app(OrderItemTrackingService::class)->markStageInProgress($stage);
             }
@@ -352,10 +369,12 @@ class OrderSubmissionController extends Controller
                 foreach ($request->file('files') as $file) {
                     try {
                         $extension = strtolower($file->getClientOriginalExtension());
-                        // Determine file type: video, image, or document (PDF)
-                        if (in_array($extension, ['mp4', 'mov', 'avi', 'mkv', 'webm'])) {
+                        // Determine file type for preview / customer display
+                        if (in_array($extension, ['mp4', 'mov', 'avi', 'mkv', 'webm'], true)) {
                             $fileType = 'video';
-                        } elseif (in_array($extension, ['pdf'])) {
+                        } elseif (in_array($extension, ['glb', 'stl'], true)) {
+                            $fileType = '3d';
+                        } elseif (in_array($extension, ['pdf', 'zip'], true)) {
                             $fileType = 'document';
                         } else {
                             $fileType = 'image';

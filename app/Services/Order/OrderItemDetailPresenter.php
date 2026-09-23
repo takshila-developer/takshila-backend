@@ -205,12 +205,12 @@ class OrderItemDetailPresenter
 
         $markupAmount = isset($opts['markupAmount'])
             ? (float) $opts['markupAmount']
-            : round($baseSubtotal * 0.3, 2);
+            : round($baseSubtotal * 0.1, 2);
 
         $storedPlatformFee = isset($opts['platformFee']) ? (float) $opts['platformFee'] : null;
         $platformFee = ($storedPlatformFee !== null && $storedPlatformFee >= 0)
             ? $storedPlatformFee
-            : round($markupAmount - $commission, 2);
+            : round($markupAmount, 2);
 
         $breakdownTotal = $qualityCost
             + $metalCost

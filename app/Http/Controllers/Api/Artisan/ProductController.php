@@ -23,6 +23,196 @@ class ProductController extends Controller
     ) {}
 
     /**
+     * Artisan product management — own pre-fabricated listings only.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $perPage = min(max((int) $request->input('per_page', 50), 1), 100);
+        $search = trim((string) $request->input('search', ''));
+
+        $query = Product::query()
+            ->where('user_id', Auth::id())
+            ->where(function ($q) {
+                $q->where('fabrication_type', Product::FABRICATION_PRE_FABRICATED)
+                    ->orWhereNull('fabrication_type');
+            })
+            ->with(['category.parent', 'mediaItems'])
+            ->withCount('orderItems');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%'.$search.'%');
+
+                if (ctype_digit($search)) {
+                    $q->orWhere('id', (int) $search);
+                }
+            });
+        }
+
+        $status = strtolower(trim((string) $request->input('status', '')));
+        if (in_array($status, ['active', 'paused'], true)) {
+            $query->where('is_active', $status === 'active');
+        } elseif ($request->filled('is_active')) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
+
+        $community = strtolower(trim((string) $request->input('community', '')));
+        if (in_array($community, ['yes', 'posted', '1'], true)) {
+            $query->where('is_community_uploaded', true);
+        } elseif (in_array($community, ['no', 'not_posted', '0'], true)) {
+            $query->where('is_community_uploaded', false);
+        }
+
+        $categoryIds = Product::categoryIdsFromRequest($request);
+        if ($categoryIds !== []) {
+            $query->whereMatchesCategoryIdsFilter($categoryIds);
+        } elseif ($request->filled('root_category_id')) {
+            $query->whereMatchesRootCategoryFilter((int) $request->input('root_category_id'));
+        }
+
+        $datePreset = strtolower(trim((string) $request->input('date', $request->input('date_range', 'all'))));
+        $this->applyDatePresetFilter($query, $datePreset);
+
+        $sortBy = strtolower(trim((string) $request->input('sort', $request->input('sort_by', 'updated_at'))));
+        $sortDir = strtolower(trim((string) $request->input('sort_dir', 'desc'))) === 'asc' ? 'asc' : 'desc';
+        $this->applyManagementSort($query, $sortBy, $sortDir);
+
+        $products = $query->paginate($perPage);
+
+        $items = $products->getCollection()
+            ->map(fn (Product $product) => $this->managementListItem($product))
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'products' => $items,
+                'pagination' => [
+                    'current_page' => $products->currentPage(),
+                    'last_page' => $products->lastPage(),
+                    'per_page' => $products->perPage(),
+                    'total' => $products->total(),
+                ],
+                'filters' => [
+                    'status' => $status !== '' ? $status : 'all',
+                    'community' => $community !== '' ? $community : 'all',
+                    'date' => $datePreset !== '' ? $datePreset : 'all',
+                    'sort' => $sortBy,
+                    'sort_dir' => $sortDir,
+                    'category_id' => $request->input('category_id'),
+                    'root_category_id' => $request->input('root_category_id'),
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Artisan product detail — own listing only.
+     */
+    public function show(int $id): JsonResponse
+    {
+        $product = Product::query()
+            ->with(['post.mediaItems', 'mediaItems', 'tags', 'category.parent'])
+            ->withCount('orderItems')
+            ->findOrFail($id);
+
+        if ((int) $product->user_id !== (int) Auth::id()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to view this product',
+            ], 403);
+        }
+
+        $isPreFabricated = $product->fabrication_type === Product::FABRICATION_PRE_FABRICATED
+            || blank($product->fabrication_type);
+
+        if (! $isPreFabricated) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only pre-fabricated listings can be managed here.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'product' => $this->productPayload($product),
+            ],
+        ]);
+    }
+
+    /**
+     * Soft-delete own product listing (keeps order history).
+     */
+    public function destroy(int $id): JsonResponse
+    {
+        $product = Product::query()->findOrFail($id);
+
+        if ((int) $product->user_id !== (int) Auth::id()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to delete this product',
+            ], 403);
+        }
+
+        $productId = $product->id;
+        $productName = $product->name;
+
+        $product->deleteAllMedia(Media::COLLECTION_PRODUCT);
+        $product->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Product removed successfully',
+            'data' => [
+                'product' => [
+                    'id' => $productId,
+                    'name' => $productName,
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Soft-delete multiple owned products.
+     */
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+
+        $products = Product::query()
+            ->where('user_id', Auth::id())
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($products->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No matching products found to delete.',
+            ], 404);
+        }
+
+        foreach ($products as $product) {
+            $product->deleteAllMedia(Media::COLLECTION_PRODUCT);
+            $product->delete();
+        }
+
+        $deletedCount = $products->count();
+
+        return response()->json([
+            'success' => true,
+            'message' => $deletedCount.' product(s) deleted successfully.',
+            'deleted_count' => $deletedCount,
+            'deleted_ids' => $products->pluck('id')->values()->all(),
+        ]);
+    }
+
+    /**
      * SPA artisan listing create — appendable detail fields + manual pricing (no jewellery calc).
      */
     public function storeListing(Request $request): JsonResponse
@@ -83,10 +273,27 @@ class ProductController extends Controller
             $validated = $this->validateListingProduct($request, requireProductMedia: false);
             $mediaStorage = new ProductMediaStorage;
 
+            $deleteMediaIds = array_values(array_filter(array_map(
+                'intval',
+                (array) ($validated['delete_media_ids'] ?? $request->input('delete_media_ids', []))
+            )));
+            if ($deleteMediaIds !== []) {
+                $product->deleteMediaByIds(Media::COLLECTION_PRODUCT, $deleteMediaIds);
+            }
+
+            if ($request->has('delete_images') && is_array($request->delete_images)) {
+                $product->deleteMediaByFileNames(
+                    Media::COLLECTION_PRODUCT,
+                    array_values(array_filter(array_map('strval', $request->delete_images)))
+                );
+            }
+
             if ($request->hasFile('product_media')) {
+                // Append new uploads; use delete_media_ids / delete_images to remove existing items.
                 $product->syncMediaCollection(
                     Media::COLLECTION_PRODUCT,
-                    $this->storeProductMedia($request, $mediaStorage, $validated)
+                    $this->storeProductMedia($request, $mediaStorage, $validated),
+                    replace: false
                 );
             }
 
@@ -499,6 +706,14 @@ class ProductController extends Controller
             'create_post' => ['sometimes', 'boolean'],
             'story_media' => ['nullable', 'array'],
             'content_media' => ['nullable', 'array'],
+            'delete_media_ids' => ['nullable', 'array'],
+            'delete_media_ids.*' => ['integer', 'min:1'],
+            'delete_images' => ['nullable', 'array'],
+            'delete_images.*' => ['string', 'max:255'],
+            'delete_story_media_ids' => ['nullable', 'array'],
+            'delete_story_media_ids.*' => ['integer', 'min:1'],
+            'delete_story_images' => ['nullable', 'array'],
+            'delete_story_images.*' => ['string', 'max:255'],
         ];
 
         $rules['product_media'] = $requireProductMedia
@@ -623,6 +838,81 @@ class ProductController extends Controller
     }
 
     /**
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     */
+    private function applyDatePresetFilter($query, string $preset): void
+    {
+        $preset = strtolower(trim($preset));
+        if ($preset === '' || $preset === 'all') {
+            return;
+        }
+
+        $now = now();
+
+        match ($preset) {
+            'today' => $query->whereDate('products.updated_at', $now->toDateString()),
+            'week' => $query->where('products.updated_at', '>=', $now->copy()->startOfWeek()),
+            'month' => $query->where('products.updated_at', '>=', $now->copy()->startOfMonth()),
+            'year' => $query->where('products.updated_at', '>=', $now->copy()->startOfYear()),
+            default => null,
+        };
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     */
+    private function applyManagementSort($query, string $sortBy, string $sortDir): void
+    {
+        $dir = $sortDir === 'asc' ? 'asc' : 'desc';
+
+        match ($sortBy) {
+            'name' => $query->orderBy('products.name', $dir),
+            'price' => $query->orderBy('products.price', $dir),
+            'sales', 'order_items_count' => $query->orderBy('order_items_count', $dir),
+            'created_at', 'created' => $query->orderBy('products.created_at', $dir),
+            'status' => $query->orderBy('products.is_active', $dir),
+            default => $query->orderBy('products.updated_at', $dir),
+        };
+
+        $query->orderBy('products.id', 'desc');
+    }
+
+    /**
+     * Compact row for artisan product-management table.
+     *
+     * @return array<string, mixed>
+     */
+    private function managementListItem(Product $product): array
+    {
+        $imageUrlService = new ImageUrlService;
+        $product->loadMissing(['category.parent', 'mediaItems']);
+
+        $categoryLabel = $product->resolvedProductTypeLabel()
+            ?: ($product->category?->name ?: '—');
+
+        $dateSource = $product->updated_at ?? $product->created_at;
+        $isActive = (bool) $product->is_active;
+
+        return [
+            'id' => $product->id,
+            'name' => $product->name ?? 'Untitled',
+            'image' => $imageUrlService->getProductImageUrl($product),
+            'price' => $product->isCustomListing()
+                ? round((float) ($product->price ?? 0), 2)
+                : round((float) $product->getDisplayPrice(), 2),
+            'sales' => (int) ($product->order_items_count ?? 0),
+            'category' => $categoryLabel,
+            'date' => $dateSource?->format('d/m/Y'),
+            'created_at' => $product->created_at?->toIso8601String(),
+            'updated_at' => $product->updated_at?->toIso8601String(),
+            'status' => $isActive ? 'Active' : 'Paused',
+            'is_active' => $isActive,
+            'is_community_uploaded' => (bool) $product->is_community_uploaded,
+            ...$product->fabricationTypeForApi(),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function productPayload(Product $product): array
@@ -634,7 +924,27 @@ class ProductController extends Controller
             ? (json_decode($product->meta_data, true) ?? [])
             : ($product->meta_data ?? []);
 
-        $listing = ProductMediaStorage::entriesForApi($product->getLegacyMediaMap(Media::COLLECTION_PRODUCT));
+        $listing = $product->mediaItems
+            ->where('collection', Media::COLLECTION_PRODUCT)
+            ->sortBy('sort_order')
+            ->values()
+            ->map(function (Media $item) use ($imageUrlService) {
+                $path = (string) $item->path;
+                $pathForName = parse_url($path, PHP_URL_PATH) ?: $path;
+
+                return [
+                    'id' => $item->id,
+                    'url' => $imageUrlService->getImageUrl($path),
+                    'type' => $item->type ?: 'image',
+                    'file' => basename((string) $pathForName),
+                ];
+            })
+            ->all();
+
+        if ($listing === []) {
+            $listing = ProductMediaStorage::entriesForApi($product->getLegacyMediaMap(Media::COLLECTION_PRODUCT));
+        }
+
         $feed = $product->feedContentForApi();
         $firstListing = $listing[0] ?? null;
         $storyFields = PostService::storyFieldsForForm($product);
@@ -643,6 +953,7 @@ class ProductController extends Controller
             'id' => $product->id,
             'name' => $product->name,
             'description' => $meta['description'] ?? '',
+            'custom_fields' => is_array($meta['custom_fields'] ?? null) ? $meta['custom_fields'] : [],
             'meta_data' => Product::metaDataForApiResponse($meta),
             'image' => $firstListing
                 ? $firstListing['url']
@@ -656,8 +967,15 @@ class ProductController extends Controller
             'content_media' => $feed['content_media'],
             'content_media_entries' => $feed['content_media_entries'] ?? [],
             'price' => $product->price,
+            'category_id' => $product->category_id,
+            'root_category_id' => $product->category?->parent_id ?: $product->category_id,
             'product_category' => $product->resolvedRootCategorySlug(),
             'category' => Product::categoryForApi($product->category),
+            'category_parent' => $product->category?->relationLoaded('parent') && $product->category->parent
+                ? Product::categoryForApi($product->category->parent)
+                : ($product->category?->parent
+                    ? Product::categoryForApi($product->category->parent)
+                    : null),
             'product_type' => Product::productTypeForApi($product->category),
             'product_type_label' => $product->resolvedProductTypeLabel(),
             'is_custom_listing' => $product->isCustomListing(),
@@ -669,8 +987,10 @@ class ProductController extends Controller
             'create_post' => $storyFields['publish_to_feed'],
             'has_post' => $storyFields['publish_to_feed'],
             'post_id' => $product->post?->id,
-            'is_community_uploaded' => $product->is_community_uploaded,
+            'is_active' => (bool) $product->is_active,
+            'is_community_uploaded' => (bool) $product->is_community_uploaded,
             'is_certification' => $product->certificationIsRequired(),
+            'sales' => (int) ($product->order_items_count ?? 0),
             'tags' => $product->relationLoaded('tags')
                 ? $product->tags->map(fn ($tag) => [
                     'id' => $tag->id,
@@ -679,6 +999,7 @@ class ProductController extends Controller
                 ])->values()->all()
                 : [],
             'created_at' => $product->created_at?->format('Y-m-d H:i:s'),
+            'updated_at' => $product->updated_at?->format('Y-m-d H:i:s'),
         ];
     }
 }

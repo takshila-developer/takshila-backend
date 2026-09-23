@@ -68,6 +68,14 @@ class OrderStatusController extends Controller
             if (! $stepBuilder->canTransitionTo($orderItem, $newStatus)) {
                 $previous = $pipeline->previousStageKey($newStatus);
                 $previousLabel = $previous ? ($pipeline->stage($previous)['label'] ?? $previous) : 'previous stage';
+                $hubIncomplete = ! app(OrderItemTrackingService::class)->isProductionHubComplete($orderItem);
+
+                if ($newStatus === OrderStage::KEY_FINAL_PRODUCT && $hubIncomplete) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Cannot proceed. Complete In Production first to unlock Final Product.',
+                    ], 400);
+                }
 
                 if ($newStatus === OrderStage::KEY_FINAL_PRODUCT && $pipeline->hasStage(OrderStage::KEY_PRODUCT_APPROVAL)) {
                     return response()->json([
@@ -164,7 +172,7 @@ class OrderStatusController extends Controller
     public function markAsShipped(Request $request, $orderItemId)
     {
         $request->validate([
-            'tracking_number' => 'nullable|string|max:255',
+            'tracking_number' => 'nullable|string|max:2048',
             'tracking_details' => 'nullable|string|max:1000',
         ]);
 

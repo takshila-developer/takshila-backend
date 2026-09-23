@@ -20,10 +20,22 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
 use App\Services\ProductTaggingService;
+use App\Support\UnverifiedDesignLimit;
 
 
 class ImageGenerationController extends Controller
 {
+    /**
+     * Distinct stylistic directions appended per-variant during a divergent batch (Stage 4),
+     * so the 3 candidates diverge instead of collapsing into near-identical restyles of the
+     * same seed (mitigates GenAI design fixation / output homogenization).
+     */
+    private const VARIANT_STYLE_HINTS = [
+        'Render this as a clean, minimalist interpretation with refined, understated lines.',
+        'Render this as a bold, statement-making interpretation with more dramatic, elevated proportions.',
+        'Render this as an intricate, detail-rich interpretation with ornate, romantic embellishment.',
+    ];
+
     /**
      * Remove secrets and large blobs from API usage payloads.
      *
@@ -167,6 +179,12 @@ class ImageGenerationController extends Controller
 
     public function generateImage(Request $request)
     {
+        // A divergent batch makes up to 3 sequential provider calls (plus retries), which
+        // routinely exceeds PHP's default 30s execution limit — raise it for this request only.
+        if (function_exists('set_time_limit')) {
+            set_time_limit(300);
+        }
+
         try {
             // Decode the JSON request content into an array
             $data = json_decode($request->getContent(), true);
@@ -177,6 +195,15 @@ class ImageGenerationController extends Controller
                     'success' => false,
                     'message' => 'Invalid request data. Please try again.',
                 ], 400);
+            }
+
+            $editPrompt = trim((string) ($data['editPrompt'] ?? ''));
+            $referenceImageUrl = trim((string) ($data['referenceImageUrl'] ?? ''));
+            $isRefinement = $editPrompt !== '';
+            $isVariantsFromReference = !$isRefinement && $referenceImageUrl !== '';
+            $user = Auth::user();
+            if ($user && UnverifiedDesignLimit::blocksNewDesign($user, $isRefinement || $isVariantsFromReference)) {
+                return UnverifiedDesignLimit::deniedResponse();
             }
 
             // Check for required fields
@@ -234,18 +261,84 @@ class ImageGenerationController extends Controller
             // Append the prompt to the data array
             $data['prompt'] = $prompt;
 
-            // Generate image and save data
-            $result = $this->generateImageAndSave($data, $data);
+            // Stage 6 refinement loop: a plain-text edit applied in-context to a previously generated design.
+            $editPrompt = trim((string) ($data['editPrompt'] ?? ''));
+            $referenceImageUrl = trim((string) ($data['referenceImageUrl'] ?? ''));
+            $isRefinement = $editPrompt !== '';
+            // "Generate more like this": a fresh divergent batch grounded on a picked image, no edit instruction.
+            $isVariantsFromReference = !$isRefinement && $referenceImageUrl !== '';
+
+            if ($isRefinement) {
+                $data['prompt'] = $prompt
+                    . "\n\nRefinement instruction: {$editPrompt}. Preserve the overall design composition, geometry, "
+                    . "and framing from the reference image; apply only the requested change. Maintain consistent "
+                    . "studio lighting (soft key light from the upper-left, subtle rim light) and photographic perspective.";
+            } elseif ($isVariantsFromReference) {
+                $data['prompt'] = $prompt
+                    . "\n\nUse the attached reference image as inspiration for its overall style and materials, but "
+                    . "create a genuinely fresh, distinct interpretation rather than a copy of it.";
+            }
+
+            if ($referenceImageUrl !== '') {
+                try {
+                    $refResponse = Http::timeout(30)->get($referenceImageUrl);
+                    if ($refResponse->successful()) {
+                        $data['_reference_image_base64'] = base64_encode($refResponse->body());
+                        $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
+                    }
+                } catch (\Exception $e) {
+                    Log::warning('Failed to download reference image for generation', ['error' => $e->getMessage()]);
+                }
+            }
+
+            // Stage 4 divergent batch: up to 3 stylistically distinct variants generated per request.
+            $variantCount = $isRefinement ? 1 : max(1, min(3, (int) ($data['variantCount'] ?? 1)));
+            $variantPrompts = [];
+            for ($i = 0; $i < $variantCount; $i++) {
+                $variantPrompts[] = $variantCount > 1
+                    ? $data['prompt'] . "\n\n" . self::VARIANT_STYLE_HINTS[$i % count(self::VARIANT_STYLE_HINTS)]
+                    : $data['prompt'];
+            }
+
+            // Generate image(s) and save data; a single failed variant doesn't sink the whole batch.
+            $variants = [];
+            $lastVariantError = null;
+            foreach ($variantPrompts as $variantPrompt) {
+                $variantData = $data;
+                $variantData['prompt'] = $variantPrompt;
+                try {
+                    $variantResult = $this->generateImageAndSave($variantData, $variantData);
+                    $variantResult['prompt'] = $variantPrompt;
+                    $variants[] = $variantResult;
+                } catch (\Exception $e) {
+                    $lastVariantError = $e;
+                    Log::warning('Variant generation failed; continuing with remaining variants', ['error' => $e->getMessage()]);
+                }
+            }
+
+            if (empty($variants)) {
+                throw $lastVariantError ?? new \Exception('Image generation failed. Please try again.');
+            }
+
+            $result = $variants[0];
 
             return response()->json([
                 'success' => true,
                 'message' => 'Image generated and saved successfully.',
                 'image_path' => $result['image_path'],
                 'item_id' => $result['item_id'],
-                'prompt' => $prompt,
+                'prompt' => $result['prompt'],
                 'ai_model_id' => $result['ai_model_id'] ?? null,
                 'provider_code' => $result['provider_code'] ?? null,
                 'model_name' => $result['model_name'] ?? null,
+                'variants' => array_map(fn ($v) => [
+                    'image_path' => $v['image_path'],
+                    'item_id' => $v['item_id'],
+                    'prompt' => $v['prompt'],
+                    'ai_model_id' => $v['ai_model_id'] ?? null,
+                    'provider_code' => $v['provider_code'] ?? null,
+                    'model_name' => $v['model_name'] ?? null,
+                ], $variants),
             ]);
         } catch (\Exception $e) {
             Log::error('Image generation failed', [
@@ -464,6 +557,11 @@ class ImageGenerationController extends Controller
                 if (is_array($generationConfig) && $generationConfig !== []) {
                     $generationOptions['generationConfig'] = $generationConfig;
                 }
+                // Stage 6 refinement: only Gemini's image-in/image-out models can ground an edit on a reference image.
+                if (!empty($data['_reference_image_base64'] ?? null)) {
+                    $generationOptions['reference_image_base64'] = $data['_reference_image_base64'];
+                    $generationOptions['reference_image_mime'] = $data['_reference_image_mime'] ?? 'image/png';
+                }
             } elseif ($providerCode === Provider::CODE_OPENAI) {
                 $generationOptions['model'] = $modelName !== '' ? $modelName : 'gpt-image-2';
                 $generationOptions['size'] = (string) ($config['size'] ?? '1024x1024');
@@ -553,7 +651,7 @@ class ImageGenerationController extends Controller
             $resolvedCategory = Category::resolveFromPayload($meta_data, true);
             $categoryId = $resolvedCategory?->id ?? Category::defaultRingId();
 
-            unset($meta_data['credential_id'], $meta_data['ai_model_id']);
+            unset($meta_data['credential_id'], $meta_data['ai_model_id'], $meta_data['_reference_image_base64'], $meta_data['_reference_image_mime']);
 
             try {
                 $item = Product::create([

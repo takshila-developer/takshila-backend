@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\ReferralService;
 use App\Support\UserPermissions;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -63,15 +64,24 @@ class RegisterController extends Controller
                 $user->notify(new \App\Notifications\Api\ApiVerifyEmailNotification());
             } catch (\Exception $e) {
                 $emailSent = false;
-                $emailMessage = 'User registered, but verification email could not be sent. Please contact support.';
+                $emailMessage = 'Account created, but the verification email could not be sent. You can resend it from your profile.';
                 Log::error('Email verification failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
+            }
+
+            try {
+                Auth::guard('web')->login($user);
+                if ($request->hasSession()) {
+                    $request->session()->regenerate();
+                }
+            } catch (\Exception $e) {
+                Log::warning('Could not establish session on register for user ID '.$user->id.' | '.$e->getMessage());
             }
 
             // Return JSON response
             return response()->json([
                 'success' => true,
                 'message' => $emailSent
-                    ? 'User registered successfully. Please verify your email.'
+                    ? 'Account created. Please verify your email when you can.'
                     : $emailMessage,
                 'email_sent' => $emailSent,
                 'data' => [
@@ -86,10 +96,72 @@ class RegisterController extends Controller
                 'errors' => $e->errors()
             ], 422);
         } catch (\Exception $e) {
+            Log::error('Registration failed: '.$e->getMessage(), [
+                'exception' => $e,
+            ]);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Registration failed. Please try again later.',
             ], 500);
+        }
+    }
+
+    public function availability(Request $request)
+    {
+        try {
+            $request->validate([
+                'username' => 'nullable|string|max:255',
+                'email' => 'nullable|email|max:255',
+                'name' => 'nullable|string|max:255',
+            ]);
+
+            $username = trim((string) $request->query('username', ''));
+            $email = trim((string) $request->query('email', ''));
+            $name = trim((string) $request->query('name', ''));
+
+            if ($username === '' && $email === '') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Provide a username or email to check.',
+                ], 422);
+            }
+
+            $data = [];
+
+            if ($username !== '') {
+                $available = ! User::query()
+                    ->whereRaw('LOWER(username) = ?', [mb_strtolower($username)])
+                    ->exists();
+
+                $data['username'] = [
+                    'value' => $username,
+                    'available' => $available,
+                    'suggestions' => $available
+                        ? []
+                        : User::suggestAvailableUsernames($username, 3, $name !== '' ? $name : null),
+                ];
+            }
+
+            if ($email !== '') {
+                $data['email'] = [
+                    'value' => $email,
+                    'available' => ! User::query()
+                        ->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
+                        ->exists(),
+                ];
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => $data,
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
         }
     }
 }

@@ -68,8 +68,9 @@ class JewelrySettingsSeeder extends Seeder
             ['category' => 'purity', 'name' => '18K', 'sub_name' => 'yellow', 'value' => 75.00, 'unit' => 'percentage'],
             ['category' => 'purity', 'name' => '18K', 'sub_name' => 'white', 'value' => 75.00, 'unit' => 'percentage'],
 
-            // Commission
-            ['category' => 'commission', 'name' => 'commission', 'sub_name' => null, 'value' => 0.04, 'unit' => 'percentage'],
+            // Pricing rates (enter as percentages, e.g. 10 = 10%)
+            ['category' => 'pricing', 'name' => 'markup', 'sub_name' => null, 'value' => 10.00, 'unit' => 'percentage'],
+            ['category' => 'pricing', 'name' => 'commission', 'sub_name' => null, 'value' => 3.50, 'unit' => 'percentage'],
 
             // Quality
             ['category' => 'quality', 'name' => 'good', 'sub_name' => null, 'value' => 500.00, 'unit' => 'fixed'],

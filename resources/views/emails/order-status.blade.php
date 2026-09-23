@@ -287,8 +287,20 @@
                                 <h3>Your order has been shipped!</h3>
                                 <p>Great news! Your jewelry is on its way to you.</p>
                                 @if ($order->tracking_number ?? false)
+                                    @php
+                                        $trackingValue = trim((string) $order->tracking_number);
+                                        $isTrackingLink = (bool) preg_match('/^(https?:\/\/|www\.)/i', $trackingValue);
+                                        $trackingHref = $isTrackingLink
+                                            ? (preg_match('/^https?:\/\//i', $trackingValue) ? $trackingValue : 'https://'.$trackingValue)
+                                            : null;
+                                    @endphp
                                     <div class="tracking-info">
-                                        <strong>Tracking Number:</strong> {{ $order->tracking_number }}
+                                        <strong>Tracking ID/Link:</strong>
+                                        @if ($trackingHref)
+                                            <a href="{{ $trackingHref }}" target="_blank" rel="noopener noreferrer">{{ $trackingValue }}</a>
+                                        @else
+                                            {{ $trackingValue }}
+                                        @endif
                                     </div>
                                 @endif
                                 <p>You should receive your order within 5-7 business days.</p>

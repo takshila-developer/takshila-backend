@@ -39,13 +39,6 @@ class LoginController extends Controller
                 ], 401);
             }
 
-            if (is_null($user->email_verified_at)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Your email is not verified. Please verify your email before login.'
-                ], 403);
-            }
-
             // Create token
             $token = $user->createToken('auth_token')->plainTextToken;
 

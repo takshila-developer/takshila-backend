@@ -120,9 +120,9 @@ class AdminPermissions
             'API Usage' => [
                 'api_usages.view' => 'View API usage',
             ],
-            'Jewelry Settings' => [
-                'jewelry_settings.view' => 'View jewelry settings',
-                'jewelry_settings.update' => 'Update jewelry settings',
+            'Pricing Settings' => [
+                'jewelry_settings.view' => 'View pricing settings',
+                'jewelry_settings.update' => 'Update pricing settings',
             ],
             'Integrations' => [
                 'integrations.view' => 'View integrations',

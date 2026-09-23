@@ -92,7 +92,7 @@
                 <label class="form-label">Upload Files</label>
                 <input type="file" id="cadFilesInput" class="form-control" multiple
                     accept="image/*,.pdf,.zip,.glb,.stl" onchange="previewFile(this, 'cadPreviewContainer')">
-                <small class="text-muted">You can upload multiple files (Images, PDF, ZIP, GLB, STL). Max 10MB per
+                <small class="text-muted">Select multiple files at once, or add more anytime (Images, PDF, ZIP, GLB, STL). Max 10MB per
                     file.</small>
             </div>
             <div id="cadPreviewContainer" class="file-preview-container"></div>

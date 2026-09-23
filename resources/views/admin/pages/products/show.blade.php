@@ -77,6 +77,13 @@
                             <p class="text-dark mb-1"><strong>Sub-type:</strong> {{ $product->resolvedProductTypeLabel() }}</p>
                         @endif
                         <p class="text-dark mb-1"><strong>Price:</strong> ${{ number_format($product->getDisplayPrice(), 2) }}</p>
+                        <p class="text-dark mb-1"><strong>Designer commission:</strong> ${{ number_format($designerPay['commission'] ?? 0, 2) }}</p>
+                        <p class="text-dark mb-1"><strong>Royalties:</strong> ${{ number_format($designerPay['royalties'] ?? 0, 2) }}</p>
+                        <p class="text-dark mb-1">
+                            <strong>Designer pay:</strong>
+                            ${{ number_format($designerPay['designer_pay'] ?? 0, 2) }}
+                            <small class="text-muted">(commission + royalties)</small>
+                        </p>
                         @if (! empty($productDescription))
                             <p class="text-dark mb-1"><strong>Description:</strong> {{ $productDescription }}</p>
                         @endif

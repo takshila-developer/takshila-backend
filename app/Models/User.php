@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -17,7 +18,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, MustVerifyEmailTrait, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -73,6 +74,9 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_verify_reminder_1_sent_at' => 'datetime',
+            'email_verify_reminder_3_sent_at' => 'datetime',
+            'email_verify_reminder_7_sent_at' => 'datetime',
             'password' => 'hashed',
             'active' => 'boolean',
             'dob' => 'date',
@@ -118,6 +122,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_feed_position' => $this->last_feed_position,
             'active' => (bool) $this->active,
             'email_verified_at' => $this->email_verified_at,
+            'can_create_design' => $this->canCreateStudioDesign(),
+            'has_created_design' => $this->hasCreatedStudioDesign(),
             'has_google' => !empty($this->google_id),
             'has_facebook' => !empty($this->facebook_id),
             'roles' => $this->roles
@@ -191,6 +197,29 @@ class User extends Authenticatable implements MustVerifyEmail
     public function products()
     {
         return $this->hasMany(\App\Models\Product::class);
+    }
+
+    public function studioDesigns()
+    {
+        return $this->products()->where('fabrication_type', Product::FABRICATION_CO_FABRICATED);
+    }
+
+    public function hasStartedStudioDesign(): bool
+    {
+        return $this->studioDesigns()->exists();
+    }
+
+    public function hasCreatedStudioDesign(): bool
+    {
+        return $this->studioDesigns()
+            ->whereNotNull('name')
+            ->where('name', '!=', '')
+            ->exists();
+    }
+
+    public function canCreateStudioDesign(): bool
+    {
+        return $this->email_verified_at !== null || !$this->hasStartedStudioDesign();
     }
 
     /**
@@ -308,6 +337,61 @@ class User extends Authenticatable implements MustVerifyEmail
         }
 
         return $username;
+    }
+
+    /**
+     * Suggest unused usernames based on a desired handle.
+     *
+     * @return list<string>
+     */
+    public static function suggestAvailableUsernames(string $desired, int $limit = 3, ?string $name = null): array
+    {
+        $bases = [];
+        $slugDesired = \Illuminate\Support\Str::slug($desired, '_');
+        if ($slugDesired !== '') {
+            $bases[] = $slugDesired;
+        }
+
+        $slugName = \Illuminate\Support\Str::slug((string) $name, '_');
+        if ($slugName !== '' && $slugName !== $slugDesired) {
+            $bases[] = $slugName;
+        }
+
+        if ($bases === []) {
+            $bases[] = 'user';
+        }
+
+        $taken = [mb_strtolower(trim($desired))];
+        $suggestions = [];
+        $attempts = 0;
+
+        while (count($suggestions) < $limit && $attempts < 40) {
+            $attempts++;
+            $base = $bases[($attempts - 1) % count($bases)];
+            $suffix = match ($attempts % 4) {
+                1 => (string) random_int(10, 99),
+                2 => '_'.strtolower(\Illuminate\Support\Str::random(3)),
+                3 => (string) random_int(100, 999),
+                default => '_'.(string) random_int(10, 99),
+            };
+
+            $candidate = $base.$suffix;
+            $key = mb_strtolower($candidate);
+
+            if (in_array($key, $taken, true)) {
+                continue;
+            }
+
+            if (self::query()->whereRaw('LOWER(username) = ?', [$key])->exists()) {
+                $taken[] = $key;
+                continue;
+            }
+
+            $taken[] = $key;
+            $suggestions[] = $candidate;
+        }
+
+        return $suggestions;
     }
 
     public function tags()

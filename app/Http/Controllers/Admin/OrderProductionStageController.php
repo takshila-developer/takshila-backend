@@ -21,14 +21,25 @@ class OrderProductionStageController extends Controller
                 'max:102400',
                 function ($attribute, $value, $fail) {
                     $extension = strtolower($value->getClientOriginalExtension());
-                    $allowedExtensions = ['mp4', 'mov', 'avi', 'mkv', 'webm', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
+                    $allowedExtensions = [
+                        'jpg', 'jpeg', 'png', 'gif', 'webp',
+                        'mp4', 'mov', 'avi', 'mkv', 'webm',
+                        'pdf', 'zip', 'glb', 'stl',
+                    ];
 
                     if (! in_array($extension, $allowedExtensions, true)) {
-                        $fail('Each file must be a video, image, or PDF.');
+                        $fail('Each file must be an image, video, PDF, ZIP, GLB, or STL.');
                     }
                 },
             ],
         ]);
+
+        if (! $request->filled('content') && ! $request->hasFile('files')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please provide notes or at least one media file.',
+            ], 400);
+        }
 
         try {
             $orderItem = OrderItem::with('stages')->findOrFail($orderItemId);
@@ -39,19 +50,11 @@ class OrderProductionStageController extends Controller
                 $request->input('label')
             );
 
-            if ($request->filled('content') || $request->hasFile('files')) {
-                return app(OrderSubmissionController::class)->submitProductionStage(
-                    $request,
-                    $orderItemId,
-                    $stage->id
-                );
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Production stage added.',
-                'stage' => $stage,
-            ]);
+            return app(OrderSubmissionController::class)->submitProductionStage(
+                $request,
+                $orderItemId,
+                $stage->id
+            );
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,

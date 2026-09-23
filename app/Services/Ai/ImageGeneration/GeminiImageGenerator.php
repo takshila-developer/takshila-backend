@@ -44,14 +44,24 @@ final class GeminiImageGenerator implements ImageGeneratorInterface
         $url = "{$baseUrl}/{$model}:generateContent?key=" . urlencode($apiKey);
         $safeUrl = "{$baseUrl}/{$model}:generateContent";
 
+        // Stage 6 refinement: an inline reference image, when present, must precede the text
+        // instruction so Gemini grounds the edit on it instead of generating from scratch.
+        $parts = [];
+        $referenceImageBase64 = $options['reference_image_base64'] ?? null;
+        if (is_string($referenceImageBase64) && $referenceImageBase64 !== '') {
+            $parts[] = [
+                'inlineData' => [
+                    'mimeType' => $options['reference_image_mime'] ?? 'image/png',
+                    'data' => $referenceImageBase64,
+                ],
+            ];
+        }
+        $parts[] = ['text' => $prompt];
+
         $payload = [
             'contents' => [
                 [
-                    'parts' => [
-                        [
-                            'text' => $prompt,
-                        ],
-                    ],
+                    'parts' => $parts,
                 ],
             ],
         ];

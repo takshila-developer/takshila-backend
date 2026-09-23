@@ -70,10 +70,9 @@
 
             <div class="mb-3">
                 <label class="form-label">Upload Files (Optional)</label>
-                <input type="file" id="diamondSourcedFilesInput" class="form-control" accept="video/*,image/*"
+                <input type="file" id="diamondSourcedFilesInput" class="form-control" accept="image/*,video/*,.pdf,.zip,.glb,.stl"
                     multiple onchange="previewFiles(this, 'diamondSourcedPreviewContainer')">
-                <small class="text-dark">You can upload multiple files. Max 100MB per file. Supported: MP4, MOV,
-                    AVI, MKV, WebM (video) or JPG, PNG, GIF, WebP (image)</small>
+                <small class="text-dark">You can upload multiple files. Max 100MB per file. Supported: images, videos, PDF, ZIP, GLB, STL.</small>
             </div>
             <div id="diamondSourcedPreviewContainer" class="file-preview-container"></div>
             <button type="button" id="submitDiamondSourcedBtn" class="btn btn-primary mt-3"

@@ -37,8 +37,8 @@
 
 <div class="row">
     <div class="col-md-4 mb-3">
-        <label class="form-label">City</label>
-        <input type="text" name="location" class="form-control" value="{{ old('location', optional($job)->location) }}">
+        <label class="form-label">City <span class="text-danger">*</span></label>
+        <input type="text" name="location" class="form-control" value="{{ old('location', optional($job)->location) }}" required>
         @error('location')<div class="text-danger">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-4 mb-3">

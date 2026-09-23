@@ -19,7 +19,10 @@
                     @endif
                 </p>
             </div>
-            <div class="col-auto">
+            <div class="col-auto d-flex gap-2">
+                <a href="{{ route('admin.order-items.show', $selectedOrderItem->id) }}" class="btn btn-outline-primary">
+                    <i class="fas fa-eye me-1"></i> View Details
+                </a>
                 <a href="{{ route('admin.orders.items', $order->id) }}" class="btn btn-primary">
                     <i class="fas fa-arrow-left me-1"></i> Back to Order Items
                 </a>
@@ -252,14 +255,208 @@
         .submission-item .submission-version {
             font-weight: bold;
         }
+
+        #orderManageLoader {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(2px);
+        }
+
+        #orderManageLoader.is-visible {
+            display: flex;
+        }
+
+        #orderManageLoader .loader-card {
+            min-width: 260px;
+            max-width: 90vw;
+            background: #fff;
+            border-radius: 12px;
+            padding: 28px 32px;
+            text-align: center;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        #orderManageLoader .loader-card .spinner-border {
+            width: 2.5rem;
+            height: 2.5rem;
+            color: #0d6efd;
+        }
+
+        #orderManageLoader .loader-message {
+            margin-top: 14px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #212529;
+        }
+
+        #orderManageLoader .loader-submessage {
+            margin-top: 6px;
+            font-size: 13px;
+            color: #6c757d;
+        }
     </style>
 @endsection
 
 @section('script')
+    <div id="orderManageLoader" aria-live="polite" aria-busy="true">
+        <div class="loader-card">
+            <div class="spinner-border" role="status"></div>
+            <div class="loader-message" id="orderManageLoaderMessage">Submitting…</div>
+            <div class="loader-submessage" id="orderManageLoaderSubmessage">Please wait</div>
+        </div>
+    </div>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         const orderItemId = {{ $selectedOrderItem->id }};
         const csrfToken = '{{ csrf_token() }}';
+        const pendingFilesByInput = {};
+
+        function showOrderLoader(message = 'Submitting…', submessage = 'Please wait') {
+            const overlay = document.getElementById('orderManageLoader');
+            const title = document.getElementById('orderManageLoaderMessage');
+            const subtitle = document.getElementById('orderManageLoaderSubmessage');
+            if (title) title.textContent = message;
+            if (subtitle) subtitle.textContent = submessage;
+            if (overlay) overlay.classList.add('is-visible');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function hideOrderLoader() {
+            const overlay = document.getElementById('orderManageLoader');
+            if (overlay) overlay.classList.remove('is-visible');
+            document.body.style.overflow = '';
+        }
+
+        function withOrderLoader(ajaxOptions, message, submessage) {
+            showOrderLoader(message, submessage);
+            const originalSuccess = ajaxOptions.success;
+            const originalError = ajaxOptions.error;
+            ajaxOptions.success = function(response) {
+                if (!(response && response.success === true)) {
+                    hideOrderLoader();
+                }
+                if (typeof originalSuccess === 'function') {
+                    originalSuccess.apply(this, arguments);
+                }
+            };
+            ajaxOptions.error = function() {
+                hideOrderLoader();
+                if (typeof originalError === 'function') {
+                    originalError.apply(this, arguments);
+                }
+            };
+            return $.ajax(ajaxOptions);
+        }
+
+        function uploadLoaderCopy(fileCount = 0) {
+            if (fileCount > 1) {
+                return {
+                    message: `Uploading ${fileCount} files…`,
+                    submessage: 'Large uploads may take a moment',
+                };
+            }
+            if (fileCount === 1) {
+                return {
+                    message: 'Uploading file…',
+                    submessage: 'Please wait',
+                };
+            }
+            return {
+                message: 'Submitting…',
+                submessage: 'Please wait',
+            };
+        }
+
+        function fileIdentity(file) {
+            return `${file.name}-${file.size}-${file.lastModified || 0}`;
+        }
+
+        function getPendingFiles(inputId) {
+            return pendingFilesByInput[inputId] || [];
+        }
+
+        function setPendingFiles(inputId, files) {
+            pendingFilesByInput[inputId] = files;
+        }
+
+        function appendPendingFiles(inputId, fileList) {
+            const existing = getPendingFiles(inputId);
+            const seen = new Set(existing.map(fileIdentity));
+            const next = [...existing];
+            Array.from(fileList || []).forEach((file) => {
+                const key = fileIdentity(file);
+                if (seen.has(key)) return;
+                seen.add(key);
+                next.push(file);
+            });
+            setPendingFiles(inputId, next);
+            return next;
+        }
+
+        function removePendingFile(inputId, index) {
+            const next = getPendingFiles(inputId).filter((_, i) => i !== index);
+            setPendingFiles(inputId, next);
+            return next;
+        }
+
+        function renderPendingFilePreviews(inputId, containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+            const files = getPendingFiles(inputId);
+            files.forEach((file, index) => {
+                const previewItem = document.createElement('div');
+                previewItem.className = 'file-preview-item';
+                previewItem.style.position = 'relative';
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'btn btn-sm btn-dark';
+                removeBtn.style.cssText = 'position:absolute;top:6px;right:6px;z-index:2;padding:0 6px;line-height:1.2;';
+                removeBtn.textContent = '×';
+                removeBtn.onclick = function() {
+                    removePendingFile(inputId, index);
+                    renderPendingFilePreviews(inputId, containerId);
+                };
+                previewItem.appendChild(removeBtn);
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    if (file.type.startsWith('image/')) {
+                        previewItem.insertAdjacentHTML('beforeend', `
+                            <img src="${e.target.result}" alt="${file.name}">
+                            <div class="file-name">${file.name}</div>
+                        `);
+                    } else if (file.type.startsWith('video/')) {
+                        previewItem.insertAdjacentHTML('beforeend', `
+                            <video controls style="width: 100%; height: 150px;">
+                                <source src="${e.target.result}" type="${file.type}">
+                            </video>
+                            <div class="file-name">${file.name}</div>
+                        `);
+                    } else {
+                        previewItem.insertAdjacentHTML('beforeend', `
+                            <div class="file-icon">${getFileIcon(file.name)}</div>
+                            <div class="file-name">${file.name}</div>
+                        `);
+                    }
+                };
+                reader.readAsDataURL(file);
+                container.appendChild(previewItem);
+            });
+        }
+
+        function collectFilesForInput(filesInput) {
+            if (!filesInput) return [];
+            const accumulated = getPendingFiles(filesInput.id);
+            if (accumulated.length) return accumulated;
+            return Array.from(filesInput.files || []);
+        }
 
         // Handle status update
         function updateOrderStatus(status) {
@@ -267,7 +464,7 @@
                 return;
             }
 
-            $.ajax({
+            withOrderLoader({
                 url: `/portal/order-items/${orderItemId}/status`,
                 method: 'POST',
                 data: {
@@ -301,13 +498,14 @@
                         text: response.message || 'Failed to update order status'
                     });
                 }
-            });
+            }, 'Updating status…', 'Please wait');
         }
 
         // Handle CAD submission
         function submitCadFiles() {
-            const files = document.getElementById('cadFilesInput').files;
-            if (!files || files.length === 0) {
+            const filesInput = document.getElementById('cadFilesInput');
+            const files = collectFilesForInput(filesInput);
+            if (!files.length) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'No Files Selected',
@@ -317,18 +515,19 @@
             }
 
             const formData = new FormData();
-            for (let i = 0; i < files.length; i++) {
-                formData.append('files[]', files[i]);
-            }
+            files.forEach((file) => formData.append('files[]', file));
             formData.append('notes', document.getElementById('cadNotesInput').value);
             formData.append('_token', csrfToken);
 
             const btn = document.getElementById('submitCadBtn');
-            const originalHtml = btn.innerHTML;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Uploading...';
-            btn.disabled = true;
+            const originalHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Uploading...';
+                btn.disabled = true;
+            }
 
-            $.ajax({
+            const copy = uploadLoaderCopy(files.length);
+            withOrderLoader({
                 url: `/portal/order-items/${orderItemId}/submissions/cad`,
                 method: 'POST',
                 data: formData,
@@ -346,47 +545,50 @@
                             location.reload();
                         });
                     } else {
+                        if (btn) {
+                            btn.innerHTML = originalHtml;
+                            btn.disabled = false;
+                        }
                         Swal.fire({
                             icon: 'error',
                             title: 'Failed',
                             text: response.message || 'Failed to submit CAD files'
                         });
                     }
-                    btn.innerHTML = originalHtml;
-                    btn.disabled = false;
                 },
                 error: function(xhr) {
+                    if (btn) {
+                        btn.innerHTML = originalHtml;
+                        btn.disabled = false;
+                    }
                     const response = xhr.responseJSON || {};
                     Swal.fire({
                         icon: 'error',
                         title: 'Error',
                         text: response.message || 'Failed to submit CAD files'
                     });
-                    btn.innerHTML = originalHtml;
-                    btn.disabled = false;
                 }
-            });
+            }, copy.message, copy.submessage);
         }
 
-        // Stage content submissions
+        // Stage content submissions (notes/files — not shipping/delivered)
         function submitStageContent(submissionKey, endpoint) {
             const textInput = document.getElementById(`${submissionKey}TextInput`);
             const filesInput = document.getElementById(`${submissionKey}FilesInput`);
             const labelInput = document.getElementById(`${submissionKey}LabelInput`);
             const notes = textInput ? textInput.value.trim() : '';
-            const files = filesInput ? filesInput.files : null;
-            if (!notes && (!files || files.length === 0)) {
+            const files = collectFilesForInput(filesInput);
+            if (!notes && files.length === 0) {
                 Swal.fire({ icon: 'warning', title: 'No Content', text: 'Please provide notes or at least one media file.' });
                 return;
             }
             const formData = new FormData();
             if (labelInput && labelInput.value.trim()) formData.append('label', labelInput.value.trim());
             if (notes) formData.append('content', notes);
-            if (files && files.length > 0) {
-                for (let i = 0; i < files.length; i++) formData.append('files[]', files[i]);
-            }
+            files.forEach((file) => formData.append('files[]', file));
             formData.append('_token', csrfToken);
-            $.ajax({
+            const copy = uploadLoaderCopy(files.length);
+            withOrderLoader({
                 url: `/portal/order-items/${orderItemId}/submissions/${endpoint}`,
                 method: 'POST', data: formData, processData: false, contentType: false,
                 success: function(response) {
@@ -400,6 +602,65 @@
                 error: function(xhr) {
                     Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to submit content' });
                 }
+            }, copy.message, copy.submessage);
+        }
+
+        // Shipping — tracking ID required (matches artisan manage)
+        function submitShippingStage() {
+            const trackingId = document.getElementById('shippingTrackingInput')?.value?.trim() || '';
+            const notes = document.getElementById('shippingTextInput')?.value?.trim() || '';
+            if (!trackingId) {
+                Swal.fire({ icon: 'warning', title: 'Tracking ID/Link required', text: 'Please enter a tracking ID or tracking link.' });
+                return;
+            }
+            const formData = new FormData();
+            formData.append('tracking_id', trackingId);
+            formData.append('tracking_number', trackingId);
+            if (notes) formData.append('content', notes);
+            formData.append('_token', csrfToken);
+            withOrderLoader({
+                url: `/portal/order-items/${orderItemId}/submissions/shipping`,
+                method: 'POST', data: formData, processData: false, contentType: false,
+                success: function(response) {
+                    if (response.success) {
+                        Swal.fire({ icon: 'success', title: 'Success!', text: response.message, timer: 2000, showConfirmButton: false })
+                            .then(() => location.reload());
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Failed', text: response.message });
+                    }
+                },
+                error: function(xhr) {
+                    Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to submit shipping' });
+                }
+            }, 'Submitting shipping…', 'Please wait');
+        }
+
+        // Delivered — confirmation only via /completed (matches artisan manage)
+        function markOrderAsDelivered() {
+            Swal.fire({
+                icon: 'question',
+                title: 'Mark as Delivered?',
+                text: 'This will mark the order item as delivered.',
+                showCancelButton: true,
+                confirmButtonText: 'Mark as Delivered',
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                withOrderLoader({
+                    url: `/portal/order-items/${orderItemId}/completed`,
+                    method: 'POST',
+                    data: { _token: csrfToken },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({ icon: 'success', title: 'Success!', text: response.message || 'Order marked as delivered', timer: 2000, showConfirmButton: false })
+                                .then(() => location.reload());
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Failed', text: response.message });
+                        }
+                    },
+                    error: function(xhr) {
+                        Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Failed to mark as delivered' });
+                    }
+                }, 'Marking as delivered…', 'Please wait');
             });
         }
 
@@ -411,16 +672,18 @@
             }
             const notes = document.getElementById('newProductionStageNotes')?.value?.trim() || '';
             const filesInput = document.getElementById('newProductionStageFiles');
+            const files = collectFilesForInput(filesInput);
+            if (!notes && files.length === 0) {
+                Swal.fire({ icon: 'warning', title: 'Content required', text: 'Please provide notes or at least one media file.' });
+                return;
+            }
             const formData = new FormData();
             formData.append('label', label);
             formData.append('_token', csrfToken);
             if (notes) formData.append('content', notes);
-            if (filesInput?.files?.length) {
-                for (let i = 0; i < filesInput.files.length; i++) {
-                    formData.append('files[]', filesInput.files[i]);
-                }
-            }
-            $.ajax({
+            files.forEach((file) => formData.append('files[]', file));
+            const copy = uploadLoaderCopy(files.length);
+            withOrderLoader({
                 url: `/portal/order-items/${orderItemId}/production-stages`,
                 method: 'POST',
                 data: formData,
@@ -433,11 +696,11 @@
                 error: function(xhr) {
                     Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Could not add stage' });
                 }
-            });
+            }, copy.message, copy.submessage);
         }
 
         function completeProductionHub() {
-            $.ajax({
+            withOrderLoader({
                 url: `/portal/order-items/${orderItemId}/production-hub/complete`,
                 method: 'POST',
                 data: { _token: csrfToken },
@@ -448,7 +711,7 @@
                 error: function(xhr) {
                     Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Could not complete In Production' });
                 }
-            });
+            }, 'Completing In Production…', 'Please wait');
         }
 
         function submitContentMultiple(type) {
@@ -468,41 +731,10 @@
         }
 
         function previewFiles(input, containerId) {
-            const container = document.getElementById(containerId);
-            container.innerHTML = '';
-
-            if (input.files && input.files.length > 0) {
-                Array.from(input.files).forEach((file, index) => {
-                    const reader = new FileReader();
-                    reader.onload = function(e) {
-                        const previewItem = document.createElement('div');
-                        previewItem.className = 'file-preview-item';
-
-                        if (file.type.startsWith('image/')) {
-                            previewItem.innerHTML = `
-                                <img src="${e.target.result}" alt="${file.name}">
-                                <div class="file-name">${file.name}</div>
-                            `;
-                        } else if (file.type.startsWith('video/')) {
-                            previewItem.innerHTML = `
-                                <video controls style="width: 100%; height: 150px;">
-                                    <source src="${e.target.result}" type="${file.type}">
-                                </video>
-                                <div class="file-name">${file.name}</div>
-                            `;
-                        } else {
-                            const icon = getFileIcon(file.name);
-                            previewItem.innerHTML = `
-                                <div class="file-icon">${icon}</div>
-                                <div class="file-name">${file.name}</div>
-                            `;
-                        }
-
-                        container.appendChild(previewItem);
-                    };
-                    reader.readAsDataURL(file);
-                });
-            }
+            if (!input?.id) return;
+            appendPendingFiles(input.id, input.files);
+            input.value = '';
+            renderPendingFilePreviews(input.id, containerId);
         }
 
         function getFileIcon(filename) {

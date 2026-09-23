@@ -6,6 +6,7 @@ use App\Models\Engagement;
 use App\Models\Post;
 use App\Models\Product;
 use App\Support\EngageableType;
+use App\Support\UnverifiedDesignLimit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -73,6 +74,14 @@ class EngagementService
 
         $userId = (int) Auth::id();
         $type = $validated['type'];
+
+        if ($type === 'comment' && UnverifiedDesignLimit::isUnverified(Auth::user())) {
+            return [
+                'status' => 403,
+                'payload' => UnverifiedDesignLimit::deniedPayload(),
+            ];
+        }
+
         $morphType = $engageable->getMorphClass();
         $engageableId = (int) $engageable->getKey();
 
