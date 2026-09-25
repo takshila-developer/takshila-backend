@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\WishlistController as ApiWishlistController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
@@ -63,6 +64,13 @@ Route::post('/contacts', [ContactController::class, 'store']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
+});
+
+Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
+    Route::get('/', [NotificationController::class, 'index']);
+    Route::get('/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::post('/read-all', [NotificationController::class, 'markAllRead']);
+    Route::post('/{id}/read', [NotificationController::class, 'markRead'])->whereUuid('id');
 });
 
 Route::middleware(['auth:sanctum', 'permission:tags.create,web'])->prefix('tags')->group(function () {
@@ -1996,6 +2004,9 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                     ->whereIn('status', ['pending', 'under_review'])
                     ->update(['status' => 'rejected']);
 
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->submissionDecision($submission->fresh(), $orderItem, true);
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Product approved submission approved successfully',
@@ -2032,6 +2043,9 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                     'feedback' => $request->feedback,
                     'reviewed_at' => now(),
                 ]);
+
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->submissionDecision($submission->fresh(), $orderItem, false);
 
                 return response()->json([
                     'success' => true,
@@ -3514,6 +3528,14 @@ Route::get('/', function (Request $request) {
                 ->whereIn('status', ['pending', 'under_review'])
                 ->update(['status' => 'rejected']);
 
+            $orderItem = $submission->item()->with(['order.user', 'product.user'])->first()
+                ?? OrderItem::with(['order.user', 'product.user'])->find($submission->order_item_id);
+
+            if ($orderItem) {
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->submissionDecision($submission->fresh(), $orderItem, true);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Product approved submission approved successfully',
@@ -3579,6 +3601,14 @@ Route::get('/', function (Request $request) {
                 'feedback' => $request->feedback,
                 'reviewed_at' => now(),
             ]);
+
+            $orderItem = $submission->item()->with(['order.user', 'product.user'])->first()
+                ?? OrderItem::with(['order.user', 'product.user'])->find($submission->order_item_id);
+
+            if ($orderItem) {
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->submissionDecision($submission->fresh(), $orderItem, false);
+            }
 
             return response()->json([
                 'success' => true,
@@ -3827,6 +3857,16 @@ Route::prefix('stripe/callback')->group(function () {
                 $order->update([
                     'payment_status' => 'paid',
                 ]);
+
+                try {
+                    app(\App\Services\PlatformNotificationDispatcher::class)
+                        ->orderBecamePaid($order->fresh(['user', 'items.product.user']));
+                } catch (\Exception $e) {
+                    Log::error('Failed to send order paid notifications', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
 
                 try {
                     app(DiscountService::class)->finalizePaidOrder($order);
@@ -4213,6 +4253,16 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->prefix('order'
                 $order->update([
                     'payment_status' => 'paid',
                 ]);
+
+                try {
+                    app(\App\Services\PlatformNotificationDispatcher::class)
+                        ->orderBecamePaid($order->fresh(['user', 'items.product.user']));
+                } catch (\Exception $e) {
+                    Log::error('Failed to send order paid notifications', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
 
                 try {
                     app(\App\Services\DiscountService::class)->finalizePaidOrder($order);

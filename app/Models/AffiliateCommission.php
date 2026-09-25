@@ -67,4 +67,21 @@ class AffiliateCommission extends Model
     {
         return $this->belongsTo(DiscountRedemption::class, 'redemption_id');
     }
+
+    protected static function booted(): void
+    {
+        static::updated(function (self $commission) {
+            if (! $commission->wasChanged('status')) {
+                return;
+            }
+
+            $status = (string) $commission->status;
+            if (! in_array($status, [self::STATUS_APPROVED, self::STATUS_PAID], true)) {
+                return;
+            }
+
+            app(\App\Services\PlatformNotificationDispatcher::class)
+                ->affiliateCommissionStatusChanged($commission, $status);
+        });
+    }
 }

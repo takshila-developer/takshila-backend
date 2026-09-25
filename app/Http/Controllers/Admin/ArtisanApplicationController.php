@@ -122,6 +122,8 @@ class ArtisanApplicationController extends Controller
 
         $artisanApplication->refresh()->load('user');
         $this->sendApprovedEmail($artisanApplication);
+        app(\App\Services\PlatformNotificationDispatcher::class)
+            ->artisanApplicationApproved($artisanApplication);
 
         return back()->with('success', 'Artisan application approved.');
     }
@@ -144,6 +146,8 @@ class ArtisanApplicationController extends Controller
 
         $artisanApplication->load('user');
         $this->sendRejectedEmail($artisanApplication, $request->input('rejection_reason'));
+        app(\App\Services\PlatformNotificationDispatcher::class)
+            ->artisanApplicationRejected($artisanApplication, $request->input('rejection_reason'));
 
         return redirect()
             ->route('admin.artisan-applications.index')

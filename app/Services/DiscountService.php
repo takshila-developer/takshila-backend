@@ -542,6 +542,9 @@ class DiscountService
 
             $affiliateAccount->increment('balance_pending', $commission->commission_amount);
             $affiliateAccount->increment('lifetime_sales', $subtotal);
+
+            app(\App\Services\PlatformNotificationDispatcher::class)
+                ->affiliateCommissionCreated($commission);
         });
     }
 

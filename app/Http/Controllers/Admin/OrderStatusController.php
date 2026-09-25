@@ -103,6 +103,16 @@ class OrderStatusController extends Controller
                 $newStatus === 'delivered'
             );
 
+            if ($newStatus === OrderStage::KEY_SHIPPING || $newStatus === 'shipping') {
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->orderItemShipped($orderItem->fresh(['order.user']));
+            }
+
+            if ($newStatus === OrderStage::KEY_DELIVERED || $newStatus === 'delivered') {
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->orderItemDelivered($orderItem->fresh(['order.user']));
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Order status updated successfully',
@@ -214,6 +224,12 @@ class OrderStatusController extends Controller
                 $orderItem->update(['tracking_info' => $trackingInfo]);
             }
 
+            app(\App\Services\PlatformNotificationDispatcher::class)
+                ->orderItemShipped(
+                    $orderItem->fresh(['order.user']),
+                    $request->tracking_number
+                );
+
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 5);
             } catch (\Exception $e) {
@@ -252,6 +268,9 @@ class OrderStatusController extends Controller
             }
 
             $this->trackingService->transitionToStage($orderItem, 'delivered', true);
+
+            app(\App\Services\PlatformNotificationDispatcher::class)
+                ->orderItemDelivered($orderItem->fresh(['order.user']));
 
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 6);
