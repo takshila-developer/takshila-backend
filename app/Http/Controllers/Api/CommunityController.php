@@ -141,11 +141,19 @@ class CommunityController extends Controller
 
             $lastPage = max(1, (int) ceil($total / $perPage));
 
+            // Platform-wide count, independent of the current page/filter
+            $designersCount = Product::query()
+                ->where('is_community_uploaded', true)
+                ->where('is_active', true)
+                ->distinct('user_id')
+                ->count('user_id');
+
             return response()->json([
                 'success' => true,
                 'data' => [
                     'products' => $items,
                     'items' => $items,
+                    'designers_count' => $designersCount,
                     'pagination' => [
                         'current_page' => $page,
                         'last_page' => $lastPage,
