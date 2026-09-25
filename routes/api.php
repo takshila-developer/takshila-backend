@@ -2463,7 +2463,7 @@ Route::post('/place', function (Request $request) {
 
                 $currency = 'usd';
                 // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
-                $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
+                $paymentMethodTypes = ['card', 'klarna', 'amazon_pay', 'afterpay_clearpay'];
                 if ($currency === 'inr') {
                     $paymentMethodTypes[] = 'upi';
                 }
@@ -2482,7 +2482,7 @@ Route::post('/place', function (Request $request) {
                         'quantity' => 1,
                     ]],
                     'mode'        => 'payment',
-                    // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                    // Klarna/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
                     'shipping_address_collection' => ['allowed_countries' => ['US']],
                     'phone_number_collection' => ['enabled' => true],
                     'success_url' => $apiBase . '/api/stripe/callback/success?session_id={CHECKOUT_SESSION_ID}',
@@ -4050,7 +4050,7 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
 
             $currency = 'usd';
             // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
-            $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
+            $paymentMethodTypes = ['card', 'klarna', 'amazon_pay', 'afterpay_clearpay'];
             if ($currency === 'inr') {
                 $paymentMethodTypes[] = 'upi';
             }
@@ -4072,7 +4072,7 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
                     ]
                 ],
                 'mode' => 'payment',
-                // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                // Klarna/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
                 'shipping_address_collection' => ['allowed_countries' => ['US']],
                 'phone_number_collection' => ['enabled' => true],
                 'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
@@ -4128,7 +4128,7 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
 
             $currency = 'usd';
             // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
-            $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
+            $paymentMethodTypes = ['card', 'klarna', 'amazon_pay', 'afterpay_clearpay'];
             if ($currency === 'inr') {
                 $paymentMethodTypes[] = 'upi';
             }
@@ -4150,7 +4150,7 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
                     ]
                 ],
                 'mode' => 'payment',
-                // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                // Klarna/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
                 'shipping_address_collection' => ['allowed_countries' => ['US']],
                 'phone_number_collection' => ['enabled' => true],
                 'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
