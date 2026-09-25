@@ -2461,17 +2461,30 @@ Route::post('/place', function (Request $request) {
 
                 $apiBase = rtrim((string) config('app.url'), '/');
 
+                $currency = 'usd';
+                // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
+                $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
+                if ($currency === 'inr') {
+                    $paymentMethodTypes[] = 'upi';
+                }
+                if ($currency === 'pln') {
+                    $paymentMethodTypes[] = 'blik';
+                }
+
                 $stripeCheckout = StripeSession::create([
-                    'payment_method_types' => ['card'],
+                    'payment_method_types' => $paymentMethodTypes,
                     'line_items' => [[
                         'price_data' => [
-                            'currency'     => 'usd',
+                            'currency'     => $currency,
                             'unit_amount'  => (int) round($totalAmount * 100),
                             'product_data' => ['name' => 'Order #' . $orderNumber],
                         ],
                         'quantity' => 1,
                     ]],
                     'mode'        => 'payment',
+                    // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                    'shipping_address_collection' => ['allowed_countries' => ['US']],
+                    'phone_number_collection' => ['enabled' => true],
                     'success_url' => $apiBase . '/api/stripe/callback/success?session_id={CHECKOUT_SESSION_ID}',
                     'cancel_url'  => $apiBase . '/api/stripe/callback/cancel?session_id={CHECKOUT_SESSION_ID}',
                     'metadata'    => ['order_id' => (string) $order->id],
@@ -4035,13 +4048,23 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
                 $customerInfo = json_decode($customerInfo, true) ?? [];
             }
 
+            $currency = 'usd';
+            // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
+            $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
+            if ($currency === 'inr') {
+                $paymentMethodTypes[] = 'upi';
+            }
+            if ($currency === 'pln') {
+                $paymentMethodTypes[] = 'blik';
+            }
+
             // Create Stripe checkout session
             $checkoutSession = StripeSession::create([
-                'payment_method_types' => ['card'],
+                'payment_method_types' => $paymentMethodTypes,
                 'line_items' => [
                     [
                         'price_data' => [
-                            'currency' => 'usd',
+                            'currency' => $currency,
                             'unit_amount' => $order->amount * 100,
                             'product_data' => ['name' => 'Order #' . $orderNumber],
                         ],
@@ -4049,6 +4072,9 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
                     ]
                 ],
                 'mode' => 'payment',
+                // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                'shipping_address_collection' => ['allowed_countries' => ['US']],
+                'phone_number_collection' => ['enabled' => true],
                 'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
                 'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
                 'metadata' => [
@@ -4100,13 +4126,23 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
                 $customerInfo = json_decode($customerInfo, true) ?? [];
             }
 
+            $currency = 'usd';
+            // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
+            $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
+            if ($currency === 'inr') {
+                $paymentMethodTypes[] = 'upi';
+            }
+            if ($currency === 'pln') {
+                $paymentMethodTypes[] = 'blik';
+            }
+
             // Create Stripe checkout session
             $checkoutSession = StripeSession::create([
-                'payment_method_types' => ['card'],
+                'payment_method_types' => $paymentMethodTypes,
                 'line_items' => [
                     [
                         'price_data' => [
-                            'currency' => 'usd',
+                            'currency' => $currency,
                             'unit_amount' => $order->amount * 100,
                             'product_data' => ['name' => 'Order #' . $order -> order_number],
                         ],
@@ -4114,6 +4150,9 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
                     ]
                 ],
                 'mode' => 'payment',
+                // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                'shipping_address_collection' => ['allowed_countries' => ['US']],
+                'phone_number_collection' => ['enabled' => true],
                 'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
                 'cancel_url' => url('/api/stripe/callback/cancel') . '?session_id={CHECKOUT_SESSION_ID}',
                 'metadata' => [
