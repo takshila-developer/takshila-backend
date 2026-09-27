@@ -854,6 +854,9 @@ class ProductController extends Controller
             'week' => $query->where('products.updated_at', '>=', $now->copy()->startOfWeek()),
             'month' => $query->where('products.updated_at', '>=', $now->copy()->startOfMonth()),
             'year' => $query->where('products.updated_at', '>=', $now->copy()->startOfYear()),
+            'last_30_days', '30_days' => $query->where('products.created_at', '>=', $now->copy()->subDays(30)->startOfDay()),
+            'last_3_months', '3_months' => $query->where('products.created_at', '>=', $now->copy()->subMonths(3)->startOfDay()),
+            'last_6_months', '6_months' => $query->where('products.created_at', '>=', $now->copy()->subMonths(6)->startOfDay()),
             default => null,
         };
     }
