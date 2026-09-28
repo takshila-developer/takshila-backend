@@ -300,6 +300,23 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Find a user by email, or by username when the value is not an email.
+     */
+    public static function findByEmailOrUsername(string $identifier): ?self
+    {
+        $identifier = trim($identifier);
+        if ($identifier === '') {
+            return null;
+        }
+
+        if (str_contains($identifier, '@')) {
+            return static::where('email', $identifier)->first();
+        }
+
+        return static::whereRaw('LOWER(username) = ?', [mb_strtolower($identifier)])->first();
+    }
+
+    /**
      * Generate a unique username from a name
      *
      * @param string $name
