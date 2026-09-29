@@ -16,18 +16,17 @@ class LoginController extends Controller
     {
         try {
             $request->validate([
-                'email' => 'required|email',
+                'email' => 'required|string|max:255',
                 'password' => 'required',
             ]);
 
-            // Find user by email
-            $user = User::where('email', $request->email)->first();
+            $user = User::findByEmailOrUsername($request->email);
 
             // Check if user exists and password is correct
             if (!$user || !Hash::check($request->password, $user->password)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Invalid email or password'
+                    'message' => 'Invalid email, username, or password'
                 ], 401);
             }
 

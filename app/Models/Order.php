@@ -127,6 +127,12 @@ class Order extends Model
         // Send status update email if status changed
         if ($oldStatus !== $status) {
             $this->sendStatusUpdateEmail();
+
+            if (strtolower((string) $status) === 'paid' && strtolower((string) $oldStatus) !== 'paid') {
+                app(\App\Services\PlatformNotificationDispatcher::class)->orderBecamePaid($this->fresh(['user', 'items.product.user']));
+            } else {
+                app(\App\Services\PlatformNotificationDispatcher::class)->paymentStatusChanged($this, (string) $status);
+            }
         }
     }
 

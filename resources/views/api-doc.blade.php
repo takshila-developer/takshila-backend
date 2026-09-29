@@ -152,13 +152,13 @@
                     </svg>
                 </div>
                 <div id="login-content" class="api-endpoint-content px-6 pb-6">
-                    <p class="text-gray-400 mb-4">Authenticate user and get access token</p>
+                    <p class="text-gray-400 mb-4">Authenticate user and get access token. The email field accepts an email address or a username.</p>
 
                     <div class="mb-4">
                         <h4 class="text-white font-medium mb-2">Request Body:</h4>
                         <div class="bg-gray-900 rounded p-4">
                             <pre class="text-sm">{
-    "email": "string (required)",
+    "email": "string (required) - email address or username",
     "password": "string (required)"
 }</pre>
                         </div>

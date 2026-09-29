@@ -128,6 +128,9 @@ class OrderSubmissionController extends Controller
                 'submitted_at' => now(),
             ]);
 
+            app(\App\Services\PlatformNotificationDispatcher::class)
+                ->submissionNeedsApproval($submission, $orderItem);
+
             // Notify blockchain: CAD submitted = status 1
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 1);
@@ -431,6 +434,16 @@ class OrderSubmissionController extends Controller
             }
 
             app(OrderItemTrackingService::class)->completeStage($stage->fresh());
+
+            if ($isShippingStage) {
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->orderItemShipped($orderItem->fresh(['order.user']), $trackingId !== '' ? $trackingId : null);
+            }
+
+            if ($isDeliveredStage) {
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->orderItemDelivered($orderItem->fresh(['order.user']));
+            }
 
             // Notify blockchain of the reached stage. Maps local submission
             // types to the gateway ORDER_STATUSES enum:

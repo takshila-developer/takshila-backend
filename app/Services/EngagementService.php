@@ -17,6 +17,7 @@ class EngagementService
 {
     public function __construct(
         private readonly ImageUrlService $imageUrlService,
+        private readonly PlatformNotificationDispatcher $notifications,
     ) {}
 
     /**
@@ -179,6 +180,7 @@ class EngagementService
                     'type' => 'like',
                 ]);
                 $statusCode = 201;
+                $this->notifyOwner($engageable, $userId, 'like');
             } else {
                 $statusCode = 200;
             }
@@ -223,6 +225,7 @@ class EngagementService
             'comment' => $comment,
         ]);
         $engagement->load('user');
+        $this->notifyOwner($engageable, $userId, 'comment');
 
         $engageable = $this->reloadWithStats($engageable);
 
@@ -260,6 +263,7 @@ class EngagementService
             ]
         );
         $engagement->load('user');
+        $this->notifyOwner($engageable, $userId, 'rating');
 
         $engageable = $this->reloadWithStats($engageable);
 
@@ -277,6 +281,16 @@ class EngagementService
                 ], $this->countsPayload($engageable)),
             ],
         ];
+    }
+
+    private function notifyOwner(Model $engageable, int $actorId, string $engagementType): void
+    {
+        $actor = Auth::user() ?? \App\Models\User::query()->find($actorId);
+        if (! $actor) {
+            return;
+        }
+
+        $this->notifications->engagementCreated($engageable, $actor, $engagementType);
     }
 
     private function reloadWithStats(Model $engageable): Model

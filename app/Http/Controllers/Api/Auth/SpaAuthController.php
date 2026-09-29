@@ -24,17 +24,17 @@ class SpaAuthController extends Controller
     {
         try {
             $request->validate([
-                'email' => 'required|email',
+                'email' => 'required|string|max:255',
                 'password' => 'required',
             ]);
 
             /** @var \App\Models\User|null $user */
-            $user = User::where('email', $request->email)->first();
+            $user = User::findByEmailOrUsername($request->email);
 
             if (!$user || !Hash::check($request->password, $user->password)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Invalid email or password',
+                    'message' => 'Invalid email, username, or password',
                 ], 401);
             }
 

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\WishlistController as ApiWishlistController;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
@@ -63,6 +64,13 @@ Route::post('/contacts', [ContactController::class, 'store']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
+});
+
+Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
+    Route::get('/', [NotificationController::class, 'index']);
+    Route::get('/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::post('/read-all', [NotificationController::class, 'markAllRead']);
+    Route::post('/{id}/read', [NotificationController::class, 'markRead'])->whereUuid('id');
 });
 
 Route::middleware(['auth:sanctum', 'permission:tags.create,web'])->prefix('tags')->group(function () {
@@ -1996,6 +2004,9 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                     ->whereIn('status', ['pending', 'under_review'])
                     ->update(['status' => 'rejected']);
 
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->submissionDecision($submission->fresh(), $orderItem, true);
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Product approved submission approved successfully',
@@ -2032,6 +2043,9 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                     'feedback' => $request->feedback,
                     'reviewed_at' => now(),
                 ]);
+
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->submissionDecision($submission->fresh(), $orderItem, false);
 
                 return response()->json([
                     'success' => true,
@@ -2463,7 +2477,7 @@ Route::post('/place', function (Request $request) {
 
                 $currency = 'usd';
                 // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
-                $paymentMethodTypes = ['card', 'klarna', 'amazon_pay', 'afterpay_clearpay'];
+                $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
                 if ($currency === 'inr') {
                     $paymentMethodTypes[] = 'upi';
                 }
@@ -2482,7 +2496,7 @@ Route::post('/place', function (Request $request) {
                         'quantity' => 1,
                     ]],
                     'mode'        => 'payment',
-                    // Klarna/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                    // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
                     'shipping_address_collection' => ['allowed_countries' => ['US']],
                     'phone_number_collection' => ['enabled' => true],
                     'success_url' => $apiBase . '/api/stripe/callback/success?session_id={CHECKOUT_SESSION_ID}',
@@ -3514,6 +3528,14 @@ Route::get('/', function (Request $request) {
                 ->whereIn('status', ['pending', 'under_review'])
                 ->update(['status' => 'rejected']);
 
+            $orderItem = $submission->item()->with(['order.user', 'product.user'])->first()
+                ?? OrderItem::with(['order.user', 'product.user'])->find($submission->order_item_id);
+
+            if ($orderItem) {
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->submissionDecision($submission->fresh(), $orderItem, true);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Product approved submission approved successfully',
@@ -3579,6 +3601,14 @@ Route::get('/', function (Request $request) {
                 'feedback' => $request->feedback,
                 'reviewed_at' => now(),
             ]);
+
+            $orderItem = $submission->item()->with(['order.user', 'product.user'])->first()
+                ?? OrderItem::with(['order.user', 'product.user'])->find($submission->order_item_id);
+
+            if ($orderItem) {
+                app(\App\Services\PlatformNotificationDispatcher::class)
+                    ->submissionDecision($submission->fresh(), $orderItem, false);
+            }
 
             return response()->json([
                 'success' => true,
@@ -3829,6 +3859,16 @@ Route::prefix('stripe/callback')->group(function () {
                 ]);
 
                 try {
+                    app(\App\Services\PlatformNotificationDispatcher::class)
+                        ->orderBecamePaid($order->fresh(['user', 'items.product.user']));
+                } catch (\Exception $e) {
+                    Log::error('Failed to send order paid notifications', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+
+                try {
                     app(DiscountService::class)->finalizePaidOrder($order);
                 } catch (\Exception $e) {
                     Log::error('Failed to finalize discount / affiliate commission', [
@@ -4050,7 +4090,7 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
 
             $currency = 'usd';
             // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
-            $paymentMethodTypes = ['card', 'klarna', 'amazon_pay', 'afterpay_clearpay'];
+            $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
             if ($currency === 'inr') {
                 $paymentMethodTypes[] = 'upi';
             }
@@ -4072,7 +4112,7 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
                     ]
                 ],
                 'mode' => 'payment',
-                // Klarna/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
                 'shipping_address_collection' => ['allowed_countries' => ['US']],
                 'phone_number_collection' => ['enabled' => true],
                 'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
@@ -4128,7 +4168,7 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
 
             $currency = 'usd';
             // UPI/BLIK only work when the session currency matches (inr/pln); apple_pay/google_pay ride along with 'card' automatically
-            $paymentMethodTypes = ['card', 'klarna', 'amazon_pay', 'afterpay_clearpay'];
+            $paymentMethodTypes = ['card', 'klarna', 'affirm', 'amazon_pay', 'afterpay_clearpay'];
             if ($currency === 'inr') {
                 $paymentMethodTypes[] = 'upi';
             }
@@ -4150,7 +4190,7 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
                     ]
                 ],
                 'mode' => 'payment',
-                // Klarna/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
+                // Klarna/Affirm/Amazon Pay/Afterpay require the customer's shipping address and phone for risk checks
                 'shipping_address_collection' => ['allowed_countries' => ['US']],
                 'phone_number_collection' => ['enabled' => true],
                 'success_url' => url('/api/stripe/callback/success') . '?session_id={CHECKOUT_SESSION_ID}',
@@ -4213,6 +4253,16 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->prefix('order'
                 $order->update([
                     'payment_status' => 'paid',
                 ]);
+
+                try {
+                    app(\App\Services\PlatformNotificationDispatcher::class)
+                        ->orderBecamePaid($order->fresh(['user', 'items.product.user']));
+                } catch (\Exception $e) {
+                    Log::error('Failed to send order paid notifications', [
+                        'order_id' => $order->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
 
                 try {
                     app(\App\Services\DiscountService::class)->finalizePaidOrder($order);
