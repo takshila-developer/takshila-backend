@@ -76,7 +76,7 @@ class UserProfileController extends Controller
     private function getOrdersData(Request $request, $user, ImageUrlService $imageUrlService, int $perPage, int $page): JsonResponse
     {
         $orders = Order::where('user_id', $user->id)
-            ->with(['items.product' => fn ($q) => $q->with(self::PRODUCT_CATEGORY_EAGER)])
+            ->with($this->orderItemsWithProduct())
             ->latest('created_at')
             ->whereHas('items.stages', function ($query) {
                 $query->where('stage', 'delivered')
@@ -84,44 +84,20 @@ class UserProfileController extends Controller
             })
             ->paginate($perPage, ['*'], 'page', $page);
 
-            $userLikedProductIds = [];
-            $userRatings = [];
-            $userRatedProductIds = [];
-
-           
             $userLikedProductIds = Engagement::likedIdsForUser($user->id, EngageableType::PRODUCT);
             $userRatings = Engagement::ratingsMapForUser($user->id, EngageableType::PRODUCT);
             $userRatedProductIds = array_keys($userRatings);
 
-            $itemsData = $orders->flatMap(function ($order) use ($imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
-                return $order->items->map(function ($item) use ($order, $imageUrlService,$userLikedProductIds,$userRatings,$userRatedProductIds) {
-                    // $product = $item->product->withEngagementStats();
-                    $product = Product::withEngagementStats()
-                        ->where('is_community_uploaded', true)
-                        ->with(self::PRODUCT_CATEGORY_EAGER)
-                        ->findOrFail($item->product_id);
-                    $media = $this->productMediaForApi($product, $imageUrlService);
-
-                    return [
-                        'id' => $item->id,
-                        'order_id' => $order->id,
-                        'order_number' => $order->order_number,
-                        'product_id' => $item->product_id,
-                        'name' => $product?->name ?? 'Deleted Product',
-                        'images' => $media['images'],
-                        'amount'=> $item->amount,
-                        'designer_name'=>$product->user?->name,
-                        'image' => $media['image'],
-                        'likes_count' => $product->getLikesCount(),
-                        'comments_count' => $product->getCommentsCount(),
-                        'ratings_count' => $product->getRatingsCount(),
-                        'average_rating' => $product->getAverageRating(),
-                        'is_liked' => in_array($product->id, $userLikedProductIds),
-                        'is_rated' => in_array($product->id, $userRatedProductIds),
-                        'user_rating' => $userRatings[$product->id] ?? null,
-                        'meta_data' => $item->order_info,
-                        'created_at' => $item->created_at->format('Y-m-d H:i:s'),
-                    ];
+            $itemsData = $orders->flatMap(function ($order) use ($imageUrlService, $userLikedProductIds, $userRatings, $userRatedProductIds) {
+                return $order->items->map(function ($item) use ($order, $imageUrlService, $userLikedProductIds, $userRatings, $userRatedProductIds) {
+                    return $this->mapCollectionOrderItem(
+                        $item,
+                        $order,
+                        $imageUrlService,
+                        $userLikedProductIds,
+                        $userRatings,
+                        $userRatedProductIds,
+                    );
                 });
             });
 
@@ -467,7 +443,7 @@ class UserProfileController extends Controller
         $user=$request->user();
         // Fetch orders data for public user using their unique username
         $orders = Order::where('user_id', $profileUser->id)
-            ->with(['items.product' => fn ($q) => $q->with(self::PRODUCT_CATEGORY_EAGER)])
+            ->with($this->orderItemsWithProduct())
             ->latest('created_at')
             ->whereHas('items.stages', function ($query) {
                 $query->where('stage', 'delivered')
@@ -485,32 +461,14 @@ class UserProfileController extends Controller
         }
         $itemsData = $orders->flatMap(function ($order) use ($imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
             return $order->items->map(function ($item) use ($order, $imageUrlService, $userLikedProductIds, $userRatedProductIds, $userRatings) {
-                $product = Product::withEngagementStats()
-                        ->where('is_community_uploaded', true)
-                        ->with(self::PRODUCT_CATEGORY_EAGER)
-                        ->findOrFail($item->product_id);
-                $media = $this->productMediaForApi($product, $imageUrlService);
-
-                return [
-                    'id' => $item->id,
-                    'order_id' => $order->id,
-                    'order_number' => $order->order_number,
-                    'product_id' => $item->product_id,
-                    'amount'=> $item->amount,
-                    'name' => $product?->name ?? 'Deleted Product',
-                    'images' => $media['images'],
-                    'image' => $media['image'],
-                    'designer_name'=>$product->user?->name,
-                    'likes_count' => $product->getLikesCount(),
-                    'comments_count' => $product->getCommentsCount(),
-                    'ratings_count' => $product->getRatingsCount(),
-                    'average_rating' => $product->getAverageRating(),
-                    'is_liked' => in_array($product->id, $userLikedProductIds),
-                    'is_rated' => in_array($product->id, $userRatedProductIds),
-                    'user_rating' => $userRatings[$product->id] ?? null,
-                    'meta_data' => $item->order_info,
-                    'created_at' => $item->created_at->format('Y-m-d H:i:s'),
-                ];
+                return $this->mapCollectionOrderItem(
+                    $item,
+                    $order,
+                    $imageUrlService,
+                    $userLikedProductIds,
+                    $userRatings,
+                    $userRatedProductIds,
+                );
             });
         });
 
@@ -795,6 +753,62 @@ class UserProfileController extends Controller
             'user_rating' => $userPostRatings[$post->id] ?? null,
             'is_draft' => ! $post->is_published,
             'created_at' => $post->created_at?->format('Y-m-d H:i:s'),
+        ];
+    }
+
+    /**
+     * Eager-load order products, including catalog pieces that are not community uploads.
+     *
+     * @return array<string, \Closure>
+     */
+    private function orderItemsWithProduct(): array
+    {
+        return [
+            'items.product' => function ($query) {
+                $query->withEngagementStats()
+                    ->with([...self::PRODUCT_CATEGORY_EAGER, 'user']);
+            },
+        ];
+    }
+
+    /**
+     * @param  list<int>  $userLikedProductIds
+     * @param  array<int, mixed>  $userRatings
+     * @param  list<int>  $userRatedProductIds
+     * @return array<string, mixed>
+     */
+    private function mapCollectionOrderItem(
+        $item,
+        $order,
+        ImageUrlService $imageUrlService,
+        array $userLikedProductIds,
+        array $userRatings,
+        array $userRatedProductIds,
+    ): array {
+        $product = $item->product;
+        $media = $product
+            ? $this->productMediaForApi($product, $imageUrlService)
+            : ['image' => null, 'images' => []];
+
+        return [
+            'id' => $item->id,
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'product_id' => $item->product_id,
+            'name' => $product?->name ?? 'Deleted Product',
+            'images' => $media['images'],
+            'amount' => $item->amount,
+            'designer_name' => $product?->user?->name,
+            'image' => $media['image'],
+            'likes_count' => $product ? $product->getLikesCount() : 0,
+            'comments_count' => $product ? $product->getCommentsCount() : 0,
+            'ratings_count' => $product ? $product->getRatingsCount() : 0,
+            'average_rating' => $product ? $product->getAverageRating() : 0,
+            'is_liked' => $product ? in_array($product->id, $userLikedProductIds, true) : false,
+            'is_rated' => $product ? in_array($product->id, $userRatedProductIds, true) : false,
+            'user_rating' => $product ? ($userRatings[$product->id] ?? null) : null,
+            'meta_data' => $item->order_info,
+            'created_at' => $item->created_at?->format('Y-m-d H:i:s'),
         ];
     }
 
