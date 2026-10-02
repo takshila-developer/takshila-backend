@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Artisan;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\RefreshTokenService;
 use App\Services\CloudWatch\MonitoringContext;
 use App\Support\UserPermissions;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -73,7 +74,7 @@ class AuthController extends Controller
                 'data' => [
                     'user' => $user->toApiAuthPayload(),
                 ],
-            ]);
+            ])->withCookie(app(RefreshTokenService::class)->issue($request, $user));
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
@@ -112,6 +113,8 @@ class AuthController extends Controller
     public function spaLogout(Request $request): JsonResponse
     {
         try {
+            $refreshCookie = app(RefreshTokenService::class)->revokeFromRequest($request);
+
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
                 $request->session()->invalidate();
@@ -121,7 +124,7 @@ class AuthController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Successfully logged out',
-            ]);
+            ])->withCookie($refreshCookie);
         } catch (\Exception $e) {
             app(MonitoringContext::class)->reportHandledException($e, 'Artisan SPA logout failed');
 
@@ -140,6 +143,8 @@ class AuthController extends Controller
                 $token->delete();
             }
 
+            $refreshCookie = app(RefreshTokenService::class)->revokeFromRequest($request);
+
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
                 $request->session()->invalidate();
@@ -149,7 +154,7 @@ class AuthController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Successfully logged out',
-            ]);
+            ])->withCookie($refreshCookie);
         } catch (\Exception $e) {
             app(MonitoringContext::class)->reportHandledException($e, 'Artisan logout failed');
 

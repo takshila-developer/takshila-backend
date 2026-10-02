@@ -68,6 +68,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(append: [
             \App\Http\Middleware\ApiMonitoringMiddleware::class,
+            \App\Http\Middleware\RenewAuthSession::class,
         ]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminAuth::class,

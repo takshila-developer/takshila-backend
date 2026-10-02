@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\RefreshTokenService;
 use App\Services\CloudWatch\MonitoringContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,10 @@ class SpaAuthController extends Controller
      * - SPA calls GET /sanctum/csrf-cookie
      * - SPA calls POST /api/v1/spa/login with credentials (withCredentials/include)
      * - Session cookie authenticates future requests via auth:sanctum
+     * - An httpOnly refresh cookie slides that session by 15 days, once a day
      */
+    public function __construct(private readonly RefreshTokenService $refreshTokens) {}
+
     public function login(Request $request)
     {
         try {
@@ -56,7 +60,7 @@ class SpaAuthController extends Controller
                 'data' => [
                     'user' => $user->toApiAuthPayload(),
                 ],
-            ]);
+            ])->withCookie($this->refreshTokens->issue($request, $user));
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
@@ -76,6 +80,8 @@ class SpaAuthController extends Controller
     public function logout(Request $request)
     {
         try {
+            $refreshCookie = $this->refreshTokens->revokeFromRequest($request);
+
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
                 $request->session()->invalidate();
@@ -85,7 +91,7 @@ class SpaAuthController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Successfully logged out',
-            ]);
+            ])->withCookie($refreshCookie);
         } catch (\Exception $e) {
             app(MonitoringContext::class)->reportHandledException($e, 'SPA logout failed');
 
@@ -94,6 +100,26 @@ class SpaAuthController extends Controller
                 'message' => 'Logout failed',
             ], 500);
         }
+    }
+
+    public function refresh(Request $request)
+    {
+        $user = Auth::guard('web')->user();
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Session expired. Please log in again.',
+            ], 401)->withCookie($this->refreshTokens->forgetCookie());
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Session renewed',
+            'data' => [
+                'user' => $user->toApiAuthPayload(),
+            ],
+        ]);
     }
 
     public function me(Request $request)

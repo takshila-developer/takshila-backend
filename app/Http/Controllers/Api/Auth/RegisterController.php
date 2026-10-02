@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\RefreshTokenService;
 use App\Services\ReferralService;
 use App\Support\UserPermissions;
 use Illuminate\Http\Request;
@@ -68,17 +69,19 @@ class RegisterController extends Controller
                 Log::error('Email verification failed for user ID ' . $user->id . ' | Error: ' . $e->getMessage());
             }
 
+            $refreshCookie = null;
             try {
                 Auth::guard('web')->login($user);
                 if ($request->hasSession()) {
                     $request->session()->regenerate();
                 }
+                $refreshCookie = app(RefreshTokenService::class)->issue($request, $user);
             } catch (\Exception $e) {
                 Log::warning('Could not establish session on register for user ID '.$user->id.' | '.$e->getMessage());
             }
 
             // Return JSON response
-            return response()->json([
+            $response = response()->json([
                 'success' => true,
                 'message' => $emailSent
                     ? 'Account created. Please verify your email when you can.'
@@ -88,6 +91,8 @@ class RegisterController extends Controller
                     'user' => $user->fresh()->toApiAuthPayload(),
                 ]
             ], 201);
+
+            return $refreshCookie ? $response->withCookie($refreshCookie) : $response;
 
         } catch (ValidationException $e) {
             return response()->json([

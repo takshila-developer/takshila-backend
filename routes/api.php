@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
+use App\Services\Auth\RefreshTokenService;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
@@ -58,6 +59,7 @@ Route::get('/register/availability', [App\Http\Controllers\Api\Auth\RegisterCont
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
 Route::post('/spa/login', [SpaAuthController::class, 'login']);
+Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
 Route::post('/contacts', [ContactController::class, 'store']);
@@ -469,6 +471,8 @@ Route::middleware('auth:sanctum')->group(function () {
                 $token->delete();
             }
 
+            $refreshCookie = app(RefreshTokenService::class)->revokeFromRequest($request);
+
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
                 $request->session()->invalidate();
@@ -478,7 +482,7 @@ Route::middleware('auth:sanctum')->group(function () {
             return response()->json([
                 'success' => true,
                 'message' => 'Successfully logged out'
-            ]);
+            ])->withCookie($refreshCookie);
 
         } catch (\Exception $e) {
             return response()->json([
