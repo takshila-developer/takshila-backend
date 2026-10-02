@@ -10,6 +10,8 @@ use App\Models\Wishlist;
 use App\Models\Engagement;
 use App\Models\User;
 use App\Support\EngageableType;
+use App\Services\Order\OrderTrackingDisplayBuilder;
+use App\Services\Order\OrderTrackingPipeline;
 use App\Services\ProductMediaStorage;
 use App\Services\ImageUrlService;
 use Illuminate\Http\JsonResponse;
@@ -764,6 +766,8 @@ class UserProfileController extends Controller
     private function orderItemsWithProduct(): array
     {
         return [
+            'items.stages',
+            'items.submissions',
             'items.product' => function ($query) {
                 $query->withEngagementStats()
                     ->with([...self::PRODUCT_CATEGORY_EAGER, 'user']);
@@ -808,8 +812,30 @@ class UserProfileController extends Controller
             'is_rated' => $product ? in_array($product->id, $userRatedProductIds, true) : false,
             'user_rating' => $product ? ($userRatings[$product->id] ?? null) : null,
             'meta_data' => $item->order_info,
+            'stages' => $this->collectionProgress($item),
             'created_at' => $item->created_at?->format('Y-m-d H:i:s'),
         ];
+    }
+
+    /**
+     * Public salon timeline. Read-only: does not seed or rewrite tracking rows.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function collectionProgress($item): array
+    {
+        try {
+            $item->loadMissing(['stages', 'submissions', 'product']);
+            $pipeline = OrderTrackingPipeline::forOrderItem($item);
+
+            return (new OrderTrackingDisplayBuilder)->buildCustomerProgress($item, $pipeline);
+        } catch (\Throwable $e) {
+            Log::warning('Profile collection progress skipped: '.$e->getMessage(), [
+                'order_item_id' => $item->id ?? null,
+            ]);
+
+            return [];
+        }
     }
 
     /**
