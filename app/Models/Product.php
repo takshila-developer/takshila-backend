@@ -61,12 +61,14 @@ class Product extends Model
         });
 
         static::saved(function (Product $product) {
-            if (! $product->wasChanged('is_certification') || ! $product->is_certification) {
-                return;
+            if ($product->wasChanged('is_certification') && $product->is_certification) {
+                app(\App\Services\Order\OrderItemTrackingService::class)
+                    ->syncCertificationStagesForProduct($product);
             }
 
-            app(\App\Services\Order\OrderItemTrackingService::class)
-                ->syncCertificationStagesForProduct($product);
+            if ($product->wasChanged('is_community_uploaded') && $product->is_community_uploaded && $product->is_active) {
+                \App\Jobs\PostProductToDiscordJob::dispatch($product);
+            }
         });
     }
 
