@@ -27,6 +27,7 @@ use App\Mail\WelcomeMail;
 
 // Product API Routes
 use App\Http\Controllers\Api\CommunityController as ApiCommunityController;
+use App\Http\Controllers\Api\SearchController;
 use App\Models\Product;
 use App\Models\Engagement;
 use App\Models\Order;
@@ -279,6 +280,9 @@ Route::prefix('email')->group(function () {
 
 // Public user profile by username (no auth)
 Route::get('/user/profile/{username}', [UserProfileController::class, 'publicShow']);
+
+// Public global search (Products, People, Posts, Blogs)
+Route::get('/search', [SearchController::class, 'index']);
 
 // Protected Routes Group
 Route::middleware('auth:sanctum')->group(function () {
