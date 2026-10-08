@@ -283,6 +283,7 @@ Route::get('/user/profile/{username}', [UserProfileController::class, 'publicSho
 
 // Public global search (Products, People, Posts, Blogs)
 Route::get('/search', [SearchController::class, 'index']);
+Route::get('/search/suggestions', [SearchController::class, 'suggestions']);
 
 // Protected Routes Group
 Route::middleware('auth:sanctum')->group(function () {

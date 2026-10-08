@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Blog;
+use App\Models\Category;
 use App\Models\Media;
 use App\Models\Post;
 use App\Models\Product;
+use App\Models\Tag;
 use App\Models\User;
 use App\Services\ImageUrlService;
 use App\Services\ProductMediaStorage;
@@ -23,6 +25,8 @@ class SearchController extends Controller
     private const DEFAULT_LIMIT = 5;
 
     private const MAX_LIMIT = 10;
+
+    private const SUGGESTION_LIMIT = 6;
 
     /**
      * Public global search — Products, People, Posts, Blogs only.
@@ -46,6 +50,7 @@ class SearchController extends Controller
                         'people' => [],
                         'posts' => [],
                         'blogs' => [],
+                        'suggestions' => $this->buildSuggestions($term),
                     ],
                 ]);
             }
@@ -54,14 +59,23 @@ class SearchController extends Controller
             $like = '%'.$this->escapeLike($term).'%';
             $imageUrlService = app(ImageUrlService::class);
 
+            $products = $this->searchProducts($term, $like, $limit, $imageUrlService);
+            $people = $this->searchPeople($term, $like, $limit, $imageUrlService);
+            $posts = $this->searchPosts($term, $like, $limit, $imageUrlService);
+            $blogs = $this->searchBlogs($term, $like, $limit, $imageUrlService);
+
             return response()->json([
                 'success' => true,
                 'data' => [
                     'query' => $term,
-                    'products' => $this->searchProducts($term, $like, $limit, $imageUrlService),
-                    'people' => $this->searchPeople($term, $like, $limit, $imageUrlService),
-                    'posts' => $this->searchPosts($term, $like, $limit, $imageUrlService),
-                    'blogs' => $this->searchBlogs($term, $like, $limit, $imageUrlService),
+                    'products' => $products,
+                    'people' => $people,
+                    'posts' => $posts,
+                    'blogs' => $blogs,
+                    'suggestions' => $this->buildSuggestions($term),
+                    'meta' => [
+                        'total' => count($products) + count($people) + count($posts) + count($blogs),
+                    ],
                 ],
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -82,6 +96,104 @@ class SearchController extends Controller
     }
 
     /**
+     * Category + tag suggestions for empty state and typeahead chips.
+     */
+    public function suggestions(Request $request): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'q' => 'sometimes|nullable|string|max:100',
+            ]);
+
+            $term = trim((string) ($validated['q'] ?? ''));
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'query' => $term,
+                    'suggestions' => $this->buildSuggestions($term),
+                ],
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            Log::error('Search suggestions API error: '.$e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to load suggestions',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function buildSuggestions(string $term): array
+    {
+        $limit = self::SUGGESTION_LIMIT;
+        $hasTerm = mb_strlen($term) >= 1;
+        $like = $hasTerm ? '%'.$this->escapeLike($term).'%' : null;
+
+        $categoriesQuery = Category::query()
+            ->active()
+            ->whereNotNull('parent_id')
+            ->orderBy('sort_order')
+            ->orderBy('name');
+
+        if ($hasTerm) {
+            $categoriesQuery->where(function (Builder $q) use ($like) {
+                $q->where('name', 'like', $like)
+                    ->orWhere('slug', 'like', $like);
+            });
+        }
+
+        $categories = $categoriesQuery
+            ->limit($limit)
+            ->get(['id', 'name', 'slug'])
+            ->map(fn (Category $category) => [
+                'type' => 'category',
+                'id' => $category->id,
+                'label' => $category->name,
+                'slug' => $category->slug,
+                'query' => $category->name,
+            ])
+            ->all();
+
+        $tagsQuery = Tag::query()
+            ->where('is_active', true)
+            ->orderBy('name');
+
+        if ($hasTerm) {
+            $tagsQuery->where(function (Builder $q) use ($like) {
+                $q->where('name', 'like', $like)
+                    ->orWhere('slug', 'like', $like);
+            });
+        }
+
+        $tags = $tagsQuery
+            ->limit($limit)
+            ->get(['id', 'name', 'slug'])
+            ->map(fn (Tag $tag) => [
+                'type' => 'tag',
+                'id' => $tag->id,
+                'label' => $tag->name,
+                'slug' => $tag->slug,
+                'query' => $tag->name,
+            ])
+            ->all();
+
+        return array_values(array_merge($categories, $tags));
+    }
+
+    /**
+     * Match product fields OR products created by people whose name/username matches.
+     *
      * @return list<array<string, mixed>>
      */
     private function searchProducts(string $term, string $like, int $limit, ImageUrlService $images): array
@@ -94,27 +206,21 @@ class SearchController extends Controller
                     ->orWhere('slug', 'like', $like)
                     ->orWhere('details', 'like', $like)
                     ->orWhereHas('tags', fn (Builder $t) => $t->where('name', 'like', $like))
-                    ->orWhereHas('category', fn (Builder $c) => $c->where('name', 'like', $like));
+                    ->orWhereHas('category', fn (Builder $c) => $c->where('name', 'like', $like))
+                    ->orWhereHas('user', function (Builder $u) use ($like) {
+                        $u->where('active', true)
+                            ->where(function (Builder $inner) use ($like) {
+                                $inner->where('username', 'like', $like)
+                                    ->orWhere('name', 'like', $like);
+                            });
+                    });
             })
             ->with(['user:id,name,username', 'mediaItems'])
-            ->tap(fn (Builder $q) => $this->applyRelevanceOrder($q, 'name', $term))
+            ->tap(fn (Builder $q) => $this->applyProductRelevanceOrder($q, $term))
             ->limit($limit)
             ->get();
 
-        return $products->map(function (Product $product) use ($images) {
-            $username = $product->user?->username;
-
-            return [
-                'type' => 'product',
-                'id' => $product->id,
-                'title' => $product->name ?: 'Untitled',
-                'subtitle' => $username
-                    ? '@'.$username
-                    : ($product->user?->name ?: null),
-                'image' => $images->getProductImageUrl($product),
-                'slug' => $product->slug,
-            ];
-        })->all();
+        return $products->map(fn (Product $product) => $this->mapProductResult($product, $images))->all();
     }
 
     /**
@@ -133,15 +239,27 @@ class SearchController extends Controller
                     ->orWhere('location', 'like', $like);
             })
             ->select(['id', 'name', 'username', 'avatar', 'bio', 'location', 'created_at'])
-            ->tap(fn (Builder $q) => $this->applyRelevanceOrder($q, 'username', $term, 'name'))
+            ->tap(fn (Builder $q) => $this->applyRelevanceOrder($q, 'users.username', $term, 'users.name'))
             ->limit($limit)
             ->get();
 
-        return $users->map(function (User $user) use ($images) {
+        $productsByUser = Product::query()
+            ->whereIn('user_id', $users->pluck('id'))
+            ->where('is_community_uploaded', true)
+            ->where('is_active', true)
+            ->with('mediaItems')
+            ->latest()
+            ->get()
+            ->groupBy('user_id')
+            ->map(fn ($group) => $group->take(3));
+
+        return $users->map(function (User $user) use ($images, $productsByUser) {
             $bio = trim((string) ($user->bio ?? ''));
             $subtitle = $bio !== ''
                 ? Str::limit($bio, 80)
                 : ($user->location ?: null);
+
+            $products = $productsByUser->get($user->id, collect());
 
             return [
                 'type' => 'person',
@@ -150,8 +268,68 @@ class SearchController extends Controller
                 'subtitle' => $subtitle ? $subtitle : '@'.$user->username,
                 'image' => $user->avatar ? $images->getImageUrl($user->avatar) : null,
                 'username' => $user->username,
+                'products' => $products
+                    ->map(function (Product $product) use ($images, $user) {
+                        $product->setRelation('user', $user);
+
+                        return $this->mapProductResult($product, $images);
+                    })
+                    ->values()
+                    ->all(),
             ];
         })->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapProductResult(Product $product, ImageUrlService $images): array
+    {
+        $username = $product->user?->username;
+
+        return [
+            'type' => 'product',
+            'id' => $product->id,
+            'title' => $product->name ?: 'Untitled',
+            'subtitle' => $username
+                ? '@'.$username
+                : ($product->user?->name ?: null),
+            'image' => $images->getProductImageUrl($product),
+            'slug' => $product->slug,
+        ];
+    }
+
+    /**
+     * Product ranking: name match first, then creator exact/prefix match.
+     */
+    private function applyProductRelevanceOrder(Builder $query, string $term): void
+    {
+        $escaped = $this->escapeLike($term);
+        $prefix = $escaped.'%';
+        $wordStart = '% '.$escaped.'%';
+        $lowerTerm = mb_strtolower($term);
+
+        $query->orderByRaw(
+            "CASE
+                WHEN LOWER(products.name) = ? THEN 0
+                WHEN products.name LIKE ? THEN 1
+                WHEN products.name LIKE ? THEN 2
+                WHEN EXISTS (
+                    SELECT 1 FROM users
+                    WHERE users.id = products.user_id
+                      AND users.active = 1
+                      AND (LOWER(users.username) = ? OR LOWER(users.name) = ?)
+                ) THEN 3
+                WHEN EXISTS (
+                    SELECT 1 FROM users
+                    WHERE users.id = products.user_id
+                      AND users.active = 1
+                      AND (users.username LIKE ? OR users.name LIKE ?)
+                ) THEN 4
+                ELSE 9
+            END",
+            [$lowerTerm, $prefix, $wordStart, $lowerTerm, $lowerTerm, $prefix, $prefix]
+        )->orderByDesc('created_at');
     }
 
     /**
@@ -169,7 +347,7 @@ class SearchController extends Controller
                     ->orWhere('caption', 'like', $like);
             })
             ->with(['user:id,name,username,avatar', 'mediaItems'])
-            ->tap(fn (Builder $q) => $this->applyRelevanceOrder($q, 'title', $term))
+            ->tap(fn (Builder $q) => $this->applyRelevanceOrder($q, 'posts.title', $term))
             ->limit($limit)
             ->get();
 
@@ -207,7 +385,7 @@ class SearchController extends Controller
                     ->orWhere('content', 'like', $like);
             })
             ->select(['id', 'title', 'author_name', 'slug', 'thumbnail', 'published_at', 'created_at'])
-            ->tap(fn (Builder $q) => $this->applyRelevanceOrder($q, 'title', $term))
+            ->tap(fn (Builder $q) => $this->applyRelevanceOrder($q, 'blogs.title', $term, 'blogs.author_name'))
             ->limit($limit)
             ->get();
 
@@ -225,19 +403,30 @@ class SearchController extends Controller
         })->all();
     }
 
+    /**
+     * Ranking: case-insensitive exact → prefix → word start → contains.
+     */
     private function applyRelevanceOrder(Builder $query, string $primaryColumn, string $term, ?string $secondaryColumn = null): void
     {
-        $prefix = $this->escapeLike($term).'%';
-        $bindings = [$term, $prefix];
+        $escaped = $this->escapeLike($term);
+        $prefix = $escaped.'%';
+        $wordStart = '% '.$escaped.'%';
+        $lowerTerm = mb_strtolower($term);
+
+        $bindings = [$lowerTerm, $prefix, $wordStart];
 
         $sql = "CASE
-            WHEN {$primaryColumn} = ? THEN 0
-            WHEN {$primaryColumn} LIKE ? THEN 1";
+            WHEN LOWER({$primaryColumn}) = ? THEN 0
+            WHEN {$primaryColumn} LIKE ? THEN 1
+            WHEN {$primaryColumn} LIKE ? THEN 2";
 
         if ($secondaryColumn) {
-            $sql .= " WHEN {$secondaryColumn} = ? THEN 2 WHEN {$secondaryColumn} LIKE ? THEN 3";
-            $bindings[] = $term;
+            $sql .= " WHEN LOWER({$secondaryColumn}) = ? THEN 3
+                      WHEN {$secondaryColumn} LIKE ? THEN 4
+                      WHEN {$secondaryColumn} LIKE ? THEN 5";
+            $bindings[] = $lowerTerm;
             $bindings[] = $prefix;
+            $bindings[] = $wordStart;
         }
 
         $sql .= ' ELSE 9 END';
