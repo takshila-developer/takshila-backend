@@ -44,14 +44,13 @@ class SearchController extends Controller
             if (mb_strlen($term) < self::MIN_QUERY_LENGTH) {
                 return response()->json([
                     'success' => true,
-                    'data' => [
+                    'data' => array_merge([
                         'query' => $term,
                         'products' => [],
                         'people' => [],
                         'posts' => [],
                         'blogs' => [],
-                        'suggestions' => $this->buildSuggestions($term),
-                    ],
+                    ], $this->discoverPayload($term)),
                 ]);
             }
 
@@ -66,17 +65,16 @@ class SearchController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => [
+                'data' => array_merge([
                     'query' => $term,
                     'products' => $products,
                     'people' => $people,
                     'posts' => $posts,
                     'blogs' => $blogs,
-                    'suggestions' => $this->buildSuggestions($term),
                     'meta' => [
                         'total' => count($products) + count($people) + count($posts) + count($blogs),
                     ],
-                ],
+                ], $this->discoverPayload($term)),
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -109,10 +107,9 @@ class SearchController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data' => [
+                'data' => array_merge([
                     'query' => $term,
-                    'suggestions' => $this->buildSuggestions($term),
-                ],
+                ], $this->discoverPayload($term)),
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -132,38 +129,39 @@ class SearchController extends Controller
     }
 
     /**
+     * Shared discover payload for both homepage search UIs.
+     *
+     * @return array{suggestions: list<array<string, mixed>>, tags: list<array<string, mixed>>, popular_categories: list<array<string, mixed>>}
+     */
+    private function discoverPayload(string $term): array
+    {
+        $tags = $this->buildTags($term);
+        $popularCategories = $this->buildPopularCategories($term);
+
+        return [
+            'tags' => $tags,
+            'popular_categories' => $popularCategories,
+            // Back-compat for older clients that expect a flat suggestions list.
+            'suggestions' => array_values(array_merge(
+                array_map(fn (array $category) => [
+                    'type' => 'category',
+                    'id' => $category['id'],
+                    'label' => $category['label'],
+                    'slug' => $category['slug'],
+                    'query' => $category['query'],
+                ], $popularCategories),
+                $tags
+            )),
+        ];
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
-    private function buildSuggestions(string $term): array
+    private function buildTags(string $term): array
     {
-        $limit = self::SUGGESTION_LIMIT;
         $hasTerm = mb_strlen($term) >= 1;
         $like = $hasTerm ? '%'.$this->escapeLike($term).'%' : null;
-
-        $categoriesQuery = Category::query()
-            ->active()
-            ->whereNotNull('parent_id')
-            ->orderBy('sort_order')
-            ->orderBy('name');
-
-        if ($hasTerm) {
-            $categoriesQuery->where(function (Builder $q) use ($like) {
-                $q->where('name', 'like', $like)
-                    ->orWhere('slug', 'like', $like);
-            });
-        }
-
-        $categories = $categoriesQuery
-            ->limit($limit)
-            ->get(['id', 'name', 'slug'])
-            ->map(fn (Category $category) => [
-                'type' => 'category',
-                'id' => $category->id,
-                'label' => $category->name,
-                'slug' => $category->slug,
-                'query' => $category->name,
-            ])
-            ->all();
 
         $tagsQuery = Tag::query()
             ->where('is_active', true)
@@ -176,8 +174,8 @@ class SearchController extends Controller
             });
         }
 
-        $tags = $tagsQuery
-            ->limit($limit)
+        return $tagsQuery
+            ->limit(self::SUGGESTION_LIMIT)
             ->get(['id', 'name', 'slug'])
             ->map(fn (Tag $tag) => [
                 'type' => 'tag',
@@ -187,8 +185,57 @@ class SearchController extends Controller
                 'query' => $tag->name,
             ])
             ->all();
+    }
 
-        return array_values(array_merge($categories, $tags));
+    /**
+     * Jewellery leaf categories ranked by active community product count.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function buildPopularCategories(string $term): array
+    {
+        $hasTerm = mb_strlen($term) >= 1;
+        $like = $hasTerm ? '%'.$this->escapeLike($term).'%' : null;
+        $rootId = Category::jewelleryRootId();
+
+        $categoriesQuery = Category::query()
+            ->active()
+            ->when(
+                $rootId,
+                fn (Builder $q) => $q->where('parent_id', $rootId),
+                fn (Builder $q) => $q->whereNotNull('parent_id')
+            )
+            ->withCount([
+                'products as product_count' => function (Builder $q) {
+                    $q->where('is_community_uploaded', true)
+                        ->where('is_active', true);
+                },
+            ])
+            ->orderByDesc('product_count')
+            ->orderBy('sort_order')
+            ->orderBy('name');
+
+        if ($hasTerm) {
+            $categoriesQuery->where(function (Builder $q) use ($like) {
+                $q->where('name', 'like', $like)
+                    ->orWhere('slug', 'like', $like);
+            });
+        }
+
+        return $categoriesQuery
+            ->limit(4)
+            ->get()
+            ->map(fn (Category $category) => [
+                'type' => 'category',
+                'id' => $category->id,
+                'label' => $category->name,
+                'name' => $category->name,
+                'slug' => $category->slug,
+                'query' => $category->name,
+                'image' => $category->imageUrl(),
+                'product_count' => (int) ($category->product_count ?? 0),
+            ])
+            ->all();
     }
 
     /**
