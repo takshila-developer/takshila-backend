@@ -7,6 +7,7 @@ use App\Models\AiModel;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\Product;
+use App\Models\Tag;
 use App\Services\Admin\ProductService;
 use App\Services\Artisan\PostService;
 use App\Support\StoryContentType;
@@ -238,7 +239,7 @@ class ProductController extends Controller
 
     public function show($id)
     {
-        $product = Product::with(['user', 'category.parent', 'post', 'imageGenerationUsage.aiModel.provider'])->findOrFail($id);
+        $product = Product::with(['user', 'category.parent', 'post', 'imageGenerationUsage.aiModel.provider', 'tags'])->findOrFail($id);
         $product->loadCount(['likes', 'comments', 'reviews', 'orders']);
         $product->loadMissing('mediaItems');
 
@@ -255,6 +256,15 @@ class ProductController extends Controller
         $meta = is_array($rawMeta) ? $rawMeta : [];
         $designerPay = $this->products->designerPayBreakdown($product, $meta);
 
+        $assignedTagIds = $product->tags->pluck('id');
+        $allTags = Tag::query()
+            ->whereRaw('LOWER(category) = ?', ['platform'])
+            ->where(function ($q) use ($assignedTagIds) {
+                $q->where('is_active', true)->orWhereIn('id', $assignedTagIds);
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'category']);
+
         return view('admin.pages.products.show', [
             'product' => $product,
             'listingMedia' => $listingMedia,
@@ -269,6 +279,7 @@ class ProductController extends Controller
             'listingType' => $product->resolvedListingType(),
             'generationModelLabel' => $this->products->imageGenerationModelLabel($product),
             'designerPay' => $designerPay,
+            'allTags' => $allTags,
         ]);
     }
 
@@ -301,6 +312,35 @@ class ProductController extends Controller
         return response()->json(['success' => true]);
     }
 
+    public function syncTags(Request $request, $id)
+    {
+        $request->validate([
+            'tag_ids' => ['present', 'array'],
+            'tag_ids.*' => ['integer', 'exists:tags,id'],
+        ]);
+
+        $product = Product::findOrFail($id);
+
+        $tagIds = array_values(array_unique(array_map('intval', $request->input('tag_ids', []))));
+
+        $syncData = [];
+        foreach ($tagIds as $tagId) {
+            $syncData[$tagId] = ['source' => 'admin'];
+        }
+
+        $product->tags()->sync($syncData);
+        $product->load('tags');
+
+        return response()->json([
+            'success' => true,
+            'tags' => $product->tags->map(fn (Tag $tag) => [
+                'id' => $tag->id,
+                'name' => $tag->name,
+                'category' => $tag->category,
+            ]),
+        ]);
+    }
+
     public function bulkDelete(Request $request)
     {
         $request->validate([
@@ -314,6 +354,22 @@ class ProductController extends Controller
             'success' => true,
             'message' => $deletedCount.' product(s) deleted successfully.',
             'deleted_count' => $deletedCount,
+        ]);
+    }
+
+    public function bulkRemoveFromCommunity(Request $request)
+    {
+        $request->validate([
+            'ids' => 'required|array',
+            'ids.*' => 'exists:products,id',
+        ]);
+
+        $updatedCount = Product::whereIn('id', $request->ids)->update(['is_community_uploaded' => false]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $updatedCount.' product(s) removed from community.',
+            'updated_count' => $updatedCount,
         ]);
     }
 

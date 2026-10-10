@@ -101,6 +101,36 @@
                 </div>
 
                 <div class="card mb-4">
+                    <h5 class="card-header text-dark">Tags</h5>
+                    <div class="card-body">
+                        @can('products.update')
+                            <p class="text-muted small mb-2">Click a tag to assign or remove it from this product.</p>
+                            <div id="productTagsPicker" class="d-flex flex-wrap gap-2">
+                                @forelse ($allTags as $tag)
+                                    @php $isAssigned = $product->tags->contains('id', $tag->id); @endphp
+                                    <button type="button"
+                                        class="btn btn-sm product-tag-pill {{ $isAssigned ? 'btn-primary' : 'btn-outline-secondary' }}"
+                                        data-id="{{ $tag->id }}"
+                                    >
+                                        {{ $tag->name }}{{ $tag->category ? ' · '.$tag->category : '' }}
+                                    </button>
+                                @empty
+                                    <span class="text-muted">No platform tags yet. <a href="{{ route('admin.tags.index') }}">Create one</a>.</span>
+                                @endforelse
+                            </div>
+                        @else
+                            <div class="d-flex flex-wrap gap-2">
+                                @forelse ($product->tags as $tag)
+                                    <span class="badge bg-secondary">{{ $tag->name }}</span>
+                                @empty
+                                    <span class="text-muted">No tags assigned.</span>
+                                @endforelse
+                            </div>
+                        @endcan
+                    </div>
+                </div>
+
+                <div class="card mb-4">
                     <h5 class="card-header text-dark">Engagement Stats</h5>
                     <div class="card-body">
                         <div class="row text-center">
@@ -171,3 +201,48 @@
         </div>
     </div>
 @endsection
+
+@can('products.update')
+    @push('scripts')
+        <script>
+        (function () {
+            if (!window.jQuery) return;
+
+            var $picker = jQuery('#productTagsPicker');
+            if (!$picker.length) return;
+
+            var syncUrl = "{{ route('admin.products.tags.sync', $product->id) }}";
+            var csrfToken = "{{ csrf_token() }}";
+
+            function assignedIds() {
+                return $picker.find('.product-tag-pill.btn-primary').map(function () {
+                    return parseInt(jQuery(this).data('id'), 10);
+                }).get();
+            }
+
+            $picker.on('click', '.product-tag-pill', function () {
+                var $btn = jQuery(this);
+                var willAssign = ! $btn.hasClass('btn-primary');
+                var tagId = parseInt($btn.data('id'), 10);
+                var ids = assignedIds().filter(function (id) { return id !== tagId; });
+
+                if (willAssign) {
+                    ids.push(tagId);
+                }
+
+                $btn.prop('disabled', true);
+                jQuery.post(syncUrl, { tag_ids: ids, _token: csrfToken })
+                    .done(function () {
+                        $btn.toggleClass('btn-primary', willAssign).toggleClass('btn-outline-secondary', ! willAssign);
+                    })
+                    .fail(function (xhr) {
+                        alert((xhr.responseJSON && xhr.responseJSON.message) || 'Failed to update tag.');
+                    })
+                    .always(function () {
+                        $btn.prop('disabled', false);
+                    });
+            });
+        })();
+        </script>
+    @endpush
+@endcan

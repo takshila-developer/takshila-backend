@@ -77,6 +77,12 @@ class AdminPermissions
                 'categories.update' => 'Update categories',
                 'categories.delete' => 'Delete categories',
             ],
+            'Tags' => [
+                'tags.view' => 'View platform tags',
+                'tags.create' => 'Create platform tags',
+                'tags.update' => 'Update platform tags',
+                'tags.delete' => 'Delete platform tags',
+            ],
             'Orders' => [
                 'orders.view' => 'View orders',
                 'orders.update' => 'Update orders (status & submissions)',
