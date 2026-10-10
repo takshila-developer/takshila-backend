@@ -64,6 +64,8 @@ Route::middleware(['web', 'admin'])->group(function () {
         Route::put('/products/{id}', [App\Http\Controllers\Admin\ProductController::class, 'update'])->name('products.update');
         Route::post('/products/toggle-active', [App\Http\Controllers\Admin\ProductController::class, 'productToggleActive']);
         Route::post('/products/toggle-community', [App\Http\Controllers\Admin\ProductController::class, 'productToggleCommunity']);
+        Route::post('/products/bulk-remove-community', [App\Http\Controllers\Admin\ProductController::class, 'bulkRemoveFromCommunity'])->name('products.bulk-remove-community');
+        Route::post('/products/{id}/tags', [App\Http\Controllers\Admin\ProductController::class, 'syncTags'])->name('products.tags.sync');
     });
     Route::middleware('permission:products.delete,admin')->group(function () {
         Route::delete('/products/delete/{id}', [App\Http\Controllers\Admin\ProductController::class, 'destroy']);
@@ -131,6 +133,20 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])
         ->middleware('permission:categories.delete,admin')
         ->name('categories.destroy');
+
+    Route::middleware('permission:tags.view,admin')->group(function () {
+        Route::get('/tags', [App\Http\Controllers\Admin\TagController::class, 'index'])->name('tags.index');
+    });
+    Route::post('/tags', [App\Http\Controllers\Admin\TagController::class, 'store'])
+        ->middleware('permission:tags.create,admin')
+        ->name('tags.store');
+    Route::middleware('permission:tags.update,admin')->group(function () {
+        Route::put('/tags/{tag}', [App\Http\Controllers\Admin\TagController::class, 'update'])->name('tags.update');
+        Route::post('/tags/{tag}/toggle-active', [App\Http\Controllers\Admin\TagController::class, 'toggleActive'])->name('tags.toggle-active');
+    });
+    Route::delete('/tags/{tag}', [App\Http\Controllers\Admin\TagController::class, 'destroy'])
+        ->middleware('permission:tags.delete,admin')
+        ->name('tags.destroy');
 
     Route::middleware('permission:api_usages.view,admin')->group(function () {
         Route::get('/api-usages', [App\Http\Controllers\Admin\ApiUsageController::class, 'index'])->name('api-usages.index');

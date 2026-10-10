@@ -1,5 +1,11 @@
 @extends('admin.layouts.app')
 
+@push('styles')
+    <style>
+        #productsTable tbody tr.clickable-row { cursor: pointer; }
+        #productsTable tbody tr.clickable-row:hover { background-color: rgba(85, 110, 230, 0.06); }
+    </style>
+@endpush
 
 @section('content')
     @include('admin.partials.list-filter-assets')
@@ -14,6 +20,9 @@
                 </a>
                 <button type="button" id="bulkDeleteBtn" class="btn btn-danger" style="display: none;">
                     <i class="bx bx-trash"></i> Delete Selected
+                </button>
+                <button type="button" id="bulkRemoveCommunityBtn" class="btn btn-warning" style="display: none;">
+                    <i class="bx bx-user-x"></i> Remove from Community
                 </button>
             </div>
         </div>
@@ -253,13 +262,18 @@
                     // Reset select all checkbox when table redraws
                     $('#selectAll').prop('checked', false);
                     $('#bulkDeleteBtn').hide();
+                    $('#bulkRemoveCommunityBtn').hide();
+                },
+                createdRow: function(row, data) {
+                    $(row).addClass('clickable-row').attr('data-href', "{{ url('/portal/products') }}/" + data.id);
                 },
                 columns: [{
                         data: 'checkbox',
                         name: 'checkbox',
                         orderable: false,
                         searchable: false,
-                        width: '50px'
+                        width: '50px',
+                        className: 'no-row-nav'
                     },
                     {
                         data: 'id',
@@ -317,14 +331,15 @@
                         data: 'status',
                         name: 'is_active',
                         orderable: false,
-                        searchable: false
+                        searchable: false,
+                        className: 'no-row-nav'
                     },
                     {
                         data: 'action',
                         name: 'action',
                         orderable: false,
                         searchable: false,
-                        className: 'text-center',
+                        className: 'text-center no-row-nav',
                         width: '80px'
                     }
                 ]
@@ -338,6 +353,14 @@
                 $('#filterActive, #filterCommunity, #filterCertification, #filterCategory, #filterAiModel').val('');
                 dateControls.reset();
                 table.ajax.reload();
+            });
+
+            // Navigate to the product details page when a row is clicked
+            $(document).on('click', '#productsTable tbody tr.clickable-row', function(e) {
+                if ($(e.target).closest('a, button, input, label, .no-row-nav').length) {
+                    return;
+                }
+                window.location = $(this).data('href');
             });
 
             // Toggle Active Status
@@ -450,8 +473,10 @@
             function toggleBulkDeleteButton() {
                 if ($('.product-checkbox:checked').length > 0) {
                     $('#bulkDeleteBtn').show();
+                    $('#bulkRemoveCommunityBtn').show();
                 } else {
                     $('#bulkDeleteBtn').hide();
+                    $('#bulkRemoveCommunityBtn').hide();
                 }
             }
 
@@ -489,6 +514,49 @@
                         },
                         error: function(xhr) {
                             let errorMsg = 'Error deleting products.';
+                            if (xhr.responseJSON && xhr.responseJSON.message) {
+                                errorMsg = xhr.responseJSON.message;
+                            }
+                            alert(errorMsg);
+                        }
+                    });
+                }
+            });
+
+            // Bulk Remove from Community
+            $('#bulkRemoveCommunityBtn').on('click', function() {
+                let selectedIds = [];
+                $('.product-checkbox:checked').each(function() {
+                    selectedIds.push($(this).val());
+                });
+
+                if (selectedIds.length === 0) {
+                    alert('Please select at least one product.');
+                    return;
+                }
+
+                if (confirm('Remove ' + selectedIds.length +
+                        ' selected product(s) from the community? The product(s) will remain active.')) {
+                    $.ajax({
+                        url: "{{ route('admin.products.bulk-remove-community') }}",
+                        type: "POST",
+                        data: {
+                            ids: selectedIds,
+                            _token: "{{ csrf_token() }}"
+                        },
+                        success: function(response) {
+                            if (response.success) {
+                                alert(response.message || response.updated_count +
+                                    ' product(s) removed from community.');
+                                table.ajax.reload();
+                                $('#selectAll').prop('checked', false);
+                                $('#bulkRemoveCommunityBtn').hide();
+                            } else {
+                                alert('Error updating products. Please try again.');
+                            }
+                        },
+                        error: function(xhr) {
+                            let errorMsg = 'Error updating products.';
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 errorMsg = xhr.responseJSON.message;
                             }

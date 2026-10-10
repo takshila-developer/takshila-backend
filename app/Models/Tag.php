@@ -12,4 +12,18 @@ class Tag extends Model
         'category',
         'is_active',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function products()
+    {
+        return $this->belongsToMany(Product::class, 'product_tags')
+            ->withPivot('source')
+            ->withTimestamps();
+    }
 }
