@@ -49,7 +49,7 @@ class TagSeeder extends Seeder
 
         foreach ($tags as $tag) {
             Tag::updateOrCreate(
-                ['slug' => Str::slug($tag['name'])],
+                ['slug' => Str::slug($tag['name'], '')],
                 [
                     'name' => $tag['name'],
                     'category' => $tag['category'],

@@ -62,7 +62,7 @@ class ProductTaggingService
 
             $syncData = [];
             foreach ($tags as $name) {
-                $slug = Str::slug($name);
+                $slug = Str::slug($name, '');
                 if ($slug === '') {
                     continue;
                 }
