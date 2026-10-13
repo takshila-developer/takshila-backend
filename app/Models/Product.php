@@ -6,6 +6,7 @@ use App\Models\Concerns\HasEngagements;
 use App\Models\Concerns\HasMediableMedia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Services\JewelryCalculationService;
 
@@ -328,6 +329,74 @@ class Product extends Model
     public function scopeWhereMatchesProductTypeFilter($query, int $categoryId): void
     {
         $query->whereMatchesCategoryFilter($categoryId);
+    }
+
+    /**
+     * Filter products tagged with any of the given tag slugs (case-insensitive).
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     * @param  list<string>  $tagSlugs  already-lowercased slugs
+     */
+    public function scopeWhereMatchesTagSlugsFilter($query, array $tagSlugs): void
+    {
+        if ($tagSlugs === []) {
+            return;
+        }
+
+        $query->whereHas('tags', function ($q) use ($tagSlugs) {
+            $q->whereIn(DB::raw('LOWER(tags.slug)'), $tagSlugs);
+        });
+    }
+
+    /**
+     * Reads every value of a repeated query param, e.g. `?tag=a&tag=b`.
+     * PHP collapses repeated non-bracket keys to the last value before
+     * Laravel ever sees them, so this walks the raw query string instead.
+     *
+     * @return list<string>
+     */
+    private static function repeatedQueryParamValues(\Illuminate\Http\Request $request, string $key): array
+    {
+        $queryString = (string) $request->server->get('QUERY_STRING', '');
+
+        if ($queryString === '') {
+            return [];
+        }
+
+        $values = [];
+
+        foreach (explode('&', $queryString) as $pair) {
+            if ($pair === '') {
+                continue;
+            }
+
+            [$paramKey, $paramValue] = array_pad(explode('=', $pair, 2), 2, '');
+
+            if (urldecode($paramKey) === $key) {
+                $values[] = urldecode(str_replace('+', ' ', $paramValue));
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Reads the `tag` request param (slug strings, not ids). Supports
+     * repeating `?tag=a&tag=b` to match against multiple tags at once.
+     *
+     * @return list<string>
+     */
+    public static function tagSlugsFromRequest(\Illuminate\Http\Request $request): array
+    {
+        $slugs = array_map(
+            fn ($slug) => strtolower(trim($slug)),
+            self::repeatedQueryParamValues($request, 'tag')
+        );
+
+        return array_values(array_unique(array_filter(
+            $slugs,
+            fn (string $slug) => $slug !== ''
+        )));
     }
 
     /**
