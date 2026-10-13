@@ -28,6 +28,7 @@ class CommunityController extends Controller
                 'category_ids' => 'sometimes',
                 'product_type_id' => 'sometimes|integer|exists:categories,id',
                 'root_category_id' => 'sometimes|integer|exists:categories,id',
+                'tag' => 'sometimes',
             ]);
 
             $perPage = max(1, (int) $request->get('per_page', 12));
@@ -38,8 +39,9 @@ class CommunityController extends Controller
             $filterRootCategoryId = $request->filled('root_category_id')
                 ? (int) $request->input('root_category_id')
                 : null;
+            $filterTagSlugs = Product::tagSlugsFromRequest($request);
 
-            $includePosts = $filterCategoryIds === [] && $filterRootCategoryId === null;
+            $includePosts = $filterCategoryIds === [] && $filterRootCategoryId === null && $filterTagSlugs === [];
 
             $productsFeedQuery = Product::query()
                 ->where('is_community_uploaded', true)
@@ -50,6 +52,10 @@ class CommunityController extends Controller
                 $productsFeedQuery->whereMatchesCategoryIdsFilter($filterCategoryIds);
             } elseif ($filterRootCategoryId) {
                 $productsFeedQuery->whereMatchesRootCategoryFilter($filterRootCategoryId);
+            }
+
+            if ($filterTagSlugs !== []) {
+                $productsFeedQuery->whereMatchesTagSlugsFilter($filterTagSlugs);
             }
 
             $feedQuery = $includePosts
