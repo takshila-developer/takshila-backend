@@ -85,7 +85,7 @@ Route::middleware(['auth:sanctum', 'permission:tags.create,web'])->prefix('tags'
 
             $name = trim($request->input('name'));
             $category = $request->input('category');
-            $slug = Str::slug($name);
+            $slug = Str::slug($name, '');
 
             $tag = Tag::firstOrCreate(
                 ['slug' => $slug],

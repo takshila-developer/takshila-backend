@@ -117,7 +117,7 @@ class TagController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $slug = Str::slug(filled($data['slug'] ?? null) ? $data['slug'] : $data['name']);
+        $slug = Str::slug(filled($data['slug'] ?? null) ? $data['slug'] : $data['name'], '');
         if ($slug === '') {
             throw ValidationException::withMessages([
                 'slug' => ['Invalid slug.'],

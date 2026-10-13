@@ -154,7 +154,7 @@ class ImageGenerationController extends Controller
                 continue;
             }
 
-            $slug = Str::slug($name);
+            $slug = Str::slug($name, '');
             if ($slug === '') {
                 continue;
             }
