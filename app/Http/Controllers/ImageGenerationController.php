@@ -118,6 +118,10 @@ class ImageGenerationController extends Controller
             $tags[] = ['name' => 'Silver', 'category' => 'Metal'];
         }
 
+        if ($metalType === 'platinum') {
+            $tags[] = ['name' => 'Platinum', 'category' => 'Metal'];
+        }
+
         $stoneType = strtolower((string)($metaData['stoneType'] ?? ''));
         if (in_array($stoneType, ['diamond', 'moissanite'], true)) {
             $tags[] = ['name' => ucfirst($stoneType), 'category' => 'Stone'];
@@ -224,6 +228,17 @@ class ImageGenerationController extends Controller
                 if (!isset($data['goldKarat']) || $data['goldKarat'] === '' || $data['goldKarat'] === null) {
                     $missingFields[] = 'goldKarat';
                 }
+            }
+
+            if (
+                isset($data['metalType'], $data['stoneType'])
+                && $data['metalType'] === 'platinum'
+                && $data['stoneType'] === 'moissanite'
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Platinum is only available with diamond.',
+                ], 422);
             }
 
             // Conditional validation based on stoneType
@@ -425,9 +440,12 @@ class ImageGenerationController extends Controller
             $sideStoneCaratRaw = $data['sideStoneCarat'] ?? null;
             $sideStoneCarat = $sideStoneCaratRaw !== null ? floatval($sideStoneCaratRaw) : 0.0;
 
-            $metalDescription = strtolower($metalType) === 'gold'
-                ? $goldType . ' ' . $goldKarat . ' Gold'
-                : 'Sterling Silver';
+            $metalKey = strtolower($metalType);
+            $metalDescription = match ($metalKey) {
+                'gold' => $goldType . ' ' . $goldKarat . ' Gold',
+                'platinum' => 'Platinum',
+                default => 'Sterling Silver',
+            };
 
             $qualityLine = '';
             if (!empty($data['quality'])) {

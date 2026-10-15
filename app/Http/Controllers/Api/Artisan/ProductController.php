@@ -619,7 +619,7 @@ class ProductController extends Controller
             'content_media' => ['nullable', 'array'],
             'goldType' => ['nullable', 'string', 'in:rose,yellow,white'],
             'goldKarat' => ['nullable', 'string', 'in:10K,14K,18K'],
-            'metalType' => ['required', 'string', 'in:gold,silver'],
+            'metalType' => ['required', 'string', 'in:gold,silver,platinum'],
             'stoneType' => ['required', 'string', 'in:diamond,moissanite'],
             'diamondShape' => ['nullable', 'string', 'max:64'],
             'quality' => ['nullable', 'string', 'in:good,premium,excellent'],
@@ -640,7 +640,15 @@ class ProductController extends Controller
         $this->postService->applyStoryMediaFileRules($rules, $request, 'story_media', 'story_media_input');
         $this->postService->applyStoryMediaFileRules($rules, $request, 'content_media', 'content_media_input');
 
-        return $request->validate($rules);
+        $validated = $request->validate($rules);
+
+        if (($validated['metalType'] ?? '') === 'platinum' && ($validated['stoneType'] ?? '') === 'moissanite') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'stoneType' => ['Platinum is only available with diamond.'],
+            ]);
+        }
+
+        return $validated;
     }
 
     /**

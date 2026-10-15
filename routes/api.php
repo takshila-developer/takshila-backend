@@ -1176,7 +1176,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'replace_all_images' => 'nullable|boolean',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
                 'weight' => 'nullable|numeric|min:0',
-                'metalType' => 'nullable|string|in:gold,silver',
+                'metalType' => 'nullable|string|in:gold,silver,platinum',
                 'stoneType' => 'nullable|string|in:diamond,moissanite',
                 'totalCaratWeight' => 'nullable|numeric|min:0',
                 'diamondShape' => 'nullable|string',
@@ -1205,7 +1205,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'ringSize.numeric' => 'Ring size must be a number.',
                 'ringSize.min' => 'Ring size must be at least 3.',
                 'ringSize.max' => 'Ring size cannot exceed 13.5.',
-                'metalType.in' => 'Metal type must be gold or silver.',
+                'metalType.in' => 'Metal type must be gold, silver, or platinum.',
                 'stoneType.in' => 'Stone type must be diamond or moissanite.',
                 'totalCaratWeight.numeric' => 'Total carat weight must be a number.',
                 'totalCaratWeight.min' => 'Total carat weight must be at least 0.',
@@ -4544,7 +4544,7 @@ Route::prefix('calculate')->group(function () {
             $rules = [
                 'ringSize' => 'sometimes|numeric|min:3|max:13.5',
                 'weight' => 'sometimes|numeric|min:0',
-                'metalType' => 'required|string|in:gold,silver',
+                'metalType' => 'required|string|in:gold,silver,platinum',
                 'stoneType' => 'required|string|in:diamond,moissanite',
                 'centerStoneCarat' => 'sometimes|numeric|min:0',
                 'sideStoneCarat' => 'sometimes|numeric|min:0',
@@ -4558,8 +4558,13 @@ Route::prefix('calculate')->group(function () {
                 $rules['goldType'] = 'required|string|in:rose,yellow,white';
             }
 
+            // Platinum only works with diamond
+            if ($request->metalType === 'platinum') {
+                $rules['stoneType'] = 'required|string|in:diamond';
+            }
+
             // Quality is only required for diamond stone type
-            if ($request->stoneType === 'diamond') {
+            if ($request->stoneType === 'diamond' || $request->metalType === 'platinum') {
                 $rules['quality'] = 'required|string|in:good,premium,excellent';
             } else {
                 $rules['quality'] = 'sometimes|string|in:good,premium,excellent';
@@ -4603,6 +4608,10 @@ Route::prefix('calculate')->group(function () {
             }
             if ($request->has('ringSize')) {
                 $data['ringSize'] = number_format((float) $request->ringSize, 1, '.', '');
+            }
+
+            if ($data['metalType'] === 'platinum') {
+                $data['stoneType'] = 'diamond';
             }
 
             // Add quality only if stone type is diamond
@@ -4753,7 +4762,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
         try {
             // Validate required fields
             $request->validate([
-                'metalType' => 'required|string|in:gold,silver',
+                'metalType' => 'required|string|in:gold,silver,platinum',
                 'goldType' => 'required_if:metalType,gold|nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'required_if:metalType,gold|nullable|string|in:10K,14K,18K',
                 'stoneType' => 'required|string|in:diamond,moissanite',
@@ -4773,6 +4782,16 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'editPrompt' => 'sometimes|nullable|string|max:2000',
                 'referenceImageUrl' => 'sometimes|nullable|string|max:2048',
             ]);
+
+            if ($request->metalType === 'platinum' && $request->stoneType === 'moissanite') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Platinum is only available with diamond.',
+                    'errors' => [
+                        'stoneType' => ['Platinum is only available with diamond.'],
+                    ],
+                ], 422);
+            }
 
             // Validate carat weights
             if ($request->totalCaratWeight < $request->centerStoneCarat) {

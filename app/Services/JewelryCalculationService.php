@@ -148,6 +148,15 @@ class JewelryCalculationService
             $totalCaratWeight = $data['totalCaratWeight'] ?? 0;
             $quality = $data['quality'] ?? 'good';
 
+            if ($metalType === 'platinum' && $stoneType === 'moissanite') {
+                return [
+                    'success' => false,
+                    'error' => 'Platinum is only available with diamond.',
+                    'totalPrice' => 0,
+                    'commission' => 0,
+                ];
+            }
+
             // Use explicit weight for non-ring products; ring-size mapping takes precedence when set.
             $ringSizeKey = $ringSize ? number_format((float) $ringSize, 1, '.', '') : '';
             $ringSizeWeight = (float) ($this->ringSizeWeights[$ringSizeKey] ?? 0);
@@ -194,6 +203,15 @@ class JewelryCalculationService
                 $metalCost = ($this->jewelryCosts['metal'] ?? 108.00) * $goldWeight;
                 $rodiumCost = $this->jewelryCosts['rodium'] ?? 150.00;
                 $workingChargesCost = $effectiveWeight * ($this->jewelryCosts['workingCharges'] ?? 15.00);
+            } elseif ($metalType === 'platinum') {
+                // Platinum uses diamond-side costs; metal + working charges on full piece weight
+                $metalCost = $effectiveWeight * ($this->jewelryCosts['metalPlatinum'] ?? 60.00);
+                $workingChargesCost = $effectiveWeight * (
+                    $this->jewelryCosts['workingChargesPlatinum']
+                    ?? $this->jewelryCosts['castingPlatinum']
+                    ?? 40.00
+                );
+                $rodiumCost = $this->jewelryCosts['rodium'] ?? 150.00;
             } elseif ($metalType === 'silver') {
                 // Silver calculation
                 $metalCost = $effectiveWeight * ($this->jewelryCosts['metalSilver'] ?? 2.00);

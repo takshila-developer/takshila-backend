@@ -22,7 +22,7 @@ abstract class SavedProductItemController extends Controller
     {
         return [
             'product_id' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
-            'metalType' => 'nullable|string|in:gold,silver',
+            'metalType' => 'nullable|string|in:gold,silver,platinum',
             'stoneType' => 'nullable|string|in:diamond,moissanite',
             'goldType' => 'nullable|string|in:rose,yellow,white',
             'goldKarat' => 'nullable|string|in:10K,14K,18K',

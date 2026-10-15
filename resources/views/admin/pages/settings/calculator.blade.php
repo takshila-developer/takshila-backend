@@ -38,6 +38,7 @@
                                 <label>Metal</label>
                                 <select name="metalType" id="calc-metal" class="form-control">
                                     <option value="gold" selected>Gold</option>
+                                    <option value="platinum">Platinum</option>
                                     <option value="silver">Silver</option>
                                 </select>
                             </div>
@@ -184,9 +185,17 @@
 
     function syncUi() {
         var isRing = $('#calc-use-ring-size').val() === '1';
-        var isGold = $('#calc-metal').val() === 'gold';
+        var metal = $('#calc-metal').val();
+        var isGold = metal === 'gold';
+        var isPlatinum = metal === 'platinum';
         var isDiamond = $('#calc-stone').val() === 'diamond';
         var sideYes = $('#side-stone').val() === 'YES';
+
+        if (isPlatinum && $('#calc-stone').val() !== 'diamond') {
+            $('#calc-stone').val('diamond');
+            isDiamond = true;
+        }
+        $('#calc-stone option[value="moissanite"]').prop('disabled', isPlatinum);
 
         $('.calc-ring-field').toggle(isRing);
         $('.calc-weight-field').toggle(!isRing);
