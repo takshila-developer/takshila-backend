@@ -151,6 +151,17 @@ class OrderItemDetailPresenter
             $rows[] = ['label' => 'Gold Karat', 'value' => $karat . 'K'];
         }
 
+        if (($spec['metalType'] ?? '') === 'silver') {
+            $plating = strtolower((string) ($spec['goldPlating'] ?? 'none'));
+            $platingLabel = match ($plating) {
+                'yellow' => 'Yellow Gold plating',
+                'white' => 'White Gold plating',
+                'rose' => 'Rose Gold plating',
+                default => 'No plating',
+            };
+            $rows[] = ['label' => 'Gold Plating', 'value' => $platingLabel];
+        }
+
         if ($isRing && isset($spec['ringSize']) && $spec['ringSize'] !== '') {
             $rows[] = ['label' => 'Ring Size', 'value' => 'US ' . $spec['ringSize']];
         } elseif (in_array($productTypeSlug, ['necklace', 'bracelet', 'anklet'], true)

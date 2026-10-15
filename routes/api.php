@@ -1184,6 +1184,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'royalties' => 'nullable|numeric|min:0',
                 'goldKarat' => 'nullable|string|in:10K,14K,18K',
                 'goldType' => 'nullable|string|in:rose,yellow,white',
+                'goldPlating' => 'nullable|string|in:none,yellow,white,rose',
                 'quality' => 'nullable|string|in:good,premium,excellent',
                 'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
                 'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
@@ -1251,6 +1252,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'stoneType',
                 'goldKarat',
                 'goldType',
+                'goldPlating',
                 'quality',
                 'diamondShape',
                 'centerStoneCarat',
@@ -1304,7 +1306,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $product->meta_data = $metaData;
 
             // Recalculate price if meta_data fields that affect price were updated
-            $priceAffectingFields = ['ringSize', 'weight', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'quality', 'totalCaratWeight'];
+            $priceAffectingFields = ['ringSize', 'weight', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'goldPlating', 'quality', 'totalCaratWeight'];
             $shouldRecalculatePrice = false;
 
             foreach ($priceAffectingFields as $field) {
@@ -1355,6 +1357,10 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     if ($calculationData['metalType'] === 'gold') {
                         $calculationData['goldKarat'] = $metaData['goldKarat'];
                         $calculationData['goldType'] = $metaData['goldType'];
+                    }
+
+                    if ($calculationData['metalType'] === 'silver') {
+                        $calculationData['goldPlating'] = $metaData['goldPlating'] ?? 'none';
                     }
 
                     $calculationResult = $calculationService->calculatePrice($calculationData);
@@ -4558,6 +4564,11 @@ Route::prefix('calculate')->group(function () {
                 $rules['goldType'] = 'required|string|in:rose,yellow,white';
             }
 
+            // Silver-only optional gold plating
+            if ($request->metalType === 'silver') {
+                $rules['goldPlating'] = 'nullable|string|in:none,yellow,white,rose';
+            }
+
             // Platinum only works with diamond
             if ($request->metalType === 'platinum') {
                 $rules['stoneType'] = 'required|string|in:diamond';
@@ -4625,6 +4636,10 @@ Route::prefix('calculate')->group(function () {
             if ($data['metalType'] === 'gold') {
                 $data['goldKarat'] = $request->goldKarat;
                 $data['goldType'] = $request->goldType;
+            }
+
+            if ($data['metalType'] === 'silver') {
+                $data['goldPlating'] = $request->input('goldPlating', 'none');
             }
 
             // Perform calculation
@@ -4765,6 +4780,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'metalType' => 'required|string|in:gold,silver,platinum',
                 'goldType' => 'required_if:metalType,gold|nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'required_if:metalType,gold|nullable|string|in:10K,14K,18K',
+                'goldPlating' => 'nullable|string|in:none,yellow,white,rose',
                 'stoneType' => 'required|string|in:diamond,moissanite',
                 'diamondShape' => 'required|string',
                 'quality' => 'required_if:stoneType,diamond|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
@@ -4809,6 +4825,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'metalType' => $request->metalType,
                 'goldType' => $request->goldType,
                 'goldKarat' => $request->goldKarat,
+                'goldPlating' => $request->input('goldPlating', 'none'),
                 'stoneType' => $request->stoneType,
                 'diamondShape' => $request->diamondShape,
                 'quality' => $request->quality,

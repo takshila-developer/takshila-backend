@@ -20,6 +20,7 @@ class CartProductOptionsService
             'stoneType',
             'goldType',
             'goldKarat',
+            'goldPlating',
             'ringSize',
             'weight',
             'quality',
@@ -65,6 +66,10 @@ class CartProductOptionsService
             if ($calculationData['metalType'] === 'gold') {
                 $calculationData['goldKarat'] = $customerSpecs['goldKarat'] ?? '14K';
                 $calculationData['goldType'] = $customerSpecs['goldType'] ?? 'yellow';
+            }
+
+            if ($calculationData['metalType'] === 'silver') {
+                $calculationData['goldPlating'] = $customerSpecs['goldPlating'] ?? 'none';
             }
 
             $calculationResult = $calculationService->calculatePrice($calculationData);
@@ -125,6 +130,10 @@ class CartProductOptionsService
                 if ($calculationData['metalType'] === 'gold') {
                     $calculationData['goldKarat'] = $metaData['goldKarat'];
                     $calculationData['goldType'] = $metaData['goldType'];
+                }
+
+                if ($calculationData['metalType'] === 'silver') {
+                    $calculationData['goldPlating'] = $metaData['goldPlating'] ?? 'none';
                 }
 
                 $calculationResult = $calculationService->calculatePrice($calculationData);

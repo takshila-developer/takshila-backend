@@ -41,8 +41,6 @@
                 </div>
             @endif
 
-            @include('admin.pages.settings._calc_flowchart')
-
             @if ($rateSection)
                 <div class="card mb-3">
                     <div class="card-header py-2">{{ $rateSection['title'] }}</div>

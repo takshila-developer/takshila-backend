@@ -46,6 +46,7 @@ class JewelrySettingsController extends Controller
             'stoneType' => ['required', 'in:diamond,moissanite'],
             'goldKarat' => ['required_if:metalType,gold', 'nullable', 'in:10K,14K,18K'],
             'goldType' => ['required_if:metalType,gold', 'nullable', 'in:rose,yellow,white'],
+            'goldPlating' => ['nullable', 'in:none,yellow,white,rose'],
             'quality' => ['required_if:stoneType,diamond', 'nullable', 'in:good,premium,excellent'],
             'centerStoneCarat' => ['nullable', 'numeric', 'min:0'],
             'sideStoneCarat' => ['nullable', 'numeric', 'min:0'],
@@ -76,6 +77,10 @@ class JewelrySettingsController extends Controller
         if ($validated['metalType'] === 'gold') {
             $payload['goldKarat'] = $validated['goldKarat'];
             $payload['goldType'] = $validated['goldType'];
+        }
+
+        if ($validated['metalType'] === 'silver') {
+            $payload['goldPlating'] = $validated['goldPlating'] ?? 'none';
         }
 
         if ($validated['metalType'] === 'platinum') {
@@ -196,10 +201,11 @@ class JewelrySettingsController extends Controller
             [
                 'group' => 'metals',
                 'title' => 'Silver',
-                'description' => 'Used when the metal is silver. No purity multiplier.',
+                'description' => 'Used when the metal is silver. No purity multiplier. Optional gold plating (yellow / white / rose) adds the plating rate into working charges.',
                 'fields' => [
                     $this->field($index, 'cost', 'metalSilver', 'Metal rate', '$/g', 'Silver cost = piece weight × this rate.'),
                     $this->field($index, 'cost', 'workingChargesSilver', 'Working charges', '$/g', 'Labor on the full piece weight.'),
+                    $this->field($index, 'cost', 'goldPlating', 'Gold plating', '$/g', 'Added into working charges when a gold plating color is selected. Not used for “No plating”.'),
                     $this->field($index, 'cost', 'rodiumSilver', 'Rhodium plating', '$', 'Fixed plating cost.'),
                 ],
             ],

@@ -58,6 +58,15 @@
                                     @endforeach
                                 </select>
                             </div>
+                            <div class="form-group calc-silver-fields" style="display: none;">
+                                <label>Gold plating</label>
+                                <select name="goldPlating" id="calc-gold-plating" class="form-control">
+                                    <option value="none" selected>No plating</option>
+                                    <option value="yellow">Yellow Gold plating</option>
+                                    <option value="white">White Gold plating</option>
+                                    <option value="rose">Rose Gold plating</option>
+                                </select>
+                            </div>
                             <div class="form-group calc-ring-field">
                                 <label>Ring size</label>
                                 <select name="ringSize" id="calc-ring-size" class="form-control">
@@ -187,6 +196,7 @@
         var isRing = $('#calc-use-ring-size').val() === '1';
         var metal = $('#calc-metal').val();
         var isGold = metal === 'gold';
+        var isSilver = metal === 'silver';
         var isPlatinum = metal === 'platinum';
         var isDiamond = $('#calc-stone').val() === 'diamond';
         var sideYes = $('#side-stone').val() === 'YES';
@@ -200,6 +210,7 @@
         $('.calc-ring-field').toggle(isRing);
         $('.calc-weight-field').toggle(!isRing);
         $('.calc-gold-fields').toggle(isGold);
+        $('.calc-silver-fields').toggle(isSilver);
         $('.calc-quality-field').toggle(isDiamond);
         $('.calc-side-carat').toggle(sideYes);
 

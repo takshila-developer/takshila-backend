@@ -145,8 +145,16 @@ class JewelryCalculationService
             $stoneType = $data['stoneType'] ?? 'diamond';
             $goldKarat = $data['goldKarat'] ?? '';
             $goldType = $data['goldType'] ?? '';
+            $goldPlating = strtolower((string) ($data['goldPlating'] ?? 'none'));
             $totalCaratWeight = $data['totalCaratWeight'] ?? 0;
             $quality = $data['quality'] ?? 'good';
+
+            if (! in_array($goldPlating, ['none', 'yellow', 'white', 'rose'], true)) {
+                $goldPlating = 'none';
+            }
+            if ($metalType !== 'silver') {
+                $goldPlating = 'none';
+            }
 
             if ($metalType === 'platinum' && $stoneType === 'moissanite') {
                 return [
@@ -217,6 +225,12 @@ class JewelryCalculationService
                 $metalCost = $effectiveWeight * ($this->jewelryCosts['metalSilver'] ?? 2.00);
                 $workingChargesCost = $effectiveWeight * ($this->jewelryCosts['workingChargesSilver'] ?? 5.00);
                 $rodiumCost = $this->jewelryCosts['rodiumSilver'] ?? 40.00;
+
+                // Optional gold plating (yellow / white / rose) — added into working charges
+                if ($goldPlating !== 'none') {
+                    $platingRate = (float) ($this->jewelryCosts['goldPlating'] ?? 5.00);
+                    $workingChargesCost += $effectiveWeight * $platingRate;
+                }
             }
 
             // Calculate base subtotal (before markup)

@@ -619,6 +619,7 @@ class ProductController extends Controller
             'content_media' => ['nullable', 'array'],
             'goldType' => ['nullable', 'string', 'in:rose,yellow,white'],
             'goldKarat' => ['nullable', 'string', 'in:10K,14K,18K'],
+            'goldPlating' => ['nullable', 'string', 'in:none,yellow,white,rose'],
             'metalType' => ['required', 'string', 'in:gold,silver,platinum'],
             'stoneType' => ['required', 'string', 'in:diamond,moissanite'],
             'diamondShape' => ['nullable', 'string', 'max:64'],
@@ -826,7 +827,7 @@ class ProductController extends Controller
 
         $requiresCertification = Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null);
 
-        return [
+        $meta = [
             'ringSize' => number_format((float) ($validated['ringSize'] ?? 7), 1, '.', ''),
             'metalType' => $validated['metalType'],
             'stoneType' => $validated['stoneType'],
@@ -843,6 +844,12 @@ class ProductController extends Controller
             'royalties' => $validated['royalties'] ?? 0,
             'commission' => $validated['commission'] ?? 0,
         ];
+
+        if (($validated['metalType'] ?? '') === 'silver') {
+            $meta['goldPlating'] = $validated['goldPlating'] ?? 'none';
+        }
+
+        return $meta;
     }
 
     /**

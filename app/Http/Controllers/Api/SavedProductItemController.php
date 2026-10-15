@@ -26,6 +26,7 @@ abstract class SavedProductItemController extends Controller
             'stoneType' => 'nullable|string|in:diamond,moissanite',
             'goldType' => 'nullable|string|in:rose,yellow,white',
             'goldKarat' => 'nullable|string|in:10K,14K,18K',
+            'goldPlating' => 'nullable|string|in:none,yellow,white,rose',
             'ringSize' => 'nullable|numeric|min:3|max:13.5',
             'weight' => 'nullable|numeric|min:0',
             'quality' => 'nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',

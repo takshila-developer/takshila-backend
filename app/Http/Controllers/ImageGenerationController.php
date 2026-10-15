@@ -116,6 +116,13 @@ class ImageGenerationController extends Controller
 
         if ($metalType === 'silver') {
             $tags[] = ['name' => 'Silver', 'category' => 'Metal'];
+            $plating = strtolower((string) ($metaData['goldPlating'] ?? 'none'));
+            if (in_array($plating, ['yellow', 'white', 'rose'], true)) {
+                $tags[] = [
+                    'name' => ucfirst($plating) . ' Gold Plating',
+                    'category' => 'Gold Plating',
+                ];
+            }
         }
 
         if ($metalType === 'platinum') {
@@ -441,10 +448,13 @@ class ImageGenerationController extends Controller
             $sideStoneCarat = $sideStoneCaratRaw !== null ? floatval($sideStoneCaratRaw) : 0.0;
 
             $metalKey = strtolower($metalType);
+            $plating = strtolower((string) ($data['goldPlating'] ?? 'none'));
             $metalDescription = match ($metalKey) {
                 'gold' => $goldType . ' ' . $goldKarat . ' Gold',
                 'platinum' => 'Platinum',
-                default => 'Sterling Silver',
+                default => in_array($plating, ['yellow', 'white', 'rose'], true)
+                    ? 'Sterling Silver with ' . ucfirst($plating) . ' Gold plating'
+                    : 'Sterling Silver',
             };
 
             $qualityLine = '';
