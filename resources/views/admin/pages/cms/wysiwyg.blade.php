@@ -78,6 +78,15 @@
         <div class="bg-green-600 px-4 py-2 text-center text-sm text-white">{{ session('success') }}</div>
     @endif
 
+    @if ($sections->isEmpty())
+        <div class="mx-auto my-10 max-w-xl rounded border border-yellow-400 bg-yellow-50 p-6 text-sm text-gray-800">
+            <p class="font-semibold">No CMS sections found for page "{{ $page }}" on this environment.</p>
+            <p class="mt-2">This page renders one block per <code>cms_sections</code> database row, so an empty
+                table means nothing below the toolbar will show. Seed the defaults with:</p>
+            <pre class="mt-2 overflow-x-auto rounded bg-gray-900 p-3 text-xs text-green-300">php artisan db:seed --class=CmsSectionSeeder</pre>
+        </div>
+    @endif
+
     <div class="min-h-screen bg-[#F5EFE7] font-afacad">
 
         {{-- ================= PROMO BANNER ================= --}}
