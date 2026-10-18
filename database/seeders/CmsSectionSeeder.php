@@ -38,7 +38,7 @@ class CmsSectionSeeder extends Seeder
                     ['label' => 'My Activity', 'href' => '/my-activity'],
                     ['label' => 'How Takshila Works', 'href' => '/how-it-works'],
                 ],
-                'logo_image' => 'https://api.builder.io/api/v1/image/assets/TEMP/c457e0bd68b2c02888290bcb0629d8f6ff5c5984?width=260',
+                'logo_image' => '/assets/Takshila.png',
                 'upload_design_label' => 'Upload Design',
             ],
 
@@ -132,10 +132,12 @@ class CmsSectionSeeder extends Seeder
                 ],
                 'spell_panel' => [
                     'eyebrow' => 'Design a spell',
-                    'heading' => 'Conjure something only you could wish for.',
-                    'pot_image' => '/assets/HalloweenPot.png',
+                    'heading_line1' => 'Conjure something',
+                    'heading_line2' => 'only you could wish for.',
+                    'pot_image' => '/assets/Cauldron.png',
                     'prompt_example' => 'a bat-wing ear cuff in rose gold, with one tiny ruby',
-                    'cta_label' => 'Design yours',
+                    'cta_label' => 'Design it',
+                    'quick_prompts' => ['Spider-web pendant', 'Crescent moonstone ring', 'Ghost charm in white gold'],
                 ],
             ],
 
@@ -242,11 +244,12 @@ class CmsSectionSeeder extends Seeder
             'press_community' => [
                 'press' => [
                     'eyebrow' => 'As featured in',
-                    'quote' => 'Your article headline goes here — a line or two about Takshila.',
-                    'publication' => 'Publication name',
-                    'date' => 'Month 2026',
+                    'quote' => 'Takshila: Reinventing Jewelry With Collaboration And Personal Choice',
+                    'publication' => 'Womens insider',
+                    'date' => 'January 2026',
                     'cta_label' => 'Read the story',
-                    'logos' => ['Publication name', 'Publication name', 'Publication name'],
+                    'url' => 'https://womensinsider.com/takshila-reinventing-jewelry-with-collaboration-and-personal-choice/',
+                    'logo_image' => 'assets/womens-insider.png',
                 ],
                 'community' => [
                     'eyebrow' => 'Created by our community',
@@ -304,7 +307,14 @@ class CmsSectionSeeder extends Seeder
                 'newsletter_heading' => 'Takshila in your mailbox',
                 'newsletter_placeholder' => 'name@example.com',
                 'back_to_top_label' => 'Back to top',
-                'social' => ['f', '♪', '𝕏', 'p', 'in'],
+                'social' => [
+                    '/assets/Footericons/Instagram.svg',
+                    '/assets/Footericons/Facebook.svg',
+                    '/assets/Footericons/Tiktok.svg',
+                    '/assets/Footericons/X.svg',
+                    '/assets/Footericons/Pinterest.svg',
+                    '/assets/Footericons/Linkedin.svg',
+                ],
                 'email' => 'hello@takshila.com',
                 'copyright' => '© 2026 Takshila, Inc. All rights reserved. · Zephyrhills, FL',
                 'payments' => ['VISA', 'MC', 'AMEX', 'PAYPAL', 'APPLE PAY', 'KLARNA'],

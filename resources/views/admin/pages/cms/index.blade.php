@@ -4,13 +4,18 @@
     <div class="container-fluid">
         <h4 class="fw-bold py-3 mb-1 text-dark">Homepage CMS</h4>
         <p class="text-muted mb-3">
-            Edit the text, links, and images rendered by the public homepage/landing pages. Changes save instantly —
-            no deploy needed. Images you upload below are stored in S3 and served from the CDN.
+            Edit the text and images rendered by the public homepage, field by field — no JSON editing needed.
+            Images show a live preview and upload straight to S3, served from the CDN. Uncheck "Active" to hide a
+            section from the live site without deleting it. The panel on the right shows the live homepage and
+            refreshes automatically whenever you save a section below.
         </p>
 
         @if (session('success'))
             <div class="alert alert-success">{{ session('success') }}</div>
         @endif
+
+        <div class="row">
+            <div class="col-lg-7">
 
         <form method="GET" class="form-inline mb-4">
             <label class="mr-2 mb-0">Page</label>
@@ -22,39 +27,51 @@
         </form>
 
         @forelse ($sections as $section)
-            <div class="card mb-4">
+            <div class="card mb-4 cms-section-card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">{{ $section->section_key }}</h5>
-                    <span class="badge {{ $section->is_active ? 'badge-success' : 'badge-secondary' }}">
-                        {{ $section->is_active ? 'Active' : 'Inactive' }}
-                    </span>
+                    <h5 class="mb-0">{{ \App\Support\CmsFormHelper::humanizeKey($section->section_key) }}</h5>
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input cms-active-toggle" value="1"
+                            id="active_{{ $section->id }}" form="cms-form-{{ $section->id }}" name="is_active"
+                            {{ $section->is_active ? 'checked' : '' }}>
+                        <label class="custom-control-label" for="active_{{ $section->id }}">
+                            {{ $section->is_active ? 'Active' : 'Disabled' }}
+                        </label>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <form method="POST" action="{{ route('admin.cms.update', $section) }}">
+                <div class="card-body cms-section-body {{ $section->is_active ? '' : 'cms-section-disabled' }}">
+                    <form method="POST" action="{{ route('admin.cms.update', $section) }}"
+                        id="cms-form-{{ $section->id }}">
                         @csrf
                         @method('PUT')
 
-                        <div class="form-group">
-                            <label>Content (JSON)</label>
-                            <textarea name="data" class="form-control" rows="10" spellcheck="false"
-                                style="font-family: monospace; font-size: 12px;">{{ json_encode($section->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</textarea>
-                        </div>
+                        @foreach ($section->data as $topKey => $topValue)
+                            @continue($section->section_key === 'gift_edit' && $topKey === 'products')
+                            @include('admin.pages.cms.partials.field', [
+                                'name' => "data[{$topKey}]",
+                                'label' => \App\Support\CmsFormHelper::humanizeKey((string) $topKey),
+                                'value' => $topValue,
+                                'sectionKey' => $section->section_key,
+                                'path' => (string) $topKey,
+                                'page' => $section->page,
+                                'forceImage' => false,
+                            ])
+                        @endforeach
+
+                        @if ($section->section_key === 'gift_edit')
+                            <p class="small text-muted">
+                                Gift products are shown live from the catalog (filtered by tab tag) and aren't
+                                editable here.
+                            </p>
+                        @endif
 
                         <div class="form-row">
-                            <div class="form-group col-md-4">
-                                <div class="form-check">
-                                    <input type="checkbox" name="is_active" value="1"
-                                        class="form-check-input" id="active_{{ $section->id }}"
-                                        {{ $section->is_active ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="active_{{ $section->id }}">Active</label>
-                                </div>
-                            </div>
-                            <div class="form-group col-md-4">
+                            <div class="form-group col-md-6">
                                 <label>Starts at (optional)</label>
                                 <input type="datetime-local" name="starts_at" class="form-control"
                                     value="{{ optional($section->starts_at)->format('Y-m-d\TH:i') }}">
                             </div>
-                            <div class="form-group col-md-4">
+                            <div class="form-group col-md-6">
                                 <label>Ends at (optional)</label>
                                 <input type="datetime-local" name="ends_at" class="form-control"
                                     value="{{ optional($section->ends_at)->format('Y-m-d\TH:i') }}">
@@ -63,42 +80,80 @@
 
                         <button type="submit" class="btn btn-primary btn-sm">Save</button>
                     </form>
-
-                    <hr>
-
-                    <div class="cms-uploader" data-page="{{ $section->page }}" data-section="{{ $section->section_key }}">
-                        <label class="small font-weight-bold d-block">Upload an image (stored on S3, served from the CDN)</label>
-                        <div class="form-row align-items-center">
-                            <div class="col-auto">
-                                <input type="file" class="cms-upload-input" accept="image/*">
-                            </div>
-                            <div class="col-auto">
-                                <button type="button" class="btn btn-outline-secondary btn-sm cms-upload-btn">Upload</button>
-                            </div>
-                        </div>
-                        <div class="input-group input-group-sm mt-2 d-none cms-upload-result" style="max-width: 560px;">
-                            <input type="text" class="form-control cms-upload-url" readonly>
-                            <div class="input-group-append">
-                                <button type="button" class="btn btn-outline-secondary cms-upload-copy">Copy</button>
-                            </div>
-                        </div>
-                        <small class="text-muted">Copy the URL above into the matching image field in the JSON, then Save.</small>
-                    </div>
                 </div>
             </div>
         @empty
             <p class="text-muted">No sections found for "{{ $page }}" yet. Seed them via <code>CmsSectionSeeder</code>.</p>
         @endforelse
+            </div>
+
+            <div class="col-lg-5">
+                <div class="sticky-top" style="top: 20px; z-index: 10;">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <strong>Live Preview</strong>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-secondary active" data-preview-width="390">Mobile</button>
+                                <button type="button" class="btn btn-outline-secondary" data-preview-width="100%">Desktop</button>
+                            </div>
+                        </div>
+                        <div class="card-body p-2 text-center" style="background: #e9ecef;">
+                            <div style="max-height: 78vh; overflow: auto; margin: 0 auto; border: 1px solid #ccc; background: #fff;" id="cms-preview-wrap">
+                                <iframe id="cms-preview-frame" src="{{ $previewUrl }}" style="width: 390px; height: 2400px; border: 0; display: block;" title="Homepage live preview"></iframe>
+                            </div>
+                        </div>
+                        <div class="card-footer d-flex justify-content-between align-items-center">
+                            <small class="text-muted">Saving a section below refreshes this automatically.</small>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="cms-preview-refresh">Refresh now</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 @endsection
 
 @section('script')
+    <style>
+        .cms-section-disabled {
+            opacity: .55;
+        }
+
+        .cms-row {
+            position: relative;
+        }
+    </style>
     <script>
         $(document).ready(function() {
-            $('.cms-upload-btn').on('click', function() {
-                const $wrap = $(this).closest('.cms-uploader');
-                const $input = $wrap.find('.cms-upload-input')[0];
-                const file = $input.files && $input.files[0];
+            let rowCounter = Date.now();
+
+            // Dim a section's body immediately when toggled off, without waiting for save.
+            $(document).on('change', '.cms-active-toggle', function() {
+                const active = this.checked;
+                $(this).closest('.cms-section-card').find('.cms-section-body')
+                    .toggleClass('cms-section-disabled', !active);
+                $(this).closest('.custom-switch').find('.custom-control-label')
+                    .text(active ? 'Active' : 'Disabled');
+            });
+
+            // Generic repeatable list: clone the block's <template>, swap in a fresh index.
+            $(document).on('click', '[data-add-row]', function() {
+                const blockId = $(this).data('add-row');
+                const template = document.getElementById(blockId + '_template');
+                if (!template) return;
+                const html = template.innerHTML.split('__INDEX__').join(String(rowCounter++));
+                $('#' + blockId + '_rows').append(html);
+            });
+
+            $(document).on('click', '[data-remove-row]', function() {
+                $(this).closest('[data-row]').remove();
+            });
+
+            // Per-field image upload (direct to S3, URL comes back already Bunny-CDN-prefixed).
+            $(document).on('click', '.cms-image-upload-btn', function() {
+                const $field = $(this).closest('.cms-image-field');
+                const input = $field.find('.cms-image-input')[0];
+                const file = input.files && input.files[0];
                 if (!file) {
                     alert('Choose an image file first.');
                     return;
@@ -106,31 +161,97 @@
 
                 const formData = new FormData();
                 formData.append('image', file);
-                formData.append('page', $wrap.data('page'));
-                formData.append('section_key', $wrap.data('section'));
+                formData.append('page', $field.data('page'));
+                formData.append('section_key', $field.data('section-key'));
                 formData.append('_token', "{{ csrf_token() }}");
 
+                const $status = $field.find('.cms-image-status');
+                $status.text('Uploading…').removeClass('text-danger text-success');
+
                 $.ajax({
-                    url: "{{ route('admin.cms.upload-image') }}",
-                    type: 'POST',
-                    data: formData,
-                    processData: false,
-                    contentType: false,
-                })
+                        url: "{{ route('admin.cms.upload-image') }}",
+                        type: 'POST',
+                        data: formData,
+                        processData: false,
+                        contentType: false,
+                    })
                     .done((res) => {
                         if (res.success) {
-                            $wrap.find('.cms-upload-result').removeClass('d-none');
-                            $wrap.find('.cms-upload-url').val(res.url);
+                            $field.find('[data-image-preview]').attr('src', res.url).show();
+                            $field.find('[data-image-url]').val(res.url);
+                            $status.text('Uploaded ✓').addClass('text-success');
                         }
                     })
-                    .fail((xhr) => alert(xhr.responseJSON?.message || 'Upload failed'));
+                    .fail((xhr) => {
+                        $status.text(xhr.responseJSON?.message || 'Upload failed').addClass('text-danger');
+                    });
             });
 
-            $('.cms-upload-copy').on('click', function() {
-                const $urlInput = $(this).closest('.cms-uploader').find('.cms-upload-url')[0];
-                $urlInput.select();
-                navigator.clipboard?.writeText($urlInput.value);
+            // Live-preview the URL box too, in case someone pastes a URL instead of uploading.
+            $(document).on('change', '[data-image-url]', function() {
+                $(this).closest('.cms-image-field').find('[data-image-preview]')
+                    .attr('src', this.value).toggle(!!this.value);
             });
+
+            // Product-URL auto-fill for halloween/engagement/product_showcase product cards.
+            $(document).on('click', '.cms-product-fetch-btn', function() {
+                const $row = $(this).closest('[data-row]');
+                const url = $row.find('.cms-product-url').val().trim();
+                const $status = $row.find('.cms-product-fetch-status');
+                if (!url) {
+                    $status.text('Paste a product URL first.').removeClass('text-success').addClass('text-danger');
+                    return;
+                }
+
+                $status.text('Looking up product…').removeClass('text-danger text-success');
+
+                $.ajax({
+                        url: "{{ route('admin.cms.resolve-product') }}",
+                        type: 'POST',
+                        data: {
+                            url: url,
+                            _token: "{{ csrf_token() }}"
+                        },
+                    })
+                    .done((res) => {
+                        if (res.success) {
+                            const p = res.product;
+                            $row.find('.cms-product-name').val(p.name);
+                            $row.find('.cms-product-price').val(p.price);
+                            $row.find('.cms-product-detail').val(p.detail);
+                            $row.find('.cms-product-badge').val(p.badge || '');
+                            $row.find('[data-image-url]').val(p.image);
+                            $row.find('[data-image-preview]').attr('src', p.image).show();
+                            $status.text('Product loaded ✓').addClass('text-success');
+                        }
+                    })
+                    .fail((xhr) => {
+                        $status.text(xhr.responseJSON?.message || "Couldn't resolve that product URL.").addClass(
+                            'text-danger');
+                    });
+            });
+
+            // Live preview panel: cache-bust to force a fresh render, and toggle width to preview mobile vs desktop.
+            const $previewFrame = $('#cms-preview-frame');
+            const previewBaseSrc = $previewFrame.attr('src');
+
+            function refreshPreview() {
+                $previewFrame.attr('src', previewBaseSrc + '?ts=' + Date.now());
+            }
+
+            $('#cms-preview-refresh').on('click', refreshPreview);
+
+            $('[data-preview-width]').on('click', function() {
+                $('[data-preview-width]').removeClass('active');
+                $(this).addClass('active');
+                $previewFrame.css('width', $(this).data('preview-width'));
+            });
+
+            // A save redirects back to this same page with ?success — refresh the preview once on load
+            // so it reflects the change immediately instead of waiting on an explicit click.
+            @if (session('success'))
+                refreshPreview();
+            @endif
         });
     </script>
 @endsection

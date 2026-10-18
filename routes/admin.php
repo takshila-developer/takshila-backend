@@ -126,6 +126,7 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::middleware('permission:cms.update,admin')->group(function () {
         Route::put('/cms/{cmsSection}', [CmsSectionController::class, 'update'])->name('cms.update');
         Route::post('/cms/upload-image', [CmsSectionController::class, 'uploadImage'])->name('cms.upload-image');
+        Route::post('/cms/resolve-product', [CmsSectionController::class, 'resolveProduct'])->name('cms.resolve-product');
     });
 
     Route::middleware('permission:categories.view,admin')->group(function () {
