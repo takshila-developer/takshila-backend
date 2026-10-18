@@ -594,6 +594,9 @@ Route::get('/categories', function (Request $request) {
     }
 });
 
+// Public CMS content (runtime-editable homepage/landing page sections)
+Route::get('/cms/{page}', [App\Http\Controllers\Api\CmsController::class, 'show']);
+
 // Public Product Routes
 Route::prefix('product')->group(function () {
 

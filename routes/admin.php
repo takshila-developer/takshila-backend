@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\ArtisanApplicationController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CmsSectionController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OrderStatusController;
 use App\Http\Controllers\Admin\RoleController;
@@ -118,6 +119,14 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/settings/prompt', [App\Http\Controllers\Admin\SettingController::class, 'updatePrompt'])
         ->middleware('permission:settings.update,admin')
         ->name('settings.prompt.update');
+
+    Route::middleware('permission:cms.view,admin')->group(function () {
+        Route::get('/cms', [CmsSectionController::class, 'index'])->name('cms.index');
+    });
+    Route::middleware('permission:cms.update,admin')->group(function () {
+        Route::put('/cms/{cmsSection}', [CmsSectionController::class, 'update'])->name('cms.update');
+        Route::post('/cms/upload-image', [CmsSectionController::class, 'uploadImage'])->name('cms.upload-image');
+    });
 
     Route::middleware('permission:categories.view,admin')->group(function () {
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');

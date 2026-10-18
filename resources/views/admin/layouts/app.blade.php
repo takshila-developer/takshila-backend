@@ -229,6 +229,11 @@
                             <a href="{{ route('admin.categories.index') }}" class="waves-effect"><i class="mdi mdi-tag-multiple"></i><span>Categories</span></a>
                         </li>
                         @endcan
+                        @can('cms.view')
+                        <li class="{{ request()->routeIs('admin.cms.*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('admin.cms.index') }}" class="waves-effect"><i class="mdi mdi-view-dashboard-outline"></i><span>Homepage CMS</span></a>
+                        </li>
+                        @endcan
                         @can('tags.view')
                         <li class="{{ request()->routeIs('admin.tags.*') ? 'mm-active' : '' }}">
                             <a href="{{ route('admin.tags.index') }}" class="waves-effect"><i class="mdi mdi-tag-text-outline"></i><span>Platform Tags</span></a>

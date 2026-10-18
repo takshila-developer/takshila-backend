@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
         $this->call(SettingSeeder::class);
         $this->call(JobPostingSeeder::class);
         $this->call(DiscountSeeder::class);
+        $this->call(CmsSectionSeeder::class);
         // User::factory(10)->create();
         // User::factory()->create([
         //     'name' => 'Test User',
