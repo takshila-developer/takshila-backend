@@ -4960,6 +4960,24 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
     })->middleware('permission:ai.image.generate,web');
 });
 
+// Design Studio sessions (chat + candidate generation; product only on select)
+Route::middleware('auth:sanctum')->prefix('design-sessions')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\DesignSessionController::class, 'index']);
+    Route::post('/', [\App\Http\Controllers\Api\DesignSessionController::class, 'store']);
+    Route::get('/{id}', [\App\Http\Controllers\Api\DesignSessionController::class, 'show'])
+        ->whereNumber('id');
+    Route::post('/{id}/messages', [\App\Http\Controllers\Api\DesignSessionController::class, 'messages'])
+        ->whereNumber('id');
+    Route::post('/{id}/generate', [\App\Http\Controllers\Api\DesignSessionController::class, 'generate'])
+        ->whereNumber('id')
+        ->middleware('permission:ai.image.generate,web');
+    Route::post('/{id}/refine', [\App\Http\Controllers\Api\DesignSessionController::class, 'refine'])
+        ->whereNumber('id')
+        ->middleware('permission:ai.image.generate,web');
+    Route::post('/{id}/select', [\App\Http\Controllers\Api\DesignSessionController::class, 'select'])
+        ->whereNumber('id');
+});
+
 // Blog API Routes (Public)
 Route::prefix('blog')->group(function () {
 

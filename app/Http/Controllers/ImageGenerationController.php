@@ -188,6 +188,115 @@ class ImageGenerationController extends Controller
         }
     }
 
+    /**
+     * Generate up to 3 image variants without creating Product rows (design-session candidates).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{variants: list<array<string, mixed>>, prompt: string}
+     */
+    public function generateCandidateVariants(array $data): array
+    {
+        if (function_exists('set_time_limit')) {
+            set_time_limit(300);
+        }
+
+        $data['persistMode'] = 'candidate';
+        $data['variantCount'] = max(1, min(3, (int) ($data['variantCount'] ?? 3)));
+
+        $prompt = $this->designPrompt($data);
+        if ($prompt === '') {
+            throw new \Exception('Prompt is required.');
+        }
+        $data['prompt'] = $prompt;
+
+        $variantCount = (int) $data['variantCount'];
+        $variantPrompts = [];
+        for ($i = 0; $i < $variantCount; $i++) {
+            $variantPrompts[] = $variantCount > 1
+                ? $data['prompt']."\n\n".self::VARIANT_STYLE_HINTS[$i % count(self::VARIANT_STYLE_HINTS)]
+                : $data['prompt'];
+        }
+
+        $variants = [];
+        $lastVariantError = null;
+        foreach ($variantPrompts as $variantPrompt) {
+            $variantData = $data;
+            $variantData['prompt'] = $variantPrompt;
+            try {
+                $variantResult = $this->generateImageAndSave($variantData, $variantData);
+                $variantResult['prompt'] = $variantPrompt;
+                $variants[] = $variantResult;
+            } catch (\Exception $e) {
+                $lastVariantError = $e;
+                Log::warning('Candidate variant generation failed; continuing', ['error' => $e->getMessage()]);
+            }
+        }
+
+        if ($variants === []) {
+            throw $lastVariantError ?? new \Exception('Image generation failed. Please try again.');
+        }
+
+        return [
+            'prompt' => $prompt,
+            'variants' => $variants,
+        ];
+    }
+
+    /**
+     * Refine a previous candidate image (single output, no Product row).
+     *
+     * @param  array<string, mixed>  $data  Must include editPrompt + referenceImageUrl
+     * @return array{variants: list<array<string, mixed>>, prompt: string}
+     */
+    public function generateCandidateRefinement(array $data): array
+    {
+        if (function_exists('set_time_limit')) {
+            set_time_limit(300);
+        }
+
+        $editPrompt = trim((string) ($data['editPrompt'] ?? ''));
+        $referenceImageUrl = trim((string) ($data['referenceImageUrl'] ?? ''));
+        if ($editPrompt === '') {
+            throw new \Exception('A refinement instruction is required.');
+        }
+        if ($referenceImageUrl === '') {
+            throw new \Exception('A reference image is required for refinement.');
+        }
+
+        $data['persistMode'] = 'candidate';
+        $data['variantCount'] = 1;
+        $data['editPrompt'] = $editPrompt;
+        $data['referenceImageUrl'] = $referenceImageUrl;
+
+        $prompt = $this->designPrompt($data);
+        if ($prompt === '') {
+            throw new \Exception('Prompt is required.');
+        }
+
+        $data['prompt'] = $prompt
+            ."\n\nRefinement instruction: {$editPrompt}. Preserve the overall design composition, geometry, "
+            .'and framing from the reference image; apply only the requested change. Maintain consistent '
+            .'studio lighting (soft key light from the upper-left, subtle rim light) and photographic perspective.';
+
+        try {
+            $refResponse = Http::timeout(30)->get($referenceImageUrl);
+            if ($refResponse->successful()) {
+                $data['_reference_image_base64'] = base64_encode($refResponse->body());
+                $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
+            }
+        } catch (\Exception $e) {
+            Log::warning('Failed to download reference image for refinement', ['error' => $e->getMessage()]);
+        }
+
+        $variantResult = $this->generateImageAndSave($data, $data);
+        $variantResult['prompt'] = $data['prompt'];
+
+        return [
+            'prompt' => $data['prompt'],
+            'variants' => [$variantResult],
+        ];
+    }
+
     public function generateImage(Request $request)
     {
         // A divergent batch makes up to 3 sequential provider calls (plus retries), which
@@ -676,10 +785,35 @@ class ImageGenerationController extends Controller
                 'image_1' => $storageResult['url'],
             ];
 
+            $persistMode = strtolower((string) ($data['persistMode'] ?? $meta_data['persistMode'] ?? 'product'));
+            if ($persistMode === 'candidate') {
+                $this->recordImageGenerationUsage(
+                    aiModel: $aiModel,
+                    accountId: $accountId,
+                    productId: null,
+                    providerCode: $providerCode,
+                    modelName: $modelName,
+                    prompt: $prompt,
+                    result: $result,
+                    success: true,
+                );
+
+                return [
+                    'image_path' => $storageResult['url'],
+                    'item_id' => null,
+                    'storage_path' => $fileName,
+                    'storage_type' => $storageResult['storage_type'],
+                    'ai_model_id' => $aiModel->id,
+                    'provider_code' => $providerCode,
+                    'model_name' => $modelName,
+                    'persist_mode' => 'candidate',
+                ];
+            }
+
             $resolvedCategory = Category::resolveFromPayload($meta_data, true);
             $categoryId = $resolvedCategory?->id ?? Category::defaultRingId();
 
-            unset($meta_data['credential_id'], $meta_data['ai_model_id'], $meta_data['_reference_image_base64'], $meta_data['_reference_image_mime']);
+            unset($meta_data['credential_id'], $meta_data['ai_model_id'], $meta_data['_reference_image_base64'], $meta_data['_reference_image_mime'], $meta_data['persistMode']);
 
             try {
                 $item = Product::create([
@@ -739,6 +873,7 @@ class ImageGenerationController extends Controller
                     'ai_model_id' => $aiModel->id,
                     'provider_code' => $providerCode,
                     'model_name' => $modelName,
+                    'persist_mode' => 'product',
                 ];
             } catch (\Exception $e) {
                 Log::error('Failed to save product to database', ['error' => $e->getMessage()]);
