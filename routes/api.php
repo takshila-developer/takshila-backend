@@ -658,6 +658,7 @@ Route::prefix('product')->group(function () {
         ->defaults('engageableType', EngageableType::PRODUCT);
 
     // Community feed — products + standalone posts (paginated)
+    // Optional filters: min_price, max_price, metal (yellow gold|white gold|rose gold|silver|all metals)
     Route::get('/', [ApiCommunityController::class, 'index']);
 
     // Get single product details with reviews and likes

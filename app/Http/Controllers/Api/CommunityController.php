@@ -29,7 +29,26 @@ class CommunityController extends Controller
                 'product_type_id' => 'sometimes|integer|exists:categories,id',
                 'root_category_id' => 'sometimes|integer|exists:categories,id',
                 'tag' => 'sometimes',
+                'min_price' => 'sometimes|numeric|min:0',
+                'max_price' => 'sometimes|numeric|min:0',
+                'metal' => 'sometimes',
             ]);
+
+            $minPrice = $request->filled('min_price') ? (float) $request->input('min_price') : null;
+            $maxPrice = $request->filled('max_price') ? (float) $request->input('max_price') : null;
+
+            if ($minPrice !== null && $maxPrice !== null && $maxPrice < $minPrice) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'max_price' => ['The max price must be greater than or equal to the min price.'],
+                ]);
+            }
+
+            $parsedMetals = Product::metalFiltersFromRequest($request);
+            if ($parsedMetals['invalid'] !== []) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'metal' => ['Metal must be one of: yellow gold, white gold, rose gold, silver, platinum, gold, or all metals.'],
+                ]);
+            }
 
             $perPage = max(1, (int) $request->get('per_page', 12));
             $page = max(1, (int) $request->get('page', 1));
@@ -40,8 +59,14 @@ class CommunityController extends Controller
                 ? (int) $request->input('root_category_id')
                 : null;
             $filterTagSlugs = Product::tagSlugsFromRequest($request);
+            $filterMetals = $parsedMetals['filters'];
+            $hasPriceFilter = $minPrice !== null || $maxPrice !== null;
 
-            $includePosts = $filterCategoryIds === [] && $filterRootCategoryId === null && $filterTagSlugs === [];
+            $includePosts = $filterCategoryIds === []
+                && $filterRootCategoryId === null
+                && $filterTagSlugs === []
+                && $filterMetals === []
+                && ! $hasPriceFilter;
 
             $productsFeedQuery = Product::query()
                 ->where('is_community_uploaded', true)
@@ -56,6 +81,14 @@ class CommunityController extends Controller
 
             if ($filterTagSlugs !== []) {
                 $productsFeedQuery->whereMatchesTagSlugsFilter($filterTagSlugs);
+            }
+
+            if ($hasPriceFilter) {
+                $productsFeedQuery->whereMatchesPriceRange($minPrice, $maxPrice);
+            }
+
+            if ($filterMetals !== []) {
+                $productsFeedQuery->whereMatchesMetalFilter($filterMetals);
             }
 
             $feedQuery = $includePosts

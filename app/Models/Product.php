@@ -347,6 +347,53 @@ class Product extends Model
     }
 
     /**
+     * Inclusive price range against the stored product price.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     */
+    public function scopeWhereMatchesPriceRange($query, ?float $minPrice, ?float $maxPrice): void
+    {
+        if ($minPrice !== null) {
+            $query->where('products.price', '>=', $minPrice);
+        }
+
+        if ($maxPrice !== null) {
+            $query->where('products.price', '<=', $maxPrice);
+        }
+    }
+
+    /**
+     * Match any of the given metal chips. Gold colors also require goldType.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     * @param  list<array{metal_type: string, gold_type: ?string}>  $filters
+     */
+    public function scopeWhereMatchesMetalFilter($query, array $filters): void
+    {
+        if ($filters === []) {
+            return;
+        }
+
+        $query->where(function ($outer) use ($filters) {
+            foreach ($filters as $filter) {
+                $outer->orWhere(function ($inner) use ($filter) {
+                    $inner->whereRaw(
+                        "LOWER(JSON_UNQUOTE(JSON_EXTRACT(products.meta_data, '$.metalType'))) = ?",
+                        [$filter['metal_type']]
+                    );
+
+                    if ($filter['gold_type'] !== null) {
+                        $inner->whereRaw(
+                            "LOWER(JSON_UNQUOTE(JSON_EXTRACT(products.meta_data, '$.goldType'))) = ?",
+                            [$filter['gold_type']]
+                        );
+                    }
+                });
+            }
+        });
+    }
+
+    /**
      * Reads every value of a repeated query param, e.g. `?tag=a&tag=b`.
      * PHP collapses repeated non-bracket keys to the last value before
      * Laravel ever sees them, so this walks the raw query string instead.
@@ -395,6 +442,82 @@ class Product extends Model
             $slugs,
             fn (string $slug) => $slug !== ''
         )));
+    }
+
+    /** @var array<string, array{metal_type: string, gold_type: ?string}> */
+    private const METAL_FILTER_MAP = [
+        'yellow_gold' => ['metal_type' => 'gold', 'gold_type' => 'yellow'],
+        'white_gold' => ['metal_type' => 'gold', 'gold_type' => 'white'],
+        'rose_gold' => ['metal_type' => 'gold', 'gold_type' => 'rose'],
+        'silver' => ['metal_type' => 'silver', 'gold_type' => null],
+        'platinum' => ['metal_type' => 'platinum', 'gold_type' => null],
+        'gold' => ['metal_type' => 'gold', 'gold_type' => null],
+    ];
+
+    /** @var list<string> */
+    private const METAL_FILTER_ALL = ['all', 'all_metals', 'all_metal'];
+
+    /**
+     * Reads `metal` as a single value, a comma list, `metal[]`, or repeated
+     * `?metal=a&metal=b`. "All metals" is ignored. Unknown tokens are returned
+     * in `invalid` so the caller can reject the request.
+     *
+     * @return array{filters: list<array{metal_type: string, gold_type: ?string}>, invalid: list<string>}
+     */
+    public static function metalFiltersFromRequest(\Illuminate\Http\Request $request): array
+    {
+        $raw = self::repeatedQueryParamValues($request, 'metal');
+        $input = $request->input('metal');
+
+        if (is_array($input)) {
+            foreach ($input as $value) {
+                if (is_scalar($value)) {
+                    $raw[] = (string) $value;
+                }
+            }
+        } elseif ($raw === [] && is_scalar($input)) {
+            $raw[] = (string) $input;
+        }
+
+        $filters = [];
+        $invalid = [];
+        $seen = [];
+
+        foreach ($raw as $piece) {
+            foreach (explode(',', (string) $piece) as $token) {
+                $key = self::normalizeMetalToken($token);
+
+                if ($key === '' || in_array($key, self::METAL_FILTER_ALL, true)) {
+                    continue;
+                }
+
+                if (! isset(self::METAL_FILTER_MAP[$key])) {
+                    $invalid[] = trim($token);
+
+                    continue;
+                }
+
+                if (isset($seen[$key])) {
+                    continue;
+                }
+
+                $seen[$key] = true;
+                $filters[] = self::METAL_FILTER_MAP[$key];
+            }
+        }
+
+        return [
+            'filters' => $filters,
+            'invalid' => array_values(array_unique($invalid)),
+        ];
+    }
+
+    private static function normalizeMetalToken(string $value): string
+    {
+        $value = strtolower(trim($value));
+        $value = preg_replace('/[\s\-]+/', '_', $value) ?? $value;
+
+        return $value;
     }
 
     /**
