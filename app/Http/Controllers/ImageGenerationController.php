@@ -209,6 +209,16 @@ class ImageGenerationController extends Controller
         }
         $data['prompt'] = $prompt;
 
+        $sketch = $data['_sketch_image_base64'] ?? null;
+        if (is_string($sketch) && $sketch !== '') {
+            $data['_reference_image_base64'] = $sketch;
+            $data['_reference_image_mime'] = $data['_sketch_image_mime'] ?? 'image/jpeg';
+            unset($data['_sketch_image_base64'], $data['_sketch_image_mime']);
+            $data['prompt'] .= "\n\nThe attached image is a photo or sketch from the customer. "
+                .'Treat it as the visual brief: follow its silhouette, motif, and notable details, '
+                .'and render a finished studio photograph of the jewellery described above.';
+        }
+
         $variantCount = (int) $data['variantCount'];
         $variantPrompts = [];
         for ($i = 0; $i < $variantCount; $i++) {
@@ -273,10 +283,19 @@ class ImageGenerationController extends Controller
             throw new \Exception('Prompt is required.');
         }
 
+        $sketchNote = '';
+        $sketch = $data['_sketch_image_base64'] ?? null;
+        if (is_string($sketch) && $sketch !== '') {
+            $sketchNote = ' A second image is attached: it is a photo or sketch the customer supplied. '
+                .'Use it only as a visual reference for the requested change. Do not replace the whole piece '
+                .'with that image unless the instruction asks you to.';
+        }
+
         $data['prompt'] = $prompt
-            ."\n\nRefinement instruction: {$editPrompt}. Preserve the overall design composition, geometry, "
-            .'and framing from the reference image; apply only the requested change. Maintain consistent '
-            .'studio lighting (soft key light from the upper-left, subtle rim light) and photographic perspective.';
+            ."\n\nRefinement instruction: {$editPrompt}. The first image is the current design. "
+            .'Preserve its overall composition, geometry, and framing; apply only the requested change. '
+            .'Maintain consistent studio lighting (soft key light from the upper-left, subtle rim light) '
+            .'and photographic perspective.'.$sketchNote;
 
         try {
             $refResponse = Http::timeout(30)->get($referenceImageUrl);
@@ -699,6 +718,10 @@ class ImageGenerationController extends Controller
                     $generationOptions['reference_image_base64'] = $data['_reference_image_base64'];
                     $generationOptions['reference_image_mime'] = $data['_reference_image_mime'] ?? 'image/png';
                 }
+                if (!empty($data['_sketch_image_base64'] ?? null)) {
+                    $generationOptions['sketch_image_base64'] = $data['_sketch_image_base64'];
+                    $generationOptions['sketch_image_mime'] = $data['_sketch_image_mime'] ?? 'image/jpeg';
+                }
             } elseif ($providerCode === Provider::CODE_OPENAI) {
                 $generationOptions['model'] = $modelName !== '' ? $modelName : 'gpt-image-2';
                 $generationOptions['size'] = (string) ($config['size'] ?? '1024x1024');
@@ -813,7 +836,15 @@ class ImageGenerationController extends Controller
             $resolvedCategory = Category::resolveFromPayload($meta_data, true);
             $categoryId = $resolvedCategory?->id ?? Category::defaultRingId();
 
-            unset($meta_data['credential_id'], $meta_data['ai_model_id'], $meta_data['_reference_image_base64'], $meta_data['_reference_image_mime'], $meta_data['persistMode']);
+            unset(
+                $meta_data['credential_id'],
+                $meta_data['ai_model_id'],
+                $meta_data['_reference_image_base64'],
+                $meta_data['_reference_image_mime'],
+                $meta_data['_sketch_image_base64'],
+                $meta_data['_sketch_image_mime'],
+                $meta_data['persistMode']
+            );
 
             try {
                 $item = Product::create([

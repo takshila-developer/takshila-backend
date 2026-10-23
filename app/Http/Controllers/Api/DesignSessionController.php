@@ -236,6 +236,7 @@ class DesignSessionController extends Controller
             'centerStoneCarat' => ['nullable', 'numeric', 'min:0'],
             'totalCaratWeight' => ['nullable', 'numeric', 'min:0'],
             'variantCount' => ['nullable', 'integer', 'min:1', 'max:3'],
+            'reference_image' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:8192'],
         ]);
 
         $prompt = trim((string) ($data['prompt'] ?? ''));
@@ -253,6 +254,7 @@ class DesignSessionController extends Controller
         $session->save();
 
         $payload = $this->buildGeneratePayload($session, $data, $prompt);
+        $this->applyUploadedReference($request, $payload);
 
         try {
             /** @var ImageGenerationController $imageController */
@@ -444,6 +446,7 @@ class DesignSessionController extends Controller
         $data = $request->validate([
             'edit_prompt' => ['required', 'string', 'max:2000'],
             'candidate_id' => ['nullable', 'integer'],
+            'reference_image' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:8192'],
         ]);
 
         $editPrompt = trim($data['edit_prompt']);
@@ -482,6 +485,7 @@ class DesignSessionController extends Controller
         $payload['editPrompt'] = $editPrompt;
         $payload['referenceImageUrl'] = $base->image_url;
         $payload['variantCount'] = 1;
+        $hadReference = $this->applyUploadedReference($request, $payload);
 
         try {
             /** @var ImageGenerationController $imageController */
@@ -548,13 +552,16 @@ class DesignSessionController extends Controller
             'design_session_id' => $session->id,
             'role' => DesignMessage::ROLE_USER,
             'content' => $editPrompt,
-            'payload' => ['type' => 'refine_request'],
+            'payload' => [
+                'type' => 'refine_request',
+                'had_reference_image' => $hadReference,
+            ],
         ]);
 
         DesignMessage::create([
             'design_session_id' => $session->id,
             'role' => DesignMessage::ROLE_ASSISTANT,
-            'content' => "Here's a new version ({$versionLabel}). I've applied “{$editPrompt}” while keeping your direction.",
+            'content' => "Here's {$versionLabel}: {$editPrompt}. Everything else is kept as it was.",
             'payload' => [
                 'type' => 'version_created',
                 'candidate_id' => $candidate->id,
@@ -631,6 +638,33 @@ class DesignSessionController extends Controller
 
             return $product;
         });
+    }
+
+    /**
+     * Attach a customer photo or sketch to the generation payload.
+     * The bytes stay on the request only; they are not written to the session.
+     */
+    private function applyUploadedReference(Request $request, array &$payload): bool
+    {
+        $file = $request->file('reference_image');
+        if (! $file || ! $file->isValid()) {
+            return false;
+        }
+
+        $bytes = $file->get();
+        if (! is_string($bytes) || $bytes === '') {
+            return false;
+        }
+
+        $mime = $file->getMimeType() ?: 'image/jpeg';
+        if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+            $mime = 'image/jpeg';
+        }
+
+        $payload['_sketch_image_base64'] = base64_encode($bytes);
+        $payload['_sketch_image_mime'] = $mime;
+
+        return true;
     }
 
     private function ownedSession(int $id): DesignSession
