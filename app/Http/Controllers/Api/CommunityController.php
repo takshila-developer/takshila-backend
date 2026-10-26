@@ -20,6 +20,15 @@ class CommunityController extends Controller
     /** @var list<string> */
     private const PRODUCT_CATEGORY_EAGER = ['category.parent'];
 
+    /**
+     * Discrete budget slider stops for community / shop display.
+     * Clients filter with min_price + max_price (e.g. up to $150 → min_price=0&max_price=150).
+     * Omit both (or pass neither) for "Any".
+     *
+     * @var list<int>
+     */
+    private const BUDGET_STOPS = [100, 150, 200, 300];
+
     public function index(Request $request): JsonResponse
     {
         try {
@@ -193,6 +202,7 @@ class CommunityController extends Controller
                     'products' => $items,
                     'items' => $items,
                     'designers_count' => $designersCount,
+                    'budget' => $this->budgetFilterPayload($minPrice, $maxPrice),
                     'pagination' => [
                         'current_page' => $page,
                         'last_page' => $lastPage,
@@ -218,6 +228,54 @@ class CommunityController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Budget slider options for the community feed UI.
+     *
+     * @return array{
+     *     stops: list<array{value: int|null, label: string, max_price: int|null}>,
+     *     min_price: float|null,
+     *     max_price: float|null,
+     *     label: string
+     * }
+     */
+    private function budgetFilterPayload(?float $minPrice, ?float $maxPrice): array
+    {
+        $stops = [];
+        foreach (self::BUDGET_STOPS as $value) {
+            $stops[] = [
+                'value' => $value,
+                'label' => '$'.$value,
+                'max_price' => $value,
+            ];
+        }
+        $stops[] = [
+            'value' => null,
+            'label' => 'Any',
+            'max_price' => null,
+        ];
+
+        $label = 'Any budget';
+        if ($maxPrice !== null) {
+            $matched = null;
+            foreach (self::BUDGET_STOPS as $stop) {
+                if ((float) $stop === $maxPrice) {
+                    $matched = $stop;
+                    break;
+                }
+            }
+            $label = $matched !== null
+                ? 'Up to $'.$matched
+                : 'Up to $'.rtrim(rtrim(number_format($maxPrice, 2, '.', ''), '0'), '.');
+        }
+
+        return [
+            'stops' => $stops,
+            'min_price' => $minPrice,
+            'max_price' => $maxPrice,
+            'label' => $label,
+        ];
     }
 
     /**
