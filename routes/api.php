@@ -659,6 +659,8 @@ Route::prefix('product')->group(function () {
 
     // Community feed — products + standalone posts (paginated)
     // Optional filters: min_price, max_price, metal (yellow gold|white gold|rose gold|silver|all metals)
+    // Budget UI stops (returned as data.budget.stops): $100, $150, $200, $300, Any
+    // Example up to $200: GET /api/product?min_price=0&max_price=200&page=1&per_page=12
     Route::get('/', [ApiCommunityController::class, 'index']);
 
     // Get single product details with reviews and likes
@@ -4963,20 +4965,24 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
 
 // Design Studio sessions (chat + candidate generation; product only on select)
 Route::middleware('auth:sanctum')->prefix('design-sessions')->group(function () {
+    // {id} = 8-char public code (e.g. K7M2N9PX) or legacy numeric id
+    $sessionId = '[A-Za-z0-9]{8}|[0-9]+';
     Route::get('/', [\App\Http\Controllers\Api\DesignSessionController::class, 'index']);
     Route::post('/', [\App\Http\Controllers\Api\DesignSessionController::class, 'store']);
     Route::get('/{id}', [\App\Http\Controllers\Api\DesignSessionController::class, 'show'])
-        ->whereNumber('id');
+        ->where('id', $sessionId);
     Route::post('/{id}/messages', [\App\Http\Controllers\Api\DesignSessionController::class, 'messages'])
-        ->whereNumber('id');
+        ->where('id', $sessionId);
     Route::post('/{id}/generate', [\App\Http\Controllers\Api\DesignSessionController::class, 'generate'])
-        ->whereNumber('id')
+        ->where('id', $sessionId)
         ->middleware('permission:ai.image.generate,web');
     Route::post('/{id}/refine', [\App\Http\Controllers\Api\DesignSessionController::class, 'refine'])
-        ->whereNumber('id')
+        ->where('id', $sessionId)
         ->middleware('permission:ai.image.generate,web');
     Route::post('/{id}/select', [\App\Http\Controllers\Api\DesignSessionController::class, 'select'])
-        ->whereNumber('id');
+        ->where('id', $sessionId);
+    Route::post('/{id}/suggest-names', [\App\Http\Controllers\Api\DesignSessionController::class, 'suggestNames'])
+        ->where('id', $sessionId);
 });
 
 // Blog API Routes (Public)

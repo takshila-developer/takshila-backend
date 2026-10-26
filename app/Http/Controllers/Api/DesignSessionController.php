@@ -65,7 +65,7 @@ class DesignSessionController extends Controller
             };
 
             return [
-                'id' => $session->id,
+                'id' => $session->public_id ?: (string) $session->id,
                 'title' => $title,
                 'status' => $session->status,
                 'status_label' => $statusLabel,
@@ -126,7 +126,7 @@ class DesignSessionController extends Controller
         ], 201);
     }
 
-    public function show(int $id)
+    public function show(string $id)
     {
         $session = $this->ownedSession($id);
         $session->load(['messages', 'candidates']);
@@ -137,7 +137,7 @@ class DesignSessionController extends Controller
         ]);
     }
 
-    public function messages(Request $request, int $id, DesignChatService $chat)
+    public function messages(Request $request, string $id, DesignChatService $chat)
     {
         $session = $this->ownedSession($id);
 
@@ -213,7 +213,7 @@ class DesignSessionController extends Controller
         ]);
     }
 
-    public function generate(Request $request, int $id)
+    public function generate(Request $request, string $id)
     {
         if (function_exists('set_time_limit')) {
             set_time_limit(300);
@@ -343,7 +343,7 @@ class DesignSessionController extends Controller
      * Mark a direction/version as the active selection.
      * Pass promote=true to create/update the Product (used when leaving Refine for materials).
      */
-    public function select(Request $request, int $id)
+    public function select(Request $request, string $id)
     {
         $session = $this->ownedSession($id);
 
@@ -429,9 +429,44 @@ class DesignSessionController extends Controller
     }
 
     /**
+     * AI-suggested product names for the selected (or given) direction.
+     */
+    public function suggestNames(Request $request, string $id, DesignChatService $chat)
+    {
+        $session = $this->ownedSession($id);
+
+        $data = $request->validate([
+            'candidate_id' => ['nullable', 'integer'],
+        ]);
+
+        $candidate = null;
+        if (! empty($data['candidate_id'])) {
+            $candidate = DesignCandidate::query()
+                ->where('design_session_id', $session->id)
+                ->whereKey($data['candidate_id'])
+                ->first();
+        }
+        if (! $candidate && $session->selected_candidate_id) {
+            $candidate = DesignCandidate::query()
+                ->where('design_session_id', $session->id)
+                ->whereKey($session->selected_candidate_id)
+                ->first();
+        }
+
+        $names = $chat->suggestNames($session, $candidate);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'names' => $names,
+            ],
+        ]);
+    }
+
+    /**
      * Refine the selected (or given) candidate into a new version candidate.
      */
-    public function refine(Request $request, int $id)
+    public function refine(Request $request, string $id)
     {
         if (function_exists('set_time_limit')) {
             set_time_limit(300);
@@ -667,12 +702,14 @@ class DesignSessionController extends Controller
         return true;
     }
 
-    private function ownedSession(int $id): DesignSession
+    private function ownedSession(string $id): DesignSession
     {
-        return DesignSession::query()
-            ->whereKey($id)
-            ->where('user_id', Auth::id())
-            ->firstOrFail();
+        $session = DesignSession::findOwnedForUser($id, (int) Auth::id());
+        if (! $session) {
+            abort(404);
+        }
+
+        return $session;
     }
 
     /**
@@ -726,7 +763,7 @@ class DesignSessionController extends Controller
     private function serializeSession(DesignSession $session): array
     {
         return [
-            'id' => $session->id,
+            'id' => $session->public_id ?: (string) $session->id,
             'status' => $session->status,
             'category_id' => $session->category_id,
             'category_slug' => $session->category_slug,

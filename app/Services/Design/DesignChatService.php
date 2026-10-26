@@ -30,6 +30,139 @@ Respond ONLY with valid JSON matching this shape:
 }
 PROMPT;
 
+    private const NAME_FALLBACK = ['The Heirloom', 'Eleanor', 'Aurelia'];
+
+    private const NAME_SYSTEM_PROMPT = <<<'PROMPT'
+You name fine jewellery pieces for Takshila Design Studio.
+Given the design brief, piece type, feeling/style, and chosen direction, suggest exactly 3 short, elegant product names.
+Rules:
+- 1–3 words each (optional leading "The ")
+- Evocative, wearable, not gimmicky or trademark-heavy
+- Distinct from each other (mix classic given-name, poetic noun, and mood)
+- No quotes, no numbering, no explanations
+Respond ONLY with valid JSON: {"names":["Name One","Name Two","Name Three"]}
+PROMPT;
+
+    /**
+     * Suggest 3 jewellery names for the current design session / selected direction.
+     *
+     * @return list<string>
+     */
+    public function suggestNames(DesignSession $session, ?\App\Models\DesignCandidate $candidate = null): array
+    {
+        $aiModel = AiModel::resolveForTextGeneration();
+        if (! $aiModel) {
+            return self::NAME_FALLBACK;
+        }
+
+        $account = $aiModel->resolveAccount();
+        $apiKey = $account?->getDecryptedCredential('api_key');
+        if (! $apiKey) {
+            return self::NAME_FALLBACK;
+        }
+
+        $config = is_array($aiModel->config) ? $aiModel->config : [];
+        $modelName = (string) ($config['model_name'] ?? $aiModel->name ?: 'gpt-4o-mini');
+        $timeout = min(45, (int) ($config['timeout_seconds'] ?? 45));
+
+        $direction = $candidate?->label
+            ?: $candidate?->direction_key
+            ?: 'selected direction';
+        $brief = trim((string) ($session->brief_prompt ?: ''));
+        $userPrompt = 'Suggest 3 names for this piece.'
+            ."\nPiece type: ".($session->piece_type ?: 'jewellery')
+            ."\nFeeling: ".($session->feeling ?: 'unspecified')
+            ."\nDirection: {$direction}"
+            ."\nBrief: ".($brief !== '' ? \Illuminate\Support\Str::limit($brief, 400) : 'none');
+
+        $started = microtime(true);
+        try {
+            $response = Http::withToken($apiKey)
+                ->timeout($timeout)
+                ->acceptJson()
+                ->post('https://api.openai.com/v1/chat/completions', [
+                    'model' => $modelName,
+                    'temperature' => 0.85,
+                    'max_tokens' => 120,
+                    'response_format' => ['type' => 'json_object'],
+                    'messages' => [
+                        ['role' => 'system', 'content' => self::NAME_SYSTEM_PROMPT],
+                        ['role' => 'user', 'content' => $userPrompt],
+                    ],
+                ]);
+
+            $latencyMs = (int) round((microtime(true) - $started) * 1000);
+            $body = $response->json();
+            $content = (string) data_get($body, 'choices.0.message.content', '');
+
+            $this->recordUsage(
+                aiModel: $aiModel,
+                accountId: $account?->id,
+                success: $response->successful(),
+                statusCode: $response->status(),
+                latencyMs: $latencyMs,
+                modelName: $modelName,
+                promptLength: mb_strlen($userPrompt),
+                response: is_array($body) ? $body : null,
+                errorMessage: $response->successful() ? null : ($response->body() ?: 'Name suggest failed'),
+                kind: 'design_name_suggest',
+            );
+
+            if (! $response->successful() || $content === '') {
+                return self::NAME_FALLBACK;
+            }
+
+            return $this->normalizeNames($content);
+        } catch (\Throwable $e) {
+            Log::warning('Design name suggest exception', ['error' => $e->getMessage()]);
+
+            return self::NAME_FALLBACK;
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function normalizeNames(string $content): array
+    {
+        $decoded = json_decode($content, true);
+        $raw = is_array($decoded) ? ($decoded['names'] ?? []) : [];
+        if (! is_array($raw)) {
+            return self::NAME_FALLBACK;
+        }
+
+        $names = [];
+        foreach ($raw as $item) {
+            if (! is_string($item)) {
+                continue;
+            }
+            $name = trim(preg_replace('/\s+/', ' ', $item) ?? '');
+            $name = trim($name, " \t\n\r\0\x0B\"'");
+            if ($name === '' || mb_strlen($name) > 40) {
+                continue;
+            }
+            if (! in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+            if (count($names) >= 3) {
+                break;
+            }
+        }
+
+        if (count($names) < 3) {
+            foreach (self::NAME_FALLBACK as $fallback) {
+                if (! in_array($fallback, $names, true)) {
+                    $names[] = $fallback;
+                }
+                if (count($names) >= 3) {
+                    break;
+                }
+            }
+        }
+
+        return array_slice($names, 0, 3);
+    }
+
     /**
      * @param  list<DesignMessage>  $history
      * @return array{reply: string, piece_type: ?string, feeling: ?string, ready_to_generate: bool, suggested_chips: list<string>}
@@ -196,6 +329,7 @@ PROMPT;
         int $promptLength,
         ?array $response,
         ?string $errorMessage,
+        string $kind = 'design_chat',
     ): void {
         try {
             $usage = data_get($response, 'usage', []);
@@ -204,7 +338,7 @@ PROMPT;
                 'ai_model_id' => $aiModel->id,
                 'account_id' => $accountId,
                 'product_id' => null,
-                'kind' => 'design_chat',
+                'kind' => $kind,
                 'endpoint' => 'openai:/v1/chat/completions',
                 'provider_code' => Provider::CODE_OPENAI,
                 'model_name' => $modelName,
