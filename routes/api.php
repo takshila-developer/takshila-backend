@@ -1064,7 +1064,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'description' => 'required|string',
                 'price' => 'required|numeric|min:0',
                 'images' => 'required|array|min:1',
-                'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
+                'images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:8192',
                 'meta_data' => 'sometimes|array',
                 'is_community_uploaded' => 'sometimes|boolean',
                 'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
@@ -1176,14 +1176,14 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $rules = [
                 'name' => 'nullable|string|max:255',
                 'description' => 'nullable|string|max:1000',
-                'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+                'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:8192',
                 'delete_images' => 'nullable|array',
                 'delete_images.*' => 'nullable|string',
                 'replace_all_images' => 'nullable|boolean',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
                 'weight' => 'nullable|numeric|min:0',
                 'metalType' => 'nullable|string|in:gold,silver,platinum',
-                'stoneType' => 'nullable|string|in:diamond,moissanite',
+                'stoneType' => 'nullable|string|in:diamond,moissanite,sapphire',
                 'totalCaratWeight' => 'nullable|numeric|min:0',
                 'diamondShape' => 'nullable|string',
                 'centerStoneCarat' => 'nullable|numeric|min:0',
@@ -1204,8 +1204,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'description.string' => 'Description must be text.',
                 'description.max' => 'Description cannot exceed 1000 characters.',
                 'images.*.image' => 'Each image must be a valid image file.',
-                'images.*.mimes' => 'Images must be jpeg, png, jpg, or gif format.',
-                'images.*.max' => 'Each image cannot exceed 2MB.',
+                'images.*.mimes' => 'Images must be jpeg, png, jpg, gif, or webp format.',
+                'images.*.max' => 'Each image cannot exceed 8MB.',
                 'delete_images.array' => 'Delete images must be an array.',
                 'delete_images.*.string' => 'Delete images must be file names (strings).',
                 'replace_all_images.boolean' => 'Replace all images must be true or false.',
@@ -1213,7 +1213,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'ringSize.min' => 'Ring size must be at least 3.',
                 'ringSize.max' => 'Ring size cannot exceed 13.5.',
                 'metalType.in' => 'Metal type must be gold, silver, or platinum.',
-                'stoneType.in' => 'Stone type must be diamond or moissanite.',
+                'stoneType.in' => 'Stone type must be diamond, moissanite, or sapphire.',
                 'totalCaratWeight.numeric' => 'Total carat weight must be a number.',
                 'totalCaratWeight.min' => 'Total carat weight must be at least 0.',
                 'goldKarat.in' => 'Gold karat must be 10K, 14K, or 18K.',
@@ -1333,7 +1333,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 if ($metaData['metalType'] === 'gold') {
                     $hasRequiredFields = $hasRequiredFields && isset($metaData['goldKarat']) && isset($metaData['goldType']);
                 }
-                if ($metaData['stoneType'] === 'diamond') {
+                if (in_array($metaData['stoneType'] ?? '', ['diamond', 'sapphire'], true)) {
                     $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
                 }
 
@@ -1352,8 +1352,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         $calculationData['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
                     }
 
-                    // Add quality only if stone type is diamond
-                    if ($calculationData['stoneType'] === 'diamond') {
+                    // Quality ladder for diamond + sapphire
+                    if (in_array($calculationData['stoneType'], ['diamond', 'sapphire'], true)) {
                         $calculationData['quality'] = $metaData['quality'] ?? 'good';
                     } else {
                         $calculationData['quality'] = 'good'; // Default for moissanite (not used)
@@ -4557,7 +4557,7 @@ Route::prefix('calculate')->group(function () {
                 'ringSize' => 'sometimes|numeric|min:3|max:13.5',
                 'weight' => 'sometimes|numeric|min:0',
                 'metalType' => 'required|string|in:gold,silver,platinum',
-                'stoneType' => 'required|string|in:diamond,moissanite',
+                'stoneType' => 'required|string|in:diamond,moissanite,sapphire',
                 'centerStoneCarat' => 'sometimes|numeric|min:0',
                 'sideStoneCarat' => 'sometimes|numeric|min:0',
                 'totalCaratWeight' => 'required|numeric|min:0',
@@ -4580,8 +4580,11 @@ Route::prefix('calculate')->group(function () {
                 $rules['stoneType'] = 'required|string|in:diamond';
             }
 
-            // Quality is only required for diamond stone type
-            if ($request->stoneType === 'diamond' || $request->metalType === 'platinum') {
+            // Quality required for diamond + sapphire (shared pricing ladder)
+            if (
+                in_array($request->stoneType, ['diamond', 'sapphire'], true)
+                || $request->metalType === 'platinum'
+            ) {
                 $rules['quality'] = 'required|string|in:good,premium,excellent';
             } else {
                 $rules['quality'] = 'sometimes|string|in:good,premium,excellent';
@@ -4631,8 +4634,8 @@ Route::prefix('calculate')->group(function () {
                 $data['stoneType'] = 'diamond';
             }
 
-            // Add quality only if stone type is diamond
-            if ($data['stoneType'] === 'diamond') {
+            // Quality ladder for diamond + sapphire; moissanite ignores quality tiers
+            if (in_array($data['stoneType'], ['diamond', 'sapphire'], true)) {
                 $data['quality'] = $request->quality ?? 'good';
             } else {
                 $data['quality'] = 'good'; // Default for moissanite (not used in calculation)
@@ -4787,9 +4790,9 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'goldType' => 'required_if:metalType,gold|nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'required_if:metalType,gold|nullable|string|in:10K,14K,18K',
                 'goldPlating' => 'nullable|string|in:none,yellow,white,rose',
-                'stoneType' => 'required|string|in:diamond,moissanite',
+                'stoneType' => 'required|string|in:diamond,moissanite,sapphire',
                 'diamondShape' => 'required|string',
-                'quality' => 'required_if:stoneType,diamond|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
+                'quality' => 'required_if:stoneType,diamond,sapphire|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
                 'centerStoneCarat' => 'required|numeric|min:0',
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'ringDesign' => 'sometimes|string',
@@ -4805,7 +4808,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'referenceImageUrl' => 'sometimes|nullable|string|max:2048',
             ]);
 
-            if ($request->metalType === 'platinum' && $request->stoneType === 'moissanite') {
+            if ($request->metalType === 'platinum' && $request->stoneType !== 'diamond') {
                 return response()->json([
                     'success' => false,
                     'message' => 'Platinum is only available with diamond.',

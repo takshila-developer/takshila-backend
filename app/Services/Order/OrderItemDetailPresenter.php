@@ -179,7 +179,7 @@ class OrderItemDetailPresenter
             $rows[] = ['label' => 'Stone Shape', 'value' => ucfirst((string) $spec['diamondShape'])];
         }
 
-        if (($spec['stoneType'] ?? '') === 'diamond' && ! empty($spec['quality'])) {
+        if (in_array($spec['stoneType'] ?? '', ['diamond', 'sapphire'], true) && ! empty($spec['quality'])) {
             $rows[] = ['label' => 'Quality', 'value' => ucfirst((string) $spec['quality'])];
         }
 

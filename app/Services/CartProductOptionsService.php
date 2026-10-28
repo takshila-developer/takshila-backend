@@ -57,7 +57,7 @@ class CartProductOptionsService
                 $calculationData['ringSize'] = number_format((float) $customerSpecs['ringSize'], 1, '.', '');
             }
 
-            if (($calculationData['stoneType'] ?? 'diamond') === 'diamond') {
+            if (in_array($calculationData['stoneType'] ?? 'diamond', ['diamond', 'sapphire'], true)) {
                 $calculationData['quality'] = $customerSpecs['quality'] ?? 'good';
             } else {
                 $calculationData['quality'] = 'good';
@@ -102,7 +102,7 @@ class CartProductOptionsService
                     && isset($metaData['goldType']);
             }
 
-            if (($metaData['stoneType'] ?? 'diamond') === 'diamond') {
+            if (in_array($metaData['stoneType'] ?? 'diamond', ['diamond', 'sapphire'], true)) {
                 $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
             }
 
@@ -121,7 +121,7 @@ class CartProductOptionsService
                     $calculationData['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
                 }
 
-                if ($calculationData['stoneType'] === 'diamond') {
+                if (in_array($calculationData['stoneType'], ['diamond', 'sapphire'], true)) {
                     $calculationData['quality'] = $metaData['quality'] ?? 'good';
                 } else {
                     $calculationData['quality'] = 'good';

@@ -130,7 +130,7 @@ class ImageGenerationController extends Controller
         }
 
         $stoneType = strtolower((string)($metaData['stoneType'] ?? ''));
-        if (in_array($stoneType, ['diamond', 'moissanite'], true)) {
+        if (in_array($stoneType, ['diamond', 'moissanite', 'sapphire'], true)) {
             $tags[] = ['name' => ucfirst($stoneType), 'category' => 'Stone'];
         }
 

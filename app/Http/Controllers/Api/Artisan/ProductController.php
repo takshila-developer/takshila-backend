@@ -621,7 +621,7 @@ class ProductController extends Controller
             'goldKarat' => ['nullable', 'string', 'in:10K,14K,18K'],
             'goldPlating' => ['nullable', 'string', 'in:none,yellow,white,rose'],
             'metalType' => ['required', 'string', 'in:gold,silver,platinum'],
-            'stoneType' => ['required', 'string', 'in:diamond,moissanite'],
+            'stoneType' => ['required', 'string', 'in:diamond,moissanite,sapphire'],
             'diamondShape' => ['nullable', 'string', 'max:64'],
             'quality' => ['nullable', 'string', 'in:good,premium,excellent'],
             'centerStoneCarat' => ['nullable', 'numeric', 'min:0'],
@@ -643,7 +643,7 @@ class ProductController extends Controller
 
         $validated = $request->validate($rules);
 
-        if (($validated['metalType'] ?? '') === 'platinum' && ($validated['stoneType'] ?? '') === 'moissanite') {
+        if (($validated['metalType'] ?? '') === 'platinum' && ($validated['stoneType'] ?? '') !== 'diamond') {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'stoneType' => ['Platinum is only available with diamond.'],
             ]);

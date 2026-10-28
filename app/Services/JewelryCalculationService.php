@@ -156,7 +156,7 @@ class JewelryCalculationService
                 $goldPlating = 'none';
             }
 
-            if ($metalType === 'platinum' && $stoneType === 'moissanite') {
+            if ($metalType === 'platinum' && ! in_array($stoneType, ['diamond'], true)) {
                 return [
                     'success' => false,
                     'error' => 'Platinum is only available with diamond.',
@@ -187,6 +187,7 @@ class JewelryCalculationService
             $goldWeight = 0;
 
             // Calculate stone/quality cost based on stone type
+            // Sapphire uses the same quality tiers / setting / cert / shipment as diamond.
             if ($stoneType === 'moissanite') {
                 // Moissanite stone pricing
                 $qualityPrice = $this->jewelryCosts['moissanite'] ?? 24.00;
@@ -195,7 +196,7 @@ class JewelryCalculationService
                 $certificationCost = $this->jewelryCosts['certificationMoissanite'] ?? 0.00;
                 $shipmentCost = $this->jewelryCosts['shipmentSilverMoissanite'] ?? 50.00;
             } else {
-                // Diamond pricing (existing logic)
+                // Diamond + sapphire pricing (shared quality ladder)
                 $qualityPrice = $this->qualityPrices[$quality] ?? $this->qualityPrices['good'] ?? 500.00;
                 $qualityCost = $totalCaratWeight * $qualityPrice;
                 $settingCost = $this->jewelryCosts['diamondSetting'] ?? 150.00;

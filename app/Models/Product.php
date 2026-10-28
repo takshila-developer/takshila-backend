@@ -73,7 +73,8 @@ class Product extends Model
 
     public static function isCertificationRequiredForStoneType(?string $stoneType): bool
     {
-        return strtolower(trim((string) $stoneType)) === 'diamond';
+        // Sapphire shares diamond certification / pricing ladder
+        return in_array(strtolower(trim((string) $stoneType)), ['diamond', 'sapphire'], true);
     }
 
     public static function generateUniqueSlug(?string $name): string
