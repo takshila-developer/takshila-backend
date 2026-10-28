@@ -227,6 +227,8 @@ class OrderController extends Controller
                 'discount_amount' => $order->discount_amount,
                 'created_at' => $order->created_at?->format('Y-m-d H:i:s'),
                 'additional_details' => $order->additional_details,
+                'gift_options' => $order->gift_options,
+                'gift_packaging_fee' => $order->gift_packaging_fee,
             ],
             'customer' => $customer,
             'shipping' => $shipping,

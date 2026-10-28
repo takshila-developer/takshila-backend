@@ -2203,9 +2203,75 @@ Route::post('/place', function (Request $request) {
             'create_payment_session'  => 'nullable|boolean',
             'save_customer_info'      => 'nullable|boolean',
 
+            'gift'                    => 'nullable|array',
+            'gift.enabled'            => 'nullable|boolean',
+            'gift.packaging'          => 'nullable|required_if:gift.enabled,true,1|in:signature,velvet,heirloom',
+            'gift.to'                 => 'nullable|string|max:120',
+            'gift.from'               => 'nullable|string|max:120',
+            'gift.message'            => 'nullable|string|max:200',
+            'gift.receipt'            => 'nullable|boolean',
+            'gift.notify'             => 'nullable|boolean',
+            'gift.email'              => [
+                'nullable',
+                'email',
+                'max:255',
+                function ($attribute, $value, $fail) use ($request) {
+                    $enabled = filter_var($request->input('gift.enabled'), FILTER_VALIDATE_BOOLEAN);
+                    $notify = filter_var($request->input('gift.notify'), FILTER_VALIDATE_BOOLEAN);
+                    if ($enabled && $notify && empty(trim((string) $value))) {
+                        $fail('Recipient email is required when delivery updates are enabled.');
+                    }
+                },
+            ],
+
             'attachments'             => 'nullable|array',
             'attachments.*'           => 'file|mimes:jpeg,png,jpg,gif,pdf,doc,docx|max:5120',
         ]);
+
+        $giftPackagingCatalog = [
+            'signature' => [
+                'id' => 'signature',
+                'name' => 'Signature gift box',
+                'price' => 0.0,
+            ],
+            'velvet' => [
+                'id' => 'velvet',
+                'name' => 'Velvet pouch & wax seal',
+                'price' => 15.0,
+            ],
+            'heirloom' => [
+                'id' => 'heirloom',
+                'name' => 'Heirloom keepsake box',
+                'price' => 45.0,
+            ],
+        ];
+
+        $giftInput = $request->input('gift', []);
+        $giftEnabled = (bool) ($giftInput['enabled'] ?? false);
+        $giftPackagingFee = 0.0;
+        $giftOptions = null;
+
+        if ($giftEnabled) {
+            $packagingId = (string) ($giftInput['packaging'] ?? 'signature');
+            $packaging = $giftPackagingCatalog[$packagingId] ?? $giftPackagingCatalog['signature'];
+            $giftPackagingFee = (float) $packaging['price'];
+            $notifyRecipient = (bool) ($giftInput['notify'] ?? false);
+
+            $giftOptions = [
+                'enabled' => true,
+                'packaging' => $packaging['id'],
+                'packaging_name' => $packaging['name'],
+                'packaging_fee' => $giftPackagingFee,
+                'to' => trim((string) ($giftInput['to'] ?? '')),
+                'from' => trim((string) ($giftInput['from'] ?? '')),
+                'message' => trim((string) ($giftInput['message'] ?? '')),
+                'hide_prices' => (bool) ($giftInput['receipt'] ?? true),
+                'notify_recipient' => $notifyRecipient,
+                'recipient_email' => $notifyRecipient
+                    ? trim((string) ($giftInput['email'] ?? ''))
+                    : null,
+            ];
+        }
 
         $userId = Auth::id();
 
@@ -2349,6 +2415,8 @@ Route::post('/place', function (Request $request) {
             'billing_address'    => $billingInfo,
             'attachments'        => $attachmentPaths,
             'additional_details' => $request->input('additional_details'),
+            'gift_options'       => $giftOptions,
+            'gift_packaging_fee' => $giftPackagingFee,
             'payment_status'     => 'pending',
             'order_number'       => $orderNumber,
             'amount'             => 0, // updated below after summing items
@@ -2406,6 +2474,8 @@ Route::post('/place', function (Request $request) {
             (float) $totalAmount
         );
 
+        $orderTotal = round((float) $pricing['total'] + $giftPackagingFee, 2);
+
         $order->update([
             'subtotal_amount' => $pricing['subtotal'],
             'discount_id' => $pricing['discount']?->id,
@@ -2415,7 +2485,8 @@ Route::post('/place', function (Request $request) {
                 ?: (config('affiliate.referral_lifetime_commission', true)
                     ? $user->referred_by_user_id
                     : null),
-            'amount' => $pricing['total'],
+            'gift_packaging_fee' => $giftPackagingFee,
+            'amount' => $orderTotal,
         ]);
 
         if ($pricing['discount']) {
@@ -2429,7 +2500,7 @@ Route::post('/place', function (Request $request) {
             );
         }
 
-        $totalAmount = $pricing['total'];
+        $totalAmount = $orderTotal;
 
         // Mark checkout session as completed
         $checkoutSession->update(['status' => 'COMPLETED']);
@@ -2571,6 +2642,8 @@ Route::post('/place', function (Request $request) {
                     'customer_info'  => $customerInfo,
                     'shipping_address' => $shippingInfo,
                     'billing_address'  => $billingInfo,
+                    'gift_options'   => $order->gift_options,
+                    'gift_packaging_fee' => $order->gift_packaging_fee,
                     'items'          => $orderItemsData,
                     'created_at'     => $order->created_at->format('Y-m-d H:i:s'),
                 ],
@@ -3219,6 +3292,8 @@ Route::post('/place', function (Request $request) {
                         'billing_address' => $order->billing_address,
                         'attachments' => $order->attachments,
                         'additional_details' => $order->additional_details,
+                        'gift_options' => $order->gift_options,
+                        'gift_packaging_fee' => $order->gift_packaging_fee,
                         'tracking_number' => $order->tracking_number,
                         'tracking_info' => $order->tracking_info,
                         'created_at' => $order->created_at->format('Y-m-d H:i:s'),
