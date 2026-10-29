@@ -27,6 +27,7 @@ use App\Mail\WelcomeMail;
 
 // Product API Routes
 use App\Http\Controllers\Api\CommunityController as ApiCommunityController;
+use App\Http\Controllers\Api\CommunityPublishController;
 use App\Http\Controllers\Api\SearchController;
 use App\Models\Product;
 use App\Models\Engagement;
@@ -1012,6 +1013,12 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             ], 500);
         }
     })->middleware('permission:products.publish,web');
+
+    // Share it and earn — Designer Studio publish drawer
+    Route::get('/earn-estimate', [CommunityPublishController::class, 'earnEstimate'])
+        ->middleware('permission:products.publish,web');
+    Route::post('/{id}/publish-to-community', [CommunityPublishController::class, 'publish'])
+        ->middleware('permission:products.publish,web');
 
     // Remove product
     Route::post('/{id}/remove', function ($id) {
