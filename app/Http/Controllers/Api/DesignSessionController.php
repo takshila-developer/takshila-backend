@@ -184,6 +184,15 @@ class DesignSessionController extends Controller
 
         if (! empty($structured['piece_type'])) {
             $session->piece_type = $structured['piece_type'];
+            // The AI reads the full brief (not just keywords), so let its classification
+            // correct the session's actual generation category, not just this display field.
+            $resolvedCategory = Category::resolveFromPayload([
+                'product_type_slug' => strtolower($structured['piece_type']),
+            ], false);
+            if ($resolvedCategory) {
+                $session->category_id = $resolvedCategory->id;
+                $session->product_type_slug = $resolvedCategory->slug;
+            }
         }
         if (! empty($structured['feeling'])) {
             $session->feeling = $structured['feeling'];

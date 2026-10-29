@@ -23,7 +23,7 @@ When the brief is rich enough to generate (piece + style/feeling or a clear desc
 Respond ONLY with valid JSON matching this shape:
 {
   "reply": "string shown to the user",
-  "piece_type": "Ring|Earrings|Necklace|Pendant|Bracelet|null",
+  "piece_type": "Ring|Earrings|Necklace|Pendant|Bracelet|Cufflinks|Anklet|Brooch|Charm|null",
   "feeling": "Classic|Modern minimal|Vintage|Nature-inspired|Bold statement|null",
   "ready_to_generate": true|false,
   "suggested_chips": ["optional short chip labels"]
