@@ -220,21 +220,28 @@ class ImageGenerationController extends Controller
         }
 
         $variantCount = (int) $data['variantCount'];
+        // Callers (the Design Studio) can name the direction each variant should take.
+        $hints = array_values(array_filter((array) ($data['variantHints'] ?? []), 'is_string'));
+        if ($hints === []) {
+            $hints = self::VARIANT_STYLE_HINTS;
+        }
         $variantPrompts = [];
         for ($i = 0; $i < $variantCount; $i++) {
             $variantPrompts[] = $variantCount > 1
-                ? $data['prompt']."\n\n".self::VARIANT_STYLE_HINTS[$i % count(self::VARIANT_STYLE_HINTS)]
+                ? $data['prompt']."\n\n".$hints[$i % count($hints)]
                 : $data['prompt'];
         }
 
         $variants = [];
         $lastVariantError = null;
-        foreach ($variantPrompts as $variantPrompt) {
+        foreach ($variantPrompts as $variantIndex => $variantPrompt) {
             $variantData = $data;
             $variantData['prompt'] = $variantPrompt;
             try {
                 $variantResult = $this->generateImageAndSave($variantData, $variantData);
                 $variantResult['prompt'] = $variantPrompt;
+                // A failed variant leaves a gap, so callers need to know which direction each image is.
+                $variantResult['variant_index'] = $variantIndex;
                 $variants[] = $variantResult;
             } catch (\Exception $e) {
                 $lastVariantError = $e;

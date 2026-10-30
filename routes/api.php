@@ -5048,26 +5048,23 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
     })->middleware('permission:ai.image.generate,web');
 });
 
-// Design Studio sessions (chat + candidate generation; product only on select)
-Route::middleware('auth:sanctum')->prefix('design-sessions')->group(function () {
+// Design Studio chat: understand a message (one text-model call), make three directions,
+// make a new version, choose, finalize. Every paid call is throttled per person.
+Route::middleware('auth:sanctum')->prefix('studio')->group(function () {
     // {id} = 8-char public code (e.g. K7M2N9PX) or legacy numeric id
     $sessionId = '[A-Za-z0-9]{8}|[0-9]+';
-    Route::get('/', [\App\Http\Controllers\Api\DesignSessionController::class, 'index']);
-    Route::post('/', [\App\Http\Controllers\Api\DesignSessionController::class, 'store']);
-    Route::get('/{id}', [\App\Http\Controllers\Api\DesignSessionController::class, 'show'])
-        ->where('id', $sessionId);
-    Route::post('/{id}/messages', [\App\Http\Controllers\Api\DesignSessionController::class, 'messages'])
-        ->where('id', $sessionId);
-    Route::post('/{id}/generate', [\App\Http\Controllers\Api\DesignSessionController::class, 'generate'])
-        ->where('id', $sessionId)
-        ->middleware('permission:ai.image.generate,web');
-    Route::post('/{id}/refine', [\App\Http\Controllers\Api\DesignSessionController::class, 'refine'])
-        ->where('id', $sessionId)
-        ->middleware('permission:ai.image.generate,web');
-    Route::post('/{id}/select', [\App\Http\Controllers\Api\DesignSessionController::class, 'select'])
-        ->where('id', $sessionId);
-    Route::post('/{id}/suggest-names', [\App\Http\Controllers\Api\DesignSessionController::class, 'suggestNames'])
-        ->where('id', $sessionId);
+    $studio = \App\Http\Controllers\Api\StudioController::class;
+
+    Route::get('/pack', [$studio, 'pack']);
+    Route::get('/sessions', [$studio, 'index']);
+    Route::post('/sessions', [$studio, 'store'])->middleware('throttle:20,1');
+    Route::get('/sessions/{id}', [$studio, 'show'])->where('id', $sessionId);
+    Route::put('/sessions/{id}', [$studio, 'update'])->where('id', $sessionId);
+    Route::post('/sessions/{id}/select', [$studio, 'select'])->where('id', $sessionId);
+
+    Route::post('/understand', [$studio, 'understand'])->middleware('throttle:30,1');
+    Route::post('/directions', [$studio, 'directions'])->middleware(['throttle:10,1', 'permission:ai.image.generate,web']);
+    Route::post('/versions', [$studio, 'versions'])->middleware(['throttle:10,1', 'permission:ai.image.generate,web']);
 });
 
 // Blog API Routes (Public)
