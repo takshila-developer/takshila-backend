@@ -80,7 +80,7 @@
 
                             <div class="mb-3">
                                 <label class="form-label">Content <span class="text-danger">*</span></label>
-                                <textarea name="content" class="form-control" rows="10" required>{{ old('content', $blog->content) }}</textarea>
+                                <textarea id="editor" name="content" class="form-control" rows="10" required>{{ old('content', $blog->content) }}</textarea>
                                 @error('content')
                                     <div class="text-danger">{{ $message }}</div>
                                 @enderror
@@ -144,10 +144,170 @@
     </div>
 @endsection
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('dashboard/assets/ckeditor5/ckeditor5.css') }}">
+@endpush
+
+@push('scripts')
+<script src="{{ asset('dashboard/assets/ckeditor5/ckeditor5.umd.js') }}"></script>
+<script>
+const {
+	ClassicEditor,
+	Autosave,
+	Essentials,
+	Paragraph,
+	Autoformat,
+	TextTransformation,
+	Heading,
+	Bold,
+	Italic,
+	Code,
+	Link,
+	AutoLink,
+	ImageInline,
+	ImageToolbar,
+	ImageBlock,
+	ImageInsertViaUrl,
+	AutoImage,
+	ImageResize,
+	ImageUpload,
+	ImageInsert,
+	PictureEditing,
+	ImageStyle,
+	LinkImage,
+	ImageCaption,
+	ImageTextAlternative,
+	CodeBlock,
+	Table,
+	TableToolbar,
+	TableCaption,
+	TableProperties,
+	TableCellProperties,
+	TableColumnResize,
+	List,
+	ListProperties,
+	GeneralHtmlSupport,
+	ShowBlocks,
+	HtmlComment,
+	HtmlEmbed,
+	PasteFromOffice,
+	SimpleUploadAdapter,
+	Emoji,
+	Mention
+} = window.CKEDITOR;
+
+const editorConfig = {
+	placeholder: 'Type or paste your content here!',
+	simpleUpload: {
+		uploadUrl: '{{ route('admin.blogs.upload-image') }}',
+		withCredentials: true,
+		headers: {
+			'X-CSRF-TOKEN': '{{ csrf_token() }}',
+			'Accept': 'application/json'
+		}
+	},
+	toolbar: {
+		items: [
+			'undo', 'redo', '|', 'showBlocks', '|', 'heading', '|',
+			'bold', 'italic', 'code', '|', 'emoji', 'link', 'insertImage',
+			'insertTable', 'codeBlock', 'htmlEmbed', '|', 'bulletedList', 'numberedList'
+		],
+		shouldNotGroupWhenFull: true
+	},
+	plugins: [
+		Autoformat, AutoImage, AutoLink, Autosave, Bold, Code, CodeBlock, Emoji,
+		Essentials, GeneralHtmlSupport, Heading, HtmlComment, HtmlEmbed, ImageBlock,
+		ImageCaption, ImageInline, ImageInsert, ImageInsertViaUrl, ImageResize,
+		ImageStyle, ImageTextAlternative, ImageToolbar, ImageUpload, Italic, Link,
+		LinkImage, List, ListProperties, Mention, Paragraph, PasteFromOffice,
+		PictureEditing, ShowBlocks, SimpleUploadAdapter, Table, TableCaption,
+		TableCellProperties, TableColumnResize, TableProperties, TableToolbar,
+		TextTransformation
+	],
+	licenseKey: 'GPL',
+	heading: {
+		options: [
+			{ model: 'paragraph', title: 'Paragraph', class: 'ck-heading_paragraph' },
+			{ model: 'heading1', view: 'h1', title: 'Heading 1', class: 'ck-heading_heading1' },
+			{ model: 'heading2', view: 'h2', title: 'Heading 2', class: 'ck-heading_heading2' },
+			{ model: 'heading3', view: 'h3', title: 'Heading 3', class: 'ck-heading_heading3' },
+			{ model: 'heading4', view: 'h4', title: 'Heading 4', class: 'ck-heading_heading4' },
+			{ model: 'heading5', view: 'h5', title: 'Heading 5', class: 'ck-heading_heading5' },
+			{ model: 'heading6', view: 'h6', title: 'Heading 6', class: 'ck-heading_heading6' }
+		]
+	},
+	htmlSupport: {
+		allow: [{ name: /^.*$/, styles: true, attributes: true, classes: true }]
+	},
+	image: {
+		toolbar: [
+			'toggleImageCaption', 'imageTextAlternative', '|',
+			'imageStyle:inline', 'imageStyle:wrapText', 'imageStyle:breakText', '|',
+			'resizeImage'
+		]
+	},
+	link: {
+		addTargetToExternalLinks: true,
+		defaultProtocol: 'https://',
+		decorators: {
+			toggleDownloadable: {
+				mode: 'manual',
+				label: 'Downloadable',
+				attributes: { download: 'file' }
+			}
+		}
+	},
+	list: {
+		properties: { styles: true, startIndex: true, reversed: true }
+	},
+	mention: { feeds: [{ marker: '@', feed: [] }] },
+	table: {
+		contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells', 'tableProperties', 'tableCellProperties']
+	}
+};
+
+let editor;
+
+ClassicEditor.create(document.querySelector('#editor'), editorConfig)
+	.then(instance => {
+		editor = instance;
+		editor.model.document.on('change:data', () => {
+			editor.updateSourceElement();
+		});
+	})
+	.catch(error => {
+		console.error(error);
+	});
+
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
+const MAX_CONTENT_BYTES = 5 * 1024 * 1024;
+const blogForm = document.querySelector('#blogForm');
+if (blogForm) {
+	blogForm.addEventListener('submit', function (e) {
+		if (editor) {
+			editor.updateSourceElement();
+		}
+
+		const thumbnailInput = blogForm.querySelector('input[name="thumbnail"]');
+		if (thumbnailInput && thumbnailInput.files.length && thumbnailInput.files[0].size > MAX_THUMBNAIL_BYTES) {
+			e.preventDefault();
+			window.alert('Thumbnail is too large. Please choose an image of 2MB or less.');
+			return;
+		}
+
+		const content = editor ? editor.getData() : (document.querySelector('#editor')?.value || '');
+		if (new Blob([content]).size > MAX_CONTENT_BYTES) {
+			e.preventDefault();
+			window.alert('The content is too large. Please insert images using the image button (they upload automatically) instead of pasting them inline.');
+		}
+	});
+}
+</script>
+@endpush
+
 @section('script')
     <script>
         $(document).ready(function() {
-            // Show/hide published_at field based on is_published checkbox
             $('#is_published').on('change', function() {
                 if ($(this).is(':checked')) {
                     $('#published_at_container').show();
@@ -156,32 +316,11 @@
                 }
             });
 
-            // Trigger on page load if checkbox is already checked
             if ($('#is_published').is(':checked')) {
                 $('#published_at_container').show();
             } else {
                 $('#published_at_container').hide();
             }
-
-            // Client-side guards: block oversized submissions before they hit the
-            // server (mirrors validation limits and prevents 413 Content Too Large).
-            $('#blogForm').on('submit', function(e) {
-                var MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024; // 2MB — matches validation max:2048
-                var MAX_CONTENT_BYTES = 5 * 1024 * 1024;   // 5MB
-
-                var thumbnailInput = document.querySelector('#blogForm input[name="thumbnail"]');
-                if (thumbnailInput && thumbnailInput.files.length && thumbnailInput.files[0].size > MAX_THUMBNAIL_BYTES) {
-                    e.preventDefault();
-                    window.alert('Thumbnail is too large. Please choose an image of 2MB or less.');
-                    return;
-                }
-
-                var content = document.querySelector('#blogForm textarea[name="content"]');
-                if (content && new Blob([content.value]).size > MAX_CONTENT_BYTES) {
-                    e.preventDefault();
-                    window.alert('The content is too large. Please reduce its size or remove embedded (base64) images.');
-                }
-            });
         });
     </script>
 @endsection
