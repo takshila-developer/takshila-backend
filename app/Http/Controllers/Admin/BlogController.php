@@ -82,6 +82,9 @@ class BlogController extends Controller
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
             'author_name' => 'nullable|string|max:255',
+            'meta_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
+            'canonical_url' => 'nullable|url|max:500',
             'content' => 'required|string',
             'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'is_published' => 'boolean',
@@ -152,6 +155,9 @@ class BlogController extends Controller
         Blog::create([
             'title' => $request->title,
             'author_name' => $request->author_name,
+            'meta_title' => $request->meta_title,
+            'meta_description' => $request->meta_description,
+            'canonical_url' => $request->canonical_url,
             'slug' => $slug,
             'content' => $request->content,
             'thumbnail' => $thumbnailPath,
@@ -236,6 +242,9 @@ class BlogController extends Controller
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
             'author_name' => 'nullable|string|max:255',
+            'meta_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
+            'canonical_url' => 'nullable|url|max:500',
             'content' => 'required|string',
             'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'is_published' => 'boolean',
@@ -318,6 +327,9 @@ class BlogController extends Controller
 
         $blog->title = $request->title;
         $blog->author_name = $request->author_name;
+        $blog->meta_title = $request->meta_title;
+        $blog->meta_description = $request->meta_description;
+        $blog->canonical_url = $request->canonical_url;
         $blog->content = $request->content;
         $blog->is_published = $request->has('is_published');
         $blog->published_at = $publishedAt;

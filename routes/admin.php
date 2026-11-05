@@ -196,7 +196,9 @@ Route::middleware(['web', 'admin'])->group(function () {
     });
 
     // Inline image uploads for the blog rich-text editor (used by both create & edit forms).
-    Route::post('/blogs/upload-image', [App\Http\Controllers\Admin\BlogController::class, 'uploadImage'])->name('blogs.upload-image');
+    Route::post('/blogs/upload-image', [App\Http\Controllers\Admin\BlogController::class, 'uploadImage'])
+        ->middleware('permission:blogs.create|blogs.update,admin')
+        ->name('blogs.upload-image');
 
     Route::middleware('permission:blogs.create,admin')->group(function () {
         Route::get('/blogs/create', [App\Http\Controllers\Admin\BlogController::class, 'create'])->name('blogs.create');
