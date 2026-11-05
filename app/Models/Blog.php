@@ -9,6 +9,9 @@ class Blog extends Model
     protected $fillable = [
         'title',
         'author_name',
+        'meta_title',
+        'meta_description',
+        'canonical_url',
         'slug',
         'content',
         'thumbnail',

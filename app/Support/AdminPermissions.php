@@ -22,6 +22,7 @@ class AdminPermissions
             'admin' => 'Admin',
             'order_manager' => 'Order Manager',
             'content_editor' => 'Content Editor',
+            'blog_editor' => 'Blog Editor',
             'support_agent' => 'Support Agent',
         ];
     }
@@ -38,6 +39,7 @@ class AdminPermissions
             'admin' => 'Full staff access for day-to-day portal management.',
             'order_manager' => 'Manage orders, products, and related catalog views.',
             'content_editor' => 'Manage blogs and careers content.',
+            'blog_editor' => 'Manage blogs only (including SEO meta fields).',
             'support_agent' => 'Help users, review orders, and handle artisan applications.',
         ];
     }
@@ -206,6 +208,13 @@ class AdminPermissions
                 'careers.applications.update',
                 'cms.view',
                 'cms.update',
+            ],
+            'blog_editor' => [
+                'dashboard.view',
+                'blogs.view',
+                'blogs.create',
+                'blogs.update',
+                'blogs.delete',
             ],
             'support_agent' => [
                 'dashboard.view',

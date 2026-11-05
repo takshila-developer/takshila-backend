@@ -47,6 +47,37 @@
                                 <small class="text-muted">Slug is auto-generated from title</small>
                             </div>
 
+                            <div class="card border mb-3">
+                                <div class="card-header py-2">
+                                    <strong class="text-dark">SEO</strong>
+                                    <small class="text-muted d-block">Optional. Leave blank to use defaults from the blog title/URL.</small>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label class="form-label">Meta Title</label>
+                                        <input type="text" name="meta_title" class="form-control" value="{{ old('meta_title', $blog->meta_title) }}" maxlength="255" placeholder="Custom title tag for Google">
+                                        @error('meta_title')
+                                            <div class="text-danger">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Meta Description</label>
+                                        <textarea name="meta_description" class="form-control" rows="3" maxlength="500" placeholder="Short summary for search results (max 500 chars)">{{ old('meta_description', $blog->meta_description) }}</textarea>
+                                        @error('meta_description')
+                                            <div class="text-danger">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                    <div class="mb-0">
+                                        <label class="form-label">Canonical URL</label>
+                                        <input type="url" name="canonical_url" class="form-control" value="{{ old('canonical_url', $blog->canonical_url) }}" maxlength="500" placeholder="https://takshila.co/blogs/{{ $blog->slug }}">
+                                        <small class="text-muted">Leave blank to use https://takshila.co/blogs/{{ $blog->slug }}</small>
+                                        @error('canonical_url')
+                                            <div class="text-danger">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="mb-3">
                                 <label class="form-label">Content <span class="text-danger">*</span></label>
                                 <textarea name="content" class="form-control" rows="10" required>{{ old('content', $blog->content) }}</textarea>

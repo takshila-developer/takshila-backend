@@ -40,6 +40,11 @@
                         @endif
                         <p class="text-muted small mb-2">Slug: {{ $blog->slug }}</p>
                         <hr>
+                        <h6 class="text-dark mb-2">SEO</h6>
+                        <p class="text-muted small mb-1"><strong>Meta Title:</strong> {{ $blog->meta_title ?: '—' }}</p>
+                        <p class="text-muted small mb-1"><strong>Meta Description:</strong> {{ $blog->meta_description ?: '—' }}</p>
+                        <p class="text-muted small mb-3"><strong>Canonical:</strong> {{ $blog->canonical_url ?: 'https://takshila.co/blogs/'.$blog->slug }}</p>
+                        <hr>
                         <div class="blog-content text-dark" style="white-space: pre-wrap;">{{ $blog->content }}</div>
                     </div>
                 </div>
