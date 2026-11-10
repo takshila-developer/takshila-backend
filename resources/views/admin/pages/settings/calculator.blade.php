@@ -38,6 +38,7 @@
                                 <label>Metal</label>
                                 <select name="metalType" id="calc-metal" class="form-control">
                                     <option value="gold" selected>Gold</option>
+                                    <option value="platinum">Platinum</option>
                                     <option value="silver">Silver</option>
                                 </select>
                             </div>
@@ -55,6 +56,15 @@
                                     @foreach ($karats as $karat)
                                         <option value="{{ $karat }}" @selected($karat === '14K')>{{ $karat }}</option>
                                     @endforeach
+                                </select>
+                            </div>
+                            <div class="form-group calc-silver-fields" style="display: none;">
+                                <label>Gold plating</label>
+                                <select name="goldPlating" id="calc-gold-plating" class="form-control">
+                                    <option value="none" selected>No plating</option>
+                                    <option value="yellow">Yellow Gold plating</option>
+                                    <option value="white">White Gold plating</option>
+                                    <option value="rose">Rose Gold plating</option>
                                 </select>
                             </div>
                             <div class="form-group calc-ring-field">
@@ -184,13 +194,23 @@
 
     function syncUi() {
         var isRing = $('#calc-use-ring-size').val() === '1';
-        var isGold = $('#calc-metal').val() === 'gold';
+        var metal = $('#calc-metal').val();
+        var isGold = metal === 'gold';
+        var isSilver = metal === 'silver';
+        var isPlatinum = metal === 'platinum';
         var isDiamond = $('#calc-stone').val() === 'diamond';
         var sideYes = $('#side-stone').val() === 'YES';
+
+        if (isPlatinum && $('#calc-stone').val() !== 'diamond') {
+            $('#calc-stone').val('diamond');
+            isDiamond = true;
+        }
+        $('#calc-stone option[value="moissanite"]').prop('disabled', isPlatinum);
 
         $('.calc-ring-field').toggle(isRing);
         $('.calc-weight-field').toggle(!isRing);
         $('.calc-gold-fields').toggle(isGold);
+        $('.calc-silver-fields').toggle(isSilver);
         $('.calc-quality-field').toggle(isDiamond);
         $('.calc-side-carat').toggle(sideYes);
 

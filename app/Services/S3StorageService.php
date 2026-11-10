@@ -334,6 +334,11 @@ class S3StorageService
     private function getS3Url(string $path): string
     {
         try {
+            $cdnUrl = $this->bunnyCdnUrl();
+            if ($cdnUrl !== null) {
+                return $cdnUrl . '/' . ltrim($path, '/');
+            }
+
             // Construct URL manually to avoid method_exists issues
             $region = config('filesystems.disks.s3.region');
             $bucket = config('filesystems.disks.s3.bucket');
@@ -356,5 +361,19 @@ class S3StorageService
             $region = config('filesystems.disks.s3.region');
             return "https://{$bucket}.s3.{$region}.amazonaws.com/{$path}";
         }
+    }
+
+    /**
+     * Bunny CDN Pull Zone base URL when configured (e.g. https://takshila.b-cdn.net), else null.
+     */
+    private function bunnyCdnUrl(): ?string
+    {
+        if (! config('cdn.bunny.enabled')) {
+            return null;
+        }
+
+        $url = config('cdn.bunny.url');
+
+        return $url ? rtrim($url, '/') : null;
     }
 }

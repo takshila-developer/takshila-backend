@@ -84,6 +84,46 @@ class AiModel extends Model
     }
 
     /**
+     * Active text models in try order: default first, then others by id.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, self>
+     */
+    public static function textGenerationCandidates(): \Illuminate\Database\Eloquent\Collection
+    {
+        return static::query()
+            ->where('type', self::TYPE_TEXT)
+            ->where('status', true)
+            ->with(['provider', 'account'])
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Resolve which text model row to use: explicit id, else default active text model.
+     */
+    public static function resolveForTextGeneration(?int $id = null): ?self
+    {
+        $base = static::query()
+            ->where('type', self::TYPE_TEXT)
+            ->where('status', true)
+            ->with(['provider', 'account']);
+
+        if ($id !== null && $id > 0) {
+            $m = (clone $base)->where('id', $id)->first();
+            if ($m) {
+                return $m;
+            }
+        }
+
+        return (clone $base)
+            ->where('is_default', true)
+            ->orderBy('id')
+            ->first()
+            ?? (clone $base)->orderBy('id')->first();
+    }
+
+    /**
      * Resolve which image model row to use: explicit id, else default active image model.
      *
      * @deprecated Prefer imageGenerationCandidates() for automatic fallback.

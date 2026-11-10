@@ -20,6 +20,7 @@ class CartProductOptionsService
             'stoneType',
             'goldType',
             'goldKarat',
+            'goldPlating',
             'ringSize',
             'weight',
             'quality',
@@ -56,7 +57,7 @@ class CartProductOptionsService
                 $calculationData['ringSize'] = number_format((float) $customerSpecs['ringSize'], 1, '.', '');
             }
 
-            if (($calculationData['stoneType'] ?? 'diamond') === 'diamond') {
+            if (in_array($calculationData['stoneType'] ?? 'diamond', ['diamond', 'sapphire'], true)) {
                 $calculationData['quality'] = $customerSpecs['quality'] ?? 'good';
             } else {
                 $calculationData['quality'] = 'good';
@@ -65,6 +66,10 @@ class CartProductOptionsService
             if ($calculationData['metalType'] === 'gold') {
                 $calculationData['goldKarat'] = $customerSpecs['goldKarat'] ?? '14K';
                 $calculationData['goldType'] = $customerSpecs['goldType'] ?? 'yellow';
+            }
+
+            if ($calculationData['metalType'] === 'silver') {
+                $calculationData['goldPlating'] = $customerSpecs['goldPlating'] ?? 'none';
             }
 
             $calculationResult = $calculationService->calculatePrice($calculationData);
@@ -97,7 +102,7 @@ class CartProductOptionsService
                     && isset($metaData['goldType']);
             }
 
-            if (($metaData['stoneType'] ?? 'diamond') === 'diamond') {
+            if (in_array($metaData['stoneType'] ?? 'diamond', ['diamond', 'sapphire'], true)) {
                 $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
             }
 
@@ -116,7 +121,7 @@ class CartProductOptionsService
                     $calculationData['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
                 }
 
-                if ($calculationData['stoneType'] === 'diamond') {
+                if (in_array($calculationData['stoneType'], ['diamond', 'sapphire'], true)) {
                     $calculationData['quality'] = $metaData['quality'] ?? 'good';
                 } else {
                     $calculationData['quality'] = 'good';
@@ -125,6 +130,10 @@ class CartProductOptionsService
                 if ($calculationData['metalType'] === 'gold') {
                     $calculationData['goldKarat'] = $metaData['goldKarat'];
                     $calculationData['goldType'] = $metaData['goldType'];
+                }
+
+                if ($calculationData['metalType'] === 'silver') {
+                    $calculationData['goldPlating'] = $metaData['goldPlating'] ?? 'none';
                 }
 
                 $calculationResult = $calculationService->calculatePrice($calculationData);

@@ -60,6 +60,21 @@ class IntegrationSeeder extends Seeder
                 ]
             );
 
+            AiModel::updateOrCreate(
+                ['provider_id' => $openai->id, 'name' => 'gpt-4o-mini', 'type' => AiModel::TYPE_TEXT],
+                [
+                    'account_id' => $openaiAcc?->id,
+                    'config' => [
+                        'model_name' => 'gpt-4o-mini',
+                        'temperature' => 0.7,
+                        'max_tokens' => 600,
+                        'timeout_seconds' => 60,
+                    ],
+                    'is_default' => true,
+                    'status' => true,
+                ]
+            );
+
             $geminiKey = trim((string) env('GEMINI_API_KEY', ''));
             $geminiAcc = null;
             if ($geminiKey !== '') {

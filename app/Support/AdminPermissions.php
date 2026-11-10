@@ -141,6 +141,10 @@ class AdminPermissions
                 'settings.view' => 'View image prompt settings',
                 'settings.update' => 'Update image prompt settings',
             ],
+            'Homepage CMS' => [
+                'cms.view' => 'View homepage CMS content',
+                'cms.update' => 'Update homepage CMS content (text, links, images)',
+            ],
             'Admins' => [
                 'admins.view' => 'View admin accounts',
                 'admins.create' => 'Create admin accounts',
@@ -202,6 +206,15 @@ class AdminPermissions
                 'careers.delete',
                 'careers.applications.view',
                 'careers.applications.update',
+                'cms.view',
+                'cms.update',
+            ],
+            'blog_editor' => [
+                'dashboard.view',
+                'blogs.view',
+                'blogs.create',
+                'blogs.update',
+                'blogs.delete',
             ],
             'blog_editor' => [
                 'dashboard.view',

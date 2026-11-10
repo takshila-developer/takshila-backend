@@ -56,6 +56,17 @@ final class GeminiImageGenerator implements ImageGeneratorInterface
                 ],
             ];
         }
+        // A customer photo or sketch rides along as a second image. On a refine it
+        // follows the current design; on a first generation it is the only image.
+        $sketchImageBase64 = $options['sketch_image_base64'] ?? null;
+        if (is_string($sketchImageBase64) && $sketchImageBase64 !== '') {
+            $parts[] = [
+                'inlineData' => [
+                    'mimeType' => $options['sketch_image_mime'] ?? 'image/jpeg',
+                    'data' => $sketchImageBase64,
+                ],
+            ];
+        }
         $parts[] = ['text' => $prompt];
 
         $payload = [

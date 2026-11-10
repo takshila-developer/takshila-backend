@@ -116,10 +116,21 @@ class ImageGenerationController extends Controller
 
         if ($metalType === 'silver') {
             $tags[] = ['name' => 'Silver', 'category' => 'Metal'];
+            $plating = strtolower((string) ($metaData['goldPlating'] ?? 'none'));
+            if (in_array($plating, ['yellow', 'white', 'rose'], true)) {
+                $tags[] = [
+                    'name' => ucfirst($plating) . ' Gold Plating',
+                    'category' => 'Gold Plating',
+                ];
+            }
+        }
+
+        if ($metalType === 'platinum') {
+            $tags[] = ['name' => 'Platinum', 'category' => 'Metal'];
         }
 
         $stoneType = strtolower((string)($metaData['stoneType'] ?? ''));
-        if (in_array($stoneType, ['diamond', 'moissanite'], true)) {
+        if (in_array($stoneType, ['diamond', 'moissanite', 'sapphire'], true)) {
             $tags[] = ['name' => ucfirst($stoneType), 'category' => 'Stone'];
         }
 
@@ -177,6 +188,141 @@ class ImageGenerationController extends Controller
         }
     }
 
+    /**
+     * Generate up to 3 image variants without creating Product rows (design-session candidates).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{variants: list<array<string, mixed>>, prompt: string}
+     */
+    public function generateCandidateVariants(array $data): array
+    {
+        if (function_exists('set_time_limit')) {
+            set_time_limit(300);
+        }
+
+        $data['persistMode'] = 'candidate';
+        $data['variantCount'] = max(1, min(3, (int) ($data['variantCount'] ?? 3)));
+
+        $prompt = $this->designPrompt($data);
+        if ($prompt === '') {
+            throw new \Exception('Prompt is required.');
+        }
+        $data['prompt'] = $prompt;
+
+        $sketch = $data['_sketch_image_base64'] ?? null;
+        if (is_string($sketch) && $sketch !== '') {
+            $data['_reference_image_base64'] = $sketch;
+            $data['_reference_image_mime'] = $data['_sketch_image_mime'] ?? 'image/jpeg';
+            unset($data['_sketch_image_base64'], $data['_sketch_image_mime']);
+            $data['prompt'] .= "\n\nThe attached image is a photo or sketch from the customer. "
+                .'Treat it as the visual brief: follow its silhouette, motif, and notable details, '
+                .'and render a finished studio photograph of the jewellery described above.';
+        }
+
+        $variantCount = (int) $data['variantCount'];
+        // Callers (the Design Studio) can name the direction each variant should take.
+        $hints = array_values(array_filter((array) ($data['variantHints'] ?? []), 'is_string'));
+        if ($hints === []) {
+            $hints = self::VARIANT_STYLE_HINTS;
+        }
+        $variantPrompts = [];
+        for ($i = 0; $i < $variantCount; $i++) {
+            $variantPrompts[] = $variantCount > 1
+                ? $data['prompt']."\n\n".$hints[$i % count($hints)]
+                : $data['prompt'];
+        }
+
+        $variants = [];
+        $lastVariantError = null;
+        foreach ($variantPrompts as $variantIndex => $variantPrompt) {
+            $variantData = $data;
+            $variantData['prompt'] = $variantPrompt;
+            try {
+                $variantResult = $this->generateImageAndSave($variantData, $variantData);
+                $variantResult['prompt'] = $variantPrompt;
+                // A failed variant leaves a gap, so callers need to know which direction each image is.
+                $variantResult['variant_index'] = $variantIndex;
+                $variants[] = $variantResult;
+            } catch (\Exception $e) {
+                $lastVariantError = $e;
+                Log::warning('Candidate variant generation failed; continuing', ['error' => $e->getMessage()]);
+            }
+        }
+
+        if ($variants === []) {
+            throw $lastVariantError ?? new \Exception('Image generation failed. Please try again.');
+        }
+
+        return [
+            'prompt' => $prompt,
+            'variants' => $variants,
+        ];
+    }
+
+    /**
+     * Refine a previous candidate image (single output, no Product row).
+     *
+     * @param  array<string, mixed>  $data  Must include editPrompt + referenceImageUrl
+     * @return array{variants: list<array<string, mixed>>, prompt: string}
+     */
+    public function generateCandidateRefinement(array $data): array
+    {
+        if (function_exists('set_time_limit')) {
+            set_time_limit(300);
+        }
+
+        $editPrompt = trim((string) ($data['editPrompt'] ?? ''));
+        $referenceImageUrl = trim((string) ($data['referenceImageUrl'] ?? ''));
+        if ($editPrompt === '') {
+            throw new \Exception('A refinement instruction is required.');
+        }
+        if ($referenceImageUrl === '') {
+            throw new \Exception('A reference image is required for refinement.');
+        }
+
+        $data['persistMode'] = 'candidate';
+        $data['variantCount'] = 1;
+        $data['editPrompt'] = $editPrompt;
+        $data['referenceImageUrl'] = $referenceImageUrl;
+
+        $prompt = $this->designPrompt($data);
+        if ($prompt === '') {
+            throw new \Exception('Prompt is required.');
+        }
+
+        $sketchNote = '';
+        $sketch = $data['_sketch_image_base64'] ?? null;
+        if (is_string($sketch) && $sketch !== '') {
+            $sketchNote = ' A second image is attached: it is a photo or sketch the customer supplied. '
+                .'Use it only as a visual reference for the requested change. Do not replace the whole piece '
+                .'with that image unless the instruction asks you to.';
+        }
+
+        $data['prompt'] = $prompt
+            ."\n\nRefinement instruction: {$editPrompt}. The first image is the current design. "
+            .'Preserve its overall composition, geometry, and framing; apply only the requested change. '
+            .'Maintain consistent studio lighting (soft key light from the upper-left, subtle rim light) '
+            .'and photographic perspective.'.$sketchNote;
+
+        try {
+            $refResponse = Http::timeout(30)->get($referenceImageUrl);
+            if ($refResponse->successful()) {
+                $data['_reference_image_base64'] = base64_encode($refResponse->body());
+                $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
+            }
+        } catch (\Exception $e) {
+            Log::warning('Failed to download reference image for refinement', ['error' => $e->getMessage()]);
+        }
+
+        $variantResult = $this->generateImageAndSave($data, $data);
+        $variantResult['prompt'] = $data['prompt'];
+
+        return [
+            'prompt' => $data['prompt'],
+            'variants' => [$variantResult],
+        ];
+    }
+
     public function generateImage(Request $request)
     {
         // A divergent batch makes up to 3 sequential provider calls (plus retries), which
@@ -224,6 +370,17 @@ class ImageGenerationController extends Controller
                 if (!isset($data['goldKarat']) || $data['goldKarat'] === '' || $data['goldKarat'] === null) {
                     $missingFields[] = 'goldKarat';
                 }
+            }
+
+            if (
+                isset($data['metalType'], $data['stoneType'])
+                && $data['metalType'] === 'platinum'
+                && $data['stoneType'] === 'moissanite'
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Platinum is only available with diamond.',
+                ], 422);
             }
 
             // Conditional validation based on stoneType
@@ -425,9 +582,15 @@ class ImageGenerationController extends Controller
             $sideStoneCaratRaw = $data['sideStoneCarat'] ?? null;
             $sideStoneCarat = $sideStoneCaratRaw !== null ? floatval($sideStoneCaratRaw) : 0.0;
 
-            $metalDescription = strtolower($metalType) === 'gold'
-                ? $goldType . ' ' . $goldKarat . ' Gold'
-                : 'Sterling Silver';
+            $metalKey = strtolower($metalType);
+            $plating = strtolower((string) ($data['goldPlating'] ?? 'none'));
+            $metalDescription = match ($metalKey) {
+                'gold' => $goldType . ' ' . $goldKarat . ' Gold',
+                'platinum' => 'Platinum',
+                default => in_array($plating, ['yellow', 'white', 'rose'], true)
+                    ? 'Sterling Silver with ' . ucfirst($plating) . ' Gold plating'
+                    : 'Sterling Silver',
+            };
 
             $qualityLine = '';
             if (!empty($data['quality'])) {
@@ -562,6 +725,10 @@ class ImageGenerationController extends Controller
                     $generationOptions['reference_image_base64'] = $data['_reference_image_base64'];
                     $generationOptions['reference_image_mime'] = $data['_reference_image_mime'] ?? 'image/png';
                 }
+                if (!empty($data['_sketch_image_base64'] ?? null)) {
+                    $generationOptions['sketch_image_base64'] = $data['_sketch_image_base64'];
+                    $generationOptions['sketch_image_mime'] = $data['_sketch_image_mime'] ?? 'image/jpeg';
+                }
             } elseif ($providerCode === Provider::CODE_OPENAI) {
                 $generationOptions['model'] = $modelName !== '' ? $modelName : 'gpt-image-2';
                 $generationOptions['size'] = (string) ($config['size'] ?? '1024x1024');
@@ -648,10 +815,43 @@ class ImageGenerationController extends Controller
                 'image_1' => $storageResult['url'],
             ];
 
+            $persistMode = strtolower((string) ($data['persistMode'] ?? $meta_data['persistMode'] ?? 'product'));
+            if ($persistMode === 'candidate') {
+                $this->recordImageGenerationUsage(
+                    aiModel: $aiModel,
+                    accountId: $accountId,
+                    productId: null,
+                    providerCode: $providerCode,
+                    modelName: $modelName,
+                    prompt: $prompt,
+                    result: $result,
+                    success: true,
+                );
+
+                return [
+                    'image_path' => $storageResult['url'],
+                    'item_id' => null,
+                    'storage_path' => $fileName,
+                    'storage_type' => $storageResult['storage_type'],
+                    'ai_model_id' => $aiModel->id,
+                    'provider_code' => $providerCode,
+                    'model_name' => $modelName,
+                    'persist_mode' => 'candidate',
+                ];
+            }
+
             $resolvedCategory = Category::resolveFromPayload($meta_data, true);
             $categoryId = $resolvedCategory?->id ?? Category::defaultRingId();
 
-            unset($meta_data['credential_id'], $meta_data['ai_model_id'], $meta_data['_reference_image_base64'], $meta_data['_reference_image_mime']);
+            unset(
+                $meta_data['credential_id'],
+                $meta_data['ai_model_id'],
+                $meta_data['_reference_image_base64'],
+                $meta_data['_reference_image_mime'],
+                $meta_data['_sketch_image_base64'],
+                $meta_data['_sketch_image_mime'],
+                $meta_data['persistMode']
+            );
 
             try {
                 $item = Product::create([
@@ -711,6 +911,7 @@ class ImageGenerationController extends Controller
                     'ai_model_id' => $aiModel->id,
                     'provider_code' => $providerCode,
                     'model_name' => $modelName,
+                    'persist_mode' => 'product',
                 ];
             } catch (\Exception $e) {
                 Log::error('Failed to save product to database', ['error' => $e->getMessage()]);

@@ -42,11 +42,12 @@ class JewelrySettingsController extends Controller
             'useRingSize' => ['required', 'boolean'],
             'ringSize' => ['required_if:useRingSize,1,true', 'nullable', 'numeric', 'min:3', 'max:13.5'],
             'weight' => ['required_if:useRingSize,0,false', 'nullable', 'numeric', 'min:0'],
-            'metalType' => ['required', 'in:gold,silver'],
-            'stoneType' => ['required', 'in:diamond,moissanite'],
+            'metalType' => ['required', 'in:gold,silver,platinum'],
+            'stoneType' => ['required', 'in:diamond,moissanite,sapphire'],
             'goldKarat' => ['required_if:metalType,gold', 'nullable', 'in:10K,14K,18K'],
             'goldType' => ['required_if:metalType,gold', 'nullable', 'in:rose,yellow,white'],
-            'quality' => ['required_if:stoneType,diamond', 'nullable', 'in:good,premium,excellent'],
+            'goldPlating' => ['nullable', 'in:none,yellow,white,rose'],
+            'quality' => ['required_if:stoneType,diamond,sapphire', 'nullable', 'in:good,premium,excellent'],
             'centerStoneCarat' => ['nullable', 'numeric', 'min:0'],
             'sideStoneCarat' => ['nullable', 'numeric', 'min:0'],
             'totalCaratWeight' => ['nullable', 'numeric', 'min:0'],
@@ -76,6 +77,15 @@ class JewelrySettingsController extends Controller
         if ($validated['metalType'] === 'gold') {
             $payload['goldKarat'] = $validated['goldKarat'];
             $payload['goldType'] = $validated['goldType'];
+        }
+
+        if ($validated['metalType'] === 'silver') {
+            $payload['goldPlating'] = $validated['goldPlating'] ?? 'none';
+        }
+
+        if ($validated['metalType'] === 'platinum') {
+            $payload['stoneType'] = 'diamond';
+            $payload['quality'] = $validated['quality'] ?? 'good';
         }
 
         $result = $calc->calculatePrice($payload);
@@ -181,11 +191,21 @@ class JewelrySettingsController extends Controller
             ],
             [
                 'group' => 'metals',
+                'title' => 'Platinum',
+                'description' => 'Used when the metal is platinum. Diamond only. Rhodium, setting, certification, and shipment match gold/diamond rates.',
+                'fields' => [
+                    $this->field($index, 'cost', 'metalPlatinum', 'Metal rate', '$/g', 'Platinum cost = piece weight × this rate.'),
+                    $this->field($index, 'cost', 'workingChargesPlatinum', 'Working charges', '$/g', 'Labor on the full piece weight.'),
+                ],
+            ],
+            [
+                'group' => 'metals',
                 'title' => 'Silver',
-                'description' => 'Used when the metal is silver. No purity multiplier.',
+                'description' => 'Used when the metal is silver. No purity multiplier. Optional gold plating (yellow / white / rose) adds the plating rate into working charges.',
                 'fields' => [
                     $this->field($index, 'cost', 'metalSilver', 'Metal rate', '$/g', 'Silver cost = piece weight × this rate.'),
                     $this->field($index, 'cost', 'workingChargesSilver', 'Working charges', '$/g', 'Labor on the full piece weight.'),
+                    $this->field($index, 'cost', 'goldPlating', 'Gold plating', '$/g', 'Added into working charges when a gold plating color is selected. Not used for “No plating”.'),
                     $this->field($index, 'cost', 'rodiumSilver', 'Rhodium plating', '$', 'Fixed plating cost.'),
                 ],
             ],

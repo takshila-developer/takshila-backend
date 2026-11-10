@@ -62,20 +62,19 @@ class Product extends Model
         });
 
         static::saved(function (Product $product) {
-            if ($product->wasChanged('is_certification') && $product->is_certification) {
-                app(\App\Services\Order\OrderItemTrackingService::class)
-                    ->syncCertificationStagesForProduct($product);
+            if (! $product->wasChanged('is_certification') || ! $product->is_certification) {
+                return;
             }
 
-            if ($product->wasChanged('is_community_uploaded') && $product->is_community_uploaded && $product->is_active) {
-                \App\Jobs\PostProductToDiscordJob::dispatch($product);
-            }
+            app(\App\Services\Order\OrderItemTrackingService::class)
+                ->syncCertificationStagesForProduct($product);
         });
     }
 
     public static function isCertificationRequiredForStoneType(?string $stoneType): bool
     {
-        return strtolower(trim((string) $stoneType)) === 'diamond';
+        // Sapphire shares diamond certification / pricing ladder
+        return in_array(strtolower(trim((string) $stoneType)), ['diamond', 'sapphire'], true);
     }
 
     public static function generateUniqueSlug(?string $name): string
@@ -349,6 +348,61 @@ class Product extends Model
     }
 
     /**
+     * Inclusive price range against the stored product price.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     */
+    public function scopeWhereMatchesPriceRange($query, ?float $minPrice, ?float $maxPrice): void
+    {
+        if ($minPrice !== null) {
+            $query->where('products.price', '>=', $minPrice);
+        }
+
+        if ($maxPrice !== null) {
+            $query->where('products.price', '<=', $maxPrice);
+        }
+    }
+
+    /**
+     * Match any of the given metal chips. Gold colors also require goldType;
+     * gold-plated means a silver base with a goldPlating color.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
+     * @param  list<array{metal_type: string, gold_type: ?string, plated?: bool}>  $filters
+     */
+    public function scopeWhereMatchesMetalFilter($query, array $filters): void
+    {
+        if ($filters === []) {
+            return;
+        }
+
+        $query->where(function ($outer) use ($filters) {
+            foreach ($filters as $filter) {
+                $outer->orWhere(function ($inner) use ($filter) {
+                    $inner->whereRaw(
+                        "LOWER(JSON_UNQUOTE(JSON_EXTRACT(products.meta_data, '$.metalType'))) = ?",
+                        [$filter['metal_type']]
+                    );
+
+                    if ($filter['gold_type'] !== null) {
+                        $inner->whereRaw(
+                            "LOWER(JSON_UNQUOTE(JSON_EXTRACT(products.meta_data, '$.goldType'))) = ?",
+                            [$filter['gold_type']]
+                        );
+                    }
+
+                    if (($filter['plated'] ?? false) === true) {
+                        $inner->whereRaw(
+                            "LOWER(JSON_UNQUOTE(JSON_EXTRACT(products.meta_data, '$.goldPlating'))) IN (?, ?, ?)",
+                            self::GOLD_PLATING_COLORS
+                        );
+                    }
+                });
+            }
+        });
+    }
+
+    /**
      * Reads every value of a repeated query param, e.g. `?tag=a&tag=b`.
      * PHP collapses repeated non-bracket keys to the last value before
      * Laravel ever sees them, so this walks the raw query string instead.
@@ -397,6 +451,86 @@ class Product extends Model
             $slugs,
             fn (string $slug) => $slug !== ''
         )));
+    }
+
+    /** @var array<string, array{metal_type: string, gold_type: ?string, plated?: bool}> */
+    private const METAL_FILTER_MAP = [
+        'yellow_gold' => ['metal_type' => 'gold', 'gold_type' => 'yellow'],
+        'white_gold' => ['metal_type' => 'gold', 'gold_type' => 'white'],
+        'rose_gold' => ['metal_type' => 'gold', 'gold_type' => 'rose'],
+        'silver' => ['metal_type' => 'silver', 'gold_type' => null],
+        'platinum' => ['metal_type' => 'platinum', 'gold_type' => null],
+        'gold' => ['metal_type' => 'gold', 'gold_type' => null],
+        'gold_plated' => ['metal_type' => 'silver', 'gold_type' => null, 'plated' => true],
+    ];
+
+    /** @var list<string> */
+    private const GOLD_PLATING_COLORS = ['yellow', 'white', 'rose'];
+
+    /** @var list<string> */
+    private const METAL_FILTER_ALL = ['all', 'all_metals', 'all_metal'];
+
+    /**
+     * Reads `metal` as a single value, a comma list, `metal[]`, or repeated
+     * `?metal=a&metal=b`. "All metals" is ignored. Unknown tokens are returned
+     * in `invalid` so the caller can reject the request.
+     *
+     * @return array{filters: list<array{metal_type: string, gold_type: ?string}>, invalid: list<string>}
+     */
+    public static function metalFiltersFromRequest(\Illuminate\Http\Request $request): array
+    {
+        $raw = self::repeatedQueryParamValues($request, 'metal');
+        $input = $request->input('metal');
+
+        if (is_array($input)) {
+            foreach ($input as $value) {
+                if (is_scalar($value)) {
+                    $raw[] = (string) $value;
+                }
+            }
+        } elseif ($raw === [] && is_scalar($input)) {
+            $raw[] = (string) $input;
+        }
+
+        $filters = [];
+        $invalid = [];
+        $seen = [];
+
+        foreach ($raw as $piece) {
+            foreach (explode(',', (string) $piece) as $token) {
+                $key = self::normalizeMetalToken($token);
+
+                if ($key === '' || in_array($key, self::METAL_FILTER_ALL, true)) {
+                    continue;
+                }
+
+                if (! isset(self::METAL_FILTER_MAP[$key])) {
+                    $invalid[] = trim($token);
+
+                    continue;
+                }
+
+                if (isset($seen[$key])) {
+                    continue;
+                }
+
+                $seen[$key] = true;
+                $filters[] = self::METAL_FILTER_MAP[$key];
+            }
+        }
+
+        return [
+            'filters' => $filters,
+            'invalid' => array_values(array_unique($invalid)),
+        ];
+    }
+
+    private static function normalizeMetalToken(string $value): string
+    {
+        $value = strtolower(trim($value));
+        $value = preg_replace('/[\s\-]+/', '_', $value) ?? $value;
+
+        return $value;
     }
 
     /**
@@ -553,6 +687,38 @@ class Product extends Model
     public static function categoryForApi(?Category $category): ?array
     {
         return Category::forApi($category);
+    }
+
+    /**
+     * Active tag slugs/names for the storefront (links product pages to style and gift collections).
+     *
+     * @return list<array{slug: string, name: string}>
+     */
+    public function publicTagsForApi(): array
+    {
+        return $this->tags
+            ->filter(fn (Tag $tag): bool => (bool) $tag->is_active && $tag->slug !== null && $tag->slug !== '')
+            ->map(fn (Tag $tag): array => ['slug' => (string) $tag->slug, 'name' => (string) $tag->name])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Lets the storefront send a removed or paused listing to its category collection instead of a 404.
+     * Only listings that were public (community-uploaded) get a hint, so drafts are never revealed.
+     *
+     * @return array{status: string, product_type_slug: ?string}|null
+     */
+    public function unavailableHintForApi(string $status): ?array
+    {
+        if (! $this->is_community_uploaded) {
+            return null;
+        }
+
+        return [
+            'status' => $status,
+            'product_type_slug' => $this->category?->slug,
+        ];
     }
 
     public static function resolveCategoryIdFromRequest(\Illuminate\Http\Request $request, bool $defaultToRing = true): ?int

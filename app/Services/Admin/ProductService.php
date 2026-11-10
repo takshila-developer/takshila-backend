@@ -32,6 +32,23 @@ class ProductService
     ) {}
 
     /**
+     * Other listings with exactly the same title (case/whitespace-insensitive). Duplicate titles look like
+     * near-copies to search engines, so the admin is warned to make the title unique per seller.
+     */
+    public function duplicateTitleCount(string $name, ?int $exceptProductId = null): int
+    {
+        $normalized = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $name) ?? $name));
+        if ($normalized === '') {
+            return 0;
+        }
+
+        return Product::query()
+            ->whereRaw('LOWER(TRIM(name)) = ?', [$normalized])
+            ->when($exceptProductId !== null, fn ($query) => $query->whereKeyNot($exceptProductId))
+            ->count();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function formViewData(?Product $product): array

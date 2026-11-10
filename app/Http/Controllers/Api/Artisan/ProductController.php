@@ -619,8 +619,9 @@ class ProductController extends Controller
             'content_media' => ['nullable', 'array'],
             'goldType' => ['nullable', 'string', 'in:rose,yellow,white'],
             'goldKarat' => ['nullable', 'string', 'in:10K,14K,18K'],
-            'metalType' => ['required', 'string', 'in:gold,silver'],
-            'stoneType' => ['required', 'string', 'in:diamond,moissanite'],
+            'goldPlating' => ['nullable', 'string', 'in:none,yellow,white,rose'],
+            'metalType' => ['required', 'string', 'in:gold,silver,platinum'],
+            'stoneType' => ['required', 'string', 'in:diamond,moissanite,sapphire'],
             'diamondShape' => ['nullable', 'string', 'max:64'],
             'quality' => ['nullable', 'string', 'in:good,premium,excellent'],
             'centerStoneCarat' => ['nullable', 'numeric', 'min:0'],
@@ -640,7 +641,15 @@ class ProductController extends Controller
         $this->postService->applyStoryMediaFileRules($rules, $request, 'story_media', 'story_media_input');
         $this->postService->applyStoryMediaFileRules($rules, $request, 'content_media', 'content_media_input');
 
-        return $request->validate($rules);
+        $validated = $request->validate($rules);
+
+        if (($validated['metalType'] ?? '') === 'platinum' && ($validated['stoneType'] ?? '') !== 'diamond') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'stoneType' => ['Platinum is only available with diamond.'],
+            ]);
+        }
+
+        return $validated;
     }
 
     /**
@@ -818,7 +827,7 @@ class ProductController extends Controller
 
         $requiresCertification = Product::isCertificationRequiredForStoneType($validated['stoneType'] ?? null);
 
-        return [
+        $meta = [
             'ringSize' => number_format((float) ($validated['ringSize'] ?? 7), 1, '.', ''),
             'metalType' => $validated['metalType'],
             'stoneType' => $validated['stoneType'],
@@ -835,6 +844,12 @@ class ProductController extends Controller
             'royalties' => $validated['royalties'] ?? 0,
             'commission' => $validated['commission'] ?? 0,
         ];
+
+        if (($validated['metalType'] ?? '') === 'silver') {
+            $meta['goldPlating'] = $validated['goldPlating'] ?? 'none';
+        }
+
+        return $meta;
     }
 
     /**

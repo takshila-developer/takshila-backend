@@ -111,6 +111,35 @@
                 <h6 class="mb-3 mt-4 text-dark">Additional Details</h6>
                 <p class="text-dark">{{ $order->additional_details }}</p>
             @endif
+
+            @if (!empty($order->gift_options['enabled']))
+                @php
+                    $gift = $order->gift_options;
+                @endphp
+                <h6 class="mb-3 mt-4 text-dark">Gift Options</h6>
+                <ul class="list-unstyled text-dark mb-0">
+                    <li><strong>Packaging:</strong> {{ $gift['packaging_name'] ?? $gift['packaging'] ?? '—' }}
+                        @if (!empty($order->gift_packaging_fee) && (float) $order->gift_packaging_fee > 0)
+                            (${{ number_format((float) $order->gift_packaging_fee, 2) }})
+                        @else
+                            (Free)
+                        @endif
+                    </li>
+                    @if (!empty($gift['to']))
+                        <li><strong>To:</strong> {{ $gift['to'] }}</li>
+                    @endif
+                    @if (!empty($gift['from']))
+                        <li><strong>From:</strong> {{ $gift['from'] }}</li>
+                    @endif
+                    @if (!empty($gift['message']))
+                        <li><strong>Message:</strong> {{ $gift['message'] }}</li>
+                    @endif
+                    <li><strong>Hide prices:</strong> {{ !empty($gift['hide_prices']) ? 'Yes' : 'No' }}</li>
+                    @if (!empty($gift['notify_recipient']))
+                        <li><strong>Recipient updates:</strong> {{ $gift['recipient_email'] ?? '—' }}</li>
+                    @endif
+                </ul>
+            @endif
         </div>
     </div>
 

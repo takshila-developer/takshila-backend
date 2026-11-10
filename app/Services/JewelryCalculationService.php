@@ -145,8 +145,25 @@ class JewelryCalculationService
             $stoneType = $data['stoneType'] ?? 'diamond';
             $goldKarat = $data['goldKarat'] ?? '';
             $goldType = $data['goldType'] ?? '';
+            $goldPlating = strtolower((string) ($data['goldPlating'] ?? 'none'));
             $totalCaratWeight = $data['totalCaratWeight'] ?? 0;
             $quality = $data['quality'] ?? 'good';
+
+            if (! in_array($goldPlating, ['none', 'yellow', 'white', 'rose'], true)) {
+                $goldPlating = 'none';
+            }
+            if ($metalType !== 'silver') {
+                $goldPlating = 'none';
+            }
+
+            if ($metalType === 'platinum' && ! in_array($stoneType, ['diamond'], true)) {
+                return [
+                    'success' => false,
+                    'error' => 'Platinum is only available with diamond.',
+                    'totalPrice' => 0,
+                    'commission' => 0,
+                ];
+            }
 
             // Use explicit weight for non-ring products; ring-size mapping takes precedence when set.
             $ringSizeKey = $ringSize ? number_format((float) $ringSize, 1, '.', '') : '';
@@ -170,6 +187,7 @@ class JewelryCalculationService
             $goldWeight = 0;
 
             // Calculate stone/quality cost based on stone type
+            // Sapphire uses the same quality tiers / setting / cert / shipment as diamond.
             if ($stoneType === 'moissanite') {
                 // Moissanite stone pricing
                 $qualityPrice = $this->jewelryCosts['moissanite'] ?? 24.00;
@@ -178,7 +196,7 @@ class JewelryCalculationService
                 $certificationCost = $this->jewelryCosts['certificationMoissanite'] ?? 0.00;
                 $shipmentCost = $this->jewelryCosts['shipmentSilverMoissanite'] ?? 50.00;
             } else {
-                // Diamond pricing (existing logic)
+                // Diamond + sapphire pricing (shared quality ladder)
                 $qualityPrice = $this->qualityPrices[$quality] ?? $this->qualityPrices['good'] ?? 500.00;
                 $qualityCost = $totalCaratWeight * $qualityPrice;
                 $settingCost = $this->jewelryCosts['diamondSetting'] ?? 150.00;
@@ -194,11 +212,26 @@ class JewelryCalculationService
                 $metalCost = ($this->jewelryCosts['metal'] ?? 108.00) * $goldWeight;
                 $rodiumCost = $this->jewelryCosts['rodium'] ?? 150.00;
                 $workingChargesCost = $effectiveWeight * ($this->jewelryCosts['workingCharges'] ?? 15.00);
+            } elseif ($metalType === 'platinum') {
+                // Platinum uses diamond-side costs; metal + working charges on full piece weight
+                $metalCost = $effectiveWeight * ($this->jewelryCosts['metalPlatinum'] ?? 60.00);
+                $workingChargesCost = $effectiveWeight * (
+                    $this->jewelryCosts['workingChargesPlatinum']
+                    ?? $this->jewelryCosts['castingPlatinum']
+                    ?? 40.00
+                );
+                $rodiumCost = $this->jewelryCosts['rodium'] ?? 150.00;
             } elseif ($metalType === 'silver') {
                 // Silver calculation
                 $metalCost = $effectiveWeight * ($this->jewelryCosts['metalSilver'] ?? 2.00);
                 $workingChargesCost = $effectiveWeight * ($this->jewelryCosts['workingChargesSilver'] ?? 5.00);
                 $rodiumCost = $this->jewelryCosts['rodiumSilver'] ?? 40.00;
+
+                // Optional gold plating (yellow / white / rose) — added into working charges
+                if ($goldPlating !== 'none') {
+                    $platingRate = (float) ($this->jewelryCosts['goldPlating'] ?? 5.00);
+                    $workingChargesCost += $effectiveWeight * $platingRate;
+                }
             }
 
             // Calculate base subtotal (before markup)

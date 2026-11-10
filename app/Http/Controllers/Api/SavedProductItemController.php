@@ -22,10 +22,11 @@ abstract class SavedProductItemController extends Controller
     {
         return [
             'product_id' => ['required', Rule::exists('products', 'id')->whereNull('deleted_at')],
-            'metalType' => 'nullable|string|in:gold,silver',
-            'stoneType' => 'nullable|string|in:diamond,moissanite',
+            'metalType' => 'nullable|string|in:gold,silver,platinum',
+            'stoneType' => 'nullable|string|in:diamond,moissanite,sapphire',
             'goldType' => 'nullable|string|in:rose,yellow,white',
             'goldKarat' => 'nullable|string|in:10K,14K,18K',
+            'goldPlating' => 'nullable|string|in:none,yellow,white,rose',
             'ringSize' => 'nullable|numeric|min:3|max:13.5',
             'weight' => 'nullable|numeric|min:0',
             'quality' => 'nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',

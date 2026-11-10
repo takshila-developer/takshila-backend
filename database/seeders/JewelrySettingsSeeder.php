@@ -16,18 +16,23 @@ class JewelrySettingsSeeder extends Seeder
 
             // Jewelry Cost Constants
             ['category' => 'cost', 'name' => 'diamond', 'sub_name' => null, 'value' => 240.00, 'unit' => 'per_carat'],
-            ['category' => 'cost', 'name' => 'metal', 'sub_name' => null, 'value' => 108.00, 'unit' => 'per_gram'],
-            ['category' => 'cost', 'name' => 'rodium', 'sub_name' => null, 'value' => 150.00, 'unit' => 'fixed'],
-            ['category' => 'cost', 'name' => 'workingCharges', 'sub_name' => null, 'value' => 15.00, 'unit' => 'per_gram'],
-            ['category' => 'cost', 'name' => 'diamondSetting', 'sub_name' => null, 'value' => 150.00, 'unit' => 'fixed'],
-            ['category' => 'cost', 'name' => 'certification', 'sub_name' => null, 'value' => 200.00, 'unit' => 'fixed'],
-            ['category' => 'cost', 'name' => 'shipmentInsurance', 'sub_name' => null, 'value' => 400.00, 'unit' => 'fixed'],
+            ['category' => 'cost', 'name' => 'metal', 'sub_name' => null, 'value' => 132.99, 'unit' => 'per_gram'],
+            ['category' => 'cost', 'name' => 'rodium', 'sub_name' => null, 'value' => 159.00, 'unit' => 'fixed'],
+            ['category' => 'cost', 'name' => 'workingCharges', 'sub_name' => null, 'value' => 29.99, 'unit' => 'per_gram'],
+            ['category' => 'cost', 'name' => 'diamondSetting', 'sub_name' => null, 'value' => 149.00, 'unit' => 'fixed'],
+            ['category' => 'cost', 'name' => 'certification', 'sub_name' => null, 'value' => 0.00, 'unit' => 'fixed'],
+            ['category' => 'cost', 'name' => 'shipmentInsurance', 'sub_name' => null, 'value' => 129.00, 'unit' => 'fixed'],
             ['category' => 'cost', 'name' => 'goldWeight', 'sub_name' => null, 'value' => 74.00, 'unit' => 'per_gram'],
+
+            // Platinum Cost Constants (diamond only)
+            ['category' => 'cost', 'name' => 'metalPlatinum', 'sub_name' => null, 'value' => 60.00, 'unit' => 'per_gram'],
+            ['category' => 'cost', 'name' => 'workingChargesPlatinum', 'sub_name' => null, 'value' => 40.00, 'unit' => 'per_gram'],
 
             // Silver and Moissanite Cost Constants
             ['category' => 'cost', 'name' => 'moissanite', 'sub_name' => null, 'value' => 24.00, 'unit' => 'per_carat'],
             ['category' => 'cost', 'name' => 'metalSilver', 'sub_name' => null, 'value' => 9.00, 'unit' => 'per_gram'],
             ['category' => 'cost', 'name' => 'workingChargesSilver', 'sub_name' => null, 'value' => 5.00, 'unit' => 'per_gram'],
+            ['category' => 'cost', 'name' => 'goldPlating', 'sub_name' => null, 'value' => 5.00, 'unit' => 'per_gram'],
             ['category' => 'cost', 'name' => 'rodiumSilver', 'sub_name' => null, 'value' => 40.00, 'unit' => 'fixed'],
             ['category' => 'cost', 'name' => 'stoneSettingMoissanite', 'sub_name' => null, 'value' => 20.00, 'unit' => 'fixed'],
             ['category' => 'cost', 'name' => 'shipmentSilverMoissanite', 'sub_name' => null, 'value' => 50.00, 'unit' => 'fixed'],
@@ -73,9 +78,9 @@ class JewelrySettingsSeeder extends Seeder
             ['category' => 'pricing', 'name' => 'commission', 'sub_name' => null, 'value' => 3.50, 'unit' => 'percentage'],
 
             // Quality
-            ['category' => 'quality', 'name' => 'good', 'sub_name' => null, 'value' => 500.00, 'unit' => 'fixed'],
-            ['category' => 'quality', 'name' => 'premium', 'sub_name' => null, 'value' => 650.00, 'unit' => 'fixed'],
-            ['category' => 'quality', 'name' => 'excellent', 'sub_name' => null, 'value' => 800.00, 'unit' => 'fixed'],
+            ['category' => 'quality', 'name' => 'good', 'sub_name' => null, 'value' => 399.00, 'unit' => 'fixed'],
+            ['category' => 'quality', 'name' => 'premium', 'sub_name' => null, 'value' => 499.00, 'unit' => 'fixed'],
+            ['category' => 'quality', 'name' => 'excellent', 'sub_name' => null, 'value' => 649.00, 'unit' => 'fixed'],
 
         ];
 

@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
+use App\Services\Auth\RefreshTokenService;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
@@ -26,6 +27,8 @@ use App\Mail\WelcomeMail;
 
 // Product API Routes
 use App\Http\Controllers\Api\CommunityController as ApiCommunityController;
+use App\Http\Controllers\Api\CommunityPublishController;
+use App\Http\Controllers\Api\SearchController;
 use App\Models\Product;
 use App\Models\Engagement;
 use App\Models\Order;
@@ -58,6 +61,7 @@ Route::get('/register/availability', [App\Http\Controllers\Api\Auth\RegisterCont
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
 Route::post('/spa/login', [SpaAuthController::class, 'login']);
+Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
 Route::post('/contacts', [ContactController::class, 'store']);
@@ -278,6 +282,10 @@ Route::prefix('email')->group(function () {
 // Public user profile by username (no auth)
 Route::get('/user/profile/{username}', [UserProfileController::class, 'publicShow']);
 
+// Public global search (Products, People, Posts, Blogs)
+Route::get('/search', [SearchController::class, 'index']);
+Route::get('/search/suggestions', [SearchController::class, 'suggestions']);
+
 // Protected Routes Group
 Route::middleware('auth:sanctum')->group(function () {
 
@@ -469,6 +477,8 @@ Route::middleware('auth:sanctum')->group(function () {
                 $token->delete();
             }
 
+            $refreshCookie = app(RefreshTokenService::class)->revokeFromRequest($request);
+
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
                 $request->session()->invalidate();
@@ -478,7 +488,7 @@ Route::middleware('auth:sanctum')->group(function () {
             return response()->json([
                 'success' => true,
                 'message' => 'Successfully logged out'
-            ]);
+            ])->withCookie($refreshCookie);
 
         } catch (\Exception $e) {
             return response()->json([
@@ -585,6 +595,9 @@ Route::get('/categories', function (Request $request) {
     }
 });
 
+// Public CMS content (runtime-editable homepage/landing page sections)
+Route::get('/cms/{page}', [App\Http\Controllers\Api\CmsController::class, 'show']);
+
 // Public Product Routes
 Route::prefix('product')->group(function () {
 
@@ -597,10 +610,10 @@ Route::prefix('product')->group(function () {
             $userAgent = $request->header('User-Agent', '');
             $isFacebookCrawler = preg_match('/facebookexternalhit|Facebot|MetaBot|facebook/i', $userAgent);
 
-            // If not a Facebook crawler, redirect to frontend URL
+            // If not a Facebook crawler, redirect to the canonical storefront URL (/product/{id}-{slug}) in one hop
             if (!$isFacebookCrawler) {
                 $frontendUrl = env('API_FRONTEND_URL', 'https://takshila.co');
-                $redirectUrl = rtrim($frontendUrl, '/') . '/product/' . $id;
+                $redirectUrl = rtrim($frontendUrl, '/') . '/product/' . $id . ($product->slug ? '-' . $product->slug : '');
                 return redirect()->away($redirectUrl);
             }
 
@@ -646,19 +659,25 @@ Route::prefix('product')->group(function () {
         ->defaults('engageableType', EngageableType::PRODUCT);
 
     // Community feed — products + standalone posts (paginated)
+    // Optional filters: min_price, max_price, metal (yellow gold|white gold|rose gold|silver|all metals)
+    // Budget UI stops (returned as data.budget.stops): $100, $150, $200, $300, Any
+    // Example up to $200: GET /api/product?min_price=0&max_price=200&page=1&per_page=12
     Route::get('/', [ApiCommunityController::class, 'index']);
 
     // Get single product details with reviews and likes
     Route::get('/{id}', function ($id) {
         try {
-            $product = Product::with(['user', 'category', 'post'])
+            $product = Product::with(['user', 'category', 'post', 'tags'])
                 ->withEngagementStats()
                 ->findOrFail($id);
 
             if (!$product->is_community_uploaded || !$product->is_active) {
+                $hint = $product->unavailableHintForApi('unavailable');
+
                 return response()->json([
                     'success' => false,
-                    'message' => 'Product not found or not available'
+                    'message' => 'Product not found or not available',
+                    ...($hint !== null ? ['data' => $hint] : []),
                 ], 404);
             }
 
@@ -746,7 +765,9 @@ Route::prefix('product')->group(function () {
                 'user_rating' => $userRating,
                 'facebook_share_url' => $facebookShareUrl,
                 'comments' => $comments,
+                'tags' => $product->publicTagsForApi(),
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
+                'updated_at' => $product->updated_at?->format('Y-m-d H:i:s'),
             ];
 
             return response()->json([
@@ -757,9 +778,13 @@ Route::prefix('product')->group(function () {
             ]);
 
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            $removed = Product::onlyTrashed()->with('category')->find($id);
+            $hint = $removed?->unavailableHintForApi('removed');
+
             return response()->json([
                 'success' => false,
-                'message' => 'Product not found'
+                'message' => 'Product not found',
+                ...($hint !== null ? ['data' => $hint] : []),
             ], 404);
         } catch (\Exception $e) {
             return response()->json([
@@ -998,6 +1023,12 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
         }
     })->middleware('permission:products.publish,web');
 
+    // Share it and earn — Designer Studio publish drawer
+    Route::get('/earn-estimate', [CommunityPublishController::class, 'earnEstimate'])
+        ->middleware('permission:products.publish,web');
+    Route::post('/{id}/publish-to-community', [CommunityPublishController::class, 'publish'])
+        ->middleware('permission:products.publish,web');
+
     // Remove product
     Route::post('/{id}/remove', function ($id) {
         try {
@@ -1049,7 +1080,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'description' => 'required|string',
                 'price' => 'required|numeric|min:0',
                 'images' => 'required|array|min:1',
-                'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
+                'images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:8192',
                 'meta_data' => 'sometimes|array',
                 'is_community_uploaded' => 'sometimes|boolean',
                 'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
@@ -1161,20 +1192,21 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $rules = [
                 'name' => 'nullable|string|max:255',
                 'description' => 'nullable|string|max:1000',
-                'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+                'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:8192',
                 'delete_images' => 'nullable|array',
                 'delete_images.*' => 'nullable|string',
                 'replace_all_images' => 'nullable|boolean',
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
                 'weight' => 'nullable|numeric|min:0',
-                'metalType' => 'nullable|string|in:gold,silver',
-                'stoneType' => 'nullable|string|in:diamond,moissanite',
+                'metalType' => 'nullable|string|in:gold,silver,platinum',
+                'stoneType' => 'nullable|string|in:diamond,moissanite,sapphire',
                 'totalCaratWeight' => 'nullable|numeric|min:0',
                 'diamondShape' => 'nullable|string',
                 'centerStoneCarat' => 'nullable|numeric|min:0',
                 'royalties' => 'nullable|numeric|min:0',
                 'goldKarat' => 'nullable|string|in:10K,14K,18K',
                 'goldType' => 'nullable|string|in:rose,yellow,white',
+                'goldPlating' => 'nullable|string|in:none,yellow,white,rose',
                 'quality' => 'nullable|string|in:good,premium,excellent',
                 'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
                 'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
@@ -1188,16 +1220,16 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'description.string' => 'Description must be text.',
                 'description.max' => 'Description cannot exceed 1000 characters.',
                 'images.*.image' => 'Each image must be a valid image file.',
-                'images.*.mimes' => 'Images must be jpeg, png, jpg, or gif format.',
-                'images.*.max' => 'Each image cannot exceed 2MB.',
+                'images.*.mimes' => 'Images must be jpeg, png, jpg, gif, or webp format.',
+                'images.*.max' => 'Each image cannot exceed 8MB.',
                 'delete_images.array' => 'Delete images must be an array.',
                 'delete_images.*.string' => 'Delete images must be file names (strings).',
                 'replace_all_images.boolean' => 'Replace all images must be true or false.',
                 'ringSize.numeric' => 'Ring size must be a number.',
                 'ringSize.min' => 'Ring size must be at least 3.',
                 'ringSize.max' => 'Ring size cannot exceed 13.5.',
-                'metalType.in' => 'Metal type must be gold or silver.',
-                'stoneType.in' => 'Stone type must be diamond or moissanite.',
+                'metalType.in' => 'Metal type must be gold, silver, or platinum.',
+                'stoneType.in' => 'Stone type must be diamond, moissanite, or sapphire.',
                 'totalCaratWeight.numeric' => 'Total carat weight must be a number.',
                 'totalCaratWeight.min' => 'Total carat weight must be at least 0.',
                 'goldKarat.in' => 'Gold karat must be 10K, 14K, or 18K.',
@@ -1242,6 +1274,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'stoneType',
                 'goldKarat',
                 'goldType',
+                'goldPlating',
                 'quality',
                 'diamondShape',
                 'centerStoneCarat',
@@ -1295,7 +1328,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             $product->meta_data = $metaData;
 
             // Recalculate price if meta_data fields that affect price were updated
-            $priceAffectingFields = ['ringSize', 'weight', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'quality', 'totalCaratWeight'];
+            $priceAffectingFields = ['ringSize', 'weight', 'metalType', 'stoneType', 'goldKarat', 'goldType', 'goldPlating', 'quality', 'totalCaratWeight'];
             $shouldRecalculatePrice = false;
 
             foreach ($priceAffectingFields as $field) {
@@ -1316,7 +1349,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 if ($metaData['metalType'] === 'gold') {
                     $hasRequiredFields = $hasRequiredFields && isset($metaData['goldKarat']) && isset($metaData['goldType']);
                 }
-                if ($metaData['stoneType'] === 'diamond') {
+                if (in_array($metaData['stoneType'] ?? '', ['diamond', 'sapphire'], true)) {
                     $hasRequiredFields = $hasRequiredFields && isset($metaData['quality']);
                 }
 
@@ -1335,8 +1368,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                         $calculationData['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
                     }
 
-                    // Add quality only if stone type is diamond
-                    if ($calculationData['stoneType'] === 'diamond') {
+                    // Quality ladder for diamond + sapphire
+                    if (in_array($calculationData['stoneType'], ['diamond', 'sapphire'], true)) {
                         $calculationData['quality'] = $metaData['quality'] ?? 'good';
                     } else {
                         $calculationData['quality'] = 'good'; // Default for moissanite (not used)
@@ -1346,6 +1379,10 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     if ($calculationData['metalType'] === 'gold') {
                         $calculationData['goldKarat'] = $metaData['goldKarat'];
                         $calculationData['goldType'] = $metaData['goldType'];
+                    }
+
+                    if ($calculationData['metalType'] === 'silver') {
+                        $calculationData['goldPlating'] = $metaData['goldPlating'] ?? 'none';
                     }
 
                     $calculationResult = $calculationService->calculatePrice($calculationData);
@@ -2182,9 +2219,75 @@ Route::post('/place', function (Request $request) {
             'create_payment_session'  => 'nullable|boolean',
             'save_customer_info'      => 'nullable|boolean',
 
+            'gift'                    => 'nullable|array',
+            'gift.enabled'            => 'nullable|boolean',
+            'gift.packaging'          => 'nullable|required_if:gift.enabled,true,1|in:signature,velvet,heirloom',
+            'gift.to'                 => 'nullable|string|max:120',
+            'gift.from'               => 'nullable|string|max:120',
+            'gift.message'            => 'nullable|string|max:200',
+            'gift.receipt'            => 'nullable|boolean',
+            'gift.notify'             => 'nullable|boolean',
+            'gift.email'              => [
+                'nullable',
+                'email',
+                'max:255',
+                function ($attribute, $value, $fail) use ($request) {
+                    $enabled = filter_var($request->input('gift.enabled'), FILTER_VALIDATE_BOOLEAN);
+                    $notify = filter_var($request->input('gift.notify'), FILTER_VALIDATE_BOOLEAN);
+                    if ($enabled && $notify && empty(trim((string) $value))) {
+                        $fail('Recipient email is required when delivery updates are enabled.');
+                    }
+                },
+            ],
+
             'attachments'             => 'nullable|array',
             'attachments.*'           => 'file|mimes:jpeg,png,jpg,gif,pdf,doc,docx|max:5120',
         ]);
+
+        $giftPackagingCatalog = [
+            'signature' => [
+                'id' => 'signature',
+                'name' => 'Signature gift box',
+                'price' => 0.0,
+            ],
+            'velvet' => [
+                'id' => 'velvet',
+                'name' => 'Velvet pouch & wax seal',
+                'price' => 15.0,
+            ],
+            'heirloom' => [
+                'id' => 'heirloom',
+                'name' => 'Heirloom keepsake box',
+                'price' => 45.0,
+            ],
+        ];
+
+        $giftInput = $request->input('gift', []);
+        $giftEnabled = (bool) ($giftInput['enabled'] ?? false);
+        $giftPackagingFee = 0.0;
+        $giftOptions = null;
+
+        if ($giftEnabled) {
+            $packagingId = (string) ($giftInput['packaging'] ?? 'signature');
+            $packaging = $giftPackagingCatalog[$packagingId] ?? $giftPackagingCatalog['signature'];
+            $giftPackagingFee = (float) $packaging['price'];
+            $notifyRecipient = (bool) ($giftInput['notify'] ?? false);
+
+            $giftOptions = [
+                'enabled' => true,
+                'packaging' => $packaging['id'],
+                'packaging_name' => $packaging['name'],
+                'packaging_fee' => $giftPackagingFee,
+                'to' => trim((string) ($giftInput['to'] ?? '')),
+                'from' => trim((string) ($giftInput['from'] ?? '')),
+                'message' => trim((string) ($giftInput['message'] ?? '')),
+                'hide_prices' => (bool) ($giftInput['receipt'] ?? true),
+                'notify_recipient' => $notifyRecipient,
+                'recipient_email' => $notifyRecipient
+                    ? trim((string) ($giftInput['email'] ?? ''))
+                    : null,
+            ];
+        }
 
         $userId = Auth::id();
 
@@ -2328,6 +2431,8 @@ Route::post('/place', function (Request $request) {
             'billing_address'    => $billingInfo,
             'attachments'        => $attachmentPaths,
             'additional_details' => $request->input('additional_details'),
+            'gift_options'       => $giftOptions,
+            'gift_packaging_fee' => $giftPackagingFee,
             'payment_status'     => 'pending',
             'order_number'       => $orderNumber,
             'amount'             => 0, // updated below after summing items
@@ -2385,6 +2490,8 @@ Route::post('/place', function (Request $request) {
             (float) $totalAmount
         );
 
+        $orderTotal = round((float) $pricing['total'] + $giftPackagingFee, 2);
+
         $order->update([
             'subtotal_amount' => $pricing['subtotal'],
             'discount_id' => $pricing['discount']?->id,
@@ -2394,7 +2501,8 @@ Route::post('/place', function (Request $request) {
                 ?: (config('affiliate.referral_lifetime_commission', true)
                     ? $user->referred_by_user_id
                     : null),
-            'amount' => $pricing['total'],
+            'gift_packaging_fee' => $giftPackagingFee,
+            'amount' => $orderTotal,
         ]);
 
         if ($pricing['discount']) {
@@ -2408,7 +2516,7 @@ Route::post('/place', function (Request $request) {
             );
         }
 
-        $totalAmount = $pricing['total'];
+        $totalAmount = $orderTotal;
 
         // Mark checkout session as completed
         $checkoutSession->update(['status' => 'COMPLETED']);
@@ -2554,6 +2662,8 @@ Route::post('/place', function (Request $request) {
                     'customer_info'  => $customerInfo,
                     'shipping_address' => $shippingInfo,
                     'billing_address'  => $billingInfo,
+                    'gift_options'   => $order->gift_options,
+                    'gift_packaging_fee' => $order->gift_packaging_fee,
                     'items'          => $orderItemsData,
                     'created_at'     => $order->created_at->format('Y-m-d H:i:s'),
                 ],
@@ -3202,6 +3312,8 @@ Route::post('/place', function (Request $request) {
                         'billing_address' => $order->billing_address,
                         'attachments' => $order->attachments,
                         'additional_details' => $order->additional_details,
+                        'gift_options' => $order->gift_options,
+                        'gift_packaging_fee' => $order->gift_packaging_fee,
                         'tracking_number' => $order->tracking_number,
                         'tracking_info' => $order->tracking_info,
                         'created_at' => $order->created_at->format('Y-m-d H:i:s'),
@@ -4547,8 +4659,8 @@ Route::prefix('calculate')->group(function () {
             $rules = [
                 'ringSize' => 'sometimes|numeric|min:3|max:13.5',
                 'weight' => 'sometimes|numeric|min:0',
-                'metalType' => 'required|string|in:gold,silver',
-                'stoneType' => 'required|string|in:diamond,moissanite',
+                'metalType' => 'required|string|in:gold,silver,platinum',
+                'stoneType' => 'required|string|in:diamond,moissanite,sapphire',
                 'centerStoneCarat' => 'sometimes|numeric|min:0',
                 'sideStoneCarat' => 'sometimes|numeric|min:0',
                 'totalCaratWeight' => 'required|numeric|min:0',
@@ -4561,8 +4673,21 @@ Route::prefix('calculate')->group(function () {
                 $rules['goldType'] = 'required|string|in:rose,yellow,white';
             }
 
-            // Quality is only required for diamond stone type
-            if ($request->stoneType === 'diamond') {
+            // Silver-only optional gold plating
+            if ($request->metalType === 'silver') {
+                $rules['goldPlating'] = 'nullable|string|in:none,yellow,white,rose';
+            }
+
+            // Platinum only works with diamond
+            if ($request->metalType === 'platinum') {
+                $rules['stoneType'] = 'required|string|in:diamond';
+            }
+
+            // Quality required for diamond + sapphire (shared pricing ladder)
+            if (
+                in_array($request->stoneType, ['diamond', 'sapphire'], true)
+                || $request->metalType === 'platinum'
+            ) {
                 $rules['quality'] = 'required|string|in:good,premium,excellent';
             } else {
                 $rules['quality'] = 'sometimes|string|in:good,premium,excellent';
@@ -4608,8 +4733,12 @@ Route::prefix('calculate')->group(function () {
                 $data['ringSize'] = number_format((float) $request->ringSize, 1, '.', '');
             }
 
-            // Add quality only if stone type is diamond
-            if ($data['stoneType'] === 'diamond') {
+            if ($data['metalType'] === 'platinum') {
+                $data['stoneType'] = 'diamond';
+            }
+
+            // Quality ladder for diamond + sapphire; moissanite ignores quality tiers
+            if (in_array($data['stoneType'], ['diamond', 'sapphire'], true)) {
                 $data['quality'] = $request->quality ?? 'good';
             } else {
                 $data['quality'] = 'good'; // Default for moissanite (not used in calculation)
@@ -4619,6 +4748,10 @@ Route::prefix('calculate')->group(function () {
             if ($data['metalType'] === 'gold') {
                 $data['goldKarat'] = $request->goldKarat;
                 $data['goldType'] = $request->goldType;
+            }
+
+            if ($data['metalType'] === 'silver') {
+                $data['goldPlating'] = $request->input('goldPlating', 'none');
             }
 
             // Perform calculation
@@ -4756,12 +4889,13 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
         try {
             // Validate required fields
             $request->validate([
-                'metalType' => 'required|string|in:gold,silver',
+                'metalType' => 'required|string|in:gold,silver,platinum',
                 'goldType' => 'required_if:metalType,gold|nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'required_if:metalType,gold|nullable|string|in:10K,14K,18K',
-                'stoneType' => 'required|string|in:diamond,moissanite',
+                'goldPlating' => 'nullable|string|in:none,yellow,white,rose',
+                'stoneType' => 'required|string|in:diamond,moissanite,sapphire',
                 'diamondShape' => 'required|string',
-                'quality' => 'required_if:stoneType,diamond|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
+                'quality' => 'required_if:stoneType,diamond,sapphire|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
                 'centerStoneCarat' => 'required|numeric|min:0',
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'ringDesign' => 'sometimes|string',
@@ -4776,6 +4910,16 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'editPrompt' => 'sometimes|nullable|string|max:2000',
                 'referenceImageUrl' => 'sometimes|nullable|string|max:2048',
             ]);
+
+            if ($request->metalType === 'platinum' && $request->stoneType !== 'diamond') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Platinum is only available with diamond.',
+                    'errors' => [
+                        'stoneType' => ['Platinum is only available with diamond.'],
+                    ],
+                ], 422);
+            }
 
             // Validate carat weights
             if ($request->totalCaratWeight < $request->centerStoneCarat) {
@@ -4793,6 +4937,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'metalType' => $request->metalType,
                 'goldType' => $request->goldType,
                 'goldKarat' => $request->goldKarat,
+                'goldPlating' => $request->input('goldPlating', 'none'),
                 'stoneType' => $request->stoneType,
                 'diamondShape' => $request->diamondShape,
                 'quality' => $request->quality,
@@ -4922,6 +5067,25 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
             ], 500);
         }
     })->middleware('permission:ai.image.generate,web');
+});
+
+// Design Studio chat: understand a message (one text-model call), make three directions,
+// make a new version, choose, finalize. Every paid call is throttled per person.
+Route::middleware('auth:sanctum')->prefix('studio')->group(function () {
+    // {id} = 8-char public code (e.g. K7M2N9PX) or legacy numeric id
+    $sessionId = '[A-Za-z0-9]{8}|[0-9]+';
+    $studio = \App\Http\Controllers\Api\StudioController::class;
+
+    Route::get('/pack', [$studio, 'pack']);
+    Route::get('/sessions', [$studio, 'index']);
+    Route::post('/sessions', [$studio, 'store'])->middleware('throttle:20,1');
+    Route::get('/sessions/{id}', [$studio, 'show'])->where('id', $sessionId);
+    Route::put('/sessions/{id}', [$studio, 'update'])->where('id', $sessionId);
+    Route::post('/sessions/{id}/select', [$studio, 'select'])->where('id', $sessionId);
+
+    Route::post('/understand', [$studio, 'understand'])->middleware('throttle:30,1');
+    Route::post('/directions', [$studio, 'directions'])->middleware(['throttle:10,1', 'permission:ai.image.generate,web']);
+    Route::post('/versions', [$studio, 'versions'])->middleware(['throttle:10,1', 'permission:ai.image.generate,web']);
 });
 
 // Blog API Routes (Public)

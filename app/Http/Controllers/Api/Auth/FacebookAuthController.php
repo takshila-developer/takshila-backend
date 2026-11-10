@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\WelcomeMail;
 use App\Models\User;
+use App\Services\Auth\RefreshTokenService;
 use App\Services\CloudWatch\MonitoringContext;
 use App\Services\ReferralService;
 use App\Support\UserPermissions;
@@ -124,7 +125,7 @@ class FacebookAuthController extends Controller
                     'access_token' => $token,
                     'token_type' => 'Bearer',
                 ]
-            ]);
+            ])->withCookie(app(RefreshTokenService::class)->issue($request, $user));
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
