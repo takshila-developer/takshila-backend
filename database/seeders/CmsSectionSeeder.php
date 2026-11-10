@@ -33,24 +33,24 @@ class CmsSectionSeeder extends Seeder
         return [
             'nav_links' => [
                 'items' => [
-                    ['label' => 'Community', 'href' => '/community'],
+                    ['label' => 'Shop', 'href' => '/shop'],
                     ['label' => 'Design Studio', 'href' => '/design-studio'],
                     ['label' => 'My Activity', 'href' => '/my-activity'],
-                    ['label' => 'How Takshila Works', 'href' => '/how-it-works'],
+                    ['label' => 'How Takshila Works', 'href' => '/how-takshila-works'],
                 ],
                 'logo_image' => '/assets/Takshila.png',
                 'upload_design_label' => 'Upload Design',
             ],
 
             'promo_banner' => [
-                'message' => 'Halloween · 13% off every custom design with SPELL13 · Ends in 06d 14h 32m · Delivered in 15 days',
+                'message' => 'Made to order · Delivered in 7–15 days (US)',
             ],
 
             'hero' => [
                 'eyebrow' => 'Takshila Design Studio',
                 'heading_line1' => 'Imagine it.',
                 'heading_line2' => 'We’ll make it.',
-                'subcopy' => 'Fine jewelry designed by you with AI, hand-crafted and delivered in 15 days.',
+                'subcopy' => 'Fine jewelry designed by you with AI, hand-crafted and delivered in 7–15 days.',
                 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/17b0e866d41507ab7951b5c0f408793f3a37bee9?width=2880',
                 'primary_cta' => ['label' => 'Start designing', 'href' => '/design-studio'],
                 'secondary_cta' => ['label' => 'Shop ready designs', 'href' => '/shop'],
@@ -59,10 +59,10 @@ class CmsSectionSeeder extends Seeder
             'trust_strip' => [
                 'items' => [
                     ['title' => 'GIA & IGI certified', 'detail' => 'Natural or lab-grown, always disclosed'],
-                    ['title' => 'Delivered in 15 days', 'detail' => 'Hand-crafted to order'],
-                    ['title' => 'Free express shipping', 'detail' => 'Fully insured, US & EU'],
+                    ['title' => 'Delivered in 7–15 days', 'detail' => 'Hand-crafted to order'],
+                    ['title' => 'Free express shipping', 'detail' => 'Fully insured, US delivery'],
                     ['title' => '30-day returns', 'detail' => 'Free resizing for life'],
-                    ['title' => 'Duties included', 'detail' => 'No surprise fees in EU & UK'],
+                    ['title' => 'Named artisans', 'detail' => 'See who designed and made your piece'],
                 ],
             ],
 
@@ -78,7 +78,7 @@ class CmsSectionSeeder extends Seeder
                 'steps' => [
                     ['number' => '01', 'title' => 'Your words', 'copy' => 'Describe it, or upload a sketch or photo.', 'image' => null],
                     ['number' => '02', 'title' => 'Your design', 'copy' => 'Our design studio generates it in 2D & 3D.', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/46702725e8173fbc2f176b94be9be6a96662aaca?width=224'],
-                    ['number' => '03', 'title' => 'Your piece', 'copy' => 'Hand-crafted, hallmarked and delivered in 15 days.', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/4c1035ba39c78126f9fd99a138bbc8d37b2447d4?width=224'],
+                    ['number' => '03', 'title' => 'Your piece', 'copy' => 'Hand-crafted, hallmarked and delivered in 7–15 days.', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/4c1035ba39c78126f9fd99a138bbc8d37b2447d4?width=224'],
                 ],
             ],
 
@@ -157,7 +157,7 @@ class CmsSectionSeeder extends Seeder
                 'services' => [
                     ['icon' => 'gift', 'label' => 'Gift-wrapped + handwritten note'],
                     ['icon' => 'engraving', 'label' => 'Free engraving'],
-                    ['icon' => 'delivery', 'label' => 'Delivered in 15 days'],
+                    ['icon' => 'delivery', 'label' => 'Delivered in 7–15 days'],
                     ['icon' => 'returns', 'label' => 'Free 30-day returns'],
                 ],
                 'cta_label' => 'View all gifts',
@@ -165,9 +165,9 @@ class CmsSectionSeeder extends Seeder
 
             'compare_cards' => [
                 'eyebrow' => 'The Takshila difference',
-                'heading_line1' => 'Most jewellers sell you a design.',
+                'heading_line1' => 'Most jewelers sell you a design.',
                 'heading_line2' => 'We make yours.',
-                'subcopy' => 'Three things custom jewellery usually costs you, and what you get here instead.',
+                'subcopy' => 'Three things custom jewelry usually costs you, and what you get here instead.',
                 'cta_label' => 'Start designing',
                 'items' => [
                     [
@@ -207,7 +207,7 @@ class CmsSectionSeeder extends Seeder
                     ['label' => 'Gemstone', 'title' => ['Pick your ', 'stone.'], 'body' => 'Choose natural or lab-grown stones, always disclosed, hand-selected for your piece.', 'duration' => 6000],
                     ['label' => 'Crafting', 'title' => ['Hand-crafted in ', 'our studio.'], 'body' => 'Made to order in our own studio, just for you, and made once.', 'duration' => 6000],
                     ['label' => 'Certified', 'title' => ['Hallmarked and ', 'certified.'], 'body' => 'Every piece is hallmarked and certified before it leaves the studio.', 'duration' => 6000],
-                    ['label' => 'Delivered', 'title' => ['At your door in ', '15 days.'], 'body' => 'Fully insured and delivered to you, from first words to a piece you can hold.', 'duration' => 6000],
+                    ['label' => 'Delivered', 'title' => ['At your door in ', '7–15 days.'], 'body' => 'Fully insured and delivered to you, from first words to a piece you can hold.', 'duration' => 6000],
                 ],
             ],
 
@@ -285,7 +285,7 @@ class CmsSectionSeeder extends Seeder
                 'groups' => [
                     ['title' => 'Platform', 'links' => [
                         ['label' => 'Design Studio', 'href' => '/design-studio'],
-                        ['label' => 'Community', 'href' => '/community'],
+                        ['label' => 'Shop', 'href' => '/shop'],
                         ['label' => 'Profile', 'href' => '/profile'],
                         ['label' => 'Collections', 'href' => '/collections'],
                         ['label' => 'My Activity', 'href' => '/my-activity'],

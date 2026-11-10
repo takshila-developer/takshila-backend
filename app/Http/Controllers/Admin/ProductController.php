@@ -373,6 +373,23 @@ class ProductController extends Controller
         ]);
     }
 
+    private function warnOnDuplicateTitle(Product $product): void
+    {
+        $duplicates = $this->products->duplicateTitleCount((string) $product->name, (int) $product->id);
+        if ($duplicates > 0) {
+            toastr()->warning(
+                sprintf(
+                    '%d other listing(s) already use the title "%s". Make it unique per seller, e.g. "%s by %s".',
+                    $duplicates,
+                    $product->name,
+                    $product->name,
+                    $product->user?->name ?? 'Designer name'
+                ),
+                ['title' => 'Duplicate title']
+            );
+        }
+    }
+
     private function storeListing(Request $request): RedirectResponse
     {
         try {
@@ -397,6 +414,7 @@ class ProductController extends Controller
             $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
 
             toastr()->success('Product created successfully!');
+            $this->warnOnDuplicateTitle($product);
 
             return redirect()->route('admin.products.index');
         } catch (ValidationException $e) {
@@ -448,6 +466,7 @@ class ProductController extends Controller
             $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
 
             toastr()->success('Product updated successfully!');
+            $this->warnOnDuplicateTitle($product);
 
             return redirect()->route('admin.products.show', $product->id);
         } catch (ValidationException $e) {

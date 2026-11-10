@@ -1,2 +1,6 @@
+# API and admin hosts (development., ai., app.takshila.co) are not for search engines.
+# Only takshila.co is indexable. /api/ stays fetchable so Google can render storefront pages
+# that load data from it; every response here also sends "X-Robots-Tag: noindex, nofollow".
 User-agent: *
-Disallow:
+Allow: /api/
+Disallow: /

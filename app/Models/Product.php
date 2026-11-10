@@ -364,10 +364,11 @@ class Product extends Model
     }
 
     /**
-     * Match any of the given metal chips. Gold colors also require goldType.
+     * Match any of the given metal chips. Gold colors also require goldType;
+     * gold-plated means a silver base with a goldPlating color.
      *
      * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Product>  $query
-     * @param  list<array{metal_type: string, gold_type: ?string}>  $filters
+     * @param  list<array{metal_type: string, gold_type: ?string, plated?: bool}>  $filters
      */
     public function scopeWhereMatchesMetalFilter($query, array $filters): void
     {
@@ -387,6 +388,13 @@ class Product extends Model
                         $inner->whereRaw(
                             "LOWER(JSON_UNQUOTE(JSON_EXTRACT(products.meta_data, '$.goldType'))) = ?",
                             [$filter['gold_type']]
+                        );
+                    }
+
+                    if (($filter['plated'] ?? false) === true) {
+                        $inner->whereRaw(
+                            "LOWER(JSON_UNQUOTE(JSON_EXTRACT(products.meta_data, '$.goldPlating'))) IN (?, ?, ?)",
+                            self::GOLD_PLATING_COLORS
                         );
                     }
                 });
@@ -445,7 +453,7 @@ class Product extends Model
         )));
     }
 
-    /** @var array<string, array{metal_type: string, gold_type: ?string}> */
+    /** @var array<string, array{metal_type: string, gold_type: ?string, plated?: bool}> */
     private const METAL_FILTER_MAP = [
         'yellow_gold' => ['metal_type' => 'gold', 'gold_type' => 'yellow'],
         'white_gold' => ['metal_type' => 'gold', 'gold_type' => 'white'],
@@ -453,7 +461,11 @@ class Product extends Model
         'silver' => ['metal_type' => 'silver', 'gold_type' => null],
         'platinum' => ['metal_type' => 'platinum', 'gold_type' => null],
         'gold' => ['metal_type' => 'gold', 'gold_type' => null],
+        'gold_plated' => ['metal_type' => 'silver', 'gold_type' => null, 'plated' => true],
     ];
+
+    /** @var list<string> */
+    private const GOLD_PLATING_COLORS = ['yellow', 'white', 'rose'];
 
     /** @var list<string> */
     private const METAL_FILTER_ALL = ['all', 'all_metals', 'all_metal'];
@@ -675,6 +687,38 @@ class Product extends Model
     public static function categoryForApi(?Category $category): ?array
     {
         return Category::forApi($category);
+    }
+
+    /**
+     * Active tag slugs/names for the storefront (links product pages to style and gift collections).
+     *
+     * @return list<array{slug: string, name: string}>
+     */
+    public function publicTagsForApi(): array
+    {
+        return $this->tags
+            ->filter(fn (Tag $tag): bool => (bool) $tag->is_active && $tag->slug !== null && $tag->slug !== '')
+            ->map(fn (Tag $tag): array => ['slug' => (string) $tag->slug, 'name' => (string) $tag->name])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Lets the storefront send a removed or paused listing to its category collection instead of a 404.
+     * Only listings that were public (community-uploaded) get a hint, so drafts are never revealed.
+     *
+     * @return array{status: string, product_type_slug: ?string}|null
+     */
+    public function unavailableHintForApi(string $status): ?array
+    {
+        if (! $this->is_community_uploaded) {
+            return null;
+        }
+
+        return [
+            'status' => $status,
+            'product_type_slug' => $this->category?->slug,
+        ];
     }
 
     public static function resolveCategoryIdFromRequest(\Illuminate\Http\Request $request, bool $defaultToRing = true): ?int

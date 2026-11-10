@@ -47,6 +47,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // of returning a normal 401 JSON response.
         $middleware->redirectGuestsTo(fn () => null);
 
+        // Admin/API hosts must never show up in search results (takshila.co is the only indexable site).
+        $middleware->append(\App\Http\Middleware\NoIndexResponses::class);
+
         // IMPORTANT:
         // Don't replace the default "web" middleware stack. Sanctum's SPA cookie auth
         // relies on the normal cookie + session middleware pipeline.

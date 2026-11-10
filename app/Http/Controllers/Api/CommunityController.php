@@ -55,7 +55,7 @@ class CommunityController extends Controller
             $parsedMetals = Product::metalFiltersFromRequest($request);
             if ($parsedMetals['invalid'] !== []) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
-                    'metal' => ['Metal must be one of: yellow gold, white gold, rose gold, silver, platinum, gold, or all metals.'],
+                    'metal' => ['Metal must be one of: yellow gold, white gold, rose gold, silver, gold plated, platinum, gold, or all metals.'],
                 ]);
             }
 
@@ -337,6 +337,7 @@ class CommunityController extends Controller
             'user_rating' => $userProductRatings[$item->id] ?? null,
             'facebook_share_url' => 'https://www.facebook.com/sharer/sharer.php?u='.urlencode($shareMetaUrl),
             'created_at' => $item->created_at?->format('Y-m-d H:i:s'),
+            'updated_at' => $item->updated_at?->format('Y-m-d H:i:s'),
         ];
     }
 

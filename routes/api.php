@@ -610,10 +610,10 @@ Route::prefix('product')->group(function () {
             $userAgent = $request->header('User-Agent', '');
             $isFacebookCrawler = preg_match('/facebookexternalhit|Facebot|MetaBot|facebook/i', $userAgent);
 
-            // If not a Facebook crawler, redirect to frontend URL
+            // If not a Facebook crawler, redirect to the canonical storefront URL (/product/{id}-{slug}) in one hop
             if (!$isFacebookCrawler) {
                 $frontendUrl = env('API_FRONTEND_URL', 'https://takshila.co');
-                $redirectUrl = rtrim($frontendUrl, '/') . '/product/' . $id;
+                $redirectUrl = rtrim($frontendUrl, '/') . '/product/' . $id . ($product->slug ? '-' . $product->slug : '');
                 return redirect()->away($redirectUrl);
             }
 
@@ -667,14 +667,17 @@ Route::prefix('product')->group(function () {
     // Get single product details with reviews and likes
     Route::get('/{id}', function ($id) {
         try {
-            $product = Product::with(['user', 'category', 'post'])
+            $product = Product::with(['user', 'category', 'post', 'tags'])
                 ->withEngagementStats()
                 ->findOrFail($id);
 
             if (!$product->is_community_uploaded || !$product->is_active) {
+                $hint = $product->unavailableHintForApi('unavailable');
+
                 return response()->json([
                     'success' => false,
-                    'message' => 'Product not found or not available'
+                    'message' => 'Product not found or not available',
+                    ...($hint !== null ? ['data' => $hint] : []),
                 ], 404);
             }
 
@@ -762,7 +765,9 @@ Route::prefix('product')->group(function () {
                 'user_rating' => $userRating,
                 'facebook_share_url' => $facebookShareUrl,
                 'comments' => $comments,
+                'tags' => $product->publicTagsForApi(),
                 'created_at' => $product->created_at->format('Y-m-d H:i:s'),
+                'updated_at' => $product->updated_at?->format('Y-m-d H:i:s'),
             ];
 
             return response()->json([
@@ -773,9 +778,13 @@ Route::prefix('product')->group(function () {
             ]);
 
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            $removed = Product::onlyTrashed()->with('category')->find($id);
+            $hint = $removed?->unavailableHintForApi('removed');
+
             return response()->json([
                 'success' => false,
-                'message' => 'Product not found'
+                'message' => 'Product not found',
+                ...($hint !== null ? ['data' => $hint] : []),
             ], 404);
         } catch (\Exception $e) {
             return response()->json([
