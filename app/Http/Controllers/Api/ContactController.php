@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ContactMessageMail;
 use App\Models\Contact;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ContactController extends Controller
@@ -15,14 +18,28 @@ class ContactController extends Controller
     {
         try {
             $validated = $request->validate([
-                'fname' => 'required|string|max:255',
-                'lname' => 'required|string|max:255',
-                'email' => 'nullable|email|max:255',
-                'phone' => 'nullable|string|max:20',
-                'message' => 'nullable|string|max:5000',
+                'name' => ['required', 'string', 'max:255'],
+                'email' => ['required', 'email', 'max:255'],
+                'topic' => ['required', 'string', Rule::in(Contact::TOPICS)],
+                'order' => ['nullable', 'string', 'max:64'],
+                'order_id' => ['nullable', 'string', 'max:64'],
+                'order_number' => ['nullable', 'string', 'max:64'],
+                'message' => ['required', 'string', 'min:10', 'max:'.Contact::MESSAGE_MAX],
+                'page' => ['nullable', 'string', 'max:2048'],
             ]);
 
-            $contact = Contact::create($validated);
+            $orderNumber = $this->orderNumber($validated);
+            $contact = Contact::create([
+                'name' => trim($validated['name']),
+                'email' => trim($validated['email']),
+                'topic' => $validated['topic'],
+                'order_number' => $orderNumber,
+                'subject' => $validated['topic'].($orderNumber ? ' · Order '.$orderNumber : ''),
+                'message' => trim($validated['message']),
+                'page_url' => $this->pageUrl($validated['page'] ?? null),
+            ]);
+
+            $this->notifyInbox($contact);
 
             return response()->json([
                 'success' => true,
@@ -46,6 +63,51 @@ class ContactController extends Controller
                 'success' => false,
                 'message' => 'Failed to submit contact',
             ], 500);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function orderNumber(array $validated): ?string
+    {
+        foreach (['order_number', 'order_id', 'order'] as $key) {
+            $value = trim((string) ($validated[$key] ?? ''));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    private function pageUrl(?string $page): ?string
+    {
+        $page = trim((string) $page);
+        if ($page === '' || strlen($page) > 2048) {
+            return null;
+        }
+
+        if (! preg_match('#^https?://#i', $page)) {
+            return null;
+        }
+
+        return $page;
+    }
+
+    private function notifyInbox(Contact $contact): void
+    {
+        $inbox = config('mail.contact_inbox');
+        if (! is_string($inbox) || trim($inbox) === '') {
+            return;
+        }
+
+        try {
+            Mail::to($inbox)->send(new ContactMessageMail($contact));
+        } catch (\Throwable $e) {
+            Log::error('Contact notification email failed: '.$e->getMessage(), [
+                'contact_id' => $contact->id,
+            ]);
         }
     }
 }

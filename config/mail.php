@@ -113,4 +113,7 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],
 
+    // Inbox that receives messages from the public contact form.
+    'contact_inbox' => env('CONTACT_INBOX', 'aikanshtyagi@takshila.co'),
+
 ];

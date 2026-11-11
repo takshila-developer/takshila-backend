@@ -64,7 +64,7 @@ Route::post('/spa/login', [SpaAuthController::class, 'login']);
 Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
-Route::post('/contacts', [ContactController::class, 'store']);
+Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1');
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
