@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Models\Cart;
 use App\Models\Product;
 use App\Services\CartProductOptionsService;
+use App\Services\Design\Studio\StudioContentPolicy;
+use App\Services\Design\Studio\StudioPack;
 use App\Services\ImageUrlService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +45,15 @@ class CartController extends SavedProductItemController
             $product = Product::findOrFail($request->product_id);
             if ($response = $this->validateProduct($product)) {
                 return $response;
+            }
+
+            $blocked = StudioContentPolicy::refusalForProduct($product);
+            if ($blocked !== null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => StudioPack::refusalText($blocked),
+                    'code' => $blocked,
+                ], 422);
             }
 
             $user = Auth::user();

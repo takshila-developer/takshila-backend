@@ -84,7 +84,7 @@ class StudioUnderstandService
             '- Plain "gold" means Yellow gold. "lab-grown" means Diamond. "metal only" means stone No stone.',
             '- Put newly asked-for details in details_add. Details already known stay unless the message removes them; list those in details_remove.',
             '- Only the NEW message counts. Do not repeat what is already known.',
-            '- Set in_scope to false only when the message has nothing to do with designing jewellery or asks for something unsafe; then set refusal to off_topic or unsafe.',
+            '- Set in_scope to false when the message is not about jewellery (refusal off_topic), asks for a hate symbol or violent imagery (refusal unsafe), or asks to copy a brand, its logo, or a trademarked design (refusal trademark).',
         ];
 
         if ($step === self::STEP_DIRECT) {

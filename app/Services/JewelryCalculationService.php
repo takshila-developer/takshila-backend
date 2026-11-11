@@ -156,10 +156,10 @@ class JewelryCalculationService
                 $goldPlating = 'none';
             }
 
-            if ($metalType === 'platinum' && ! in_array($stoneType, ['diamond'], true)) {
+            if ($metalType === 'platinum' && ! in_array($stoneType, ['diamond', 'none'], true)) {
                 return [
                     'success' => false,
-                    'error' => 'Platinum is only available with diamond.',
+                    'error' => 'Platinum is only available with diamond or with no stone.',
                     'totalPrice' => 0,
                     'commission' => 0,
                 ];
@@ -186,9 +186,20 @@ class JewelryCalculationService
             $qualityCost = 0;
             $goldWeight = 0;
 
-            // Calculate stone/quality cost based on stone type
+            // Calculate stone/quality cost based on stone type.
             // Sapphire uses the same quality tiers / setting / cert / shipment as diamond.
-            if ($stoneType === 'moissanite') {
+            // "none" is a plain-metal piece: signet, band, chain or hoop, with no stone line.
+            $qualityPrice = 0;
+            if ($stoneType === 'none') {
+                $qualityCost = 0;
+                $settingCost = 0;
+                $certificationCost = 0;
+                $shipmentCost = (float) data_get(
+                    $this->jewelryCosts,
+                    'shipmentMetalOnly',
+                    data_get($this->jewelryCosts, 'shipmentSilverMoissanite', 50),
+                );
+            } elseif ($stoneType === 'moissanite') {
                 // Moissanite stone pricing
                 $qualityPrice = $this->jewelryCosts['moissanite'] ?? 24.00;
                 $qualityCost = $totalCaratWeight * $qualityPrice;
