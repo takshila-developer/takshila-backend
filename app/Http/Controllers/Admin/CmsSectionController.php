@@ -107,7 +107,7 @@ class CmsSectionController extends Controller
     public function uploadImage(Request $request)
     {
         $validated = $request->validate([
-            'image' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp,svg', 'max:5120'],
+            'image' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp,svg', 'max:20480'],
             'page' => ['required', 'string', 'max:64'],
             'section_key' => ['required', 'string', 'max:64'],
         ]);
