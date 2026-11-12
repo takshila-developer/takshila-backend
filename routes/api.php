@@ -40,6 +40,7 @@ use App\Models\Tag;
 use App\Services\ProductMediaStorage;
 use App\Services\ImageUrlService;
 use App\Services\Order\OrderCustomerTrackingPresenter;
+use App\Services\Order\OrderJourneySharePresenter;
 use App\Services\S3StorageService;
 use App\Services\PinataService;
 use App\Services\DiscountService;
@@ -1199,7 +1200,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'ringSize' => 'nullable|numeric|min:3|max:13.5',
                 'weight' => 'nullable|numeric|min:0',
                 'metalType' => 'nullable|string|in:gold,silver,platinum',
-                'stoneType' => 'nullable|string|in:diamond,moissanite,sapphire',
+                'stoneType' => 'nullable|string|in:diamond,moissanite,sapphire,none',
                 'totalCaratWeight' => 'nullable|numeric|min:0',
                 'diamondShape' => 'nullable|string',
                 'centerStoneCarat' => 'nullable|numeric|min:0',
@@ -1229,7 +1230,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'ringSize.min' => 'Ring size must be at least 3.',
                 'ringSize.max' => 'Ring size cannot exceed 13.5.',
                 'metalType.in' => 'Metal type must be gold, silver, or platinum.',
-                'stoneType.in' => 'Stone type must be diamond, moissanite, or sapphire.',
+                'stoneType.in' => 'Stone type must be diamond, moissanite, sapphire, or none for metal only.',
                 'totalCaratWeight.numeric' => 'Total carat weight must be a number.',
                 'totalCaratWeight.min' => 'Total carat weight must be at least 0.',
                 'goldKarat.in' => 'Gold karat must be 10K, 14K, or 18K.',
@@ -1245,6 +1246,30 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                     'success' => false,
                     'message' => 'You do not have permission to update this product'
                 ], 403);
+            }
+
+            $uploads = $request->file('images', []);
+            if (! is_array($uploads)) {
+                $uploads = $uploads ? [$uploads] : [];
+            }
+            $uploadNames = [];
+            foreach ($uploads as $upload) {
+                if ($upload instanceof \Illuminate\Http\UploadedFile) {
+                    $uploadNames[] = $upload->getClientOriginalName();
+                }
+            }
+            $blocked = \App\Services\Design\Studio\StudioContentPolicy::refusalForProduct(
+                $product,
+                $request->input('name'),
+                $request->input('description'),
+                ...$uploadNames,
+            );
+            if ($blocked !== null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => \App\Services\Design\Studio\StudioPack::refusalText($blocked),
+                    'code' => $blocked,
+                ], 422);
             }
 
             // Update product name only if provided
@@ -1504,6 +1529,75 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             ], 500);
         }
     })->middleware('permission:products.delete,web');
+});
+
+// Public order journey. Token is unguessable; the payload omits payment, price, and delivery details.
+Route::middleware('throttle:60,1')->prefix('order-journey')->group(function () {
+    Route::get('/{token}', function (string $token) {
+        $order = Order::query()->where('share_token', $token)->first();
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Journey not found',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'order' => app(OrderJourneySharePresenter::class)->orderPayload($order),
+            ],
+        ]);
+    })->where('token', '[A-Za-z0-9]{20,80}');
+
+    Route::get('/{token}/items/{itemId}/stages/{stage}', function (string $token, int $itemId, string $stage) {
+        $order = Order::query()->where('share_token', $token)->first();
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Journey not found',
+            ], 404);
+        }
+
+        $item = OrderItem::query()
+            ->where('id', $itemId)
+            ->where('order_id', $order->id)
+            ->first();
+
+        if (! $item) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Journey not found',
+            ], 404);
+        }
+
+        try {
+            $stageData = app(OrderJourneySharePresenter::class)->stagePayload($item, $stage);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Stage not available',
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Public order journey stage failed', [
+                'item_id' => $itemId,
+                'stage' => $stage,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to load this step',
+            ], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'stage' => $stageData,
+            ],
+        ]);
+    })->where(['token' => '[A-Za-z0-9]{20,80}', 'stage' => '[A-Za-z0-9_\-]+'])->whereNumber('itemId');
 });
 
 // Order API Routes (Authenticated)
@@ -1820,6 +1914,21 @@ Route::post('/create-checkout-session', function (Request $request) {
                 'success' => false,
                 'message' => 'Some cart items not found or do not belong to you'
             ], 422);
+        }
+
+        $carts->loadMissing('product');
+        foreach ($carts as $cart) {
+            if (! $cart->product) {
+                continue;
+            }
+            $blocked = \App\Services\Design\Studio\StudioContentPolicy::refusalForProduct($cart->product);
+            if ($blocked !== null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => \App\Services\Design\Studio\StudioPack::refusalText($blocked),
+                    'code' => $blocked,
+                ], 422);
+            }
         }
 
         // Mark any existing INITIATED sessions as FAILED
@@ -3477,6 +3586,26 @@ Route::post('/place', function (Request $request) {
         }
     });
 
+    Route::post('/{id}/share', function ($id) {
+        $order = Order::query()->where('id', $id)->where('user_id', Auth::id())->first();
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found',
+            ], 404);
+        }
+
+        $token = $order->ensureShareToken();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'token' => $token,
+                'path' => '/order-journey/'.$token,
+            ],
+        ]);
+    })->whereNumber('id');
+
     // Get all orders for authenticated user
 Route::get('/', function (Request $request) {
 
@@ -4660,7 +4789,7 @@ Route::prefix('calculate')->group(function () {
                 'ringSize' => 'sometimes|numeric|min:3|max:13.5',
                 'weight' => 'sometimes|numeric|min:0',
                 'metalType' => 'required|string|in:gold,silver,platinum',
-                'stoneType' => 'required|string|in:diamond,moissanite,sapphire',
+                'stoneType' => 'required|string|in:diamond,moissanite,sapphire,none',
                 'centerStoneCarat' => 'sometimes|numeric|min:0',
                 'sideStoneCarat' => 'sometimes|numeric|min:0',
                 'totalCaratWeight' => 'required|numeric|min:0',
@@ -4678,15 +4807,15 @@ Route::prefix('calculate')->group(function () {
                 $rules['goldPlating'] = 'nullable|string|in:none,yellow,white,rose';
             }
 
-            // Platinum only works with diamond
-            if ($request->metalType === 'platinum') {
-                $rules['stoneType'] = 'required|string|in:diamond';
+            // Platinum is sold as a diamond piece or as plain metal. Other stones are not offered.
+            if ($request->metalType === 'platinum' && ! in_array($request->stoneType, ['diamond', 'none'], true)) {
+                $rules['stoneType'] = 'required|string|in:diamond,none';
             }
 
-            // Quality required for diamond + sapphire (shared pricing ladder)
+            // Quality required for diamond + sapphire (shared pricing ladder). Metal-only needs none.
             if (
                 in_array($request->stoneType, ['diamond', 'sapphire'], true)
-                || $request->metalType === 'platinum'
+                || ($request->metalType === 'platinum' && $request->stoneType !== 'none')
             ) {
                 $rules['quality'] = 'required|string|in:good,premium,excellent';
             } else {
@@ -4733,7 +4862,7 @@ Route::prefix('calculate')->group(function () {
                 $data['ringSize'] = number_format((float) $request->ringSize, 1, '.', '');
             }
 
-            if ($data['metalType'] === 'platinum') {
+            if ($data['metalType'] === 'platinum' && $data['stoneType'] !== 'none') {
                 $data['stoneType'] = 'diamond';
             }
 
@@ -4893,7 +5022,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'goldType' => 'required_if:metalType,gold|nullable|string|in:rose,yellow,white',
                 'goldKarat' => 'required_if:metalType,gold|nullable|string|in:10K,14K,18K',
                 'goldPlating' => 'nullable|string|in:none,yellow,white,rose',
-                'stoneType' => 'required|string|in:diamond,moissanite,sapphire',
+                'stoneType' => 'required|string|in:diamond,moissanite,sapphire,none',
                 'diamondShape' => 'required|string',
                 'quality' => 'required_if:stoneType,diamond,sapphire|nullable|string|in:moissanites,lab_diamond_premium,lab_diamond_excellent,good,premium,excellent',
                 'centerStoneCarat' => 'required|numeric|min:0',
@@ -4911,12 +5040,12 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'referenceImageUrl' => 'sometimes|nullable|string|max:2048',
             ]);
 
-            if ($request->metalType === 'platinum' && $request->stoneType !== 'diamond') {
+            if ($request->metalType === 'platinum' && ! in_array($request->stoneType, ['diamond', 'none'], true)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Platinum is only available with diamond.',
+                    'message' => 'Platinum is only available with diamond or with no stone.',
                     'errors' => [
-                        'stoneType' => ['Platinum is only available with diamond.'],
+                        'stoneType' => ['Platinum is only available with diamond or with no stone.'],
                     ],
                 ], 422);
             }

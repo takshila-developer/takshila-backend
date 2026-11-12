@@ -320,7 +320,9 @@ class StudioPackTest extends TestCase
     {
         $this->assertTrue(StudioPack::isRefusalCode('off_topic'));
         $this->assertTrue(StudioPack::isRefusalCode('unsafe'));
+        $this->assertTrue(StudioPack::isRefusalCode('trademark'));
         $this->assertFalse(StudioPack::isRefusalCode('because'));
         $this->assertNotSame('', StudioPack::refusalText('unsafe'));
+        $this->assertStringContainsString('logo', StudioPack::refusalText('trademark'));
     }
 }

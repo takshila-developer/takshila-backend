@@ -214,6 +214,22 @@ class StudioSessionService
         $session ??= $this->startSession($user);
         $spec = $this->specOf($session);
 
+        $blocked = StudioContentPolicy::refusalFor($text);
+        if ($blocked !== null) {
+            $messages = [$this->say($session, DesignMessage::ROLE_USER, $text, [
+                'kind' => $step === self::STEP_DIRECT ? 'feedback' : 'brief',
+                'reference' => $hasReference,
+            ])];
+            $messages[] = $this->card($session, StudioCards::understand($spec, true, false, $blocked));
+
+            return $this->understood($session, $messages, $spec, 'stay', new StudioReading(
+                ['spec' => [], 'details_add' => [], 'details_remove' => []],
+                $blocked,
+                null,
+                'policy',
+            ));
+        }
+
         $reading = $this->understand->read($text, $spec, $step);
 
         $messages = [$this->say($session, DesignMessage::ROLE_USER, $text, [
@@ -280,6 +296,21 @@ class StudioSessionService
                 $words[] = ucfirst($field).': '.$value.'.';
             }
             $text = implode(' ', $words);
+            $blocked = StudioContentPolicy::refusalFor($text);
+            if ($blocked !== null) {
+                $messages = [];
+                if ($read['echo'] !== []) {
+                    $messages[] = $this->say($session, DesignMessage::ROLE_USER, implode(' · ', $read['echo']), ['kind' => 'answers']);
+                }
+                $messages[] = $this->card($session, StudioCards::understand($this->specOf($session), true, false, $blocked));
+
+                return $this->understood($session, $messages, $this->specOf($session), 'stay', new StudioReading(
+                    ['spec' => [], 'details_add' => [], 'details_remove' => []],
+                    $blocked,
+                    null,
+                    'policy',
+                ));
+            }
             $reading = $this->understand->read($text, $spec, StudioUnderstandService::STEP_DESCRIBE);
             $spec = StudioPack::applyPatch($spec, $reading->patch);
             $this->appendBrief($session, $text);
@@ -361,6 +392,19 @@ class StudioSessionService
             $messages = [];
             if ($label !== '' && $echo) {
                 $messages[] = $this->say($session, DesignMessage::ROLE_USER, $label, ['kind' => $tweak !== null ? 'tweak' : 'regenerate']);
+            }
+
+            $blocked = $this->generationRefusal($session, $label, $reference);
+            if ($blocked !== null) {
+                $messages[] = $this->card($session, StudioCards::understand($spec, true, $reference !== null, $blocked));
+
+                return [
+                    'session' => $this->serialize($session->fresh(), false),
+                    'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
+                    'candidates' => [],
+                    'spec' => $this->jsonSpec($spec),
+                    'materials_default' => StudioPack::materialsFromSpec($spec),
+                ];
             }
 
             $this->saveSpec($session, $spec);
@@ -474,6 +518,20 @@ class StudioSessionService
                 $materials = array_merge($baseMaterials, StudioPack::sanitizeMaterials((array) ($input['materials'] ?? [])));
                 [$instruction, $note] = $this->materialsChange($materials);
             } else {
+                $blocked = StudioContentPolicy::refusalFor($instruction, $reference?->getClientOriginalName());
+                if ($blocked !== null) {
+                    $messages[] = $this->say($session, DesignMessage::ROLE_USER, $instruction, ['kind' => 'edit', 'reference' => $reference !== null]);
+                    $messages[] = $this->card($session, StudioCards::understand($oldSpec, true, $reference !== null, $blocked));
+
+                    return [
+                        'session' => $this->serialize($session->fresh(), false),
+                        'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
+                        'version' => null,
+                        'spec' => $this->jsonSpec($oldSpec),
+                        'source' => 'policy',
+                    ];
+                }
+
                 $reading = $this->understand->read($instruction, $oldSpec, StudioUnderstandService::STEP_REFINE);
                 $messages[] = $this->say($session, DesignMessage::ROLE_USER, $instruction, ['kind' => 'edit', 'reference' => $reference !== null]);
 
@@ -676,6 +734,27 @@ class StudioSessionService
             'category_slug' => 'jewellery',
             'meta' => ['origin' => $origin, 'spec' => [], 'named' => false],
         ]);
+    }
+
+    /**
+     * The brief, the latest things the person wrote, and an upload name. Checked again
+     * immediately before /directions so a stored brief cannot reach the image model.
+     */
+    private function generationRefusal(DesignSession $session, string $label, ?UploadedFile $reference): ?string
+    {
+        $written = $session->messages()
+            ->where('role', DesignMessage::ROLE_USER)
+            ->latest('id')
+            ->limit(8)
+            ->pluck('content')
+            ->all();
+
+        return StudioContentPolicy::refusalFor(
+            (string) $session->brief_prompt,
+            $label,
+            $reference?->getClientOriginalName(),
+            ...$written,
+        );
     }
 
     /**

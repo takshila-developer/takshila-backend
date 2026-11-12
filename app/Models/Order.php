@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use App\Mail\OrderMail;
 
 class Order extends Model
@@ -45,6 +46,7 @@ class Order extends Model
         'nft_contract_address',
         'nft_tx_hash',
         'nft_minted_at',
+        'share_token',
     ];
 
     protected $casts = [
@@ -62,6 +64,25 @@ class Order extends Model
         'nft_minted_at' => 'datetime',
 
     ];
+
+    /**
+     * Unguessable token for the public order-journey page. Created once and reused.
+     */
+    public function ensureShareToken(): string
+    {
+        if (is_string($this->share_token) && $this->share_token !== '') {
+            return $this->share_token;
+        }
+
+        do {
+            $token = Str::random(48);
+        } while (static::withTrashed()->where('share_token', $token)->exists());
+
+        $this->share_token = $token;
+        $this->save();
+
+        return $token;
+    }
 
     public function user()
     {
