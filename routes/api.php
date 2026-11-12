@@ -40,6 +40,7 @@ use App\Models\Tag;
 use App\Services\ProductMediaStorage;
 use App\Services\ImageUrlService;
 use App\Services\Order\OrderCustomerTrackingPresenter;
+use App\Services\Order\OrderJourneySharePresenter;
 use App\Services\S3StorageService;
 use App\Services\PinataService;
 use App\Services\DiscountService;
@@ -1528,6 +1529,75 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
             ], 500);
         }
     })->middleware('permission:products.delete,web');
+});
+
+// Public order journey. Token is unguessable; the payload omits payment, price, and delivery details.
+Route::middleware('throttle:60,1')->prefix('order-journey')->group(function () {
+    Route::get('/{token}', function (string $token) {
+        $order = Order::query()->where('share_token', $token)->first();
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Journey not found',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'order' => app(OrderJourneySharePresenter::class)->orderPayload($order),
+            ],
+        ]);
+    })->where('token', '[A-Za-z0-9]{20,80}');
+
+    Route::get('/{token}/items/{itemId}/stages/{stage}', function (string $token, int $itemId, string $stage) {
+        $order = Order::query()->where('share_token', $token)->first();
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Journey not found',
+            ], 404);
+        }
+
+        $item = OrderItem::query()
+            ->where('id', $itemId)
+            ->where('order_id', $order->id)
+            ->first();
+
+        if (! $item) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Journey not found',
+            ], 404);
+        }
+
+        try {
+            $stageData = app(OrderJourneySharePresenter::class)->stagePayload($item, $stage);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Stage not available',
+            ], 404);
+        } catch (\Exception $e) {
+            Log::error('Public order journey stage failed', [
+                'item_id' => $itemId,
+                'stage' => $stage,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to load this step',
+            ], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'stage' => $stageData,
+            ],
+        ]);
+    })->where(['token' => '[A-Za-z0-9]{20,80}', 'stage' => '[A-Za-z0-9_\-]+'])->whereNumber('itemId');
 });
 
 // Order API Routes (Authenticated)
@@ -3511,6 +3581,26 @@ Route::post('/place', function (Request $request) {
             ], 500);
         }
     });
+
+    Route::post('/{id}/share', function ($id) {
+        $order = Order::query()->where('id', $id)->where('user_id', Auth::id())->first();
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found',
+            ], 404);
+        }
+
+        $token = $order->ensureShareToken();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'token' => $token,
+                'path' => '/order-journey/'.$token,
+            ],
+        ]);
+    })->whereNumber('id');
 
     // Get all orders for authenticated user
 Route::get('/', function (Request $request) {
