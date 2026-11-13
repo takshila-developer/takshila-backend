@@ -805,6 +805,10 @@
                 $(this).closest('[data-row]').remove();
             });
 
+            $(document).on('input', '.cms-product-url', function () {
+                $(this).closest('[data-row]').find('.cms-product-id').val('').prop('disabled', true);
+            });
+
             // Image upload overlay: direct to S3, URL comes back already Bunny-CDN-prefixed.
             $(document).on('change', '.cms-wimg-input', function () {
                 const file = this.files && this.files[0];
@@ -839,6 +843,7 @@
                     .done((res) => {
                         if (res.success) {
                             const p = res.product;
+                            $row.find('.cms-product-id').val(p.id).prop('disabled', false);
                             $row.find('.cms-product-name').val(p.name);
                             $row.find('.cms-product-price').val(p.price);
                             $row.find('.cms-product-detail').val(p.detail);

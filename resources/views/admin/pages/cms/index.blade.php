@@ -149,6 +149,10 @@
                 $(this).closest('[data-row]').remove();
             });
 
+            $(document).on('input', '.cms-product-url', function() {
+                $(this).closest('[data-row]').find('.cms-product-id').val('').prop('disabled', true);
+            });
+
             // Per-field image upload (direct to S3, URL comes back already Bunny-CDN-prefixed).
             $(document).on('click', '.cms-image-upload-btn', function() {
                 const $field = $(this).closest('.cms-image-field');
@@ -216,6 +220,7 @@
                     .done((res) => {
                         if (res.success) {
                             const p = res.product;
+                            $row.find('.cms-product-id').val(p.id).prop('disabled', false);
                             $row.find('.cms-product-name').val(p.name);
                             $row.find('.cms-product-price').val(p.price);
                             $row.find('.cms-product-detail').val(p.detail);

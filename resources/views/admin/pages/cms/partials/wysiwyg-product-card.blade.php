@@ -10,6 +10,7 @@
             'page' => $page,
             'sectionKey' => $sectionKey,
         ])
+        <input type="hidden" name="{{ $name }}[product_id]" value="{{ $item['product_id'] ?? '' }}" class="cms-product-id" @if (empty($item['product_id'])) disabled @endif>
         <input type="text" name="{{ $name }}[badge]" value="{{ $item['badge'] ?? '' }}" placeholder="badge"
             class="cms-edit absolute left-2.5 top-2.5 z-30 w-24 bg-white px-2 py-1 font-afacad text-[10px] font-medium uppercase tracking-[1px] text-[#2B1016]">
     </div>

@@ -60,7 +60,7 @@ class CmsSectionController extends Controller
     }
 
     /**
-     * Resolve a storefront product URL (or bare id) into the name/price/detail/image
+     * Resolve a storefront product URL (or bare id) into the id/name/price/detail/image
      * fields used by the homepage CMS's product-list sections (halloween picks,
      * engagement rings, first fine jewelry) so editors can paste a link instead of
      * typing dummy product data by hand.
@@ -94,6 +94,7 @@ class CmsSectionController extends Controller
         return response()->json([
             'success' => true,
             'product' => [
+                'id' => $product->id,
                 'name' => $product->name ?? 'Untitled product',
                 'price' => '$'.number_format($product->getDisplayPrice(), 0),
                 'detail' => $detail,
