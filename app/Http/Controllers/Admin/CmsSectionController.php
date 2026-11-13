@@ -61,16 +61,9 @@ class CmsSectionController extends Controller
     }
 
     /**
-<<<<<<< HEAD
-     * Resolve a storefront product URL (or bare id) into the id/name/price/detail/image
-     * fields used by the homepage CMS's product-list sections (halloween picks,
-     * engagement rings, first fine jewelry) so editors can paste a link instead of
-     * typing dummy product data by hand.
-=======
      * Resolve a storefront product URL (or bare id) into the card fields used by the
      * homepage CMS's product-list sections (halloween picks, engagement ring tabs,
      * first fine jewelry) so editors can paste a link instead of typing product data.
->>>>>>> 4bf8fac7887e2ea44dcf18028c00c19ad6e54192
      */
     public function resolveProduct(Request $request): JsonResponse
     {
@@ -105,18 +98,11 @@ class CmsSectionController extends Controller
         return response()->json([
             'success' => true,
             'product' => [
-<<<<<<< HEAD
-                'id' => $product->id,
-                'name' => $product->name ?? 'Untitled product',
-                'price' => '$'.number_format($product->getDisplayPrice(), 0),
-                'detail' => $detail,
-=======
                 'product_id' => $product->id,
                 // AI-generated names are often all lowercase; the storefront title-cases those.
                 'name' => $name === mb_strtolower($name) ? Str::title($name) : $name,
                 'price' => '$'.rtrim(rtrim(number_format($price, 2), '0'), '.'),
                 'detail' => $this->productDetail($product),
->>>>>>> 4bf8fac7887e2ea44dcf18028c00c19ad6e54192
                 'image' => app(ImageUrlService::class)->getProductImageUrl($product),
                 'badge' => null,
                 'href' => '/product/'.$product->id.($product->slug ? '-'.$product->slug : ''),

@@ -825,11 +825,7 @@
             $(document).on('change', '.cms-wimg-input', function () {
                 const file = this.files && this.files[0];
                 if (!file) return;
-<<<<<<< Updated upstream
-                const $imageField = $(this).closest('label').parent();
-=======
                 const $wrap = $(this).closest('.cms-wimg');
->>>>>>> Stashed changes
 
                 const formData = new FormData();
                 formData.append('image', file);
@@ -864,19 +860,12 @@
                             $row.find('.cms-product-price').val(p.price);
                             $row.find('.cms-product-detail').val(p.detail);
                             $row.find('.cms-product-badge').val(p.badge || '');
-<<<<<<< Updated upstream
-                            const $imageField = $row.find('.cms-wimg-url').parent();
-                            $imageField.children('input.cms-wimg-url').val(p.image);
-                            $imageField.children('img').attr('src', p.image);
-                            $status.text('Loaded ✓').css('color', '#16a34a');
-=======
                             $row.find('.cms-product-id').val(p.product_id);
                             $row.find('.cms-product-href').val(p.href);
                             const $image = $row.find('.cms-wimg').first();
                             $image.find('.cms-wimg-url').val(p.image);
                             $image.find('.cms-wimg-preview').attr('src', p.image);
                             $status.text('Loaded ✓ Save this section to publish.').css('color', '#16a34a');
->>>>>>> Stashed changes
                         }
                     })
                     .fail((xhr) => $status.text(xhr.responseJSON?.message || "Couldn't resolve URL.").css('color', '#dc2626'));
