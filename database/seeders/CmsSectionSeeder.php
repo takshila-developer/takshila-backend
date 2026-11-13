@@ -30,6 +30,13 @@ class CmsSectionSeeder extends Seeder
      */
     private function sections(): array
     {
+        $engagementRings = [
+            ['name' => 'Pavé Half-Eternity Band', 'detail' => 'Yellow gold · $1,280', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/1311fa35b737d80eac293c674945c4c9a45df564?width=600', 'badge' => null],
+            ['name' => 'Round Solitaire', 'detail' => 'White gold · $1,650', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/1c0080f38ff7698a64847c624c223f4e774539f7?width=600', 'badge' => null],
+            ['name' => 'Pear Bypass Solitaire', 'detail' => 'White gold · $1,390', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/3e7963338b92ad512ec268f6911b3803294272cc?width=600', 'badge' => 'New'],
+            ['name' => 'Ruby Halo Ring', 'detail' => 'Yellow gold · $2,450', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/4b3c307eaa89624ac756f93ea3152a2be54a6f07?width=600', 'badge' => null],
+        ];
+
         return [
             'nav_links' => [
                 'items' => [
@@ -214,17 +221,15 @@ class CmsSectionSeeder extends Seeder
             'engagement' => [
                 'eyebrow' => 'Engagement rings',
                 'heading' => 'Made to propose, made to keep.',
-                'tabs' => ['Solitaire', 'Toi et Moi', 'Bridal Sets'],
+                'tab_products' => [
+                    ['label' => 'Solitaire', 'items' => $engagementRings],
+                    ['label' => 'Toi et Moi', 'items' => $engagementRings],
+                    ['label' => 'Bridal Sets', 'items' => $engagementRings],
+                ],
                 'campaign' => [
                     'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/1fe1e04cf7b1d23435af693d912016972d1c5174?width=600',
                     'heading' => 'One stone, forever.',
                     'subcopy' => '14K & 18K solid gold · lab-grown or natural',
-                ],
-                'items' => [
-                    ['name' => 'Pavé Half-Eternity Band', 'detail' => 'Yellow gold · $1,280', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/1311fa35b737d80eac293c674945c4c9a45df564?width=600', 'badge' => null],
-                    ['name' => 'Round Solitaire', 'detail' => 'White gold · $1,650', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/1c0080f38ff7698a64847c624c223f4e774539f7?width=600', 'badge' => null],
-                    ['name' => 'Pear Bypass Solitaire', 'detail' => 'White gold · $1,390', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/3e7963338b92ad512ec268f6911b3803294272cc?width=600', 'badge' => 'New'],
-                    ['name' => 'Ruby Halo Ring', 'detail' => 'Yellow gold · $2,450', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/4b3c307eaa89624ac756f93ea3152a2be54a6f07?width=600', 'badge' => null],
                 ],
                 'cta_label' => 'Shop all engagement rings',
             ],

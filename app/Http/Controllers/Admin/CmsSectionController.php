@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Services\ImageUrlService;
 use App\Services\S3StorageService;
 use App\Support\CmsFormHelper;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -60,49 +61,113 @@ class CmsSectionController extends Controller
     }
 
     /**
+<<<<<<< HEAD
      * Resolve a storefront product URL (or bare id) into the id/name/price/detail/image
      * fields used by the homepage CMS's product-list sections (halloween picks,
      * engagement rings, first fine jewelry) so editors can paste a link instead of
      * typing dummy product data by hand.
+=======
+     * Resolve a storefront product URL (or bare id) into the card fields used by the
+     * homepage CMS's product-list sections (halloween picks, engagement ring tabs,
+     * first fine jewelry) so editors can paste a link instead of typing product data.
+>>>>>>> 4bf8fac7887e2ea44dcf18028c00c19ad6e54192
      */
-    public function resolveProduct(Request $request)
+    public function resolveProduct(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'url' => ['required', 'string', 'max:2048'],
         ]);
 
-        if (! preg_match('/(\d+)/', $validated['url'], $matches)) {
+        $productId = $this->productIdFromUrl($validated['url']);
+
+        if ($productId === null) {
             return response()->json([
                 'success' => false,
-                'message' => "Couldn't find a product id in that URL.",
+                'message' => 'Paste a product page URL, e.g. https://takshila.cloud/product/706-leaf-inspired-necklace',
             ], 422);
         }
 
-        $product = Product::with('tags')->find((int) $matches[1]);
+        $product = Product::with('category.parent')->find($productId);
 
-        if (! $product || ! $product->is_active) {
+        // Same visibility rule as the public product page, so the card never links to a 404.
+        if (! $product || ! $product->is_active || ! $product->is_community_uploaded) {
             return response()->json([
                 'success' => false,
-                'message' => 'Product not found or not available.',
+                'message' => "Product #{$productId} not found or not available on the storefront.",
             ], 404);
         }
 
-        $metalTags = $product->tags->where('category', 'Metal')->pluck('name')->implode(' & ');
-        $stoneTags = $product->tags->where('category', 'Stone')->pluck('name')->implode(' & ');
-        $detail = collect([$metalTags, $stoneTags])->filter()->implode(' · ');
+        $name = trim((string) $product->name) ?: 'Untitled product';
+        $price = $product->isCustomListing()
+            ? (float) ($product->price ?? 0)
+            : (float) $product->getDisplayPrice();
 
         return response()->json([
             'success' => true,
             'product' => [
+<<<<<<< HEAD
                 'id' => $product->id,
                 'name' => $product->name ?? 'Untitled product',
                 'price' => '$'.number_format($product->getDisplayPrice(), 0),
                 'detail' => $detail,
+=======
+                'product_id' => $product->id,
+                // AI-generated names are often all lowercase; the storefront title-cases those.
+                'name' => $name === mb_strtolower($name) ? Str::title($name) : $name,
+                'price' => '$'.rtrim(rtrim(number_format($price, 2), '0'), '.'),
+                'detail' => $this->productDetail($product),
+>>>>>>> 4bf8fac7887e2ea44dcf18028c00c19ad6e54192
                 'image' => app(ImageUrlService::class)->getProductImageUrl($product),
                 'badge' => null,
-                'url' => $validated['url'],
+                'href' => '/product/'.$product->id.($product->slug ? '-'.$product->slug : ''),
             ],
         ]);
+    }
+
+    private function productIdFromUrl(string $url): ?int
+    {
+        $url = trim($url);
+
+        if (ctype_digit($url)) {
+            return (int) $url;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH) ?: $url;
+
+        return preg_match('~/product/(\d+)~', $path, $matches) ? (int) $matches[1] : null;
+    }
+
+    /** "14K Yellow Gold · Round Diamond" — same metal/stone labels as the storefront. */
+    private function productDetail(Product $product): string
+    {
+        $meta = $product->decodedMetaData();
+        $metalType = strtolower(trim((string) ($meta['metalType'] ?? '')));
+        $karat = strtoupper(rtrim(trim((string) ($meta['goldKarat'] ?? '')), 'kK'));
+        $plating = strtolower(trim((string) ($meta['goldPlating'] ?? '')));
+
+        $metal = match ($metalType) {
+            'gold' => implode(' ', array_filter([
+                $karat !== '' ? "{$karat}K" : '',
+                ucfirst(strtolower(trim((string) ($meta['goldType'] ?? '')))),
+                'Gold',
+            ])),
+            'silver' => in_array($plating, ['yellow', 'white', 'rose'], true)
+                ? ucfirst($plating).' Gold-Plated Sterling Silver'
+                : 'Sterling Silver',
+            'platinum' => 'Platinum 950',
+            default => ucfirst($metalType),
+        };
+
+        $stoneType = strtolower(trim((string) ($meta['stoneType'] ?? '')));
+        $shape = strtolower(trim((string) ($meta['diamondShape'] ?? '')));
+
+        $stone = match (true) {
+            $stoneType === '' || $stoneType === 'none' => '',
+            $stoneType === 'diamond' && $shape !== '' => ucfirst($shape).' Diamond',
+            default => ucfirst($stoneType),
+        };
+
+        return implode(' · ', array_filter([$metal, $stone])) ?: (string) $product->resolvedProductTypeLabel();
     }
 
     public function uploadImage(Request $request)
