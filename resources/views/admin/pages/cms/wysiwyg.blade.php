@@ -809,7 +809,7 @@
             $(document).on('change', '.cms-wimg-input', function () {
                 const file = this.files && this.files[0];
                 if (!file) return;
-                const targetId = $(this).data('target');
+                const $imageField = $(this).closest('label').parent();
 
                 const formData = new FormData();
                 formData.append('image', file);
@@ -820,8 +820,8 @@
                 $.ajax({ url: UPLOAD_URL, type: 'POST', data: formData, processData: false, contentType: false })
                     .done((res) => {
                         if (res.success) {
-                            document.getElementById(targetId).src = res.url;
-                            $(`input.cms-wimg-url[data-target="${targetId}"]`).val(res.url);
+                            $imageField.children('img').attr('src', res.url);
+                            $imageField.children('input.cms-wimg-url').val(res.url);
                         }
                     })
                     .fail((xhr) => alert(xhr.responseJSON?.message || 'Upload failed'));
@@ -843,9 +843,9 @@
                             $row.find('.cms-product-price').val(p.price);
                             $row.find('.cms-product-detail').val(p.detail);
                             $row.find('.cms-product-badge').val(p.badge || '');
-                            const $img = $row.find('.cms-wimg-url');
-                            $img.val(p.image);
-                            document.getElementById($img.data('target')).src = p.image;
+                            const $imageField = $row.find('.cms-wimg-url').parent();
+                            $imageField.children('input.cms-wimg-url').val(p.image);
+                            $imageField.children('img').attr('src', p.image);
                             $status.text('Loaded ✓').css('color', '#16a34a');
                         }
                     })
