@@ -19,7 +19,6 @@ class OrderJourneySharePresenter
      * @var list<string>
      */
     private const SENSITIVE_SPEC_KEYS = [
-        'ringsize',
         'engraving',
         'engravingtext',
         'engravingfont',
@@ -70,7 +69,6 @@ class OrderJourneySharePresenter
         'additionaldetails',
         'prompt',
         'story',
-        'description',
         'designsessionid',
         'designcandidateid',
         'candidateid',
@@ -80,7 +78,6 @@ class OrderJourneySharePresenter
         'payment',
         'paymentstatus',
         'stripepaymentid',
-        'customfields',
     ];
 
     public function __construct(
@@ -102,6 +99,8 @@ class OrderJourneySharePresenter
 
         return [
             'created_at' => $order->created_at?->format('Y-m-d H:i:s'),
+            // Non-sensitive: share page can show "Customer Attention Required" without payment details.
+            'customer_attention_required' => strtolower((string) ($order->payment_status ?? '')) !== 'paid',
             'items' => $order->items->map(fn (OrderItem $item) => $this->itemPayload($item))->values()->all(),
         ];
     }
@@ -172,11 +171,20 @@ class OrderJourneySharePresenter
         $category = $product ? Product::categoryForApi($product->category) : null;
         $productType = $product ? Product::productTypeForApi($product->category) : null;
 
+        $description = $product?->description;
+        if ((! is_string($description) || trim($description) === '') && $product) {
+            $rawMeta = is_array($product->meta_data)
+                ? $product->meta_data
+                : (json_decode($product->meta_data ?? '[]', true) ?: []);
+            $description = is_string($rawMeta['description'] ?? null) ? $rawMeta['description'] : null;
+        }
+
         return [
             'item_id' => $item->id,
             'product' => [
                 'name' => $product?->name,
                 'image' => $product ? $this->imageUrlService->getProductImageUrl($product) : null,
+                'description' => $this->scrubText(is_string($description) ? $description : null),
                 'designer_name' => $product?->user?->name,
                 'product_type' => $productType ? [
                     'slug' => $productType['slug'] ?? null,
