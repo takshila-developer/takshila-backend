@@ -169,10 +169,10 @@
             <form id="form-{{ $heroSection->id }}" method="POST" action="{{ route('admin.cms.update', $heroSection) }}">
                 @csrf @method('PUT')
                 <section class="relative flex min-h-[500px] items-end overflow-hidden bg-[#2A1A14] px-5 pb-14 pt-24 desktop:h-[700px] desktop:px-[72px] desktop:pb-[88px]">
-                    <div class="absolute inset-0">
+                    <div class="absolute inset-0 z-0">
                         @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[image]', 'value' => $hero['image'] ?? '', 'imgClass' => 'h-full w-full object-cover object-center', 'wrapClass' => 'block h-full w-full', 'page' => $page, 'sectionKey' => 'hero'])
                     </div>
-                    <span class="absolute inset-0 bg-gradient-to-r from-[#140F0D]/60 to-[#140F0D]/00"></span>
+                    <span class="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#140F0D]/60 to-[#140F0D]/00"></span>
                     <div class="relative z-10 flex max-w-[620px] flex-col items-start gap-5 text-[#F5EFE7]">
                         <input type="text" name="data[eyebrow]" value="{{ $hero['eyebrow'] ?? '' }}" class="cms-edit text-[#F5EFE7] uppercase tracking-[3.12px] font-afacad font-medium text-[13px] bg-transparent w-full">
                         <h1 class="font-cormorant text-[clamp(40px,7vw,72px)] font-medium leading-[104%] tracking-[-.02em] w-full">
@@ -571,6 +571,12 @@
             @php
                 $eg = $engagementSection->data;
                 $campaign = $eg['campaign'] ?? [];
+                // Pre-`tab_products` data had one shared `items` list shown under every tab; start each tab from it.
+                $engagementTabs = $eg['tab_products'] ?? array_map(
+                    fn ($label) => ['label' => $label, 'items' => $eg['items'] ?? []],
+                    $eg['tabs'] ?? ['Solitaire', 'Toi et Moi', 'Bridal Sets']
+                );
+                $emptyProduct = ['name' => '', 'price' => '', 'detail' => '', 'image' => '', 'badge' => ''];
             @endphp
             @include('admin.pages.cms.partials.wysiwyg-bar', ['section' => $engagementSection, 'label' => 'Engagement rings'])
             <form id="form-{{ $engagementSection->id }}" method="POST" action="{{ route('admin.cms.update', $engagementSection) }}">
@@ -578,28 +584,34 @@
                 <section class="bg-[#F5EFE7] px-[16px] py-16 text-center desktop:px-[56px]">
                     <input type="text" name="data[eyebrow]" value="{{ $eg['eyebrow'] ?? '' }}" class="cms-edit bg-transparent font-afacad text-[13px] font-semibold uppercase tracking-[2.6px] text-[#6D3B54]">
                     <input type="text" name="data[heading]" value="{{ $eg['heading'] ?? '' }}" class="cms-edit block w-full bg-transparent font-cormorant text-[40px] font-light text-[#2B1016]">
-                    <div class="mt-4 flex flex-wrap justify-center gap-3">
-                        @foreach (($eg['tabs'] ?? []) as $i => $tab)
-                            <input type="text" name="data[tabs][{{ $i }}]" value="{{ $tab }}" class="cms-edit border-b border-transparent pb-2 font-afacad text-[11px] font-semibold uppercase tracking-[1.8px] text-[#2B1016]">
-                        @endforeach
-                    </div>
-                    <div class="mt-6 grid gap-4 text-left md:grid-cols-2">
-                        <div class="rounded border border-[#EADFD3] bg-white p-3">
+                    <div class="mt-6 grid gap-4 text-left md:grid-cols-[240px_minmax(0,1fr)]">
+                        <div class="self-start rounded border border-[#EADFD3] bg-white p-3">
                             <span class="text-[10px] uppercase text-gray-500">Campaign card</span>
                             @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[campaign][image]', 'value' => $campaign['image'] ?? '', 'imgClass' => 'aspect-[300/420] w-full max-w-[220px] object-cover', 'page' => $page, 'sectionKey' => 'engagement'])
                             <input type="text" name="data[campaign][heading]" value="{{ $campaign['heading'] ?? '' }}" class="cms-edit mt-2 w-full bg-transparent font-cormorant text-xl">
                             <input type="text" name="data[campaign][subcopy]" value="{{ $campaign['subcopy'] ?? '' }}" class="cms-edit w-full bg-transparent text-xs text-[#7A5D63]">
                         </div>
-                        <div id="engagement_rows" class="grid grid-cols-2 gap-4">
-                            @foreach (($eg['items'] ?? []) as $i => $item)
-                                @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[items][{$i}]", 'item' => $item, 'page' => $page, 'sectionKey' => 'engagement', 'noPrice' => true])
+                        <div class="flex flex-col gap-4">
+                            @foreach ($engagementTabs as $t => $tabGroup)
+                                <div class="rounded border border-[#EADFD3] bg-white/50 p-3">
+                                    <div class="mb-3 flex flex-wrap items-center gap-2">
+                                        <span class="text-[10px] uppercase text-gray-500">Tab {{ $t + 1 }}</span>
+                                        <input type="text" name="data[tab_products][{{ $t }}][label]" value="{{ $tabGroup['label'] ?? '' }}" class="cms-edit border-b border-[#2B1016] pb-1 font-afacad text-[11px] font-semibold uppercase tracking-[1.8px] text-[#2B1016]">
+                                        <span class="text-[10px] text-gray-500">Products shown when this tab is selected — paste a product URL and Fetch.</span>
+                                    </div>
+                                    <div id="engagement_tab{{ $t }}_rows" class="flex gap-4 overflow-x-auto pb-3">
+                                        @foreach (($tabGroup['items'] ?? []) as $i => $item)
+                                            @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][{$i}]", 'item' => $item, 'page' => $page, 'sectionKey' => 'engagement'])
+                                        @endforeach
+                                    </div>
+                                    <template id="engagement_tab{{ $t }}_template">
+                                        @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][__INDEX__]", 'item' => $emptyProduct, 'page' => $page, 'sectionKey' => 'engagement'])
+                                    </template>
+                                    <button type="button" data-add-row="engagement_tab{{ $t }}" class="rounded-full border border-[#2B1016] px-3 py-1 text-xs">+ Add ring</button>
+                                </div>
                             @endforeach
                         </div>
                     </div>
-                    <template id="engagement_template">
-                        @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => 'data[items][__INDEX__]', 'item' => ['name' => '', 'detail' => '', 'image' => '', 'badge' => ''], 'page' => $page, 'sectionKey' => 'engagement', 'noPrice' => true])
-                    </template>
-                    <button type="button" data-add-row="engagement" class="mt-3 rounded-full border border-[#2B1016] px-3 py-1 text-xs">+ Add ring</button>
                     <input type="text" name="data[cta_label]" value="{{ $eg['cta_label'] ?? '' }}" class="cms-edit mt-4 border-b border-[#2B1016] pb-1 font-afacad text-[11px] font-semibold uppercase tracking-[1.7px] text-[#2B1016]">
                 </section>
             </form>
@@ -805,11 +817,15 @@
                 $(this).closest('[data-row]').remove();
             });
 
+            $(document).on('input', '.cms-product-url', function () {
+                $(this).closest('[data-row]').find('.cms-product-id').val('').prop('disabled', true);
+            });
+
             // Image upload overlay: direct to S3, URL comes back already Bunny-CDN-prefixed.
             $(document).on('change', '.cms-wimg-input', function () {
                 const file = this.files && this.files[0];
                 if (!file) return;
-                const targetId = $(this).data('target');
+                const $wrap = $(this).closest('.cms-wimg');
 
                 const formData = new FormData();
                 formData.append('image', file);
@@ -820,8 +836,8 @@
                 $.ajax({ url: UPLOAD_URL, type: 'POST', data: formData, processData: false, contentType: false })
                     .done((res) => {
                         if (res.success) {
-                            document.getElementById(targetId).src = res.url;
-                            $(`input.cms-wimg-url[data-target="${targetId}"]`).val(res.url);
+                            $wrap.find('.cms-wimg-preview').attr('src', res.url);
+                            $wrap.find('.cms-wimg-url').val(res.url);
                         }
                     })
                     .fail((xhr) => alert(xhr.responseJSON?.message || 'Upload failed'));
@@ -829,7 +845,7 @@
 
             // Product-URL auto-fill for halloween/engagement/product_showcase product cards.
             $(document).on('click', '.cms-product-fetch-btn', function () {
-                const $row = $(this).closest('[data-row], .cms-product-card');
+                const $row = $(this).closest('.cms-product-card');
                 const url = $row.find('.cms-product-url').val().trim();
                 const $status = $row.find('.cms-product-fetch-status');
                 if (!url) { $status.text('Paste a product URL first.').css('color', '#dc2626'); return; }
@@ -839,14 +855,17 @@
                     .done((res) => {
                         if (res.success) {
                             const p = res.product;
+                            $row.find('.cms-product-id').val(p.id).prop('disabled', false);
                             $row.find('.cms-product-name').val(p.name);
                             $row.find('.cms-product-price').val(p.price);
                             $row.find('.cms-product-detail').val(p.detail);
                             $row.find('.cms-product-badge').val(p.badge || '');
-                            const $img = $row.find('.cms-wimg-url');
-                            $img.val(p.image);
-                            document.getElementById($img.data('target')).src = p.image;
-                            $status.text('Loaded ✓').css('color', '#16a34a');
+                            $row.find('.cms-product-id').val(p.product_id);
+                            $row.find('.cms-product-href').val(p.href);
+                            const $image = $row.find('.cms-wimg').first();
+                            $image.find('.cms-wimg-url').val(p.image);
+                            $image.find('.cms-wimg-preview').attr('src', p.image);
+                            $status.text('Loaded ✓ Save this section to publish.').css('color', '#16a34a');
                         }
                     })
                     .fail((xhr) => $status.text(xhr.responseJSON?.message || "Couldn't resolve URL.").css('color', '#dc2626'));

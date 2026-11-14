@@ -22,6 +22,7 @@
             ])
         </div>
         <div class="col-md-9">
+            <input type="hidden" name="{{ $name }}[product_id]" value="{{ $item['product_id'] ?? '' }}" class="cms-product-id" @if (empty($item['product_id'])) disabled @endif>
             <div class="form-row">
                 <div class="col-md-6 form-group">
                     <label class="small font-weight-bold d-block">Name</label>
