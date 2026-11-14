@@ -169,10 +169,10 @@
             <form id="form-{{ $heroSection->id }}" method="POST" action="{{ route('admin.cms.update', $heroSection) }}">
                 @csrf @method('PUT')
                 <section class="relative flex min-h-[500px] items-end overflow-hidden bg-[#2A1A14] px-5 pb-14 pt-24 desktop:h-[700px] desktop:px-[72px] desktop:pb-[88px]">
-                    <div class="absolute inset-0">
+                    <div class="absolute inset-0 z-0">
                         @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[image]', 'value' => $hero['image'] ?? '', 'imgClass' => 'h-full w-full object-cover object-center', 'wrapClass' => 'block h-full w-full', 'page' => $page, 'sectionKey' => 'hero'])
                     </div>
-                    <span class="absolute inset-0 bg-gradient-to-r from-[#140F0D]/60 to-[#140F0D]/00"></span>
+                    <span class="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#140F0D]/60 to-[#140F0D]/00"></span>
                     <div class="relative z-10 flex max-w-[620px] flex-col items-start gap-5 text-[#F5EFE7]">
                         <input type="text" name="data[eyebrow]" value="{{ $hero['eyebrow'] ?? '' }}" class="cms-edit text-[#F5EFE7] uppercase tracking-[3.12px] font-afacad font-medium text-[13px] bg-transparent w-full">
                         <h1 class="font-cormorant text-[clamp(40px,7vw,72px)] font-medium leading-[104%] tracking-[-.02em] w-full">
