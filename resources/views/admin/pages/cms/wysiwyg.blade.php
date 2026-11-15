@@ -658,6 +658,15 @@
                 $pc = $pressSection->data;
                 $press = $pc['press'] ?? [];
                 $community = $pc['community'] ?? [];
+                $communityImages = [];
+                foreach ($community['images'] ?? [] as $i => $image) {
+                    $communityImages[] = [
+                        'image_url' => is_array($image) ? ($image['image_url'] ?? '') : $image,
+                        'product_id' => is_array($image)
+                            ? ($image['product_id'] ?? '')
+                            : ($community['product_ids'][$i] ?? ''),
+                    ];
+                }
             @endphp
             @include('admin.pages.cms.partials.wysiwyg-bar', ['section' => $pressSection, 'label' => 'Press & community'])
             <form id="form-{{ $pressSection->id }}" method="POST" action="{{ route('admin.cms.update', $pressSection) }}">
@@ -679,18 +688,34 @@
                     <div class="mt-10 border-t border-[#EADFD3] pt-8 text-left">
                         <input type="text" name="data[community][eyebrow]" value="{{ $community['eyebrow'] ?? '' }}" class="cms-edit bg-transparent font-afacad text-[13px] font-semibold uppercase tracking-[2.6px] text-[#6D3B54]">
                         <input type="text" name="data[community][cta_label]" value="{{ $community['cta_label'] ?? '' }}" class="cms-edit float-right border-b border-[#2B1016] pb-1 font-afacad text-[10px] font-semibold uppercase tracking-[1.5px] text-[#2B1016]">
-                        <div id="community_images_rows" class="mt-4 flex gap-2 overflow-x-auto no-scrollbar">
-                            @foreach (($community['images'] ?? []) as $i => $image)
-                                <div data-row class="relative h-[110px] w-[111px] shrink-0 bg-[#EFE5D8]">
-                                    @include('admin.pages.cms.partials.wysiwyg-image', ['name' => "data[community][images][{$i}]", 'value' => $image, 'imgClass' => 'h-full w-full object-cover', 'wrapClass' => 'absolute inset-0 h-full w-full', 'page' => $page, 'sectionKey' => 'press_community'])
-                                    <button type="button" data-remove-row class="absolute -top-2 -right-2 z-30 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">&times;</button>
+                        <div id="community_images_rows" class="mt-4 flex gap-3 overflow-x-auto no-scrollbar">
+                            @foreach ($communityImages as $i => $image)
+                                <div data-row class="cms-community-product-row w-[220px] shrink-0">
+                                    <div class="relative h-[110px] w-[111px] bg-[#EFE5D8]">
+                                        @include('admin.pages.cms.partials.wysiwyg-image', ['name' => "data[community][images][{$i}][image_url]", 'value' => $image['image_url'], 'imgClass' => 'h-full w-full object-cover', 'wrapClass' => 'absolute inset-0 h-full w-full', 'page' => $page, 'sectionKey' => 'press_community'])
+                                        <button type="button" data-remove-row class="absolute -top-2 -right-2 z-30 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">&times;</button>
+                                    </div>
+                                    <input type="hidden" name="data[community][images][{{ $i }}][product_id]" value="{{ $image['product_id'] }}" class="cms-product-id">
+                                    <div class="mt-1 flex gap-1">
+                                        <input type="text" class="cms-product-url min-w-0 flex-1 border-b border-[#2B1016] bg-transparent text-[10px]" placeholder="Paste product URL">
+                                        <button type="button" class="cms-community-product-fetch-btn shrink-0 rounded border border-[#2B1016] px-1.5 py-0.5 text-[10px]">Fetch</button>
+                                    </div>
+                                    <div class="cms-product-fetch-status text-[10px]"></div>
                                 </div>
                             @endforeach
                         </div>
                         <template id="community_images_template">
-                            <div data-row class="relative h-[110px] w-[111px] shrink-0 bg-[#EFE5D8]">
-                                @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[community][images][__INDEX__]', 'value' => '', 'imgClass' => 'h-full w-full object-cover', 'wrapClass' => 'absolute inset-0 h-full w-full', 'page' => $page, 'sectionKey' => 'press_community'])
-                                <button type="button" data-remove-row class="absolute -top-2 -right-2 z-30 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">&times;</button>
+                            <div data-row class="cms-community-product-row w-[220px] shrink-0">
+                                <div class="relative h-[110px] w-[111px] bg-[#EFE5D8]">
+                                    @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[community][images][__INDEX__][image_url]', 'value' => '', 'imgClass' => 'h-full w-full object-cover', 'wrapClass' => 'absolute inset-0 h-full w-full', 'page' => $page, 'sectionKey' => 'press_community'])
+                                    <button type="button" data-remove-row class="absolute -top-2 -right-2 z-30 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">&times;</button>
+                                </div>
+                                <input type="hidden" name="data[community][images][__INDEX__][product_id]" value="" class="cms-product-id">
+                                <div class="mt-1 flex gap-1">
+                                    <input type="text" class="cms-product-url min-w-0 flex-1 border-b border-[#2B1016] bg-transparent text-[10px]" placeholder="Paste product URL">
+                                    <button type="button" class="cms-community-product-fetch-btn shrink-0 rounded border border-[#2B1016] px-1.5 py-0.5 text-[10px]">Fetch</button>
+                                </div>
+                                <div class="cms-product-fetch-status text-[10px]"></div>
                             </div>
                         </template>
                         <button type="button" data-add-row="community_images" class="mt-2 rounded-full border border-[#2B1016] px-3 py-1 text-xs">+ Add image</button>
@@ -824,7 +849,12 @@
             });
 
             $(document).on('input', '.cms-product-url', function () {
-                $(this).closest('[data-row]').find('.cms-product-id').val('').prop('disabled', true);
+                const $row = $(this).closest('[data-row]');
+                const $productId = $row.find('.cms-product-id').val('');
+                $row.find('.cms-product-fetch-status').text('');
+                if (!$row.hasClass('cms-community-product-row')) {
+                    $productId.prop('disabled', true);
+                }
             });
 
             // Image upload overlay: direct to S3, URL comes back already Bunny-CDN-prefixed.
@@ -844,6 +874,11 @@
                         if (res.success) {
                             $wrap.find('.cms-wimg-preview').attr('src', res.url);
                             $wrap.find('.cms-wimg-url').val(res.url);
+                            const $communityRow = $wrap.closest('.cms-community-product-row');
+                            if ($communityRow.length) {
+                                $communityRow.find('.cms-product-url').val('');
+                                $communityRow.find('.cms-product-id').val('');
+                            }
                         }
                     })
                     .fail((xhr) => alert(xhr.responseJSON?.message || 'Upload failed'));
@@ -871,6 +906,25 @@
                             const $image = $row.find('.cms-wimg').first();
                             $image.find('.cms-wimg-url').val(p.image);
                             $image.find('.cms-wimg-preview').attr('src', p.image);
+                            $status.text('Loaded ✓ Save this section to publish.').css('color', '#16a34a');
+                        }
+                    })
+                    .fail((xhr) => $status.text(xhr.responseJSON?.message || "Couldn't resolve URL.").css('color', '#dc2626'));
+            });
+
+            $(document).on('click', '.cms-community-product-fetch-btn', function () {
+                const $row = $(this).closest('.cms-community-product-row');
+                const url = $row.find('.cms-product-url').val().trim();
+                const $status = $row.find('.cms-product-fetch-status');
+                if (!url) { $status.text('Paste a product URL first.').css('color', '#dc2626'); return; }
+
+                $status.text('Looking up…').css('color', '#6b7280');
+                $.ajax({ url: RESOLVE_URL, type: 'POST', data: { url: url, _token: CSRF } })
+                    .done((res) => {
+                        if (res.success) {
+                            $row.find('.cms-wimg-url').val(res.product.image);
+                            $row.find('.cms-wimg-preview').attr('src', res.product.image);
+                            $row.find('.cms-product-id').val(res.product.product_id);
                             $status.text('Loaded ✓ Save this section to publish.').css('color', '#16a34a');
                         }
                     })
