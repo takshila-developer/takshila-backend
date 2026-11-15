@@ -581,36 +581,42 @@
             @include('admin.pages.cms.partials.wysiwyg-bar', ['section' => $engagementSection, 'label' => 'Engagement rings'])
             <form id="form-{{ $engagementSection->id }}" method="POST" action="{{ route('admin.cms.update', $engagementSection) }}">
                 @csrf @method('PUT')
+                @foreach (['image', 'heading', 'subcopy'] as $campaignField)
+                    <input type="hidden" name="data[campaign][{{ $campaignField }}]" value="{{ $campaign[$campaignField] ?? '' }}">
+                @endforeach
                 <section class="bg-[#F5EFE7] px-[16px] py-16 text-center desktop:px-[56px]">
                     <input type="text" name="data[eyebrow]" value="{{ $eg['eyebrow'] ?? '' }}" class="cms-edit bg-transparent font-afacad text-[13px] font-semibold uppercase tracking-[2.6px] text-[#6D3B54]">
                     <input type="text" name="data[heading]" value="{{ $eg['heading'] ?? '' }}" class="cms-edit block w-full bg-transparent font-cormorant text-[40px] font-light text-[#2B1016]">
-                    <div class="mt-6 grid gap-4 text-left md:grid-cols-[240px_minmax(0,1fr)]">
-                        <div class="self-start rounded border border-[#EADFD3] bg-white p-3">
-                            <span class="text-[10px] uppercase text-gray-500">Campaign card</span>
-                            @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[campaign][image]', 'value' => $campaign['image'] ?? '', 'imgClass' => 'aspect-[300/420] w-full max-w-[220px] object-cover', 'page' => $page, 'sectionKey' => 'engagement'])
-                            <input type="text" name="data[campaign][heading]" value="{{ $campaign['heading'] ?? '' }}" class="cms-edit mt-2 w-full bg-transparent font-cormorant text-xl">
-                            <input type="text" name="data[campaign][subcopy]" value="{{ $campaign['subcopy'] ?? '' }}" class="cms-edit w-full bg-transparent text-xs text-[#7A5D63]">
-                        </div>
-                        <div class="flex flex-col gap-4">
-                            @foreach ($engagementTabs as $t => $tabGroup)
-                                <div class="rounded border border-[#EADFD3] bg-white/50 p-3">
-                                    <div class="mb-3 flex flex-wrap items-center gap-2">
-                                        <span class="text-[10px] uppercase text-gray-500">Tab {{ $t + 1 }}</span>
-                                        <input type="text" name="data[tab_products][{{ $t }}][label]" value="{{ $tabGroup['label'] ?? '' }}" class="cms-edit border-b border-[#2B1016] pb-1 font-afacad text-[11px] font-semibold uppercase tracking-[1.8px] text-[#2B1016]">
-                                        <span class="text-[10px] text-gray-500">Products shown when this tab is selected — paste a product URL and Fetch.</span>
-                                    </div>
-                                    <div id="engagement_tab{{ $t }}_rows" class="flex gap-4 overflow-x-auto pb-3">
-                                        @foreach (($tabGroup['items'] ?? []) as $i => $item)
-                                            @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][{$i}]", 'item' => $item, 'page' => $page, 'sectionKey' => 'engagement'])
-                                        @endforeach
-                                    </div>
-                                    <template id="engagement_tab{{ $t }}_template">
-                                        @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][__INDEX__]", 'item' => $emptyProduct, 'page' => $page, 'sectionKey' => 'engagement'])
-                                    </template>
-                                    <button type="button" data-add-row="engagement_tab{{ $t }}" class="rounded-full border border-[#2B1016] px-3 py-1 text-xs">+ Add ring</button>
+                    <div class="mt-6 flex flex-col gap-4 text-left">
+                        @foreach ($engagementTabs as $t => $tabGroup)
+                            @php $tabCampaign = $tabGroup['campaign'] ?? $campaign; @endphp
+                            <div class="rounded border border-[#EADFD3] bg-white/50 p-3">
+                                <div class="mb-3 flex flex-wrap items-center gap-2">
+                                    <span class="text-[10px] uppercase text-gray-500">Tab {{ $t + 1 }}</span>
+                                    <input type="text" name="data[tab_products][{{ $t }}][label]" value="{{ $tabGroup['label'] ?? '' }}" class="cms-edit border-b border-[#2B1016] pb-1 font-afacad text-[11px] font-semibold uppercase tracking-[1.8px] text-[#2B1016]">
                                 </div>
-                            @endforeach
-                        </div>
+                                <div class="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
+                                    <div class="self-start rounded border border-[#EADFD3] bg-white p-3">
+                                        <span class="text-[10px] uppercase text-gray-500">Campaign card</span>
+                                        @include('admin.pages.cms.partials.wysiwyg-image', ['name' => "data[tab_products][{$t}][campaign][image]", 'value' => $tabCampaign['image'] ?? '', 'imgClass' => 'aspect-[300/420] w-full max-w-[220px] object-cover', 'page' => $page, 'sectionKey' => 'engagement'])
+                                        <input type="text" name="data[tab_products][{{ $t }}][campaign][heading]" value="{{ $tabCampaign['heading'] ?? '' }}" class="cms-edit mt-2 w-full bg-transparent font-cormorant text-xl">
+                                        <input type="text" name="data[tab_products][{{ $t }}][campaign][subcopy]" value="{{ $tabCampaign['subcopy'] ?? '' }}" class="cms-edit w-full bg-transparent text-xs text-[#7A5D63]">
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="mb-2 text-[10px] text-gray-500">Products shown when this tab is selected — paste a product URL and Fetch.</p>
+                                        <div id="engagement_tab{{ $t }}_rows" class="flex gap-4 overflow-x-auto pb-3">
+                                            @foreach (($tabGroup['items'] ?? []) as $i => $item)
+                                                @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][{$i}]", 'item' => $item, 'page' => $page, 'sectionKey' => 'engagement'])
+                                            @endforeach
+                                        </div>
+                                        <template id="engagement_tab{{ $t }}_template">
+                                            @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][__INDEX__]", 'item' => $emptyProduct, 'page' => $page, 'sectionKey' => 'engagement'])
+                                        </template>
+                                        <button type="button" data-add-row="engagement_tab{{ $t }}" class="rounded-full border border-[#2B1016] px-3 py-1 text-xs">+ Add ring</button>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                     <input type="text" name="data[cta_label]" value="{{ $eg['cta_label'] ?? '' }}" class="cms-edit mt-4 border-b border-[#2B1016] pb-1 font-afacad text-[11px] font-semibold uppercase tracking-[1.7px] text-[#2B1016]">
                 </section>
