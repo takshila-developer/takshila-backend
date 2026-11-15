@@ -41,6 +41,13 @@ class CmsSectionSeeder extends Seeder
             'heading' => 'One stone, forever.',
             'subcopy' => '14K & 18K solid gold · lab-grown or natural',
         ];
+        $communityImages = [
+            'https://api.builder.io/api/v1/image/assets/TEMP/68674ae06a5661984a046085b6e90c08eb9f2720?width=512',
+            'https://api.builder.io/api/v1/image/assets/TEMP/14a0d7a4738fc226d661f6d8ba6bb77ea8b60c0c?width=512',
+            'https://api.builder.io/api/v1/image/assets/TEMP/d51fa133cdc3fee1cf031c02fbf92a988044f4e4?width=512',
+            'https://api.builder.io/api/v1/image/assets/TEMP/590a14c68a7dbfdd2647d852a7f83401edaeef56?width=512',
+            'https://api.builder.io/api/v1/image/assets/TEMP/2b32ce95cb43d56f0614b29081cf05525823a08a?width=512',
+        ];
 
         return [
             'nav_links' => [
@@ -260,13 +267,10 @@ class CmsSectionSeeder extends Seeder
                 'community' => [
                     'eyebrow' => 'Created by our community',
                     'cta_label' => 'Explore community designs',
-                    'images' => [
-                        'https://api.builder.io/api/v1/image/assets/TEMP/68674ae06a5661984a046085b6e90c08eb9f2720?width=512',
-                        'https://api.builder.io/api/v1/image/assets/TEMP/14a0d7a4738fc226d661f6d8ba6bb77ea8b60c0c?width=512',
-                        'https://api.builder.io/api/v1/image/assets/TEMP/d51fa133cdc3fee1cf031c02fbf92a988044f4e4?width=512',
-                        'https://api.builder.io/api/v1/image/assets/TEMP/590a14c68a7dbfdd2647d852a7f83401edaeef56?width=512',
-                        'https://api.builder.io/api/v1/image/assets/TEMP/2b32ce95cb43d56f0614b29081cf05525823a08a?width=512',
-                    ],
+                    'images' => array_map(
+                        fn (string $image): array => ['image_url' => $image, 'product_id' => null],
+                        $communityImages
+                    ),
                 ],
             ],
 
