@@ -36,6 +36,11 @@ class CmsSectionSeeder extends Seeder
             ['name' => 'Pear Bypass Solitaire', 'detail' => 'White gold · $1,390', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/3e7963338b92ad512ec268f6911b3803294272cc?width=600', 'badge' => 'New'],
             ['name' => 'Ruby Halo Ring', 'detail' => 'Yellow gold · $2,450', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/4b3c307eaa89624ac756f93ea3152a2be54a6f07?width=600', 'badge' => null],
         ];
+        $engagementCampaign = [
+            'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/1fe1e04cf7b1d23435af693d912016972d1c5174?width=600',
+            'heading' => 'One stone, forever.',
+            'subcopy' => '14K & 18K solid gold · lab-grown or natural',
+        ];
 
         return [
             'nav_links' => [
@@ -222,15 +227,11 @@ class CmsSectionSeeder extends Seeder
                 'eyebrow' => 'Engagement rings',
                 'heading' => 'Made to propose, made to keep.',
                 'tab_products' => [
-                    ['label' => 'Solitaire', 'items' => $engagementRings],
-                    ['label' => 'Toi et Moi', 'items' => $engagementRings],
-                    ['label' => 'Bridal Sets', 'items' => $engagementRings],
+                    ['label' => 'Solitaire', 'items' => $engagementRings, 'campaign' => $engagementCampaign],
+                    ['label' => 'Toi et Moi', 'items' => $engagementRings, 'campaign' => $engagementCampaign],
+                    ['label' => 'Bridal Sets', 'items' => $engagementRings, 'campaign' => $engagementCampaign],
                 ],
-                'campaign' => [
-                    'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/1fe1e04cf7b1d23435af693d912016972d1c5174?width=600',
-                    'heading' => 'One stone, forever.',
-                    'subcopy' => '14K & 18K solid gold · lab-grown or natural',
-                ],
+                'campaign' => $engagementCampaign,
                 'cta_label' => 'Shop all engagement rings',
             ],
 
