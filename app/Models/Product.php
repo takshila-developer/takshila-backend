@@ -51,6 +51,12 @@ class Product extends Model
             }
         });
 
+        static::updating(function (Product $product) {
+            if ($product->isDirty('name')) {
+                $product->slug = static::generateUniqueSlug($product->name, $product->id);
+            }
+        });
+
         static::saving(function (Product $product) {
             if ($product->isDirty('meta_data')) {
                 $product->syncCertificationFlagFromMeta();
@@ -77,13 +83,16 @@ class Product extends Model
         return in_array(strtolower(trim((string) $stoneType)), ['diamond', 'sapphire'], true);
     }
 
-    public static function generateUniqueSlug(?string $name): string
+    public static function generateUniqueSlug(?string $name, ?int $ignoreId = null): string
     {
         $base = Str::slug($name) ?: 'product';
         $slug = $base;
         $suffix = 2;
 
-        while (static::withTrashed()->where('slug', $slug)->exists()) {
+        while (static::withTrashed()
+            ->where('slug', $slug)
+            ->when($ignoreId !== null, fn ($query) => $query->whereKeyNot($ignoreId))
+            ->exists()) {
             $slug = $base.'-'.$suffix;
             $suffix++;
         }
