@@ -85,6 +85,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->shouldRenderJsonWhen(function (\Illuminate\Http\Request $request, \Throwable $exception) {
+            return $request->is('api/*') || $request->expectsJson();
+        });
+
         $exceptions->reportable(function (\Throwable $e) {
             app(\App\Services\CloudWatch\MonitoringExceptionReporter::class)->report($e);
         });

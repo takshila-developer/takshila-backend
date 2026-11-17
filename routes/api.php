@@ -2275,7 +2275,7 @@ Route::get('/checkout-session', function (Request $request) {
             ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession, $user))
         ], 200);
 
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         \Log::error('Failed to get checkout session', [
             'error' => $e->getMessage(),            
             'trace' => $e->getTraceAsString()
@@ -2285,7 +2285,7 @@ Route::get('/checkout-session', function (Request $request) {
             'message' => 'Failed to get checkout session: ' . $e->getMessage()
         ], 500);
     }
-})->middleware('permission:checkout.view,web');
+})->middleware(['auth:sanctum', 'permission:checkout.view,web']);
 
 Route::post('/apply-discount', [CheckoutDiscountController::class, 'apply'])
     ->middleware('permission:checkout.create,web');
@@ -4039,7 +4039,7 @@ Route::get('/', function (Request $request) {
                 ]
             ]);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Failed to fetch customer checkout info', [
                 'user_id' => Auth::id(),
                 'error' => $e->getMessage(),
