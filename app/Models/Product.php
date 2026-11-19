@@ -604,7 +604,7 @@ class Product extends Model
      * 
      * @return float The calculated price
      */
-    public function calculateDynamicPrice()
+    public function calculateDynamicPrice(?JewelryCalculationService $calculationService = null)
     {
         $this->loadMissing('category');
         if ($this->category && $this->category->slug !== 'ring') {
@@ -634,7 +634,7 @@ class Product extends Model
         }
 
         // Perform dynamic calculation
-        $calculationService = new JewelryCalculationService();
+        $calculationService ??= new JewelryCalculationService();
 
         // Ensure ring size is in decimal format (e.g., "3.0", "7.5")
         $ringSize = number_format((float) $metaData['ringSize'], 1, '.', '');
@@ -666,9 +666,20 @@ class Product extends Model
      * 
      * @return float
      */
-    public function getDisplayPrice()
+    public function getDisplayPrice(?JewelryCalculationService $calculationService = null)
     {
-        return $this->calculateDynamicPrice();
+        return $this->calculateDynamicPrice($calculationService);
+    }
+
+    public function hasDisplayPriceWithinRange(
+        ?float $minPrice,
+        ?float $maxPrice,
+        ?JewelryCalculationService $calculationService = null,
+    ): bool {
+        $price = $this->getDisplayPrice($calculationService);
+
+        return ($minPrice === null || $price >= $minPrice)
+            && ($maxPrice === null || $price <= $maxPrice);
     }
 
     /**

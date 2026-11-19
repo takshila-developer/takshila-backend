@@ -8,6 +8,7 @@ use App\Models\Media;
 use App\Models\Post;
 use App\Models\Product;
 use App\Services\ImageUrlService;
+use App\Services\JewelryCalculationService;
 use App\Services\ProductMediaStorage;
 use App\Support\EngageableType;
 use Illuminate\Http\JsonResponse;
@@ -92,12 +93,31 @@ class CommunityController extends Controller
                 $productsFeedQuery->whereMatchesTagSlugsFilter($filterTagSlugs);
             }
 
-            if ($hasPriceFilter) {
-                $productsFeedQuery->whereMatchesPriceRange($minPrice, $maxPrice);
-            }
-
             if ($filterMetals !== []) {
                 $productsFeedQuery->whereMatchesMetalFilter($filterMetals);
+            }
+
+            if ($hasPriceFilter) {
+                $candidateIds = (clone $productsFeedQuery)->get()->pluck('id');
+                $matchingProductIds = [];
+
+                if ($candidateIds->isNotEmpty()) {
+                    $calculationService = new JewelryCalculationService();
+                    $matchingProductIds = Product::query()
+                        ->whereIn('products.id', $candidateIds)
+                        ->with('category')
+                        ->get(['products.id', 'products.price', 'products.meta_data', 'products.category_id'])
+                        ->filter(function (Product $product) use ($minPrice, $maxPrice, $calculationService): bool {
+                            return $product->hasDisplayPriceWithinRange(
+                                $minPrice,
+                                $maxPrice,
+                                $calculationService,
+                            );
+                        })
+                        ->modelKeys();
+                }
+
+                $productsFeedQuery->whereIn('products.id', $matchingProductIds);
             }
 
             $feedQuery = $includePosts
