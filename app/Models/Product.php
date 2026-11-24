@@ -462,6 +462,31 @@ class Product extends Model
         )));
     }
 
+    /**
+     * Reads repeated `tag_group` params, each a comma-separated list of tag slugs,
+     * e.g. `?tag_group=christmas,hanukkah&tag_group=forher`. A product must match
+     * at least one tag from every group (OR within a group, AND across groups).
+     *
+     * @return list<list<string>>
+     */
+    public static function tagGroupsFromRequest(\Illuminate\Http\Request $request): array
+    {
+        $groups = [];
+
+        foreach (self::repeatedQueryParamValues($request, 'tag_group') as $raw) {
+            $slugs = array_values(array_unique(array_filter(
+                array_map(fn (string $slug) => strtolower(trim($slug)), explode(',', $raw)),
+                fn (string $slug) => $slug !== ''
+            )));
+
+            if ($slugs !== []) {
+                $groups[] = $slugs;
+            }
+        }
+
+        return $groups;
+    }
+
     /** @var array<string, array{metal_type: string, gold_type: ?string, plated?: bool}> */
     private const METAL_FILTER_MAP = [
         'yellow_gold' => ['metal_type' => 'gold', 'gold_type' => 'yellow'],

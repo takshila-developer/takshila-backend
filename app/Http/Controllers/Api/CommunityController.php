@@ -39,6 +39,7 @@ class CommunityController extends Controller
                 'product_type_id' => 'sometimes|integer|exists:categories,id',
                 'root_category_id' => 'sometimes|integer|exists:categories,id',
                 'tag' => 'sometimes',
+                'tag_group' => 'sometimes',
                 'min_price' => 'sometimes|numeric|min:0',
                 'max_price' => 'sometimes|numeric|min:0',
                 'metal' => 'sometimes',
@@ -69,12 +70,14 @@ class CommunityController extends Controller
                 ? (int) $request->input('root_category_id')
                 : null;
             $filterTagSlugs = Product::tagSlugsFromRequest($request);
+            $filterTagGroups = Product::tagGroupsFromRequest($request);
             $filterMetals = $parsedMetals['filters'];
             $hasPriceFilter = $minPrice !== null || $maxPrice !== null;
 
             $includePosts = $filterCategoryIds === []
                 && $filterRootCategoryId === null
                 && $filterTagSlugs === []
+                && $filterTagGroups === []
                 && $filterMetals === []
                 && ! $hasPriceFilter;
 
@@ -91,6 +94,10 @@ class CommunityController extends Controller
 
             if ($filterTagSlugs !== []) {
                 $productsFeedQuery->whereMatchesTagSlugsFilter($filterTagSlugs);
+            }
+
+            foreach ($filterTagGroups as $tagGroup) {
+                $productsFeedQuery->whereMatchesTagSlugsFilter($tagGroup);
             }
 
             if ($filterMetals !== []) {
