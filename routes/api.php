@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
 use App\Services\Auth\RefreshTokenService;
 use App\Http\Controllers\Api\ContactController;
+use App\Http\Controllers\Api\CookieConsentController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
@@ -66,6 +67,8 @@ Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
 Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1');
+// Public: visitors choose cookies before signing in
+Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->middleware('throttle:20,1');
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
