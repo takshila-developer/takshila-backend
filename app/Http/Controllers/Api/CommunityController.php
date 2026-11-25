@@ -185,7 +185,7 @@ class CommunityController extends Controller
                                 return $b->match_score <=> $a->match_score;
                             }
 
-                            return strcmp((string) $b->created_at, (string) $a->created_at);
+                            return $this->newestFirst($a, $b);
                         })
                         ->values();
                 } elseif ($searchTerm !== '') {
@@ -195,7 +195,7 @@ class CommunityController extends Controller
                                 return $b->match_score <=> $a->match_score;
                             }
 
-                            return strcmp((string) $b->created_at, (string) $a->created_at);
+                            return $this->newestFirst($a, $b);
                         })
                         ->values();
                 }
@@ -207,8 +207,11 @@ class CommunityController extends Controller
             } else {
                 $feedSub = DB::query()->fromSub($feedQuery, 'community_feed');
                 $total = (clone $feedSub)->count();
+                // created_at alone isn't unique, so ties need a stable order or pages repeat/skip items.
                 $feedRows = (clone $feedSub)
                     ->orderByDesc('created_at')
+                    ->orderBy('item_type')
+                    ->orderByDesc('id')
                     ->forPage($page, $perPage)
                     ->get();
             }
@@ -374,6 +377,13 @@ class CommunityController extends Controller
             'max_price' => $maxPrice,
             'label' => $label,
         ];
+    }
+
+    private function newestFirst(object $a, object $b): int
+    {
+        return strcmp((string) $b->created_at, (string) $a->created_at)
+            ?: strcmp((string) $a->item_type, (string) $b->item_type)
+            ?: ((int) $b->id <=> (int) $a->id);
     }
 
     private function productNameSearchScore(string $productName, string $query): int
