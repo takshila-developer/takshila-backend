@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -10,7 +12,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CookieConsent extends Model
 {
+    use Prunable;
+
     public const ACTIONS = ['accept_all', 'reject_all', 'custom'];
+
+    // Stated in the privacy policy's Cookies section; change both together.
+    public const RETENTION_YEARS = 3;
 
     protected $fillable = [
         'consent_id',
@@ -31,5 +38,10 @@ class CookieConsent extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function prunable(): Builder
+    {
+        return static::where('created_at', '<', now()->subYears(self::RETENTION_YEARS));
     }
 }
