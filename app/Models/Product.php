@@ -638,6 +638,33 @@ class Product extends Model
     }
 
     /**
+     * "Customizable · from" price for co-fabricated products: the same design and stones in sterling silver,
+     * which buyers can pick on the product page. Null when the designer locked the metal or data is missing.
+     */
+    public function customizableFromPrice(?JewelryCalculationService $calculationService = null): ?float
+    {
+        if (! $this->isCoFabricated()) {
+            return null;
+        }
+
+        $metaData = $this->metaDataArray();
+        if (data_get($metaData, 'share_and_earn.buyer_can_change.metal_and_colour') === false) {
+            return null;
+        }
+
+        $input = self::priceCalculationInput($metaData);
+        if ($input === null) {
+            return null;
+        }
+
+        unset($input['goldKarat'], $input['goldType']);
+        $input['metalType'] = 'silver';
+        $input['goldPlating'] = 'none';
+
+        return $this->priceForCalculationInput($input, $metaData, $calculationService);
+    }
+
+    /**
      * JewelryCalculationService input from meta_data. Must stay in step with the meta_data branch of
      * CartProductOptionsService::resolve(). Null when a field the calculation needs is missing.
      *

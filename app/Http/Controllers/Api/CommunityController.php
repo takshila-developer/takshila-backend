@@ -474,6 +474,7 @@ class CommunityController extends Controller
     ): array {
         $metaData = json_decode($item->meta_data, true) ?? [];
         $price = $item->getDisplayPrice($calculationService);
+        $customizableFrom = $item->customizableFromPrice($calculationService);
         $metaForApi = Product::metaDataForApiResponse($metaData);
         $listingMedia = ProductMediaStorage::entriesForApi(
             $item->getLegacyMediaMap(Media::COLLECTION_PRODUCT)
@@ -500,6 +501,7 @@ class CommunityController extends Controller
             'images' => array_column($listingMedia, 'url'),
             'media' => $listingMedia,
             'price' => $price,
+            'customizable_from' => $customizableFrom !== null && $customizableFrom < $price ? $customizableFrom : null,
             'badge' => $badgeService->badgeFor($item),
             'product_category' => $item->resolvedRootCategorySlug(),
             'product_type_label' => $item->resolvedProductTypeLabel(),
