@@ -40,6 +40,7 @@ class CommunityController extends Controller
                 'root_category_id' => 'sometimes|integer|exists:categories,id',
                 'tag' => 'sometimes',
                 'tag_group' => 'sometimes',
+                'or_category_ids' => 'sometimes',
                 'min_price' => 'sometimes|numeric|min:0',
                 'max_price' => 'sometimes|numeric|min:0',
                 'metal' => 'sometimes',
@@ -74,6 +75,8 @@ class CommunityController extends Controller
                 ? (int) $request->input('root_category_id')
                 : null;
             $filterTagSlugs = Product::tagSlugsFromRequest($request);
+            // Products in these categories also match the `tag` filter, e.g. Men's = cufflinks or tagged "mens".
+            $orCategoryIds = $this->positiveIds($request->input('or_category_ids'));
             $filterTagGroups = Product::tagGroupsFromRequest($request);
             $filterMetals = $parsedMetals['filters'];
             $hasPriceFilter = $minPrice !== null || $maxPrice !== null;
@@ -81,6 +84,7 @@ class CommunityController extends Controller
             $includePosts = $filterCategoryIds === []
                 && $filterRootCategoryId === null
                 && $filterTagSlugs === []
+                && $orCategoryIds === []
                 && $filterTagGroups === []
                 && $filterMetals === []
                 && ! $hasPriceFilter
@@ -98,7 +102,12 @@ class CommunityController extends Controller
                 $productsFeedQuery->whereMatchesRootCategoryFilter($filterRootCategoryId);
             }
 
-            if ($filterTagSlugs !== []) {
+            if ($filterTagSlugs !== [] && $orCategoryIds !== []) {
+                $productsFeedQuery->where(function ($query) use ($filterTagSlugs, $orCategoryIds): void {
+                    $query->whereMatchesTagSlugsFilter($filterTagSlugs)
+                        ->orWhereIn('products.category_id', $orCategoryIds);
+                });
+            } elseif ($filterTagSlugs !== []) {
                 $productsFeedQuery->whereMatchesTagSlugsFilter($filterTagSlugs);
             }
 
@@ -387,6 +396,19 @@ class CommunityController extends Controller
         return strcmp((string) $b->created_at, (string) $a->created_at)
             ?: strcmp((string) $a->item_type, (string) $b->item_type)
             ?: ((int) $b->id <=> (int) $a->id);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function positiveIds(mixed $raw): array
+    {
+        $values = is_array($raw) ? $raw : explode(',', (string) $raw);
+
+        return array_values(array_unique(array_filter(
+            array_map('intval', $values),
+            fn (int $id): bool => $id > 0,
+        )));
     }
 
     private function productNameSearchScore(string $productName, string $query): int
