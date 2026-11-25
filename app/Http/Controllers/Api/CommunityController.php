@@ -220,6 +220,7 @@ class CommunityController extends Controller
             $postIds = $feedRows->where('item_type', 'post')->pluck('id')->map(fn ($id) => (int) $id)->all();
 
             $imageUrlService = new ImageUrlService();
+            $listingCalculationService = new JewelryCalculationService();
             $apiUrl = env('APP_URL', url('/'));
 
             $userLikedProductIds = [];
@@ -258,6 +259,7 @@ class CommunityController extends Controller
                 $products,
                 $posts,
                 $imageUrlService,
+                $listingCalculationService,
                 $apiUrl,
                 $userLikedProductIds,
                 $userRatedProductIds,
@@ -279,6 +281,7 @@ class CommunityController extends Controller
                     ? $this->mapProductForCommunity(
                         $product,
                         $imageUrlService,
+                        $listingCalculationService,
                         $apiUrl,
                         $userLikedProductIds,
                         $userRatedProductIds,
@@ -436,12 +439,14 @@ class CommunityController extends Controller
     private function mapProductForCommunity(
         Product $item,
         ImageUrlService $imageUrlService,
+        JewelryCalculationService $calculationService,
         string $apiUrl,
         array $userLikedProductIds,
         array $userRatedProductIds,
         array $userProductRatings,
     ): array {
         $metaData = json_decode($item->meta_data, true) ?? [];
+        $price = $item->getDisplayPrice($calculationService);
         $metaForApi = Product::metaDataForApiResponse($metaData);
         $listingMedia = ProductMediaStorage::entriesForApi(
             $item->getLegacyMediaMap(Media::COLLECTION_PRODUCT)
@@ -467,7 +472,7 @@ class CommunityController extends Controller
             'image' => $imageUrlService->getProductImageUrl($item),
             'images' => array_column($listingMedia, 'url'),
             'media' => $listingMedia,
-            'price' => $item->getDisplayPrice(),
+            'price' => $price,
             'product_category' => $item->resolvedRootCategorySlug(),
             'product_type_label' => $item->resolvedProductTypeLabel(),
             'is_custom_listing' => $item->isCustomListing(),

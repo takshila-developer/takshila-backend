@@ -624,65 +624,91 @@ class Product extends Model
     }
 
     /**
-     * Calculate product price dynamically based on meta_data attributes
-     * This ensures prices always reflect current gold rates and calculation factors
-     * 
-     * @return float The calculated price
+     * Price the product from its meta_data with current pricing settings, the same way the cart prices it,
+     * so listings and product pages show what checkout charges. Falls back to the stored price.
      */
-    public function calculateDynamicPrice(?JewelryCalculationService $calculationService = null)
+    public function calculateDynamicPrice(?JewelryCalculationService $calculationService = null): float
     {
-        $this->loadMissing('category');
-        if ($this->category && $this->category->slug !== 'ring') {
-            return (float) ($this->price ?? 0);
+        $metaData = $this->metaDataArray();
+        $input = self::priceCalculationInput($metaData);
+
+        return $input === null
+            ? (float) ($this->price ?? 0)
+            : $this->priceForCalculationInput($input, $metaData, $calculationService) ?? (float) ($this->price ?? 0);
+    }
+
+    /**
+     * JewelryCalculationService input from meta_data. Must stay in step with the meta_data branch of
+     * CartProductOptionsService::resolve(). Null when a field the calculation needs is missing.
+     *
+     * @param  array<string, mixed>  $metaData
+     * @return array<string, mixed>|null
+     */
+    public static function priceCalculationInput(array $metaData): ?array
+    {
+        $metalType = $metaData['metalType'] ?? null;
+        $stoneType = $metaData['stoneType'] ?? null;
+        $usesQualityLadder = in_array($stoneType, ['diamond', 'sapphire'], true);
+
+        if (
+            $metalType === null
+            || $stoneType === null
+            || ! isset($metaData['totalCaratWeight'])
+            || (! isset($metaData['ringSize']) && ! isset($metaData['weight']))
+            || ($metalType === 'gold' && ! isset($metaData['goldKarat'], $metaData['goldType']))
+            || ($usesQualityLadder && ! isset($metaData['quality']))
+        ) {
+            return null;
         }
 
-        // Decode meta_data
-        $metaData = is_string($this->meta_data)
-            ? json_decode($this->meta_data, true)
-            : ($this->meta_data ?? []);
-
-        // If meta_data doesn't exist or is empty, return stored price as fallback
-        if (empty($metaData)) {
-            return $this->price ?? 0;
-        }
-
-        // Check if we have the required fields for calculation
-        $hasRequiredFields = isset($metaData['ringSize'])
-            && isset($metaData['goldKarat'])
-            && isset($metaData['goldType'])
-            && isset($metaData['totalCaratWeight'])
-            && isset($metaData['quality']);
-
-        // If we don't have required fields, return stored price as fallback
-        if (!$hasRequiredFields) {
-            return $this->price ?? 0;
-        }
-
-        // Perform dynamic calculation
-        $calculationService ??= new JewelryCalculationService();
-
-        // Ensure ring size is in decimal format (e.g., "3.0", "7.5")
-        $ringSize = number_format((float) $metaData['ringSize'], 1, '.', '');
-
-        $calculationData = [
-            'ringSize' => $ringSize,
-            'goldKarat' => $metaData['goldKarat'],
-            'goldType' => $metaData['goldType'],
-            'totalCaratWeight' => $metaData['totalCaratWeight'],
-            'quality' => $metaData['quality']
+        $input = [
+            'metalType' => $metalType,
+            'stoneType' => $stoneType,
+            'totalCaratWeight' => (float) $metaData['totalCaratWeight'],
+            'quality' => $usesQualityLadder ? $metaData['quality'] : 'good',
         ];
-        $calculationResult = $calculationService->calculatePrice($calculationData);
-
-        // If calculation fails, return stored price as fallback
-        if (!$calculationResult['success']) {
-            return $this->price ?? 0;
+        if (isset($metaData['weight'])) {
+            $input['weight'] = (float) $metaData['weight'];
+        }
+        if (isset($metaData['ringSize'])) {
+            $input['ringSize'] = number_format((float) $metaData['ringSize'], 1, '.', '');
+        }
+        if ($metalType === 'gold') {
+            $input['goldKarat'] = $metaData['goldKarat'];
+            $input['goldType'] = $metaData['goldType'];
+        }
+        if ($metalType === 'silver') {
+            $input['goldPlating'] = $metaData['goldPlating'] ?? 'none';
         }
 
-        // Calculate final price (calculated price + royalties)
-        $calculatedPrice = $calculationResult['totalPrice'];
-        $royalties = $metaData['royalties'] ?? 0;
+        return $input;
+    }
 
-        return round($calculatedPrice + $royalties, 2);
+    /**
+     * @return array<string, mixed>
+     */
+    private function metaDataArray(): array
+    {
+        $metaData = is_string($this->meta_data) ? json_decode($this->meta_data, true) : $this->meta_data;
+
+        return is_array($metaData) ? $metaData : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  array<string, mixed>  $metaData
+     */
+    private function priceForCalculationInput(
+        array $input,
+        array $metaData,
+        ?JewelryCalculationService $calculationService,
+    ): ?float {
+        $result = ($calculationService ?? new JewelryCalculationService())->calculatePrice($input);
+        if (! $result['success']) {
+            return null;
+        }
+
+        return round((float) $result['totalPrice'] + (float) ($metaData['royalties'] ?? 0), 2);
     }
 
     /**
