@@ -23,13 +23,13 @@ class CommunityController extends Controller
     private const PRODUCT_CATEGORY_EAGER = ['category.parent'];
 
     /**
-     * Discrete budget slider stops for community / shop display.
-     * Clients filter with min_price + max_price (e.g. up to $150 → min_price=0&max_price=150).
+     * Budget presets shown on the shop ("Under $1,000" …).
+     * Clients filter with min_price + max_price (e.g. under $2,000 → min_price=0&max_price=2000).
      * Omit both (or pass neither) for "Any".
      *
      * @var list<int>
      */
-    private const BUDGET_STOPS = [100, 150, 200, 300];
+    private const BUDGET_STOPS = [1000, 2000, 3000, 5000];
 
     public function index(Request $request): JsonResponse
     {
