@@ -663,7 +663,8 @@ Route::prefix('product')->group(function () {
         ->defaults('engageableType', EngageableType::PRODUCT);
 
     // Community feed — products + standalone posts (paginated)
-    // Optional filters: min_price, max_price, metal (yellow gold|white gold|rose gold|silver|all metals)
+    // Optional filters: min_price, max_price, metal (yellow gold|white gold|rose gold|silver|all metals), q (similar product names)
+    // Optional sort: sort=asc|desc orders products by dynamically calculated display price.
     // Budget UI stops (returned as data.budget.stops): $100, $150, $200, $300, Any
     // Example up to $200: GET /api/product?min_price=0&max_price=200&page=1&per_page=12
     Route::get('/', [ApiCommunityController::class, 'index']);

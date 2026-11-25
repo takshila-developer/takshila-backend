@@ -43,10 +43,14 @@ class CommunityController extends Controller
                 'min_price' => 'sometimes|numeric|min:0',
                 'max_price' => 'sometimes|numeric|min:0',
                 'metal' => 'sometimes',
+                'q' => 'sometimes|nullable|string|max:100',
+                'sort' => 'sometimes|in:asc,desc',
             ]);
 
             $minPrice = $request->filled('min_price') ? (float) $request->input('min_price') : null;
             $maxPrice = $request->filled('max_price') ? (float) $request->input('max_price') : null;
+            $searchTerm = trim((string) $request->input('q', ''));
+            $sortDirection = $request->input('sort');
 
             if ($minPrice !== null && $maxPrice !== null && $maxPrice < $minPrice) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
@@ -79,7 +83,9 @@ class CommunityController extends Controller
                 && $filterTagSlugs === []
                 && $filterTagGroups === []
                 && $filterMetals === []
-                && ! $hasPriceFilter;
+                && ! $hasPriceFilter
+                && $searchTerm === ''
+                && $sortDirection === null;
 
             $productsFeedQuery = Product::query()
                 ->where('is_community_uploaded', true)
@@ -136,12 +142,76 @@ class CommunityController extends Controller
                 )
                 : $productsFeedQuery;
 
-            $feedSub = DB::query()->fromSub($feedQuery, 'community_feed');
-            $total = (clone $feedSub)->count();
-            $feedRows = (clone $feedSub)
-                ->orderByDesc('created_at')
-                ->forPage($page, $perPage)
-                ->get();
+            if ($searchTerm !== '' || $sortDirection !== null) {
+                $candidateRows = (clone $productsFeedQuery)
+                    ->addSelect('products.name as product_name')
+                    ->get();
+
+                if ($searchTerm !== '') {
+                    $candidateRows = $candidateRows
+                        ->map(function ($row) use ($searchTerm) {
+                            $row->match_score = $this->productNameSearchScore(
+                                (string) $row->product_name,
+                                $searchTerm,
+                            );
+
+                            return $row;
+                        })
+                        ->filter(fn ($row) => $row->match_score > 0);
+                }
+
+                if ($sortDirection !== null && $candidateRows->isNotEmpty()) {
+                    $calculationService = new JewelryCalculationService();
+                    $productsById = Product::query()
+                        ->whereIn('products.id', $candidateRows->pluck('id'))
+                        ->with('category')
+                        ->get(['products.id', 'products.price', 'products.meta_data', 'products.category_id'])
+                        ->keyBy('id');
+
+                    $candidateRows = $candidateRows
+                        ->map(function ($row) use ($productsById, $calculationService) {
+                            $row->display_price = $productsById->get($row->id)
+                                ?->getDisplayPrice($calculationService) ?? 0;
+
+                            return $row;
+                        })
+                        ->sort(function ($a, $b) use ($sortDirection, $searchTerm) {
+                            $priceOrder = (float) $a->display_price <=> (float) $b->display_price;
+                            if ($priceOrder !== 0) {
+                                return $sortDirection === 'asc' ? $priceOrder : -$priceOrder;
+                            }
+
+                            if ($searchTerm !== '' && $a->match_score !== $b->match_score) {
+                                return $b->match_score <=> $a->match_score;
+                            }
+
+                            return strcmp((string) $b->created_at, (string) $a->created_at);
+                        })
+                        ->values();
+                } elseif ($searchTerm !== '') {
+                    $candidateRows = $candidateRows
+                        ->sort(function ($a, $b) {
+                            if ($a->match_score !== $b->match_score) {
+                                return $b->match_score <=> $a->match_score;
+                            }
+
+                            return strcmp((string) $b->created_at, (string) $a->created_at);
+                        })
+                        ->values();
+                }
+
+                $total = $candidateRows->count();
+                $feedRows = $candidateRows
+                    ->slice(($page - 1) * $perPage, $perPage)
+                    ->values();
+            } else {
+                $feedSub = DB::query()->fromSub($feedQuery, 'community_feed');
+                $total = (clone $feedSub)->count();
+                $feedRows = (clone $feedSub)
+                    ->orderByDesc('created_at')
+                    ->forPage($page, $perPage)
+                    ->get();
+            }
 
             $productIds = $feedRows->where('item_type', 'product')->pluck('id')->map(fn ($id) => (int) $id)->all();
             $postIds = $feedRows->where('item_type', 'post')->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -277,6 +347,7 @@ class CommunityController extends Controller
                 'max_price' => $value,
             ];
         }
+
         $stops[] = [
             'value' => null,
             'label' => 'Any',
@@ -303,6 +374,50 @@ class CommunityController extends Controller
             'max_price' => $maxPrice,
             'label' => $label,
         ];
+    }
+
+    private function productNameSearchScore(string $productName, string $query): int
+    {
+        $normalize = static fn (string $value): string => trim(
+            preg_replace('/[^\pL\pN]+/u', ' ', mb_strtolower($value)) ?? ''
+        );
+
+        $normalizedName = $normalize($productName);
+        $normalizedQuery = $normalize($query);
+        if ($normalizedName === '' || $normalizedQuery === '') {
+            return 0;
+        }
+
+        $score = str_contains($normalizedName, $normalizedQuery) ? 1000 : 0;
+        $queryTokens = array_unique(explode(' ', $normalizedQuery));
+        $nameTokens = explode(' ', $normalizedName);
+
+        foreach ($queryTokens as $queryToken) {
+            $bestTokenScore = 0;
+            foreach ($nameTokens as $nameToken) {
+                if ($nameToken === $queryToken) {
+                    $bestTokenScore = 100;
+                    break;
+                }
+
+                if (str_starts_with($nameToken, $queryToken)) {
+                    $bestTokenScore = max($bestTokenScore, 80);
+
+                    continue;
+                }
+
+                if (mb_strlen($queryToken) >= 4 && mb_strlen($nameToken) >= 4) {
+                    similar_text($queryToken, $nameToken, $similarity);
+                    if ($similarity >= 75) {
+                        $bestTokenScore = max($bestTokenScore, 50);
+                    }
+                }
+            }
+
+            $score += $bestTokenScore;
+        }
+
+        return $score;
     }
 
     /**
