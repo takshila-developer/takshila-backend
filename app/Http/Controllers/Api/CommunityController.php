@@ -9,6 +9,7 @@ use App\Models\Post;
 use App\Models\Product;
 use App\Services\ImageUrlService;
 use App\Services\JewelryCalculationService;
+use App\Services\ProductBadgeService;
 use App\Services\ProductMediaStorage;
 use App\Support\EngageableType;
 use Illuminate\Http\JsonResponse;
@@ -230,6 +231,7 @@ class CommunityController extends Controller
 
             $imageUrlService = new ImageUrlService();
             $listingCalculationService = new JewelryCalculationService();
+            $badgeService = new ProductBadgeService();
             $apiUrl = env('APP_URL', url('/'));
 
             $userLikedProductIds = [];
@@ -269,6 +271,7 @@ class CommunityController extends Controller
                 $posts,
                 $imageUrlService,
                 $listingCalculationService,
+                $badgeService,
                 $apiUrl,
                 $userLikedProductIds,
                 $userRatedProductIds,
@@ -291,6 +294,7 @@ class CommunityController extends Controller
                         $product,
                         $imageUrlService,
                         $listingCalculationService,
+                        $badgeService,
                         $apiUrl,
                         $userLikedProductIds,
                         $userRatedProductIds,
@@ -462,6 +466,7 @@ class CommunityController extends Controller
         Product $item,
         ImageUrlService $imageUrlService,
         JewelryCalculationService $calculationService,
+        ProductBadgeService $badgeService,
         string $apiUrl,
         array $userLikedProductIds,
         array $userRatedProductIds,
@@ -495,6 +500,7 @@ class CommunityController extends Controller
             'images' => array_column($listingMedia, 'url'),
             'media' => $listingMedia,
             'price' => $price,
+            'badge' => $badgeService->badgeFor($item),
             'product_category' => $item->resolvedRootCategorySlug(),
             'product_type_label' => $item->resolvedProductTypeLabel(),
             'is_custom_listing' => $item->isCustomListing(),
