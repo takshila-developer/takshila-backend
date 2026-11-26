@@ -1,0 +1,39 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+/**
+ * Sign-in is rate limited per visitor so passwords can't be brute-forced.
+ * Validation fails before any database work, so this needs no database.
+ */
+class AuthRateLimitTest extends TestCase
+{
+    public function test_spa_login_is_limited_to_ten_attempts_a_minute(): void
+    {
+        for ($i = 1; $i <= 10; $i++) {
+            $this->postJson('/api/v1/spa/login', [])->assertStatus(422);
+        }
+
+        $this->postJson('/api/v1/spa/login', [])->assertStatus(429);
+    }
+
+    public function test_forgot_password_is_limited_to_five_requests_a_minute(): void
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            $this->assertNotSame(429, $this->postJson('/api/v1/password/forgot', [])->status());
+        }
+
+        $this->postJson('/api/v1/password/forgot', [])->assertStatus(429);
+    }
+
+    public function test_google_verify_is_limited_to_twenty_requests_a_minute(): void
+    {
+        for ($i = 1; $i <= 20; $i++) {
+            $this->postJson('/api/v1/auth/google/verify', [])->assertStatus(422);
+        }
+
+        $this->postJson('/api/v1/auth/google/verify', [])->assertStatus(429);
+    }
+}

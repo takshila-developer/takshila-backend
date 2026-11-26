@@ -149,6 +149,26 @@ class FacebookAuthController extends Controller
     private function verifyFacebookToken($accessToken, $config)
     {
         try {
+            // The token must have been issued to OUR Facebook app. Without this check, a token
+            // any other Facebook app obtained for a person could be used to sign in as them here.
+            $appId = $config['client_id'] ?? null;
+            $appSecret = $config['client_secret'] ?? null;
+            if (empty($appId) || empty($appSecret)) {
+                Log::error('Facebook app ID/secret not configured; refusing Facebook sign-in');
+                return null;
+            }
+
+            $debugResponse = Http::get('https://graph.facebook.com/debug_token', [
+                'input_token' => $accessToken,
+                'access_token' => $appId . '|' . $appSecret,
+            ]);
+            $debug = $debugResponse->successful() ? ($debugResponse->json('data') ?? []) : [];
+
+            if (empty($debug['is_valid']) || (string) ($debug['app_id'] ?? '') !== (string) $appId) {
+                Log::error('Facebook token is invalid or was issued to another app');
+                return null;
+            }
+
             // First, verify the token is valid
             $verifyResponse = Http::get('https://graph.facebook.com/me', [
                 'access_token' => $accessToken,
@@ -161,6 +181,13 @@ class FacebookAuthController extends Controller
             }
 
             $userData = $verifyResponse->json();
+
+            // Accounts are matched by email; without one (Facebook lets people withhold it)
+            // there is nothing safe to match on.
+            if (empty($userData['email']) || empty($userData['id']) || (string) $userData['id'] !== (string) ($debug['user_id'] ?? '')) {
+                Log::error('Facebook profile has no email or does not match the checked token');
+                return null;
+            }
 
             // Get user picture
             $pictureResponse = Http::get('https://graph.facebook.com/me/picture', [

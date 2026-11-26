@@ -170,7 +170,7 @@ class GoogleAuthController extends Controller
 
             // Issued to our client (aud for access tokens, azp as a fallback)
             $audience = $tokenData['aud'] ?? $tokenData['azp'] ?? null;
-            if ($audience !== $config['client_id']) {
+            if (!$this->isOurClient($audience, $config)) {
                 Log::error('Google access token audience mismatch');
                 return null;
             }
@@ -190,21 +190,21 @@ class GoogleAuthController extends Controller
             $userData = $profile->json();
 
             // Only trust verified Google emails, and the profile must match the checked token.
-            if (empty($userData['email']) || empty($userData['email_verified'])) {
+            if (empty($userData['email']) || !$this->isTrue($userData['email_verified'] ?? null)) {
                 Log::error('Google account email missing or not verified');
                 return null;
             }
-            if (isset($tokenData['sub']) && ($userData['sub'] ?? null) !== $tokenData['sub']) {
+            if (empty($tokenData['sub']) || ($userData['sub'] ?? null) !== $tokenData['sub']) {
                 Log::error('Google userinfo subject mismatch');
                 return null;
             }
 
             return [
-                'sub' => $userData['sub'] ?? null,
+                'sub' => $userData['sub'],
                 'email' => $userData['email'],
                 'name' => $userData['name'] ?? null,
                 'picture' => $userData['picture'] ?? null,
-                'email_verified' => (bool) $userData['email_verified'],
+                'email_verified' => true,
             ];
 
         } catch (\Exception $e) {
@@ -232,8 +232,14 @@ class GoogleAuthController extends Controller
             $tokenData = $response->json();
 
             // Verify the token is for our client
-            if ($tokenData['aud'] !== $config['client_id']) {
+            if (!$this->isOurClient($tokenData['aud'] ?? null, $config)) {
                 Log::error('Google token audience mismatch');
+                return null;
+            }
+
+            // Issued by Google
+            if (!in_array($tokenData['iss'] ?? null, ['accounts.google.com', 'https://accounts.google.com'], true)) {
+                Log::error('Google token issuer mismatch');
                 return null;
             }
 
@@ -243,17 +249,39 @@ class GoogleAuthController extends Controller
                 return null;
             }
 
+            // Accounts are matched by email, so an unverified Google email must never sign
+            // anyone in: it would open the Takshila account that owns that address.
+            // tokeninfo returns email_verified as the string "true"/"false".
+            if (empty($tokenData['email']) || empty($tokenData['sub']) || !$this->isTrue($tokenData['email_verified'] ?? null)) {
+                Log::error('Google token email missing or not verified');
+                return null;
+            }
+
             return [
-                'sub' => $tokenData['sub'] ?? null, // Google user ID
-                'email' => $tokenData['email'] ?? null,
+                'sub' => $tokenData['sub'], // Google user ID
+                'email' => $tokenData['email'],
                 'name' => $tokenData['name'] ?? null,
                 'picture' => $tokenData['picture'] ?? null,
-                'email_verified' => $tokenData['email_verified'] ?? false,
+                'email_verified' => true,
             ];
 
         } catch (\Exception $e) {
             app(MonitoringContext::class)->reportHandledException($e, 'Google token verification exception');
             return null;
         }
+    }
+
+    /** The token was issued to our Google client. Fails closed if the client ID isn't configured. */
+    private function isOurClient($audience, $config): bool
+    {
+        $clientId = $config['client_id'] ?? null;
+
+        return is_string($clientId) && $clientId !== '' && $audience === $clientId;
+    }
+
+    /** Google sends booleans as true or as the string "true" depending on the endpoint. */
+    private function isTrue($value): bool
+    {
+        return $value === true || $value === 'true';
     }
 }

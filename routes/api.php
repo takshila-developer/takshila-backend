@@ -57,12 +57,17 @@ use App\Models\Provider;
 use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
 
-Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register']);
+// Auth endpoints are rate limited per visitor (IP) so passwords can't be brute-forced
+// and sign-up / reset emails can't be sprayed.
+Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register'])
+    ->middleware('throttle:10,1');
 Route::get('/register/availability', [App\Http\Controllers\Api\Auth\RegisterController::class, 'availability'])
     ->middleware('throttle:30,1');
-Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
+Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login'])
+    ->middleware('throttle:10,1');
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
-Route::post('/spa/login', [SpaAuthController::class, 'login']);
+Route::post('/spa/login', [SpaAuthController::class, 'login'])
+    ->middleware('throttle:10,1');
 Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
@@ -138,20 +143,25 @@ Route::middleware(['auth:sanctum', 'permission:tags.create,web'])->prefix('tags'
 
 Route::prefix('password')->group(function () {
 
-    Route::post('/forgot', [App\Http\Controllers\Api\Auth\PasswordForgotController::class, 'forgot']);
-    Route::post('/reset', [App\Http\Controllers\Api\Auth\PasswordResetController::class, 'reset']);
-    Route::post('/validate-token', [App\Http\Controllers\Api\Auth\validateTokenController::class, 'validateToken']);
+    Route::post('/forgot', [App\Http\Controllers\Api\Auth\PasswordForgotController::class, 'forgot'])
+        ->middleware('throttle:5,1');
+    Route::post('/reset', [App\Http\Controllers\Api\Auth\PasswordResetController::class, 'reset'])
+        ->middleware('throttle:10,1');
+    Route::post('/validate-token', [App\Http\Controllers\Api\Auth\validateTokenController::class, 'validateToken'])
+        ->middleware('throttle:20,1');
 });
 
 
 // Google OAuth routes - Frontend handles OAuth, backend verifies token
 Route::prefix('auth/google')->group(function () {
-    Route::post('/verify', [GoogleAuthController::class, 'verify']);
+    Route::post('/verify', [GoogleAuthController::class, 'verify'])
+        ->middleware('throttle:20,1');
 });
 
 // Facebook OAuth routes - Frontend handles OAuth, backend verifies token
 Route::prefix('auth/facebook')->group(function () {
-    Route::post('/verify', [FacebookAuthController::class, 'verify']);
+    Route::post('/verify', [FacebookAuthController::class, 'verify'])
+        ->middleware('throttle:20,1');
 });
 
 // Email Verification Routes
