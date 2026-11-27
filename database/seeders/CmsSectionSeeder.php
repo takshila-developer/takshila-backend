@@ -266,7 +266,7 @@ class CmsSectionSeeder extends Seeder
                 ],
                 'community' => [
                     'eyebrow' => 'Created by our community',
-                    'cta_label' => 'Explore community designs',
+                    'cta_label' => 'Browse the shop',
                     'images' => array_map(
                         fn (string $image): array => ['image_url' => $image, 'product_id' => null],
                         $communityImages
