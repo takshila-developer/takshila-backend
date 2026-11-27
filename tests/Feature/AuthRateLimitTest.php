@@ -19,6 +19,18 @@ class AuthRateLimitTest extends TestCase
         $this->postJson('/api/v1/spa/login', [])->assertStatus(429);
     }
 
+    public function test_failed_sign_ins_do_not_block_forgot_password(): void
+    {
+        // Each limit keeps its own counter. They used to share one per visitor, so after
+        // 10 wrong passwords the person couldn't even ask for a reset link.
+        for ($i = 1; $i <= 11; $i++) {
+            $this->postJson('/api/v1/spa/login', []);
+        }
+
+        $this->postJson('/api/v1/password/forgot', [])->assertStatus(422);
+        $this->postJson('/api/v1/register', [])->assertStatus(422);
+    }
+
     public function test_forgot_password_is_limited_to_five_requests_a_minute(): void
     {
         for ($i = 1; $i <= 5; $i++) {

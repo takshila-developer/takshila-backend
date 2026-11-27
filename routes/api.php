@@ -60,20 +60,20 @@ use Stripe\Checkout\Session as StripeSession;
 // Auth endpoints are rate limited per visitor (IP) so passwords can't be brute-forced
 // and sign-up / reset emails can't be sprayed.
 Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register'])
-    ->middleware('throttle:10,1');
+    ->middleware('throttle:10,1,register');
 Route::get('/register/availability', [App\Http\Controllers\Api\Auth\RegisterController::class, 'availability'])
-    ->middleware('throttle:30,1');
+    ->middleware('throttle:30,1,register-availability');
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login'])
-    ->middleware('throttle:10,1');
+    ->middleware('throttle:10,1,login');
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
 Route::post('/spa/login', [SpaAuthController::class, 'login'])
-    ->middleware('throttle:10,1');
+    ->middleware('throttle:10,1,spa-login');
 Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
-Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1');
+Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1,contacts');
 // Public: visitors choose cookies before signing in
-Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->middleware('throttle:20,1');
+Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->middleware('throttle:20,1,cookie-consents');
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
@@ -144,24 +144,24 @@ Route::middleware(['auth:sanctum', 'permission:tags.create,web'])->prefix('tags'
 Route::prefix('password')->group(function () {
 
     Route::post('/forgot', [App\Http\Controllers\Api\Auth\PasswordForgotController::class, 'forgot'])
-        ->middleware('throttle:5,1');
+        ->middleware('throttle:5,1,password-forgot');
     Route::post('/reset', [App\Http\Controllers\Api\Auth\PasswordResetController::class, 'reset'])
-        ->middleware('throttle:10,1');
+        ->middleware('throttle:10,1,password-reset');
     Route::post('/validate-token', [App\Http\Controllers\Api\Auth\ValidateTokenController::class, 'validateToken'])
-        ->middleware('throttle:20,1');
+        ->middleware('throttle:20,1,password-validate-token');
 });
 
 
 // Google OAuth routes - Frontend handles OAuth, backend verifies token
 Route::prefix('auth/google')->group(function () {
     Route::post('/verify', [GoogleAuthController::class, 'verify'])
-        ->middleware('throttle:20,1');
+        ->middleware('throttle:20,1,google-verify');
 });
 
 // Facebook OAuth routes - Frontend handles OAuth, backend verifies token
 Route::prefix('auth/facebook')->group(function () {
     Route::post('/verify', [FacebookAuthController::class, 'verify'])
-        ->middleware('throttle:20,1');
+        ->middleware('throttle:20,1,facebook-verify');
 });
 
 // Email Verification Routes
@@ -255,7 +255,7 @@ Route::prefix('email')->group(function () {
                 'message' => 'Failed to send verification email'
             ], 500);
         }
-    })->middleware(['throttle:6,1']);
+    })->middleware(['throttle:6,1,verify-email-resend']);
 
     // Resend verification email (authenticated - for logged-in users)
     Route::post('/verification-notification-authenticated', function (Request $request) {
@@ -290,7 +290,7 @@ Route::prefix('email')->group(function () {
                 'message' => 'Failed to send verification email'
             ], 500);
         }
-    })->middleware(['auth:sanctum', 'throttle:6,1']);
+    })->middleware(['auth:sanctum', 'throttle:6,1,verify-email-resend-auth']);
 });
 
 // Public user profile by username (no auth)
@@ -1546,7 +1546,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 });
 
 // Public order journey. Token is unguessable; the payload omits payment, price, and delivery details.
-Route::middleware('throttle:60,1')->prefix('order-journey')->group(function () {
+Route::middleware('throttle:60,1,order-journey')->prefix('order-journey')->group(function () {
     Route::get('/{token}', function (string $token) {
         $order = Order::query()->where('share_token', $token)->first();
         if (! $order) {
@@ -5062,14 +5062,14 @@ Route::middleware('auth:sanctum')->prefix('studio')->group(function () {
 
     Route::get('/pack', [$studio, 'pack']);
     Route::get('/sessions', [$studio, 'index']);
-    Route::post('/sessions', [$studio, 'store'])->middleware('throttle:20,1');
+    Route::post('/sessions', [$studio, 'store'])->middleware('throttle:20,1,studio-sessions');
     Route::get('/sessions/{id}', [$studio, 'show'])->where('id', $sessionId);
     Route::put('/sessions/{id}', [$studio, 'update'])->where('id', $sessionId);
     Route::post('/sessions/{id}/select', [$studio, 'select'])->where('id', $sessionId);
 
-    Route::post('/understand', [$studio, 'understand'])->middleware('throttle:30,1');
-    Route::post('/directions', [$studio, 'directions'])->middleware(['throttle:10,1', 'permission:ai.image.generate,web']);
-    Route::post('/versions', [$studio, 'versions'])->middleware(['throttle:10,1', 'permission:ai.image.generate,web']);
+    Route::post('/understand', [$studio, 'understand'])->middleware('throttle:30,1,studio-understand');
+    Route::post('/directions', [$studio, 'directions'])->middleware(['throttle:10,1,studio-directions', 'permission:ai.image.generate,web']);
+    Route::post('/versions', [$studio, 'versions'])->middleware(['throttle:10,1,studio-versions', 'permission:ai.image.generate,web']);
 });
 
 // Blog API Routes (Public)
