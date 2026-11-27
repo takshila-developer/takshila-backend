@@ -12,7 +12,9 @@ use App\Http\Controllers\Admin\JobApplicationController;
 use App\Http\Controllers\Admin\JobPostingController;
 
 Route::get('/login', [App\Http\Controllers\Admin\AuthController::class, 'showLoginForm'])->name('login.form');
-Route::post('/login', [App\Http\Controllers\Admin\AuthController::class, 'login'])->name('login');
+Route::post('/login', [App\Http\Controllers\Admin\AuthController::class, 'login'])
+    ->middleware('throttle:5,1,portal-login')
+    ->name('login');
 
 Route::middleware(['web', 'admin'])->group(function () {
 

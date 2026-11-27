@@ -36,4 +36,23 @@ class AuthRateLimitTest extends TestCase
 
         $this->postJson('/api/v1/auth/google/verify', [])->assertStatus(429);
     }
+
+    public function test_artisan_login_is_limited_to_ten_attempts_a_minute(): void
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            $this->postJson('/api/v1/artisan/login', [])->assertStatus(422);
+            $this->postJson('/api/v1/artisan/spa/login', [])->assertStatus(422);
+        }
+
+        $this->postJson('/api/v1/artisan/login', [])->assertStatus(429);
+    }
+
+    public function test_admin_portal_login_is_limited_to_five_attempts_a_minute(): void
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            $this->postJson('/portal/login', [])->assertStatus(422);
+        }
+
+        $this->postJson('/portal/login', [])->assertStatus(429);
+    }
 }

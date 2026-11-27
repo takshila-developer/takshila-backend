@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
 use App\Services\ProductTaggingService;
+use App\Services\Design\Studio\TrustedImageUrl;
 use App\Support\UnverifiedDesignLimit;
 
 
@@ -305,7 +306,10 @@ class ImageGenerationController extends Controller
             .'and photographic perspective.'.$sketchNote;
 
         try {
-            $refResponse = Http::timeout(30)->get($referenceImageUrl);
+            if (! TrustedImageUrl::isTrusted($referenceImageUrl)) {
+                throw new \Exception('Reference image is not on a trusted image host');
+            }
+            $refResponse = Http::timeout(30)->withOptions(['allow_redirects' => false])->get($referenceImageUrl);
             if ($refResponse->successful()) {
                 $data['_reference_image_base64'] = base64_encode($refResponse->body());
                 $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
@@ -438,7 +442,10 @@ class ImageGenerationController extends Controller
 
             if ($referenceImageUrl !== '') {
                 try {
-                    $refResponse = Http::timeout(30)->get($referenceImageUrl);
+                    if (! TrustedImageUrl::isTrusted($referenceImageUrl)) {
+                        throw new \Exception('Reference image is not on a trusted image host');
+                    }
+                    $refResponse = Http::timeout(30)->withOptions(['allow_redirects' => false])->get($referenceImageUrl);
                     if ($refResponse->successful()) {
                         $data['_reference_image_base64'] = base64_encode($refResponse->body());
                         $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
