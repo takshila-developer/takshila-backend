@@ -58,7 +58,8 @@ class SearchController extends Controller
             $like = '%'.$this->escapeLike($term).'%';
             $imageUrlService = app(ImageUrlService::class);
 
-            $products = $this->searchProducts($term, $like, $limit, $imageUrlService);
+            $productSearch = $this->searchProducts($term, $like, $limit, $imageUrlService);
+            $products = $productSearch['results'];
             $people = $this->searchPeople($term, $like, $limit, $imageUrlService);
             $posts = $this->searchPosts($term, $like, $limit, $imageUrlService);
             $blogs = $this->searchBlogs($term, $like, $limit, $imageUrlService);
@@ -73,6 +74,7 @@ class SearchController extends Controller
                     'blogs' => $blogs,
                     'meta' => [
                         'total' => count($products) + count($people) + count($posts) + count($blogs),
+                        'products_total' => $productSearch['total'],
                     ],
                 ], $this->discoverPayload($term)),
             ]);
@@ -241,11 +243,11 @@ class SearchController extends Controller
     /**
      * Match product fields OR products created by people whose name/username matches.
      *
-     * @return list<array<string, mixed>>
+     * @return array{results: list<array<string, mixed>>, total: int}
      */
     private function searchProducts(string $term, string $like, int $limit, ImageUrlService $images): array
     {
-        $products = Product::query()
+        $query = Product::query()
             ->where('is_community_uploaded', true)
             ->where('is_active', true)
             ->where(function (Builder $q) use ($like) {
@@ -261,13 +263,19 @@ class SearchController extends Controller
                                     ->orWhere('name', 'like', $like);
                             });
                     });
-            })
+            });
+
+        $total = (clone $query)->count();
+        $products = $query
             ->with(['user:id,name,username', 'mediaItems'])
             ->tap(fn (Builder $q) => $this->applyProductRelevanceOrder($q, $term))
             ->limit($limit)
             ->get();
 
-        return $products->map(fn (Product $product) => $this->mapProductResult($product, $images))->all();
+        return [
+            'results' => $products->map(fn (Product $product) => $this->mapProductResult($product, $images))->all(),
+            'total' => $total,
+        ];
     }
 
     /**

@@ -32,16 +32,18 @@ class GoogleAuthController extends Controller
     {
         try {
             $request->validate([
-                'token' => 'required|string', // Google ID token
+                'token' => 'required_without:access_token|nullable|string', // Google ID token (Google's own button / One Tap)
+                'access_token' => 'required_without:token|nullable|string', // OAuth access token (popup from a custom button)
                 'ref' => 'nullable|string|max:64',
                 'referral_code' => 'nullable|string|max:64',
             ]);
 
-            $idToken = $request->input('token');
             $apiGoogleConfig = config('services.api_google');
 
             // Verify the token with Google
-            $googleUser = $this->verifyGoogleToken($idToken, $apiGoogleConfig);
+            $googleUser = $request->filled('token')
+                ? $this->verifyGoogleToken($request->input('token'), $apiGoogleConfig)
+                : $this->verifyGoogleAccessToken($request->input('access_token'), $apiGoogleConfig);
 
             if (!$googleUser) {
                 return response()->json([
@@ -146,6 +148,72 @@ class GoogleAuthController extends Controller
     }
 
     /**
+     * Verify a Google OAuth access token (from the popup a custom "Google" button opens)
+     * and load the user's profile.
+     *
+     * The token must have been issued to our own client ID; otherwise a token another
+     * app obtained for the same Google user could be replayed here.
+     */
+    private function verifyGoogleAccessToken($accessToken, $config)
+    {
+        try {
+            $info = Http::get('https://oauth2.googleapis.com/tokeninfo', [
+                'access_token' => $accessToken,
+            ]);
+
+            if (!$info->successful()) {
+                Log::error('Google access token verification failed: ' . $info->body());
+                return null;
+            }
+
+            $tokenData = $info->json();
+
+            // Issued to our client (aud for access tokens, azp as a fallback)
+            $audience = $tokenData['aud'] ?? $tokenData['azp'] ?? null;
+            if (!$this->isOurClient($audience, $config)) {
+                Log::error('Google access token audience mismatch');
+                return null;
+            }
+
+            if (isset($tokenData['expires_in']) && (int) $tokenData['expires_in'] <= 0) {
+                Log::error('Google access token expired');
+                return null;
+            }
+
+            $profile = Http::withToken($accessToken)->get('https://openidconnect.googleapis.com/v1/userinfo');
+
+            if (!$profile->successful()) {
+                Log::error('Google userinfo request failed: ' . $profile->body());
+                return null;
+            }
+
+            $userData = $profile->json();
+
+            // Only trust verified Google emails, and the profile must match the checked token.
+            if (empty($userData['email']) || !$this->isTrue($userData['email_verified'] ?? null)) {
+                Log::error('Google account email missing or not verified');
+                return null;
+            }
+            if (empty($tokenData['sub']) || ($userData['sub'] ?? null) !== $tokenData['sub']) {
+                Log::error('Google userinfo subject mismatch');
+                return null;
+            }
+
+            return [
+                'sub' => $userData['sub'],
+                'email' => $userData['email'],
+                'name' => $userData['name'] ?? null,
+                'picture' => $userData['picture'] ?? null,
+                'email_verified' => true,
+            ];
+
+        } catch (\Exception $e) {
+            app(MonitoringContext::class)->reportHandledException($e, 'Google access token verification exception');
+            return null;
+        }
+    }
+
+    /**
      * Verify Google ID token with Google's API
      */
     private function verifyGoogleToken($idToken, $config)
@@ -164,8 +232,14 @@ class GoogleAuthController extends Controller
             $tokenData = $response->json();
 
             // Verify the token is for our client
-            if ($tokenData['aud'] !== $config['client_id']) {
+            if (!$this->isOurClient($tokenData['aud'] ?? null, $config)) {
                 Log::error('Google token audience mismatch');
+                return null;
+            }
+
+            // Issued by Google
+            if (!in_array($tokenData['iss'] ?? null, ['accounts.google.com', 'https://accounts.google.com'], true)) {
+                Log::error('Google token issuer mismatch');
                 return null;
             }
 
@@ -175,17 +249,39 @@ class GoogleAuthController extends Controller
                 return null;
             }
 
+            // Accounts are matched by email, so an unverified Google email must never sign
+            // anyone in: it would open the Takshila account that owns that address.
+            // tokeninfo returns email_verified as the string "true"/"false".
+            if (empty($tokenData['email']) || empty($tokenData['sub']) || !$this->isTrue($tokenData['email_verified'] ?? null)) {
+                Log::error('Google token email missing or not verified');
+                return null;
+            }
+
             return [
-                'sub' => $tokenData['sub'] ?? null, // Google user ID
-                'email' => $tokenData['email'] ?? null,
+                'sub' => $tokenData['sub'], // Google user ID
+                'email' => $tokenData['email'],
                 'name' => $tokenData['name'] ?? null,
                 'picture' => $tokenData['picture'] ?? null,
-                'email_verified' => $tokenData['email_verified'] ?? false,
+                'email_verified' => true,
             ];
 
         } catch (\Exception $e) {
             app(MonitoringContext::class)->reportHandledException($e, 'Google token verification exception');
             return null;
         }
+    }
+
+    /** The token was issued to our Google client. Fails closed if the client ID isn't configured. */
+    private function isOurClient($audience, $config): bool
+    {
+        $clientId = $config['client_id'] ?? null;
+
+        return is_string($clientId) && $clientId !== '' && $audience === $clientId;
+    }
+
+    /** Google sends booleans as true or as the string "true" depending on the endpoint. */
+    private function isTrue($value): bool
+    {
+        return $value === true || $value === 'true';
     }
 }
