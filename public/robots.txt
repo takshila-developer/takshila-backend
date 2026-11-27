@@ -1,6 +1,5 @@
-# API and admin hosts (development., ai., app.takshila.co) are not for search engines.
-# Only takshila.co is indexable. /api/ stays fetchable so Google can render storefront pages
-# that load data from it; every response here also sends "X-Robots-Tag: noindex, nofollow".
+# API and admin hosts (development., ai., app.takshila.co) are not for search engines; only takshila.co is.
+# Every response here sends "X-Robots-Tag: noindex, nofollow". Crawling stays open so Google can read that
+# header: a URL blocked by robots.txt can stay in Google's index, because Google never sees its noindex.
 User-agent: *
-Allow: /api/
-Disallow: /
+Allow: /
