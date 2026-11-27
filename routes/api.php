@@ -147,7 +147,7 @@ Route::prefix('password')->group(function () {
         ->middleware('throttle:5,1');
     Route::post('/reset', [App\Http\Controllers\Api\Auth\PasswordResetController::class, 'reset'])
         ->middleware('throttle:10,1');
-    Route::post('/validate-token', [App\Http\Controllers\Api\Auth\validateTokenController::class, 'validateToken'])
+    Route::post('/validate-token', [App\Http\Controllers\Api\Auth\ValidateTokenController::class, 'validateToken'])
         ->middleware('throttle:20,1');
 });
 

@@ -44,11 +44,16 @@ class PasswordResetController extends Controller
                 ]);
             }
 
+            // An unknown email gets the same reply as a bad token, so this can't be used to find accounts.
+            $message = in_array($status, [Password::INVALID_USER, Password::INVALID_TOKEN], true)
+                ? 'This reset link is invalid or has expired. Request a new one.'
+                : __($status);
+
             return response()->json([
                 'success' => false,
-                'message' => __($status),
+                'message' => $message,
                 'errors' => [
-                    'email' => [__($status)]
+                    'email' => [$message]
                 ]
             ], 422);
 

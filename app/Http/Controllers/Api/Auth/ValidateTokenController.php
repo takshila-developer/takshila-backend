@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class ValidateTokenController extends Controller
 {
-    public function valideteToken(Request $request)
+    public function validateToken(Request $request)
     {
         try {
             $request->validate([
@@ -20,16 +20,8 @@ class ValidateTokenController extends Controller
             // Check if token exists and is valid
             $user = Password::getUser($request->only('email'));
 
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Invalid email address'
-                ], 422);
-            }
-
-            $tokenExists = Password::getRepository()->exists($user, $request->token);
-
-            if (!$tokenExists) {
+            // One reply for an unknown email and a bad token, so this can't be used to find accounts.
+            if (!$user || !Password::getRepository()->exists($user, $request->token)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Invalid or expired reset token'

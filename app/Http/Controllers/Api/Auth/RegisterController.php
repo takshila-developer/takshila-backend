@@ -21,7 +21,8 @@ class RegisterController extends Controller
         try {
             // Validate request
             $request->validate([
-                'name' => 'required|string|max:255',
+                // Letters in any language, spaces, apostrophes, dots and hyphens: no markup, digits or emoji.
+                'name' => ['required', 'string', 'max:100', "regex:/^[\\pL\\pM][\\pL\\pM\\s'.\\-]*$/u"],
                 'username' => 'required|string|max:255|unique:users',
                 'email' => 'required|string|email|max:255|unique:users',
                 'password' => 'required|string|min:8|confirmed',
@@ -31,6 +32,9 @@ class RegisterController extends Controller
                 'school' => 'nullable|string|max:255',
                 'ref' => 'nullable|string|max:64',
                 'referral_code' => 'nullable|string|max:64',
+            ], [
+                'name.regex' => 'Use letters only in your name.',
+                'name.max' => 'Keep your name under 100 characters.',
             ]);
 
             // Create user
