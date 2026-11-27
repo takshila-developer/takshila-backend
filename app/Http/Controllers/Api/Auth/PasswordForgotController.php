@@ -20,10 +20,18 @@ class PasswordForgotController extends Controller
 
             // Same reply whether or not the email has an account, so the form can't be used
             // to find out who shops here. The email is only sent when the account exists.
+            // The email goes out after the reply (Laravel's defer), so a slow mail send can't
+            // give away that the account exists. No queue worker needed.
             $user = User::where('email', $request->email)->first();
             if ($user) {
-                $token = Password::createToken($user);
-                $user->notify(new \App\Notifications\Api\ApiResetPasswordNotification($token));
+                \Illuminate\Support\defer(function () use ($user) {
+                    try {
+                        $token = Password::createToken($user);
+                        $user->notify(new \App\Notifications\Api\ApiResetPasswordNotification($token));
+                    } catch (\Throwable $e) {
+                        Log::error('Password reset email failed: ' . $e->getMessage());
+                    }
+                });
             }
 
             return response()->json([
