@@ -15,21 +15,28 @@ class PasswordForgotController extends Controller
     {
         try {
             $request->validate([
-                'email' => 'required|email|exists:users,email',
-            ], [
-                'email.exists' => 'We could not find a user with that email address.',
+                'email' => 'required|email|max:255',
             ]);
 
-            // Use Password broker but with API-specific notification
+            // Same reply whether or not the email has an account, so the form can't be used
+            // to find out who shops here. The email is only sent when the account exists.
+            // The email goes out after the reply (Laravel's defer), so a slow mail send can't
+            // give away that the account exists. No queue worker needed.
             $user = User::where('email', $request->email)->first();
-            $token = Password::createToken($user);
-
-            // Send API-specific notification
-            $user->notify(new \App\Notifications\Api\ApiResetPasswordNotification($token));
+            if ($user) {
+                \Illuminate\Support\defer(function () use ($user) {
+                    try {
+                        $token = Password::createToken($user);
+                        $user->notify(new \App\Notifications\Api\ApiResetPasswordNotification($token));
+                    } catch (\Throwable $e) {
+                        Log::error('Password reset email failed: ' . $e->getMessage());
+                    }
+                });
+            }
 
             return response()->json([
                 'success' => true,
-                'message' => 'We have emailed your password reset link.',
+                'message' => "If an account exists for that email, we've sent a reset link.",
                 'data' => [
                     'status' => 'reset_link_sent'
                 ]

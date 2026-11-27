@@ -31,6 +31,18 @@ class PasswordResetController extends Controller
                     ])->setRememberToken(Str::random(60));
 
                     $user->save();
+
+                    // Sign out every device: a new password must lock out anyone holding the
+                    // old one. Refresh cookies would otherwise sign them straight back in.
+                    \App\Models\AuthRefreshToken::query()
+                        ->where('user_id', $user->id)
+                        ->whereNull('revoked_at')
+                        ->update(['revoked_at' => now()]);
+                    if (config('session.driver') === 'database') {
+                        \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                            ->where('user_id', $user->id)
+                            ->delete();
+                    }
                 }
             );
 
@@ -44,11 +56,16 @@ class PasswordResetController extends Controller
                 ]);
             }
 
+            // An unknown email gets the same reply as a bad token, so this can't be used to find accounts.
+            $message = in_array($status, [Password::INVALID_USER, Password::INVALID_TOKEN], true)
+                ? 'This reset link is invalid or has expired. Request a new one.'
+                : __($status);
+
             return response()->json([
                 'success' => false,
-                'message' => __($status),
+                'message' => $message,
                 'errors' => [
-                    'email' => [__($status)]
+                    'email' => [$message]
                 ]
             ], 422);
 
