@@ -61,14 +61,12 @@ class IntegrationSeeder extends Seeder
             );
 
             AiModel::updateOrCreate(
-                ['provider_id' => $openai->id, 'name' => 'gpt-4o-mini', 'type' => AiModel::TYPE_TEXT],
+                ['provider_id' => $openai->id, 'name' => 'gpt-4.1-mini', 'type' => AiModel::TYPE_TEXT],
                 [
                     'account_id' => $openaiAcc?->id,
                     'config' => [
-                        'model_name' => 'gpt-4o-mini',
-                        'temperature' => 0.7,
-                        'max_tokens' => 600,
-                        'timeout_seconds' => 60,
+                        'model_name' => 'gpt-4.1-mini',
+                        'timeout_seconds' => 15,
                     ],
                     'is_default' => true,
                     'status' => true,

@@ -46,7 +46,7 @@ class StudioTextModel
         }
 
         $config = is_array($aiModel->config) ? $aiModel->config : [];
-        $modelName = (string) ($config['model_name'] ?? $aiModel->name ?: 'gpt-4o-mini');
+        $modelName = (string) ($config['model_name'] ?? $aiModel->name ?: 'gpt-4.1-mini');
         $timeout = max(5, min(25, (int) ($config['timeout_seconds'] ?? 25)));
         $promptLength = array_sum(array_map(fn (array $m) => mb_strlen($m['content']), $messages));
 
