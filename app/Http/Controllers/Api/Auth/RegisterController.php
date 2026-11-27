@@ -21,8 +21,8 @@ class RegisterController extends Controller
         try {
             // Validate request
             $request->validate([
-                // Letters in any language, spaces, apostrophes, dots and hyphens: no markup, digits or emoji.
-                'name' => ['required', 'string', 'max:100', "regex:/^[\\pL\\pM][\\pL\\pM\\s'.\\-]*$/u"],
+                // Letters in any language, spaces, apostrophes, commas, dots and hyphens: no markup, digits or emoji.
+                'name' => ['required', 'string', 'max:100', "regex:/^[\\pL\\pM][\\pL\\pM\\s',.\\-]*$/u"],
                 'username' => 'required|string|max:255|unique:users',
                 'email' => 'required|string|email|max:255|unique:users',
                 'password' => 'required|string|min:8|confirmed',

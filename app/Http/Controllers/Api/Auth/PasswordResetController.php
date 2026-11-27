@@ -31,6 +31,18 @@ class PasswordResetController extends Controller
                     ])->setRememberToken(Str::random(60));
 
                     $user->save();
+
+                    // Sign out every device: a new password must lock out anyone holding the
+                    // old one. Refresh cookies would otherwise sign them straight back in.
+                    \App\Models\AuthRefreshToken::query()
+                        ->where('user_id', $user->id)
+                        ->whereNull('revoked_at')
+                        ->update(['revoked_at' => now()]);
+                    if (config('session.driver') === 'database') {
+                        \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                            ->where('user_id', $user->id)
+                            ->delete();
+                    }
                 }
             );
 
