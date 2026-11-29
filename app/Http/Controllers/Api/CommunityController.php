@@ -46,13 +46,14 @@ class CommunityController extends Controller
                 'max_price' => 'sometimes|numeric|min:0',
                 'metal' => 'sometimes',
                 'q' => 'sometimes|nullable|string|max:100',
-                'sort' => 'sometimes|in:asc,desc',
+                'sort' => 'sometimes|in:asc,desc,newest',
             ]);
 
             $minPrice = $request->filled('min_price') ? (float) $request->input('min_price') : null;
             $maxPrice = $request->filled('max_price') ? (float) $request->input('max_price') : null;
             $searchTerm = trim((string) $request->input('q', ''));
-            $sortDirection = $request->input('sort');
+            $sort = $request->input('sort');
+            $sortDirection = in_array($sort, ['asc', 'desc'], true) ? $sort : null;
 
             if ($minPrice !== null && $maxPrice !== null && $maxPrice < $minPrice) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
@@ -90,7 +91,7 @@ class CommunityController extends Controller
                 && $filterMetals === []
                 && ! $hasPriceFilter
                 && $searchTerm === ''
-                && $sortDirection === null;
+                && $sort === null;
 
             $productsFeedQuery = Product::query()
                 ->where('is_community_uploaded', true)
@@ -200,8 +201,8 @@ class CommunityController extends Controller
                         ->values();
                 } elseif ($searchTerm !== '') {
                     $candidateRows = $candidateRows
-                        ->sort(function ($a, $b) {
-                            if ($a->match_score !== $b->match_score) {
+                        ->sort(function ($a, $b) use ($sort) {
+                            if ($sort !== 'newest' && $a->match_score !== $b->match_score) {
                                 return $b->match_score <=> $a->match_score;
                             }
 
