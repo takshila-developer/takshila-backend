@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Auth\SpaAuthController;
 use App\Services\Auth\RefreshTokenService;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\CookieConsentController;
+use App\Http\Controllers\Api\TermsAcceptanceController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
@@ -77,6 +78,8 @@ Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->midd
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
+    Route::post('/user/terms-acceptance', [TermsAcceptanceController::class, 'store'])
+        ->middleware('throttle:10,1,terms-acceptance');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {

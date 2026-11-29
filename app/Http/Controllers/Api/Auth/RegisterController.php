@@ -32,6 +32,8 @@ class RegisterController extends Controller
                 'school' => 'nullable|string|max:255',
                 'ref' => 'nullable|string|max:64',
                 'referral_code' => 'nullable|string|max:64',
+                // Optional so older clients can still register; they are asked again in the Design Studio and at checkout.
+                'terms_accepted' => 'sometimes|accepted',
             ], [
                 'name.regex' => 'Use letters only in your name.',
                 'name.max' => 'Keep your name under 100 characters.',
@@ -51,6 +53,10 @@ class RegisterController extends Controller
             ]);
 
             UserPermissions::assignDefaultCustomerRole($user);
+
+            if ($request->boolean('terms_accepted')) {
+                $user->acceptCurrentTerms();
+            }
 
             try {
                 app(ReferralService::class)->attributeSignup(
