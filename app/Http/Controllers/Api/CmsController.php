@@ -4,6 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\CmsSection;
+use App\Models\Media;
+use App\Models\Product;
+use App\Services\ImageUrlService;
+use App\Services\JewelryCalculationService;
+use App\Services\ProductBadgeService;
+use App\Services\ProductMediaStorage;
 use Illuminate\Http\JsonResponse;
 
 class CmsController extends Controller
@@ -32,10 +38,79 @@ class CmsController extends Controller
             $sections['press_community']['community'] = $community;
         }
 
+        if ($page === CmsSection::PAGE_NEW_HOME) {
+            $christmas = $sections['christmas'] ?? [];
+            $christmas = is_array($christmas) ? $christmas : [];
+            $christmas['products'] = $this->christmasProducts();
+            $sections['christmas'] = $christmas;
+        }
+
         return response()->json([
             'success' => true,
             'page' => $page,
             'sections' => $sections,
         ]);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function christmasProducts(): array
+    {
+        $imageUrlService = new ImageUrlService();
+        $calculationService = new JewelryCalculationService();
+        $badgeService = new ProductBadgeService();
+
+        return Product::query()
+            ->where('products.is_active', true)
+            ->where('products.is_community_uploaded', true)
+            ->whereHas('tags', function ($query): void {
+                $query->whereRaw('LOWER(tags.slug) = ?', ['christmas'])
+                    ->whereRaw('LOWER(tags.category) = ?', ['platform'])
+                    ->where('tags.is_active', true);
+            })
+            ->with(['category.parent', 'mediaItems', 'post.mediaItems', 'tags'])
+            ->orderByDesc('products.created_at')
+            ->get()
+            ->map(function (Product $product) use ($imageUrlService, $calculationService, $badgeService): array {
+                $metaData = $product->decodedMetaData();
+                $price = $product->getDisplayPrice($calculationService);
+                $customizableFrom = $product->customizableFromPrice($calculationService);
+                $listingMedia = ProductMediaStorage::entriesForApi(
+                    $product->getLegacyMediaMap(Media::COLLECTION_PRODUCT)
+                );
+                $story = $product->storyFieldsForApi();
+
+                return [
+                    'item_type' => 'product',
+                    'id' => $product->id,
+                    'name' => $product->name ?? 'Untitled',
+                    'slug' => $product->slug,
+                    'description' => $metaData['description'] ?? '',
+                    'image' => $imageUrlService->getProductImageUrl($product),
+                    'images' => array_column($listingMedia, 'url'),
+                    'media' => $listingMedia,
+                    'price' => $price,
+                    'customizable_from' => $customizableFrom !== null && $customizableFrom < $price
+                        ? $customizableFrom
+                        : null,
+                    'badge' => $badgeService->badgeFor($product),
+                    'product_category' => $product->resolvedRootCategorySlug(),
+                    'product_type_label' => $product->resolvedProductTypeLabel(),
+                    'is_custom_listing' => $product->isCustomListing(),
+                    ...$product->fabricationTypeForApi(),
+                    'product_type' => Product::productTypeForApi($product->category),
+                    'category' => Product::categoryForApi($product->category),
+                    'meta_data' => Product::metaDataForApiResponse($metaData),
+                    'tags' => $product->publicTagsForApi(),
+                    'product_story' => $story['product_story'],
+                    'content_type' => $story['content_type'] ?? null,
+                    'content_type_label' => $story['content_type_label'] ?? null,
+                    'content_media' => $story['content_media'],
+                    'content_media_entries' => $story['content_media_entries'],
+                    'href' => '/product/'.$product->id.($product->slug ? '-'.$product->slug : ''),
+                ];
+            })
+            ->all();
     }
 }
