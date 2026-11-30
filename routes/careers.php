@@ -8,5 +8,5 @@ Route::prefix('careers')->group(function () {
     Route::get('/jobs', [JobController::class, 'index']);
     Route::get('/jobs/{slug}', [JobController::class, 'show']);
     Route::post('/jobs/{slug}/applications', [ApplicationController::class, 'store'])
-        ->middleware('throttle:5,1');
+        ->middleware('throttle:5,1,careers');
 });

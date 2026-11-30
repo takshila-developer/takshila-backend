@@ -86,6 +86,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_artisan' => 'boolean',
             'artisan_approved_at' => 'datetime',
             'referral_attributed_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 
@@ -137,8 +138,23 @@ class User extends Authenticatable implements MustVerifyEmail
                 ->values()
                 ->all(),
             'is_super_admin' => $this->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD),
+            'terms_accepted' => $this->hasAcceptedCurrentTerms(),
             'created_at' => $this->created_at,
         ];
+    }
+
+    public function hasAcceptedCurrentTerms(): bool
+    {
+        return $this->terms_accepted_at !== null && $this->terms_version === (string) config('legal.terms_version');
+    }
+
+    /** Records the "I agree to the Terms of Service" checkbox (TAK-158). Not mass assignable on purpose. */
+    public function acceptCurrentTerms(): void
+    {
+        $this->forceFill([
+            'terms_accepted_at' => now(),
+            'terms_version' => (string) config('legal.terms_version'),
+        ])->save();
     }
 
     /**

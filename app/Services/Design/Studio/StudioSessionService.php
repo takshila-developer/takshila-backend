@@ -516,7 +516,8 @@ class StudioSessionService
 
             if ($updateMaterials) {
                 $materials = array_merge($baseMaterials, StudioPack::sanitizeMaterials((array) ($input['materials'] ?? [])));
-                [$instruction, $note] = $this->materialsChange($materials);
+                $piece = mb_strtolower((string) (($oldSpec['category'] ?? null) ?: ($session->product_type_slug ?: 'piece')));
+                [$instruction, $note] = StudioPack::materialsEdit($baseMaterials, $materials, $piece);
             } else {
                 $blocked = StudioContentPolicy::refusalFor($instruction, $reference?->getClientOriginalName());
                 if ($blocked !== null) {
@@ -564,6 +565,7 @@ class StudioSessionService
             $payload = $this->basePayload($session, $spec, $materials);
             $payload['ringDesign'] = StudioPack::designDescription($spec, (string) $session->brief_prompt, null, null, $materials);
             $payload['editPrompt'] = $instruction;
+            $payload['editOnly'] = $updateMaterials;
             $payload['referenceImageUrl'] = $base->image_url;
             $payload['variantCount'] = 1;
             $this->attachReference($reference, $payload);
@@ -864,39 +866,6 @@ class StudioSessionService
             ->whereNotNull('image_url')
             ->orderByDesc('id')
             ->first();
-    }
-
-    /**
-     * "Update design": what to tell the image model, and how the version describes itself.
-     *
-     * @param  array<string, mixed>  $m
-     * @return array{0: string, 1: string}
-     */
-    private function materialsChange(array $m): array
-    {
-        $color = (string) ($m['goldColor'] ?? 'yellow');
-        $metal = match ($m['metalFamily'] ?? 'gold') {
-            'platinum' => 'platinum',
-            'silver' => 'sterling silver',
-            'gold-plated' => (($m['goldPlating'] ?? 'yellow') === 'none' ? 'yellow' : $m['goldPlating']).' gold plated silver',
-            default => $color.' gold',
-        };
-
-        $family = (string) ($m['stoneFamily'] ?? 'diamond');
-        if ($family === 'none') {
-            $stone = 'no stones, polished metal only';
-            $short = 'no stone';
-        } else {
-            $shape = mb_strtolower((string) ($m['stoneShape'] ?? 'Round'));
-            $gem = ! empty($m['gem']) ? mb_strtolower((string) $m['gem']).' ' : '';
-            $stone = "a {$shape}-cut {$gem}{$family}";
-            $short = "a {$shape} {$gem}{$family}";
-        }
-
-        return [
-            "Re-render this piece in {$metal} with {$stone}. Keep the design itself exactly as it is.",
-            "updated to {$metal} with {$short}",
-        ];
     }
 
     // --------------------------------------------------------------- persistence

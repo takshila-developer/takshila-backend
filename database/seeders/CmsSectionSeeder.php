@@ -39,7 +39,7 @@ class CmsSectionSeeder extends Seeder
         $engagementCampaign = [
             'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/1fe1e04cf7b1d23435af693d912016972d1c5174?width=600',
             'heading' => 'One stone, forever.',
-            'subcopy' => '14K & 18K solid gold · lab-grown or natural',
+            'subcopy' => '14K & 18K solid gold · lab-grown diamonds',
         ];
         $communityImages = [
             'https://api.builder.io/api/v1/image/assets/TEMP/68674ae06a5661984a046085b6e90c08eb9f2720?width=512',
@@ -62,14 +62,14 @@ class CmsSectionSeeder extends Seeder
             ],
 
             'promo_banner' => [
-                'message' => 'Made to order · Delivered in 7–15 days (US)',
+                'message' => 'Made to order · Ships within 15 days of your CAD approval (US)',
             ],
 
             'hero' => [
                 'eyebrow' => 'Takshila Design Studio',
                 'heading_line1' => 'Imagine it.',
                 'heading_line2' => 'We’ll make it.',
-                'subcopy' => 'Fine jewelry designed by you with AI, hand-crafted and delivered in 7–15 days.',
+                'subcopy' => 'Fine jewelry designed by you with AI, hand-crafted and shipped within 15 days of your CAD approval.',
                 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/17b0e866d41507ab7951b5c0f408793f3a37bee9?width=2880',
                 'primary_cta' => ['label' => 'Start designing', 'href' => '/design-studio'],
                 'secondary_cta' => ['label' => 'Shop ready designs', 'href' => '/shop'],
@@ -77,10 +77,10 @@ class CmsSectionSeeder extends Seeder
 
             'trust_strip' => [
                 'items' => [
-                    ['title' => 'GIA & IGI certified', 'detail' => 'Natural or lab-grown, always disclosed'],
-                    ['title' => 'Delivered in 7–15 days', 'detail' => 'Hand-crafted to order'],
-                    ['title' => 'Free express shipping', 'detail' => 'Fully insured, US delivery'],
-                    ['title' => '30-day returns', 'detail' => 'Free resizing for life'],
+                    ['title' => 'GIA & IGI certified', 'detail' => 'Lab-grown diamonds only'],
+                    ['title' => 'Hand-crafted to order', 'detail' => 'Ships within 15 days of your CAD approval'],
+                    ['title' => 'Standard insured shipping included', 'detail' => 'Within the US'],
+                    ['title' => 'One free resize within 1 year', 'detail' => 'Returns within 30 days for a wrong or defective piece'],
                     ['title' => 'Named artisans', 'detail' => 'See who designed and made your piece'],
                 ],
             ],
@@ -97,7 +97,7 @@ class CmsSectionSeeder extends Seeder
                 'steps' => [
                     ['number' => '01', 'title' => 'Your words', 'copy' => 'Describe it, or upload a sketch or photo.', 'image' => null],
                     ['number' => '02', 'title' => 'Your design', 'copy' => 'Our design studio generates it in 2D & 3D.', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/46702725e8173fbc2f176b94be9be6a96662aaca?width=224'],
-                    ['number' => '03', 'title' => 'Your piece', 'copy' => 'Hand-crafted, hallmarked and delivered in 7–15 days.', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/4c1035ba39c78126f9fd99a138bbc8d37b2447d4?width=224'],
+                    ['number' => '03', 'title' => 'Your piece', 'copy' => 'Hand-crafted, hallmarked and shipped within 15 days of your CAD approval.', 'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/4c1035ba39c78126f9fd99a138bbc8d37b2447d4?width=224'],
                 ],
             ],
 
@@ -176,8 +176,8 @@ class CmsSectionSeeder extends Seeder
                 'services' => [
                     ['icon' => 'gift', 'label' => 'Gift-wrapped + handwritten note'],
                     ['icon' => 'engraving', 'label' => 'Free engraving'],
-                    ['icon' => 'delivery', 'label' => 'Delivered in 7–15 days'],
-                    ['icon' => 'returns', 'label' => 'Free 30-day returns'],
+                    ['icon' => 'delivery', 'label' => 'Ships within 15 days of your CAD approval'],
+                    ['icon' => 'returns', 'label' => 'Returns within 30 days for a wrong or defective piece'],
                 ],
                 'cta_label' => 'View all gifts',
             ],
@@ -223,10 +223,10 @@ class CmsSectionSeeder extends Seeder
                     ['label' => 'Idea', 'title' => ['It starts with ', 'your words.'], 'body' => 'Describe it, sketch it, or send a photo of something you love. No design skills — just the piece you can’t stop thinking about.', 'duration' => 6000],
                     ['label' => 'Design', 'title' => ['Our team refines it ', 'with you.'], 'body' => 'Our design team takes your idea and shapes it with you, detail by detail, until it feels exactly right.', 'duration' => 6000],
                     ['label' => 'CAD', 'title' => ['Approve it ', 'in 3D.'], 'body' => 'See your piece as a 3D model and approve the CAD before anything is made.', 'duration' => 6000],
-                    ['label' => 'Gemstone', 'title' => ['Pick your ', 'stone.'], 'body' => 'Choose natural or lab-grown stones, always disclosed, hand-selected for your piece.', 'duration' => 6000],
+                    ['label' => 'Gemstone', 'title' => ['Pick your ', 'stone.'], 'body' => 'Choose lab-grown stones, always disclosed, hand-selected for your piece.', 'duration' => 6000],
                     ['label' => 'Crafting', 'title' => ['Hand-crafted in ', 'our studio.'], 'body' => 'Made to order in our own studio, just for you, and made once.', 'duration' => 6000],
                     ['label' => 'Certified', 'title' => ['Hallmarked and ', 'certified.'], 'body' => 'Every piece is hallmarked and certified before it leaves the studio.', 'duration' => 6000],
-                    ['label' => 'Delivered', 'title' => ['At your door in ', '7–15 days.'], 'body' => 'Fully insured and delivered to you, from first words to a piece you can hold.', 'duration' => 6000],
+                    ['label' => 'Delivered', 'title' => ['At your door in ', '15 days.'], 'body' => 'Insured and delivered to you, from first words to a piece you can hold.', 'duration' => 6000],
                 ],
             ],
 
@@ -266,7 +266,7 @@ class CmsSectionSeeder extends Seeder
                 ],
                 'community' => [
                     'eyebrow' => 'Created by our community',
-                    'cta_label' => 'Explore community designs',
+                    'cta_label' => 'Browse the shop',
                     'images' => array_map(
                         fn (string $image): array => ['image_url' => $image, 'product_id' => null],
                         $communityImages

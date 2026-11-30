@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\Auth\FacebookAuthController;
 use App\Http\Controllers\Api\Auth\SpaAuthController;
 use App\Services\Auth\RefreshTokenService;
 use App\Http\Controllers\Api\ContactController;
+use App\Http\Controllers\Api\CookieConsentController;
+use App\Http\Controllers\Api\TermsAcceptanceController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
@@ -56,19 +58,28 @@ use App\Models\Provider;
 use Stripe\Stripe;
 use Stripe\Checkout\Session as StripeSession;
 
-Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register']);
+// Auth endpoints are rate limited per visitor (IP) so passwords can't be brute-forced
+// and sign-up / reset emails can't be sprayed.
+Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register'])
+    ->middleware('throttle:10,1,register');
 Route::get('/register/availability', [App\Http\Controllers\Api\Auth\RegisterController::class, 'availability'])
-    ->middleware('throttle:30,1');
-Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login']);
+    ->middleware('throttle:30,1,register-availability');
+Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login'])
+    ->middleware('throttle:10,1,login');
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
-Route::post('/spa/login', [SpaAuthController::class, 'login']);
+Route::post('/spa/login', [SpaAuthController::class, 'login'])
+    ->middleware('throttle:10,1,spa-login');
 Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
-Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1');
+Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1,contacts');
+// Public: visitors choose cookies before signing in
+Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->middleware('throttle:20,1,cookie-consents');
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
+    Route::post('/user/terms-acceptance', [TermsAcceptanceController::class, 'store'])
+        ->middleware('throttle:10,1,terms-acceptance');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
@@ -135,20 +146,25 @@ Route::middleware(['auth:sanctum', 'permission:tags.create,web'])->prefix('tags'
 
 Route::prefix('password')->group(function () {
 
-    Route::post('/forgot', [App\Http\Controllers\Api\Auth\PasswordForgotController::class, 'forgot']);
-    Route::post('/reset', [App\Http\Controllers\Api\Auth\PasswordResetController::class, 'reset']);
-    Route::post('/validate-token', [App\Http\Controllers\Api\Auth\validateTokenController::class, 'validateToken']);
+    Route::post('/forgot', [App\Http\Controllers\Api\Auth\PasswordForgotController::class, 'forgot'])
+        ->middleware('throttle:5,1,password-forgot');
+    Route::post('/reset', [App\Http\Controllers\Api\Auth\PasswordResetController::class, 'reset'])
+        ->middleware('throttle:10,1,password-reset');
+    Route::post('/validate-token', [App\Http\Controllers\Api\Auth\ValidateTokenController::class, 'validateToken'])
+        ->middleware('throttle:20,1,password-validate-token');
 });
 
 
 // Google OAuth routes - Frontend handles OAuth, backend verifies token
 Route::prefix('auth/google')->group(function () {
-    Route::post('/verify', [GoogleAuthController::class, 'verify']);
+    Route::post('/verify', [GoogleAuthController::class, 'verify'])
+        ->middleware('throttle:20,1,google-verify');
 });
 
 // Facebook OAuth routes - Frontend handles OAuth, backend verifies token
 Route::prefix('auth/facebook')->group(function () {
-    Route::post('/verify', [FacebookAuthController::class, 'verify']);
+    Route::post('/verify', [FacebookAuthController::class, 'verify'])
+        ->middleware('throttle:20,1,facebook-verify');
 });
 
 // Email Verification Routes
@@ -242,7 +258,7 @@ Route::prefix('email')->group(function () {
                 'message' => 'Failed to send verification email'
             ], 500);
         }
-    })->middleware(['throttle:6,1']);
+    })->middleware(['throttle:6,1,verify-email-resend']);
 
     // Resend verification email (authenticated - for logged-in users)
     Route::post('/verification-notification-authenticated', function (Request $request) {
@@ -277,7 +293,7 @@ Route::prefix('email')->group(function () {
                 'message' => 'Failed to send verification email'
             ], 500);
         }
-    })->middleware(['auth:sanctum', 'throttle:6,1']);
+    })->middleware(['auth:sanctum', 'throttle:6,1,verify-email-resend-auth']);
 });
 
 // Public user profile by username (no auth)
@@ -660,7 +676,8 @@ Route::prefix('product')->group(function () {
         ->defaults('engageableType', EngageableType::PRODUCT);
 
     // Community feed — products + standalone posts (paginated)
-    // Optional filters: min_price, max_price, metal (yellow gold|white gold|rose gold|silver|all metals)
+    // Optional filters: min_price, max_price, metal (yellow gold|white gold|rose gold|silver|all metals), q (similar product names)
+    // Optional sort: sort=asc|desc orders products by dynamically calculated display price.
     // Budget UI stops (returned as data.budget.stops): $100, $150, $200, $300, Any
     // Example up to $200: GET /api/product?min_price=0&max_price=200&page=1&per_page=12
     Route::get('/', [ApiCommunityController::class, 'index']);
@@ -1532,7 +1549,7 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
 });
 
 // Public order journey. Token is unguessable; the payload omits payment, price, and delivery details.
-Route::middleware('throttle:60,1')->prefix('order-journey')->group(function () {
+Route::middleware('throttle:60,1,order-journey')->prefix('order-journey')->group(function () {
     Route::get('/{token}', function (string $token) {
         $order = Order::query()->where('share_token', $token)->first();
         if (! $order) {
@@ -2275,7 +2292,7 @@ Route::get('/checkout-session', function (Request $request) {
             ], app(DiscountService::class)->sessionDiscountPayload($checkoutSession, $user))
         ], 200);
 
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         \Log::error('Failed to get checkout session', [
             'error' => $e->getMessage(),            
             'trace' => $e->getTraceAsString()
@@ -2285,7 +2302,7 @@ Route::get('/checkout-session', function (Request $request) {
             'message' => 'Failed to get checkout session: ' . $e->getMessage()
         ], 500);
     }
-})->middleware('permission:checkout.view,web');
+})->middleware(['auth:sanctum', 'permission:checkout.view,web']);
 
 Route::post('/apply-discount', [CheckoutDiscountController::class, 'apply'])
     ->middleware('permission:checkout.create,web');
@@ -2402,6 +2419,7 @@ Route::post('/place', function (Request $request) {
 
         // Fetch checkout items and verify they belong to the user
         $checkoutItems = \App\Models\CheckoutItem::whereIn('id', $request->checkout_item_ids)
+            ->whereHas('session', fn ($query) => $query->where('user_id', $userId))
             ->with(['cart.product.category', 'session'])
             ->get();
 
@@ -4043,7 +4061,7 @@ Route::get('/', function (Request $request) {
                 ]
             ]);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Failed to fetch customer checkout info', [
                 'user_id' => Auth::id(),
                 'error' => $e->getMessage(),
@@ -4479,154 +4497,6 @@ Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->group(function
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to create payment session',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
-});
-
-// Order Payment Callback Routes (Authenticated)
-Route::middleware(['auth:sanctum', 'permission:orders.pay,web'])->prefix('order')->group(function () {
-
-    // Payment success callback
-    Route::get('/{id}/payment/success', function ($id) {
-        try {
-            $order = Order::with('product')->findOrFail($id);
-
-            // Verify order belongs to authenticated user
-            if ($order->user_id !== Auth::id()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unauthorized access to order'
-                ], 403);
-            }
-
-            // Update payment status
-            if ($order->payment_status !== 'paid') {
-                $order->update([
-                    'payment_status' => 'paid',
-                ]);
-
-                try {
-                    app(\App\Services\PlatformNotificationDispatcher::class)
-                        ->orderBecamePaid($order->fresh(['user', 'items.product.user']));
-                } catch (\Exception $e) {
-                    Log::error('Failed to send order paid notifications', [
-                        'order_id' => $order->id,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-
-                try {
-                    app(\App\Services\DiscountService::class)->finalizePaidOrder($order);
-                } catch (\Exception $e) {
-                    Log::error('Failed to finalize discount / affiliate commission', [
-                        'order_id' => $order->id,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            }
-
-            // Create order_placed status history
-            try {
-                $order->updateOrderStatus('order_placed');
-            } catch (\Exception $e) {
-                Log::error('Failed to create order status history', [
-                    'order_id' => $order->id,
-                    'error' => $e->getMessage()
-                ]);
-            }
-
-            // Send order confirmation email
-            try {
-                $customerInfo = $order->customer_info ?? [];
-                if (is_string($customerInfo)) {
-                    $customerInfo = json_decode($customerInfo, true);
-                }
-                $customerEmail = $customerInfo['email'] ?? null;
-
-                if ($customerEmail) {
-                    \Illuminate\Support\Facades\Mail::to($customerEmail)
-                        ->send(new \App\Mail\OrderMail($order, 'confirmation', $customerInfo));
-                }
-            } catch (\Exception $e) {
-                Log::error('Failed to send order confirmation email', [
-                    'order_id' => $order->id,
-                    'error' => $e->getMessage()
-                ]);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Payment successful',
-                'data' => [
-                    'order' => [
-                        'id' => $order->id,
-                        'order_number' => $order->order_number,
-                        'payment_status' => $order->payment_status,
-                        'subtotal_amount' => $order->subtotal_amount !== null
-                            ? (float) $order->subtotal_amount
-                            : (float) $order->amount,
-                        'discount_code' => $order->discount_code,
-                        'discount_amount' => (float) ($order->discount_amount ?? 0),
-                        'amount' => $order->amount,
-                    ]
-                ]
-            ]);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Order not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to process payment success',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Payment cancel callback
-    Route::get('/{id}/payment/cancel', function ($id) {
-        try {
-            $order = Order::findOrFail($id);
-
-            // Verify order belongs to authenticated user
-            if ($order->user_id !== Auth::id()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unauthorized access to order'
-                ], 403);
-            }
-
-            // Update payment status
-            $order->update([
-                'payment_status' => 'cancelled',
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Payment cancelled',
-                'data' => [
-                    'order' => [
-                        'id' => $order->id,
-                        'order_number' => $order->order_number,
-                        'payment_status' => $order->payment_status,
-                    ]
-                ]
-            ]);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Order not found'
-            ], 404);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to process payment cancellation',
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -5207,14 +5077,14 @@ Route::middleware('auth:sanctum')->prefix('studio')->group(function () {
 
     Route::get('/pack', [$studio, 'pack']);
     Route::get('/sessions', [$studio, 'index']);
-    Route::post('/sessions', [$studio, 'store'])->middleware('throttle:20,1');
+    Route::post('/sessions', [$studio, 'store'])->middleware('throttle:20,1,studio-sessions');
     Route::get('/sessions/{id}', [$studio, 'show'])->where('id', $sessionId);
     Route::put('/sessions/{id}', [$studio, 'update'])->where('id', $sessionId);
     Route::post('/sessions/{id}/select', [$studio, 'select'])->where('id', $sessionId);
 
-    Route::post('/understand', [$studio, 'understand'])->middleware('throttle:30,1');
-    Route::post('/directions', [$studio, 'directions'])->middleware(['throttle:10,1', 'permission:ai.image.generate,web']);
-    Route::post('/versions', [$studio, 'versions'])->middleware(['throttle:10,1', 'permission:ai.image.generate,web']);
+    Route::post('/understand', [$studio, 'understand'])->middleware('throttle:30,1,studio-understand');
+    Route::post('/directions', [$studio, 'directions'])->middleware(['throttle:10,1,studio-directions', 'permission:ai.image.generate,web']);
+    Route::post('/versions', [$studio, 'versions'])->middleware(['throttle:10,1,studio-versions', 'permission:ai.image.generate,web']);
 });
 
 // Blog API Routes (Public)

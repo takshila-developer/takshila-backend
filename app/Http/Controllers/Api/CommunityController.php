@@ -8,6 +8,8 @@ use App\Models\Media;
 use App\Models\Post;
 use App\Models\Product;
 use App\Services\ImageUrlService;
+use App\Services\JewelryCalculationService;
+use App\Services\ProductBadgeService;
 use App\Services\ProductMediaStorage;
 use App\Support\EngageableType;
 use Illuminate\Http\JsonResponse;
@@ -21,13 +23,13 @@ class CommunityController extends Controller
     private const PRODUCT_CATEGORY_EAGER = ['category.parent'];
 
     /**
-     * Discrete budget slider stops for community / shop display.
-     * Clients filter with min_price + max_price (e.g. up to $150 → min_price=0&max_price=150).
+     * Budget presets shown on the shop ("Under $1,000" …).
+     * Clients filter with min_price + max_price (e.g. under $2,000 → min_price=0&max_price=2000).
      * Omit both (or pass neither) for "Any".
      *
      * @var list<int>
      */
-    private const BUDGET_STOPS = [100, 150, 200, 300];
+    private const BUDGET_STOPS = [1000, 2000, 3000, 5000];
 
     public function index(Request $request): JsonResponse
     {
@@ -38,13 +40,20 @@ class CommunityController extends Controller
                 'product_type_id' => 'sometimes|integer|exists:categories,id',
                 'root_category_id' => 'sometimes|integer|exists:categories,id',
                 'tag' => 'sometimes',
+                'tag_group' => 'sometimes',
+                'or_category_ids' => 'sometimes',
                 'min_price' => 'sometimes|numeric|min:0',
                 'max_price' => 'sometimes|numeric|min:0',
                 'metal' => 'sometimes',
+                'q' => 'sometimes|nullable|string|max:100',
+                'sort' => 'sometimes|in:asc,desc,newest',
             ]);
 
             $minPrice = $request->filled('min_price') ? (float) $request->input('min_price') : null;
             $maxPrice = $request->filled('max_price') ? (float) $request->input('max_price') : null;
+            $searchTerm = trim((string) $request->input('q', ''));
+            $sort = $request->input('sort');
+            $sortDirection = in_array($sort, ['asc', 'desc'], true) ? $sort : null;
 
             if ($minPrice !== null && $maxPrice !== null && $maxPrice < $minPrice) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
@@ -68,14 +77,21 @@ class CommunityController extends Controller
                 ? (int) $request->input('root_category_id')
                 : null;
             $filterTagSlugs = Product::tagSlugsFromRequest($request);
+            // Products in these categories also match the `tag` filter, e.g. Men's = cufflinks or tagged "mens".
+            $orCategoryIds = $this->positiveIds($request->input('or_category_ids'));
+            $filterTagGroups = Product::tagGroupsFromRequest($request);
             $filterMetals = $parsedMetals['filters'];
             $hasPriceFilter = $minPrice !== null || $maxPrice !== null;
 
             $includePosts = $filterCategoryIds === []
                 && $filterRootCategoryId === null
                 && $filterTagSlugs === []
+                && $orCategoryIds === []
+                && $filterTagGroups === []
                 && $filterMetals === []
-                && ! $hasPriceFilter;
+                && ! $hasPriceFilter
+                && $searchTerm === ''
+                && $sort === null;
 
             $productsFeedQuery = Product::query()
                 ->where('is_community_uploaded', true)
@@ -88,16 +104,44 @@ class CommunityController extends Controller
                 $productsFeedQuery->whereMatchesRootCategoryFilter($filterRootCategoryId);
             }
 
-            if ($filterTagSlugs !== []) {
+            if ($filterTagSlugs !== [] && $orCategoryIds !== []) {
+                $productsFeedQuery->where(function ($query) use ($filterTagSlugs, $orCategoryIds): void {
+                    $query->whereMatchesTagSlugsFilter($filterTagSlugs)
+                        ->orWhereIn('products.category_id', $orCategoryIds);
+                });
+            } elseif ($filterTagSlugs !== []) {
                 $productsFeedQuery->whereMatchesTagSlugsFilter($filterTagSlugs);
             }
 
-            if ($hasPriceFilter) {
-                $productsFeedQuery->whereMatchesPriceRange($minPrice, $maxPrice);
+            foreach ($filterTagGroups as $tagGroup) {
+                $productsFeedQuery->whereMatchesTagSlugsFilter($tagGroup);
             }
 
             if ($filterMetals !== []) {
                 $productsFeedQuery->whereMatchesMetalFilter($filterMetals);
+            }
+
+            if ($hasPriceFilter) {
+                $candidateIds = (clone $productsFeedQuery)->get()->pluck('id');
+                $matchingProductIds = [];
+
+                if ($candidateIds->isNotEmpty()) {
+                    $calculationService = new JewelryCalculationService();
+                    $matchingProductIds = Product::query()
+                        ->whereIn('products.id', $candidateIds)
+                        ->with('category')
+                        ->get(['products.id', 'products.price', 'products.meta_data', 'products.category_id'])
+                        ->filter(function (Product $product) use ($minPrice, $maxPrice, $calculationService): bool {
+                            return $product->hasDisplayPriceWithinRange(
+                                $minPrice,
+                                $maxPrice,
+                                $calculationService,
+                            );
+                        })
+                        ->modelKeys();
+                }
+
+                $productsFeedQuery->whereIn('products.id', $matchingProductIds);
             }
 
             $feedQuery = $includePosts
@@ -109,17 +153,86 @@ class CommunityController extends Controller
                 )
                 : $productsFeedQuery;
 
-            $feedSub = DB::query()->fromSub($feedQuery, 'community_feed');
-            $total = (clone $feedSub)->count();
-            $feedRows = (clone $feedSub)
-                ->orderByDesc('created_at')
-                ->forPage($page, $perPage)
-                ->get();
+            if ($searchTerm !== '' || $sortDirection !== null) {
+                $candidateRows = (clone $productsFeedQuery)
+                    ->addSelect('products.name as product_name')
+                    ->get();
+
+                if ($searchTerm !== '') {
+                    $candidateRows = $candidateRows
+                        ->map(function ($row) use ($searchTerm) {
+                            $row->match_score = $this->productNameSearchScore(
+                                (string) $row->product_name,
+                                $searchTerm,
+                            );
+
+                            return $row;
+                        })
+                        ->filter(fn ($row) => $row->match_score > 0);
+                }
+
+                if ($sortDirection !== null && $candidateRows->isNotEmpty()) {
+                    $calculationService = new JewelryCalculationService();
+                    $productsById = Product::query()
+                        ->whereIn('products.id', $candidateRows->pluck('id'))
+                        ->with('category')
+                        ->get(['products.id', 'products.price', 'products.meta_data', 'products.category_id'])
+                        ->keyBy('id');
+
+                    $candidateRows = $candidateRows
+                        ->map(function ($row) use ($productsById, $calculationService) {
+                            $row->display_price = $productsById->get($row->id)
+                                ?->getDisplayPrice($calculationService) ?? 0;
+
+                            return $row;
+                        })
+                        ->sort(function ($a, $b) use ($sortDirection, $searchTerm) {
+                            $priceOrder = (float) $a->display_price <=> (float) $b->display_price;
+                            if ($priceOrder !== 0) {
+                                return $sortDirection === 'asc' ? $priceOrder : -$priceOrder;
+                            }
+
+                            if ($searchTerm !== '' && $a->match_score !== $b->match_score) {
+                                return $b->match_score <=> $a->match_score;
+                            }
+
+                            return $this->newestFirst($a, $b);
+                        })
+                        ->values();
+                } elseif ($searchTerm !== '') {
+                    $candidateRows = $candidateRows
+                        ->sort(function ($a, $b) use ($sort) {
+                            if ($sort !== 'newest' && $a->match_score !== $b->match_score) {
+                                return $b->match_score <=> $a->match_score;
+                            }
+
+                            return $this->newestFirst($a, $b);
+                        })
+                        ->values();
+                }
+
+                $total = $candidateRows->count();
+                $feedRows = $candidateRows
+                    ->slice(($page - 1) * $perPage, $perPage)
+                    ->values();
+            } else {
+                $feedSub = DB::query()->fromSub($feedQuery, 'community_feed');
+                $total = (clone $feedSub)->count();
+                // created_at alone isn't unique, so ties need a stable order or pages repeat/skip items.
+                $feedRows = (clone $feedSub)
+                    ->orderByDesc('created_at')
+                    ->orderBy('item_type')
+                    ->orderByDesc('id')
+                    ->forPage($page, $perPage)
+                    ->get();
+            }
 
             $productIds = $feedRows->where('item_type', 'product')->pluck('id')->map(fn ($id) => (int) $id)->all();
             $postIds = $feedRows->where('item_type', 'post')->pluck('id')->map(fn ($id) => (int) $id)->all();
 
             $imageUrlService = new ImageUrlService();
+            $listingCalculationService = new JewelryCalculationService();
+            $badgeService = new ProductBadgeService();
             $apiUrl = env('APP_URL', url('/'));
 
             $userLikedProductIds = [];
@@ -158,6 +271,8 @@ class CommunityController extends Controller
                 $products,
                 $posts,
                 $imageUrlService,
+                $listingCalculationService,
+                $badgeService,
                 $apiUrl,
                 $userLikedProductIds,
                 $userRatedProductIds,
@@ -179,6 +294,8 @@ class CommunityController extends Controller
                     ? $this->mapProductForCommunity(
                         $product,
                         $imageUrlService,
+                        $listingCalculationService,
+                        $badgeService,
                         $apiUrl,
                         $userLikedProductIds,
                         $userRatedProductIds,
@@ -250,6 +367,7 @@ class CommunityController extends Controller
                 'max_price' => $value,
             ];
         }
+
         $stops[] = [
             'value' => null,
             'label' => 'Any',
@@ -278,18 +396,86 @@ class CommunityController extends Controller
         ];
     }
 
+    private function newestFirst(object $a, object $b): int
+    {
+        return strcmp((string) $b->created_at, (string) $a->created_at)
+            ?: strcmp((string) $a->item_type, (string) $b->item_type)
+            ?: ((int) $b->id <=> (int) $a->id);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function positiveIds(mixed $raw): array
+    {
+        $values = is_array($raw) ? $raw : explode(',', (string) $raw);
+
+        return array_values(array_unique(array_filter(
+            array_map('intval', $values),
+            fn (int $id): bool => $id > 0,
+        )));
+    }
+
+    private function productNameSearchScore(string $productName, string $query): int
+    {
+        $normalize = static fn (string $value): string => trim(
+            preg_replace('/[^\pL\pN]+/u', ' ', mb_strtolower($value)) ?? ''
+        );
+
+        $normalizedName = $normalize($productName);
+        $normalizedQuery = $normalize($query);
+        if ($normalizedName === '' || $normalizedQuery === '') {
+            return 0;
+        }
+
+        $score = str_contains($normalizedName, $normalizedQuery) ? 1000 : 0;
+        $queryTokens = array_unique(explode(' ', $normalizedQuery));
+        $nameTokens = explode(' ', $normalizedName);
+
+        foreach ($queryTokens as $queryToken) {
+            $bestTokenScore = 0;
+            foreach ($nameTokens as $nameToken) {
+                if ($nameToken === $queryToken) {
+                    $bestTokenScore = 100;
+                    break;
+                }
+
+                if (str_starts_with($nameToken, $queryToken)) {
+                    $bestTokenScore = max($bestTokenScore, 80);
+
+                    continue;
+                }
+
+                if (mb_strlen($queryToken) >= 4 && mb_strlen($nameToken) >= 4) {
+                    similar_text($queryToken, $nameToken, $similarity);
+                    if ($similarity >= 75) {
+                        $bestTokenScore = max($bestTokenScore, 50);
+                    }
+                }
+            }
+
+            $score += $bestTokenScore;
+        }
+
+        return $score;
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function mapProductForCommunity(
         Product $item,
         ImageUrlService $imageUrlService,
+        JewelryCalculationService $calculationService,
+        ProductBadgeService $badgeService,
         string $apiUrl,
         array $userLikedProductIds,
         array $userRatedProductIds,
         array $userProductRatings,
     ): array {
         $metaData = json_decode($item->meta_data, true) ?? [];
+        $price = $item->getDisplayPrice($calculationService);
+        $customizableFrom = $item->customizableFromPrice($calculationService);
         $metaForApi = Product::metaDataForApiResponse($metaData);
         $listingMedia = ProductMediaStorage::entriesForApi(
             $item->getLegacyMediaMap(Media::COLLECTION_PRODUCT)
@@ -315,7 +501,9 @@ class CommunityController extends Controller
             'image' => $imageUrlService->getProductImageUrl($item),
             'images' => array_column($listingMedia, 'url'),
             'media' => $listingMedia,
-            'price' => $item->getDisplayPrice(),
+            'price' => $price,
+            'customizable_from' => $customizableFrom !== null && $customizableFrom < $price ? $customizableFrom : null,
+            'badge' => $badgeService->badgeFor($item),
             'product_category' => $item->resolvedRootCategorySlug(),
             'product_type_label' => $item->resolvedProductTypeLabel(),
             'is_custom_listing' => $item->isCustomListing(),

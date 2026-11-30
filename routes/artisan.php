@@ -16,8 +16,10 @@ use App\Http\Controllers\Api\Artisan\ProductController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('artisan')->group(function () {
-    Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/spa/login', [AuthController::class, 'spaLogin']);
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:10,1,artisan-login');
+    Route::post('/spa/login', [AuthController::class, 'spaLogin'])
+        ->middleware('throttle:10,1,artisan-login');
 
     // Applicants can complete onboarding before they have the merchant (artisan) role.
     Route::middleware('auth:sanctum')->group(function () {

@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
 use App\Services\ProductTaggingService;
+use App\Services\Design\Studio\TrustedImageUrl;
 use App\Support\UnverifiedDesignLimit;
 
 
@@ -285,11 +286,6 @@ class ImageGenerationController extends Controller
         $data['editPrompt'] = $editPrompt;
         $data['referenceImageUrl'] = $referenceImageUrl;
 
-        $prompt = $this->designPrompt($data);
-        if ($prompt === '') {
-            throw new \Exception('Prompt is required.');
-        }
-
         $sketchNote = '';
         $sketch = $data['_sketch_image_base64'] ?? null;
         if (is_string($sketch) && $sketch !== '') {
@@ -298,20 +294,37 @@ class ImageGenerationController extends Controller
                 .'with that image unless the instruction asks you to.';
         }
 
-        $data['prompt'] = $prompt
-            ."\n\nRefinement instruction: {$editPrompt}. The first image is the current design. "
-            .'Preserve its overall composition, geometry, and framing; apply only the requested change. '
-            .'Maintain consistent studio lighting (soft key light from the upper-left, subtle rim light) '
-            .'and photographic perspective.'.$sketchNote;
+        if (! empty($data['editOnly'])) {
+            // The design template reads as "create a ring", which makes the model redraw the piece.
+            $data['prompt'] = $editPrompt.$sketchNote;
+        } else {
+            $prompt = $this->designPrompt($data);
+            if ($prompt === '') {
+                throw new \Exception('Prompt is required.');
+            }
+
+            $data['prompt'] = $prompt
+                ."\n\nRefinement instruction: {$editPrompt}. The first image is the current design. "
+                .'Preserve its overall composition, geometry, and framing; apply only the requested change. '
+                .'Maintain consistent studio lighting (soft key light from the upper-left, subtle rim light) '
+                .'and photographic perspective.'.$sketchNote;
+        }
 
         try {
-            $refResponse = Http::timeout(30)->get($referenceImageUrl);
+            if (! TrustedImageUrl::isTrusted($referenceImageUrl)) {
+                throw new \Exception('Reference image is not on a trusted image host');
+            }
+            $refResponse = Http::timeout(30)->withOptions(['allow_redirects' => false])->get($referenceImageUrl);
             if ($refResponse->successful()) {
                 $data['_reference_image_base64'] = base64_encode($refResponse->body());
                 $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
             }
         } catch (\Exception $e) {
             Log::warning('Failed to download reference image for refinement', ['error' => $e->getMessage()]);
+        }
+        if (empty($data['_reference_image_base64'])) {
+            // Without the current image an edit would be a brand-new design.
+            throw new \Exception('The current design image could not be loaded for the edit.');
         }
 
         $variantResult = $this->generateImageAndSave($data, $data);
@@ -438,7 +451,10 @@ class ImageGenerationController extends Controller
 
             if ($referenceImageUrl !== '') {
                 try {
-                    $refResponse = Http::timeout(30)->get($referenceImageUrl);
+                    if (! TrustedImageUrl::isTrusted($referenceImageUrl)) {
+                        throw new \Exception('Reference image is not on a trusted image host');
+                    }
+                    $refResponse = Http::timeout(30)->withOptions(['allow_redirects' => false])->get($referenceImageUrl);
                     if ($refResponse->successful()) {
                         $data['_reference_image_base64'] = base64_encode($refResponse->body());
                         $data['_reference_image_mime'] = $refResponse->header('Content-Type') ?: 'image/png';
@@ -655,10 +671,19 @@ class ImageGenerationController extends Controller
         }
 
         $prompt = (string) ($data['prompt'] ?? '');
+        $isEdit = trim((string) ($data['editPrompt'] ?? '')) !== '';
         $lastException = null;
 
         foreach ($candidates as $aiModel) {
             if (! $aiModel->provider) {
+                continue;
+            }
+
+            $providerCode = strtolower((string) $aiModel->provider->code);
+            if ($isEdit && ! in_array($providerCode, [Provider::CODE_GEMINI, 'google', Provider::CODE_OPENAI], true)) {
+                // This generator can't see the image being edited, so it would draw a different piece.
+                Log::info('Skipping image model that cannot edit an image', ['ai_model_id' => $aiModel->id, 'provider_code' => $providerCode]);
+
                 continue;
             }
 
@@ -720,15 +745,6 @@ class ImageGenerationController extends Controller
                 if (is_array($generationConfig) && $generationConfig !== []) {
                     $generationOptions['generationConfig'] = $generationConfig;
                 }
-                // Stage 6 refinement: only Gemini's image-in/image-out models can ground an edit on a reference image.
-                if (!empty($data['_reference_image_base64'] ?? null)) {
-                    $generationOptions['reference_image_base64'] = $data['_reference_image_base64'];
-                    $generationOptions['reference_image_mime'] = $data['_reference_image_mime'] ?? 'image/png';
-                }
-                if (!empty($data['_sketch_image_base64'] ?? null)) {
-                    $generationOptions['sketch_image_base64'] = $data['_sketch_image_base64'];
-                    $generationOptions['sketch_image_mime'] = $data['_sketch_image_mime'] ?? 'image/jpeg';
-                }
             } elseif ($providerCode === Provider::CODE_OPENAI) {
                 $generationOptions['model'] = $modelName !== '' ? $modelName : 'gpt-image-2';
                 $generationOptions['size'] = (string) ($config['size'] ?? '1024x1024');
@@ -748,6 +764,16 @@ class ImageGenerationController extends Controller
                 $generationOptions['poll_timeout_seconds'] = (int) ($config['poll_timeout_seconds'] ?? 60);
             } else {
                 throw new \Exception('Unsupported AI provider: '.$providerCode);
+            }
+
+            // Gemini and OpenAI ground on these images; Flux ignores them.
+            if (!empty($data['_reference_image_base64'] ?? null)) {
+                $generationOptions['reference_image_base64'] = $data['_reference_image_base64'];
+                $generationOptions['reference_image_mime'] = $data['_reference_image_mime'] ?? 'image/png';
+            }
+            if (!empty($data['_sketch_image_base64'] ?? null)) {
+                $generationOptions['sketch_image_base64'] = $data['_sketch_image_base64'];
+                $generationOptions['sketch_image_mime'] = $data['_sketch_image_mime'] ?? 'image/jpeg';
             }
 
             $modelName = (string) $generationOptions['model'];
