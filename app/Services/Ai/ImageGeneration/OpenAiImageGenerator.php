@@ -43,7 +43,6 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
             $account->touchLastUsed();
         }
 
-        $apiUrl = "https://api.openai.com/v1/images/generations";
         $model = (string) ($options['model'] ?? 'gpt-image-2');
 
         $payload = [
@@ -52,6 +51,20 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
             'size' => (string) ($options['size'] ?? '1024x1024'),
             'n' => (int) ($options['n'] ?? 1),
         ];
+
+        // With input images (the design being edited, a customer sketch) the result must follow them.
+        $images = [];
+        foreach (['reference' => 'image/png', 'sketch' => 'image/jpeg'] as $kind => $defaultMime) {
+            $base64 = $options["{$kind}_image_base64"] ?? null;
+            if (is_string($base64) && $base64 !== '') {
+                $images[] = ['image_url' => 'data:'.($options["{$kind}_image_mime"] ?? $defaultMime).';base64,'.$base64];
+            }
+        }
+        $apiUrl = 'https://api.openai.com/v1/images/generations';
+        if ($images !== []) {
+            $apiUrl = 'https://api.openai.com/v1/images/edits';
+            $payload['images'] = $images;
+        }
 
         $maxRetries = (int) ($options['max_retries'] ?? 3);
 
@@ -90,7 +103,7 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
                         'model' => $model,
                         'url' => $apiUrl,
                         // Avoid logging secrets. Payload includes prompt, which is useful for reproducing.
-                        'payload' => $payload,
+                        'payload' => array_diff_key($payload, ['images' => true]) + ['images_count' => count($images)],
                         'response_json' => $json,
                         'response_body' => $body,
                     ]);

@@ -316,6 +316,48 @@ class StudioPackTest extends TestCase
         $this->assertSame(['goldColor' => 'rose', 'stoneFamily' => 'sapphire', 'carat' => 10.0], $clean);
     }
 
+    public function test_update_design_changes_only_the_stones_and_keeps_the_piece(): void
+    {
+        $before = ['metalFamily' => 'gold', 'goldColor' => 'yellow', 'stoneFamily' => 'diamond', 'stoneShape' => 'Round', 'stoneColourId' => 'colorless', 'carat' => 1];
+
+        [$instruction, $note] = StudioPack::materialsEdit($before, ['stoneShape' => 'Oval', 'stoneColourId' => 'black'] + $before, 'ring');
+
+        $this->assertStringStartsWith('Using the provided photo of the ring, change only the following:', $instruction);
+        $this->assertStringContainsString('Change the centre stone and any side stones to black diamond.', $instruction);
+        $this->assertStringContainsString('Recut the centre stone as an oval cut', $instruction);
+        $this->assertStringContainsString('the yellow gold colour and finish', $instruction);
+        $this->assertStringContainsString('the number, size and positions of the side stones', $instruction);
+        $this->assertStringNotContainsString('Change all of the metal', $instruction);
+        $this->assertStringNotContainsString('Create an image', $instruction);
+        $this->assertSame('updated to an oval-cut black diamond', $note);
+    }
+
+    public function test_update_design_reads_the_atelier_colour_over_the_specs_gem_word(): void
+    {
+        $before = ['stoneFamily' => 'sapphire', 'gem' => 'Pink', 'stoneShape' => 'Pear', 'carat' => 1];
+
+        [$instruction, $note] = StudioPack::materialsEdit($before, ['stoneColourId' => 'royal-blue', 'carat' => 2] + $before, 'earrings');
+
+        $this->assertStringContainsString('Change the centre stone and any side stones to royal blue sapphire.', $instruction);
+        $this->assertStringContainsString('Make the centre stone larger (about 2 ct)', $instruction);
+        $this->assertStringNotContainsString('Recut', $instruction);
+        $this->assertSame('updated to a 2 ct pear-cut royal blue sapphire', $note);
+    }
+
+    public function test_update_design_can_change_the_metal_or_remove_the_stone_alone(): void
+    {
+        $before = ['metalFamily' => 'gold', 'goldColor' => 'yellow', 'stoneFamily' => 'diamond', 'stoneShape' => 'Round', 'carat' => 1];
+
+        [$instruction, $note] = StudioPack::materialsEdit($before, ['goldColor' => 'rose'] + $before);
+        $this->assertStringContainsString('Change all of the metal (band, setting and prongs) to rose gold.', $instruction);
+        $this->assertStringContainsString('; every stone;', $instruction);
+        $this->assertSame('updated to rose gold', $note);
+
+        [$instruction, $note] = StudioPack::materialsEdit($before, ['stoneFamily' => 'none'] + $before);
+        $this->assertStringContainsString('Remove the centre stone', $instruction);
+        $this->assertSame('centre stone removed', $note);
+    }
+
     public function test_refusal_codes_are_known_and_have_plain_copy(): void
     {
         $this->assertTrue(StudioPack::isRefusalCode('off_topic'));

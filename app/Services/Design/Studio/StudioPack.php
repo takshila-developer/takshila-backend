@@ -222,6 +222,28 @@ final class StudioPack
         'emerald' => 'Green',
     ];
 
+    /** The gem atelier's colour ids, as words the image model understands. */
+    private const ATELIER_COLOURS = [
+        'colorless' => 'colorless',
+        'near-colorless' => 'near-colorless',
+        'faint-yellow' => 'faint yellow',
+        'champagne' => 'champagne',
+        'black' => 'black',
+        'royal-blue' => 'royal blue',
+        'cornflower-blue' => 'cornflower blue',
+        'montana' => 'Montana teal-blue',
+        'ruby-red' => 'ruby red',
+        'pink-rose' => 'rose pink',
+        'canary-yellow' => 'canary yellow',
+        'amber-orange' => 'amber orange',
+        'bottle-green' => 'bottle green',
+        'lime-green' => 'lime green',
+        'peacock-teal' => 'peacock teal',
+        'regal-purple' => 'regal purple',
+        'alexandrite' => 'alexandrite purple-grey',
+        'white' => 'white',
+    ];
+
     private const DETAIL_PHRASES = [
         'Hidden halo' => 'a hidden halo',
         'Halo' => 'a halo',
@@ -929,6 +951,133 @@ final class StudioPack
         }
 
         return $clean;
+    }
+
+    /**
+     * "Update design" as an edit of the image on show: it names only what moved in the panel,
+     * so the image model changes the stones (or metal) and leaves the piece itself alone.
+     *
+     * @param  array<string, mixed>  $before  The materials the image on show was rendered with.
+     * @param  array<string, mixed>  $after
+     * @return array{0: string, 1: string} The image-model instruction, and the version's note.
+     */
+    public static function materialsEdit(array $before, array $after, string $piece = 'piece'): array
+    {
+        $metal = self::metalWords($after);
+        $metalChanged = $metal !== self::metalWords($before);
+        $family = (string) ($after['stoneFamily'] ?? 'diamond');
+        $familyBefore = (string) ($before['stoneFamily'] ?? 'diamond');
+        $shape = mb_strtolower((string) ($after['stoneShape'] ?? 'Round'));
+        $colour = self::colourWords($after);
+        $carat = self::caratOf($after);
+        $caratChanged = abs($carat - self::caratOf($before)) >= 0.01;
+        $caratText = rtrim(rtrim(number_format($carat, 2, '.', ''), '0'), '.');
+        $stone = self::withArticle(($caratChanged ? "{$caratText} ct " : '')."{$shape}-cut {$colour} {$family}");
+
+        $changes = [];
+        if ($metalChanged) {
+            $changes[] = "Change all of the metal (band, setting and prongs) to {$metal}.";
+        }
+        $stoneChanges = [];
+        if ($family === 'none') {
+            if ($familyBefore !== 'none') {
+                $stoneChanges[] = 'Remove the centre stone and close its setting with smooth polished metal.';
+            }
+        } elseif ($familyBefore === 'none') {
+            $stoneChanges[] = "Set {$stone} as the centre stone, in a setting that suits the piece.";
+        } else {
+            if ($family !== $familyBefore || $colour !== self::colourWords($before)) {
+                $stoneChanges[] = "Change the centre stone and any side stones to {$colour} {$family}.";
+            }
+            if ($shape !== mb_strtolower((string) ($before['stoneShape'] ?? 'Round'))) {
+                $stoneChanges[] = 'Recut the centre stone as '.self::withArticle($shape).' cut, reshaping only the prongs, '
+                    .'bezel or halo directly around it so they fit. The side stones keep their own cut.';
+            }
+            if ($caratChanged) {
+                $stoneChanges[] = 'Make the centre stone '.($carat > self::caratOf($before) ? 'larger' : 'smaller')
+                    ." (about {$caratText} ct), resizing only the prongs, bezel or halo that hold it.";
+            }
+        }
+        array_push($changes, ...$stoneChanges);
+        if ($changes === []) {
+            $changes[] = $family === 'none'
+                ? "Show the piece in {$metal} with no centre stone."
+                : "Show the centre stone as {$stone} and the metal as {$metal}.";
+        }
+
+        $keep = [
+            'the shape, width and profile of the band or chain and every detail on it',
+            'the setting style and gallery',
+            'the number, size and positions of the side stones',
+        ];
+        if (! $metalChanged) {
+            $keep[] = 'the '.self::metalWords($before).' colour and finish';
+        }
+        if ($stoneChanges === []) {
+            $keep[] = 'every stone';
+        }
+        $keep[] = 'the proportions, camera angle, framing, background and lighting';
+
+        $instruction = "Using the provided photo of the {$piece}, change only the following:\n- ".implode("\n- ", $changes)
+            ."\nKeep everything else exactly as it is in the photo: ".implode('; ', $keep).'. '
+            .'If the photo shows a pair, make the same change to both. This is a retouch of this exact piece, not a new design.';
+
+        $removed = $family === 'none' && $familyBefore !== 'none';
+        $parts = array_values(array_filter([
+            $metalChanged ? $metal : null,
+            $stoneChanges !== [] && ! $removed ? $stone : null,
+        ]));
+        $note = match (true) {
+            $removed => $metalChanged ? "updated to {$metal} with no centre stone" : 'centre stone removed',
+            $parts === [] => 'materials updated',
+            default => 'updated to '.implode(' with ', $parts),
+        };
+
+        return [$instruction, $note];
+    }
+
+    /**
+     * @param  array<string, mixed>  $materials
+     */
+    private static function metalWords(array $materials): string
+    {
+        return match ($materials['metalFamily'] ?? 'gold') {
+            'platinum' => 'platinum',
+            'silver' => 'sterling silver',
+            'gold-plated' => (in_array($materials['goldPlating'] ?? null, ['rose', 'white'], true) ? $materials['goldPlating'] : 'yellow')
+                .' gold plated sterling silver',
+            default => (in_array($materials['goldColor'] ?? null, ['rose', 'white'], true) ? $materials['goldColor'] : 'yellow').' gold',
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $materials
+     */
+    private static function colourWords(array $materials): string
+    {
+        $id = $materials['stoneColourId'] ?? null;
+        if (is_string($id) && $id !== '') {
+            return self::ATELIER_COLOURS[$id] ?? str_replace('-', ' ', $id);
+        }
+        $gem = $materials['gem'] ?? null;
+        if (is_string($gem) && $gem !== '') {
+            return mb_strtolower($gem);
+        }
+
+        return ($materials['stoneFamily'] ?? 'diamond') === 'sapphire' ? 'royal blue' : 'colorless';
+    }
+
+    /**
+     * @param  array<string, mixed>  $materials
+     */
+    private static function caratOf(array $materials): float
+    {
+        return is_numeric($materials['carat'] ?? null) ? (float) $materials['carat'] : 1.0;
+    }
+
+    private static function withArticle(string $words): string
+    {
+        return (preg_match('/^[aeiou8]/i', $words) ? 'an ' : 'a ').$words;
     }
 
     /**
