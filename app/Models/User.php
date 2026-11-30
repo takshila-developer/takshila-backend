@@ -87,6 +87,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'artisan_approved_at' => 'datetime',
             'referral_attributed_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'privacy_opted_out_at' => 'datetime',
         ];
     }
 
@@ -139,6 +140,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 ->all(),
             'is_super_admin' => $this->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD),
             'terms_accepted' => $this->hasAcceptedCurrentTerms(),
+            'privacy_opt_out' => $this->privacy_opted_out_at !== null,
             'created_at' => $this->created_at,
         ];
     }
@@ -155,6 +157,16 @@ class User extends Authenticatable implements MustVerifyEmail
             'terms_accepted_at' => now(),
             'terms_version' => (string) config('legal.terms_version'),
         ])->save();
+    }
+
+    /** "Opt out of sale/sharing and targeted advertising", kept from the first opt-out. Not mass assignable on purpose. */
+    public function setPrivacyOptOut(bool $optedOut): void
+    {
+        if ($optedOut === ($this->privacy_opted_out_at !== null)) {
+            return;
+        }
+
+        $this->forceFill(['privacy_opted_out_at' => $optedOut ? now() : null])->save();
     }
 
     /**
