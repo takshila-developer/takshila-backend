@@ -47,6 +47,7 @@ class Order extends Model
         'nft_tx_hash',
         'nft_minted_at',
         'share_token',
+        'amplitude_device_id',
     ];
 
     protected $casts = [

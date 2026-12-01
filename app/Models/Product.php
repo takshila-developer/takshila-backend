@@ -140,6 +140,23 @@ class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
+    /** The Design Studio session that produced this product, if any. */
+    public function designSession(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(DesignSession::class, 'product_id')->latestOfMany();
+    }
+
+    /**
+     * Stable design id shared with the studio's analytics events
+     * (same value the studio API returns as the session id).
+     */
+    public function analyticsDesignId(): ?string
+    {
+        $session = $this->designSession;
+
+        return $session ? ($session->public_id ?: (string) $session->id) : null;
+    }
+
     public function post()
     {
         return $this->hasOne(Post::class);
