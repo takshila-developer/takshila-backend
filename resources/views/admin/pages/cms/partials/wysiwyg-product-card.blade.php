@@ -1,5 +1,5 @@
 {{-- One product card styled like the real homepage ProductCard, with inline-editable
-     name/price/detail/badge + an image upload overlay + an optional "paste a product URL" fetch. --}}
+     name/price/detail/badge + an image upload overlay + an optional product fetch. --}}
 <div data-row class="cms-product-card flex w-[220px] shrink-0 flex-col gap-0 desktop:w-[250px]">
     <div class="group relative aspect-[81/100] overflow-hidden bg-[#EFE5D8]">
         @include('admin.pages.cms.partials.wysiwyg-image', [
@@ -22,15 +22,16 @@
     </div>
     <input type="text" name="{{ $name }}[detail]" value="{{ $item['detail'] ?? '' }}"
         class="cms-edit cms-product-detail bg-transparent font-afacad text-[13px] text-[#7A5D63]">
-    <input type="hidden" name="{{ $name }}[product_id]" value="{{ $item['product_id'] ?? '' }}" class="cms-product-id">
     <input type="hidden" name="{{ $name }}[href]" value="{{ $item['href'] ?? '' }}" class="cms-product-href">
 
-    <div class="mt-1 flex items-center gap-1">
-        <input type="text" value="{{ $item['href'] ?? '' }}" class="cms-edit cms-product-url flex-1 bg-transparent text-[10px] text-gray-400"
-            placeholder="Paste product URL to auto-fill…">
-        <button type="button" class="cms-product-fetch-btn shrink-0 rounded border border-[#2B1016] px-1.5 py-0.5 text-[10px]">Fetch</button>
-    </div>
-    <div class="cms-product-fetch-status text-[10px]"></div>
+    @if (($enableProductFetch ?? true) && $sectionKey !== 'engagement')
+        <div class="mt-1 flex items-center gap-1">
+            <input type="text" value="{{ $item['href'] ?? '' }}" class="cms-edit cms-product-url flex-1 bg-transparent text-[10px] text-gray-400"
+                placeholder="Paste product URL to auto-fill…">
+            <button type="button" class="cms-product-fetch-btn shrink-0 rounded border border-[#2B1016] px-1.5 py-0.5 text-[10px]">Fetch</button>
+        </div>
+        <div class="cms-product-fetch-status text-[10px]"></div>
+    @endif
 
     <button type="button" data-remove-row class="mt-1 self-start text-[10px] text-red-500">Remove</button>
 </div>

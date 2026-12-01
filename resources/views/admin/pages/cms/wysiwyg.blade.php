@@ -590,29 +590,41 @@
                     <div class="mt-6 flex flex-col gap-4 text-left">
                         @foreach ($engagementTabs as $t => $tabGroup)
                             @php $tabCampaign = $tabGroup['campaign'] ?? $campaign; @endphp
-                            <div class="rounded border border-[#EADFD3] bg-white/50 p-3">
+                            <div class="rounded border border-[#EADFD3] bg-white/50 p-3" data-engagement-tab="{{ $t }}">
                                 <div class="mb-3 flex flex-wrap items-center gap-2">
                                     <span class="text-[10px] uppercase text-gray-500">Tab {{ $t + 1 }}</span>
                                     <input type="text" name="data[tab_products][{{ $t }}][label]" value="{{ $tabGroup['label'] ?? '' }}" class="cms-edit border-b border-[#2B1016] pb-1 font-afacad text-[11px] font-semibold uppercase tracking-[1.8px] text-[#2B1016]">
+                                    <label class="flex items-center gap-1 text-[10px] text-gray-500">
+                                        Tag slug
+                                        <input type="text" name="data[tab_products][{{ $t }}][slug]" value="{{ $tabGroup['slug'] ?? '' }}" data-engagement-tag-slug="{{ $t }}" class="cms-edit w-32 border-b border-[#2B1016] bg-transparent px-1 text-xs text-[#2B1016]" placeholder="e.g. solitaire">
+                                    </label>
+                                    <button type="button" data-engagement-fetch-products="{{ $t }}" class="shrink-0 rounded border border-[#2B1016] px-2 py-1 text-[10px]">Fetch 9 products</button>
+                                    <span data-engagement-products-status="{{ $t }}" class="text-[10px]"></span>
                                 </div>
                                 <div class="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
-                                    <div class="self-start rounded border border-[#EADFD3] bg-white p-3">
+                                    <div class="cms-engagement-campaign-card self-start rounded border border-[#EADFD3] bg-white p-3">
                                         <span class="text-[10px] uppercase text-gray-500">Campaign card</span>
                                         @include('admin.pages.cms.partials.wysiwyg-image', ['name' => "data[tab_products][{$t}][campaign][image]", 'value' => $tabCampaign['image'] ?? '', 'imgClass' => 'aspect-[300/420] w-full max-w-[220px] object-cover', 'page' => $page, 'sectionKey' => 'engagement'])
-                                        <input type="text" name="data[tab_products][{{ $t }}][campaign][heading]" value="{{ $tabCampaign['heading'] ?? '' }}" class="cms-edit mt-2 w-full bg-transparent font-cormorant text-xl">
-                                        <input type="text" name="data[tab_products][{{ $t }}][campaign][subcopy]" value="{{ $tabCampaign['subcopy'] ?? '' }}" class="cms-edit w-full bg-transparent text-xs text-[#7A5D63]">
+                                        <input type="hidden" name="data[tab_products][{{ $t }}][campaign][product_id]" value="{{ $tabCampaign['product_id'] ?? '' }}" class="cms-engagement-campaign-product-id" @if (empty($tabCampaign['product_id'])) disabled @endif>
+                                        <input type="hidden" name="data[tab_products][{{ $t }}][campaign][href]" value="{{ $tabCampaign['href'] ?? '' }}" class="cms-engagement-campaign-href">
+                                        <input type="text" name="data[tab_products][{{ $t }}][campaign][heading]" value="{{ $tabCampaign['heading'] ?? '' }}" class="cms-edit cms-engagement-campaign-heading mt-2 w-full bg-transparent font-cormorant text-xl">
+                                        <input type="text" name="data[tab_products][{{ $t }}][campaign][subcopy]" value="{{ $tabCampaign['subcopy'] ?? '' }}" class="cms-edit cms-engagement-campaign-subcopy w-full bg-transparent text-xs text-[#7A5D63]">
+                                        <div class="mt-2 flex gap-1">
+                                            <input type="text" value="{{ $tabCampaign['href'] ?? '' }}" class="cms-edit cms-engagement-campaign-url min-w-0 flex-1 bg-transparent text-[10px] text-gray-400" placeholder="Paste campaign product URL">
+                                            <button type="button" data-engagement-fetch-campaign="{{ $t }}" class="shrink-0 rounded border border-[#2B1016] px-1.5 py-0.5 text-[10px]">Fetch</button>
+                                        </div>
+                                        <div data-engagement-campaign-status="{{ $t }}" class="text-[10px]"></div>
                                     </div>
                                     <div class="min-w-0">
-                                        <p class="mb-2 text-[10px] text-gray-500">Products shown when this tab is selected — paste a product URL and Fetch.</p>
+                                        <p class="mb-2 text-[10px] text-gray-500">Nine products matching the tab slug are shown beside the campaign card.</p>
                                         <div id="engagement_tab{{ $t }}_rows" class="flex gap-4 overflow-x-auto pb-3">
                                             @foreach (($tabGroup['items'] ?? []) as $i => $item)
-                                                @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][{$i}]", 'item' => $item, 'page' => $page, 'sectionKey' => 'engagement'])
+                                                @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][{$i}]", 'item' => $item, 'page' => $page, 'sectionKey' => 'engagement', 'enableProductFetch' => false])
                                             @endforeach
                                         </div>
                                         <template id="engagement_tab{{ $t }}_template">
-                                            @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][__INDEX__]", 'item' => $emptyProduct, 'page' => $page, 'sectionKey' => 'engagement'])
+                                            @include('admin.pages.cms.partials.wysiwyg-product-card', ['name' => "data[tab_products][{$t}][items][__INDEX__]", 'item' => $emptyProduct, 'page' => $page, 'sectionKey' => 'engagement', 'enableProductFetch' => false])
                                         </template>
-                                        <button type="button" data-add-row="engagement_tab{{ $t }}" class="rounded-full border border-[#2B1016] px-3 py-1 text-xs">+ Add ring</button>
                                     </div>
                                 </div>
                             </div>
@@ -828,6 +840,7 @@
             const CSRF = "{{ csrf_token() }}";
             const UPLOAD_URL = "{{ route('admin.cms.upload-image') }}";
             const RESOLVE_URL = "{{ route('admin.cms.resolve-product') }}";
+            const ENGAGEMENT_PRODUCTS_URL = "{{ route('admin.cms.engagement-products') }}";
             let rowCounter = Date.now();
 
             // Auto-grow textareas so multi-line copy doesn't get clipped.
@@ -884,7 +897,7 @@
                     .fail((xhr) => alert(xhr.responseJSON?.message || 'Upload failed'));
             });
 
-            // Product-URL auto-fill for halloween/engagement/product_showcase product cards.
+            // Product-URL auto-fill for CMS product cards that still use manual URL lookup.
             $(document).on('click', '.cms-product-fetch-btn', function () {
                 const $row = $(this).closest('.cms-product-card');
                 const url = $row.find('.cms-product-url').val().trim();
@@ -910,6 +923,127 @@
                         }
                     })
                     .fail((xhr) => $status.text(xhr.responseJSON?.message || "Couldn't resolve URL.").css('color', '#dc2626'));
+            });
+
+            function campaignProductIdForTab(tabIndex) {
+                const $tab = $('[data-engagement-tab="' + tabIndex + '"]');
+                const hiddenId = $tab.find('.cms-engagement-campaign-product-id').val();
+                if (hiddenId) return String(hiddenId);
+
+                const url = $tab.find('.cms-engagement-campaign-url').val().trim();
+                const match = url.match(/\/product\/(\d+)/) || url.match(/^(\d+)$/);
+                return match ? match[1] : '';
+            }
+
+            function fillProductCard($row, product) {
+                $row.find('.cms-product-id').val(product.product_id).prop('disabled', false);
+                $row.find('.cms-product-name').val(product.name);
+                $row.find('.cms-product-price').val(product.price);
+                $row.find('.cms-product-detail').val(product.detail);
+                $row.find('.cms-product-badge').val(product.badge || '');
+                $row.find('.cms-product-href').val(product.href);
+                const $image = $row.find('.cms-wimg').first();
+                $image.find('.cms-wimg-url').val(product.image);
+                $image.find('.cms-wimg-preview').attr('src', product.image);
+            }
+
+            $(document).on('input', '[data-engagement-tag-slug]', function () {
+                const tabIndex = $(this).data('engagement-tag-slug');
+                const $tab = $('[data-engagement-tab="' + tabIndex + '"]');
+                $tab.find('.cms-engagement-campaign-product-id').val('').prop('disabled', true);
+                $tab.find('.cms-engagement-campaign-href').val('');
+                $tab.find('[data-engagement-campaign-status]').text('Fetch the campaign product again for this slug.').css('color', '#6b7280');
+            });
+
+            $(document).on('input', '.cms-engagement-campaign-url', function () {
+                const $tab = $(this).closest('.rounded.border');
+                $tab.find('.cms-engagement-campaign-product-id').val('').prop('disabled', true);
+                $tab.find('.cms-engagement-campaign-href').val('');
+                $tab.find('[data-engagement-campaign-status]').text('');
+            });
+
+            $(document).on('click', '[data-engagement-fetch-campaign]', function () {
+                const tabIndex = $(this).data('engagement-fetch-campaign');
+                const $tab = $('[data-engagement-tab="' + tabIndex + '"]');
+                const tagSlug = $tab.find('[data-engagement-tag-slug]').val().trim();
+                const url = $tab.find('.cms-engagement-campaign-url').val().trim();
+                const $status = $tab.find('[data-engagement-campaign-status]');
+
+                if (!tagSlug) {
+                    $status.text('Enter the tab tag slug first.').css('color', '#dc2626');
+                    return;
+                }
+                if (!url) {
+                    $status.text('Paste a campaign product URL first.').css('color', '#dc2626');
+                    return;
+                }
+
+                $status.text('Checking product tag…').css('color', '#6b7280');
+                $.ajax({
+                    url: RESOLVE_URL,
+                    type: 'POST',
+                    data: { url: url, tag_slug: tagSlug, _token: CSRF }
+                })
+                    .done((res) => {
+                        const product = res.product;
+                        if (!product || String(product.tag_slug || '').toLowerCase() !== tagSlug.toLowerCase()) {
+                            $status.text('The product does not match this tab tag slug.').css('color', '#dc2626');
+                            return;
+                        }
+
+                        $tab.find('.cms-engagement-campaign-product-id').val(product.product_id).prop('disabled', false);
+                        $tab.find('.cms-engagement-campaign-href').val(product.href);
+                        $tab.find('.cms-engagement-campaign-heading').val(product.name);
+                        $tab.find('.cms-engagement-campaign-subcopy').val(product.price + ' · ' + product.detail);
+                        $tab.find('.cms-engagement-campaign-card .cms-wimg-url').val(product.image);
+                        $tab.find('.cms-engagement-campaign-card .cms-wimg-preview').attr('src', product.image);
+                        $status.text('Campaign product loaded ✓ Save this section to publish.').css('color', '#16a34a');
+                        $tab.find('[data-engagement-fetch-products]').trigger('click');
+                    })
+                    .fail((xhr) => $status.text(xhr.responseJSON?.message || "Couldn't resolve campaign product.").css('color', '#dc2626'));
+            });
+
+            $(document).on('click', '[data-engagement-fetch-products]', function () {
+                const tabIndex = $(this).data('engagement-fetch-products');
+                const $tab = $('[data-engagement-tab="' + tabIndex + '"]');
+                const tagSlug = $tab.find('[data-engagement-tag-slug]').val().trim();
+                const $status = $tab.find('[data-engagement-products-status]');
+                const campaignProductId = campaignProductIdForTab(tabIndex);
+
+                if (!tagSlug) {
+                    $status.text('Enter the tab tag slug first.').css('color', '#dc2626');
+                    return;
+                }
+
+                $status.text('Checking tag and loading products…').css('color', '#6b7280');
+                $.ajax({
+                    url: ENGAGEMENT_PRODUCTS_URL,
+                    type: 'POST',
+                    data: {
+                        tag_slug: tagSlug,
+                        campaign_product_id: campaignProductId,
+                        _token: CSRF
+                    }
+                })
+                    .done((res) => {
+                        const products = (res.products || [])
+                            .filter((product) => String(product.product_id) !== campaignProductId)
+                            .filter((product, index, list) =>
+                                list.findIndex((candidate) => String(candidate.product_id) === String(product.product_id)) === index
+                            )
+                            .slice(0, 9);
+                        const $rows = $('#engagement_tab' + tabIndex + '_rows').empty();
+                        const template = document.getElementById('engagement_tab' + tabIndex + '_template');
+
+                        products.forEach((product) => {
+                            const html = template.innerHTML.split('__INDEX__').join(String(rowCounter++));
+                            $rows.append(html);
+                            fillProductCard($rows.children('[data-row]').last(), product);
+                        });
+
+                        $status.text('Loaded ' + products.length + ' products ✓ Save this section to publish.').css('color', '#16a34a');
+                    })
+                    .fail((xhr) => $status.text(xhr.responseJSON?.message || "Couldn't fetch products for this tag.").css('color', '#dc2626'));
             });
 
             $(document).on('click', '.cms-community-product-fetch-btn', function () {

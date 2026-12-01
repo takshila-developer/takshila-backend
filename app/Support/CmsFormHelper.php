@@ -11,7 +11,6 @@ class CmsFormHelper
      */
     public const PRODUCT_LIST_PATHS = [
         'halloween' => ['products'],
-        'engagement' => ['items'],
         'product_showcase' => ['items'],
     ];
 

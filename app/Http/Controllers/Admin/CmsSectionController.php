@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CmsSection;
 use App\Models\Product;
+use App\Models\Tag;
 use App\Services\ImageUrlService;
+use App\Services\JewelryCalculationService;
 use App\Services\S3StorageService;
 use App\Support\CmsFormHelper;
 use Illuminate\Http\JsonResponse;
@@ -61,14 +63,14 @@ class CmsSectionController extends Controller
     }
 
     /**
-     * Resolve a storefront product URL (or bare id) into the card fields used by the
-     * homepage CMS's product-list sections (halloween picks, engagement ring tabs,
-     * first fine jewelry) so editors can paste a link instead of typing product data.
+     * Resolve a storefront product URL (or bare id) into the card fields used by
+     * homepage CMS product cards.
      */
     public function resolveProduct(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'url' => ['required', 'string', 'max:2048'],
+            'tag_slug' => ['sometimes', 'required', 'string', 'max:100'],
         ]);
 
         $productId = $this->productIdFromUrl($validated['url']);
@@ -80,7 +82,7 @@ class CmsSectionController extends Controller
             ], 422);
         }
 
-        $product = Product::with('category.parent')->find($productId);
+        $product = Product::with(['category.parent', 'tags'])->find($productId);
 
         // Same visibility rule as the public product page, so the card never links to a 404.
         if (! $product || ! $product->is_active || ! $product->is_community_uploaded) {
@@ -90,24 +92,122 @@ class CmsSectionController extends Controller
             ], 404);
         }
 
-        $name = trim((string) $product->name) ?: 'Untitled product';
-        $price = $product->isCustomListing()
-            ? (float) ($product->price ?? 0)
-            : (float) $product->getDisplayPrice();
+        $tagSlug = null;
+        if (isset($validated['tag_slug'])) {
+            $tagSlug = strtolower(trim($validated['tag_slug']));
+            $platformTagExists = Tag::query()
+                ->whereRaw('LOWER(category) = ?', ['platform'])
+                ->whereRaw('LOWER(slug) = ?', [$tagSlug])
+                ->exists();
+            $productHasPlatformTag = $product->tags->contains(
+                fn (Tag $tag): bool => strtolower((string) $tag->category) === 'platform'
+                    && strtolower((string) $tag->slug) === $tagSlug
+            );
+
+            if (! $platformTagExists) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Platform tag \"{$tagSlug}\" was not found.",
+                ], 404);
+            }
+
+            if (! $productHasPlatformTag) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Product #{$productId} does not have the platform tag \"{$tagSlug}\".",
+                ], 422);
+            }
+        }
+
+        $productData = $this->productCardData($product);
+        if ($tagSlug !== null) {
+            $productData['tag_slug'] = $tagSlug;
+        }
 
         return response()->json([
             'success' => true,
-            'product' => [
-                'product_id' => $product->id,
-                // AI-generated names are often all lowercase; the storefront title-cases those.
-                'name' => $name === mb_strtolower($name) ? Str::title($name) : $name,
-                'price' => '$'.rtrim(rtrim(number_format($price, 2), '0'), '.'),
-                'detail' => $this->productDetail($product),
-                'image' => app(ImageUrlService::class)->getProductImageUrl($product),
-                'badge' => null,
-                'href' => '/product/'.$product->id.($product->slug ? '-'.$product->slug : ''),
-            ],
+            'product' => $productData,
         ]);
+    }
+
+    /**
+     * Resolve the first nine public products for an engagement tab's platform tag.
+     */
+    public function engagementProducts(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tag_slug' => ['required', 'string', 'max:100'],
+            'campaign_product_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $tagSlug = strtolower(trim($validated['tag_slug']));
+
+        $tagExists = Tag::query()
+            ->whereRaw('LOWER(category) = ?', ['platform'])
+            ->whereRaw('LOWER(slug) = ?', [$tagSlug])
+            ->exists();
+
+        if (! $tagExists) {
+            return response()->json([
+                'success' => false,
+                'message' => "Platform tag \"{$tagSlug}\" was not found.",
+            ], 404);
+        }
+
+        $calculationService = new JewelryCalculationService();
+        $imageUrlService = new ImageUrlService();
+        $products = Product::query()
+            ->where('products.is_active', true)
+            ->where('products.is_community_uploaded', true)
+            ->whereHas('tags', function ($query) use ($tagSlug): void {
+                $query->whereRaw('LOWER(tags.category) = ?', ['platform'])
+                    ->whereRaw('LOWER(tags.slug) = ?', [$tagSlug]);
+            })
+            ->when(
+                ! empty($validated['campaign_product_id']),
+                fn ($query) => $query->where('products.id', '<>', (int) $validated['campaign_product_id'])
+            )
+            ->with(['category.parent', 'mediaItems'])
+            ->orderByDesc('products.created_at')
+            ->orderByDesc('products.id')
+            ->limit(9)
+            ->get()
+            ->map(fn (Product $product): array => $this->productCardData(
+                $product,
+                $calculationService,
+                $imageUrlService,
+            ))
+            ->values()
+            ->all();
+
+        return response()->json([
+            'success' => true,
+            'products' => $products,
+        ]);
+    }
+
+    /**
+     * @return array{product_id: int, name: string, price: string, detail: string, image: string, badge: null, href: string}
+     */
+    private function productCardData(
+        Product $product,
+        ?JewelryCalculationService $calculationService = null,
+        ?ImageUrlService $imageUrlService = null,
+    ): array {
+        $name = trim((string) $product->name) ?: 'Untitled product';
+        $price = $product->isCustomListing()
+            ? (float) ($product->price ?? 0)
+            : (float) $product->getDisplayPrice($calculationService);
+
+        return [
+            'product_id' => $product->id,
+            // AI-generated names are often all lowercase; the storefront title-cases those.
+            'name' => $name === mb_strtolower($name) ? Str::title($name) : $name,
+            'price' => '$'.rtrim(rtrim(number_format($price, 2), '0'), '.'),
+            'detail' => $this->productDetail($product),
+            'image' => ($imageUrlService ?? app(ImageUrlService::class))->getProductImageUrl($product),
+            'badge' => null,
+            'href' => '/product/'.$product->id.($product->slug ? '-'.$product->slug : ''),
+        ];
     }
 
     private function productIdFromUrl(string $url): ?int
