@@ -14,6 +14,7 @@ use App\Services\Auth\RefreshTokenService;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\CookieConsentController;
 use App\Http\Controllers\Api\TermsAcceptanceController;
+use App\Http\Controllers\Api\NewsletterController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
@@ -73,6 +74,13 @@ Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
 Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1,contacts');
+Route::post('/newsletter', [NewsletterController::class, 'store'])
+    ->middleware(['auth:sanctum', 'throttle:10,1,newsletter']);
+Route::get('/newsletter/unsubscribe/{subscription}/{token}', [NewsletterController::class, 'unsubscribe'])
+    ->whereNumber('subscription')
+    ->where('token', '[A-Za-z0-9]{64}')
+    ->middleware(['signed', 'throttle:30,1,newsletter-unsubscribe'])
+    ->name('newsletter.unsubscribe');
 // Public: visitors choose cookies before signing in
 Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->middleware('throttle:20,1,cookie-consents');
 Route::middleware('auth:sanctum')->group(function () {
