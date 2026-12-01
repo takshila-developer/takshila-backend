@@ -126,6 +126,7 @@ class GoogleAuthController extends Controller
                 'message' => 'Google authentication successful',
                 'data' => [
                     'user' => $user->fresh()->toApiAuthPayload(),
+                    'is_new_user' => $user->wasRecentlyCreated,
                     'access_token' => $token,
                     'token_type' => 'Bearer',
                 ]

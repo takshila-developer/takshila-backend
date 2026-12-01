@@ -2170,6 +2170,9 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                 app(\App\Services\PlatformNotificationDispatcher::class)
                     ->submissionDecision($submission->fresh(), $orderItem, true);
 
+                app(\App\Services\Analytics\OrderAnalyticsService::class)
+                    ->cadReviewed(request(), $orderItem->order, $submission->fresh(), $orderItem, true);
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Product approved submission approved successfully',
@@ -2209,6 +2212,9 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
 
                 app(\App\Services\PlatformNotificationDispatcher::class)
                     ->submissionDecision($submission->fresh(), $orderItem, false);
+
+                app(\App\Services\Analytics\OrderAnalyticsService::class)
+                    ->cadReviewed($request, $orderItem->order, $submission->fresh(), $orderItem, false);
 
                 return response()->json([
                     'success' => true,
@@ -2563,6 +2569,8 @@ Route::post('/place', function (Request $request) {
             'payment_status'     => 'pending',
             'order_number'       => $orderNumber,
             'amount'             => 0, // updated below after summing items
+            // Validated by CaptureAmplitudeDevice; lets the Stripe redirect send order events.
+            'amplitude_device_id' => $request->header('X-Amplitude-Device-Id') ?: null,
         ]);
 
         $totalAmount  = 0;
@@ -3795,6 +3803,9 @@ Route::get('/', function (Request $request) {
                     ->submissionDecision($submission->fresh(), $orderItem, true);
             }
 
+            app(\App\Services\Analytics\OrderAnalyticsService::class)
+                ->cadReviewed(request(), $order, $submission->fresh(), $orderItem, true);
+
             return response()->json([
                 'success' => true,
                 'message' => 'Product approved submission approved successfully',
@@ -3868,6 +3879,9 @@ Route::get('/', function (Request $request) {
                 app(\App\Services\PlatformNotificationDispatcher::class)
                     ->submissionDecision($submission->fresh(), $orderItem, false);
             }
+
+            app(\App\Services\Analytics\OrderAnalyticsService::class)
+                ->cadReviewed($request, $order, $submission->fresh(), $orderItem, false);
 
             return response()->json([
                 'success' => true,
@@ -4171,6 +4185,12 @@ Route::prefix('stripe/callback')->group(function () {
                     'session_id' => $sessionId
                 ]);
 
+                app(\App\Services\Analytics\OrderAnalyticsService::class)->orderPaid(
+                    $order,
+                    $session->currency ?? null,
+                    (array) ($session->payment_method_types ?? []),
+                );
+
                 // Upload product image to Pinata IPFS and mint NFT on-chain
                 try {
                     $order->loadMissing('items.product.category.parent');
@@ -4291,6 +4311,9 @@ Route::prefix('stripe/callback')->group(function () {
                         'order_number' => $order->order_number,
                         'session_id' => $sessionId
                     ]);
+
+                    app(\App\Services\Analytics\OrderAnalyticsService::class)
+                        ->paymentCancelled($order, $session->currency ?? null);
                 }
             }
 
@@ -4555,7 +4578,7 @@ Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-
                         $query->whereMatchesRootCategoryFilter((int) $request->input('root_category_id'));
                     }
                 )
-                ->with(['category', 'post.mediaItems'])
+                ->with(['category', 'post.mediaItems', 'designSession:design_sessions.id,design_sessions.product_id,design_sessions.public_id'])
                 ->withEngagementStats()
                 ->latest()
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -4578,6 +4601,7 @@ Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-
 
                 return [
                     'id' => $product->id,
+                    'design_id' => $product->analyticsDesignId(),
                     'name' => $product->name ?? 'Untitled',
                     'description' => $description,
                     'image' => $imageUrlService->getProductImageUrl($product),

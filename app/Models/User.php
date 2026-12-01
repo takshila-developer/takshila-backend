@@ -139,10 +139,26 @@ class User extends Authenticatable implements MustVerifyEmail
                 ->values()
                 ->all(),
             'is_super_admin' => $this->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD),
+            'is_internal' => $this->isInternalForAnalytics(),
             'terms_accepted' => $this->hasAcceptedCurrentTerms(),
             'privacy_opt_out' => $this->privacy_opted_out_at !== null,
             'created_at' => $this->created_at,
         ];
+    }
+
+    /**
+     * Staff and test accounts, excluded from analytics dashboards (Amplitude is_internal).
+     */
+    public function isInternalForAnalytics(): bool
+    {
+        $domain = strtolower((string) substr(strrchr((string) $this->email, '@') ?: '', 1));
+        if ($domain !== '' && in_array($domain, config('amplitude.internal_email_domains', []), true)) {
+            return true;
+        }
+
+        $this->loadMissing('roles');
+
+        return $this->roles->contains(fn ($role) => $role->guard_name === AdminPermissions::GUARD);
     }
 
     public function hasAcceptedCurrentTerms(): bool
