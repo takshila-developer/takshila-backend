@@ -6,6 +6,7 @@
 
 use App\Http\Controllers\Api\Artisan\AuthController;
 use App\Http\Controllers\Api\Artisan\CategoryController;
+use App\Http\Controllers\Api\Artisan\ImportTokenController;
 use App\Http\Controllers\Api\Artisan\OnboardingController as ArtisanOnboardingController;
 use App\Http\Controllers\Api\Artisan\OrderController;
 use App\Http\Controllers\Api\Artisan\OrderProductionStageController;
@@ -21,6 +22,8 @@ Route::prefix('artisan')->group(function () {
         ->middleware('throttle:10,1,artisan-login');
     Route::post('/spa/login', [AuthController::class, 'spaLogin'])
         ->middleware('throttle:10,1,artisan-login');
+    Route::post('/import/token', [ImportTokenController::class, 'store'])
+        ->middleware('throttle:10,1,artisan-import-token');
 
     // Applicants can complete onboarding before they have the merchant (artisan) role.
     Route::middleware('auth:sanctum')->group(function () {

@@ -22,6 +22,10 @@ return [
         'url' => env('API_FRONTEND_URL', 'https://takshila.co'),
     ],
 
+    'product_import' => [
+        'key' => env('PRODUCT_IMPORT_KEY'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
