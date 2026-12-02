@@ -14,6 +14,7 @@ class Blog extends Model
         'canonical_url',
         'slug',
         'content',
+        'sections',
         'thumbnail',
         'is_published',
         'published_at',
@@ -22,5 +23,6 @@ class Blog extends Model
     protected $casts = [
         'is_published' => 'boolean',
         'published_at' => 'datetime',
+        'sections' => 'array',
     ];
 }

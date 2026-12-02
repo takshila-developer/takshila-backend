@@ -5183,6 +5183,7 @@ Route::prefix('blog')->group(function () {
                         'canonical_url' => $blog->canonical_url,
                         'slug' => $blog->slug,
                         'content' => $blog->content,
+                        'sections' => $blog->sections ?? [],
                         'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
                         'published_at' => $blog->published_at ? $blog->published_at->format('Y-m-d H:i:s') : null,
                         'created_at' => $blog->created_at->format('Y-m-d H:i:s'),
