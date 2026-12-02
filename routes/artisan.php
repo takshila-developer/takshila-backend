@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Artisan\OrderStatusController;
 use App\Http\Controllers\Api\Artisan\OrderSubmissionController;
 use App\Http\Controllers\Api\Artisan\PostController;
 use App\Http\Controllers\Api\Artisan\ProductController;
+use App\Http\Controllers\Api\Artisan\TagController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('artisan')->group(function () {
@@ -69,6 +70,9 @@ Route::prefix('artisan')->group(function () {
             Route::delete('/products/{id}', [ProductController::class, 'destroy'])->whereNumber('id');
             Route::post('/products/bulk-delete', [ProductController::class, 'bulkDestroy']);
         });
+
+        Route::post('/tags', [TagController::class, 'store'])
+            ->middleware('permission:artisan.products.create|artisan.products.update,web');
 
         Route::middleware('permission:artisan.posts.view,web')->group(function () {
             Route::get('/posts', [PostController::class, 'index']);
