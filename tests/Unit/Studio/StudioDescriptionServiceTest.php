@@ -142,6 +142,37 @@ class StudioDescriptionServiceTest extends TestCase
         }
     }
 
+    public function test_a_brief_written_for_a_product_photo_gives_a_description_of_the_ring(): void
+    {
+        $brief = 'Macro studio product photograph of a [18k yellow gold / platinum / rose gold] ring with a [round diamond / oval emerald / cushion sapphire] center stone in a [prong / bezel] setting. '
+            .'Centered on a clean white seamless background with soft studio lighting, crisp reflections, sharp metal edges, and natural stone sparkle. 90mm macro lens, high-detail commercial catalog style.';
+        $spec = ['category' => 'Ring', 'shape' => 'Round', 'stone' => 'Diamond', 'style' => 'Classic'];
+        $materials = ['metalFamily' => 'gold', 'goldColor' => 'yellow', 'karat' => '18K', 'stoneFamily' => 'diamond', 'stoneShape' => 'Round', 'carat' => 1];
+        $conversation = [['kind' => 'brief', 'text' => $brief]];
+
+        [$service, $model] = $this->service(json_encode([
+            'description' => 'A round diamond rises from a four-prong setting on a polished 18K yellow gold band. '
+                .'Shown with crisp reflections in a high-detail catalog style. Sharp, clean edges let the stone’s natural sparkle lead.',
+        ]));
+        $written = $service->write($spec, $materials, $conversation, 'timeless');
+
+        $this->assertSame(
+            'A round diamond rises from a four-prong setting on a polished 18K yellow gold band. Sharp, clean edges let the stone’s natural sparkle lead.',
+            $written['text'],
+        );
+        $this->assertStringContainsString('Ignore everything about the photo', $model->sent[0]['messages'][0]['content']);
+        $this->assertStringContainsString('"metal":"18K yellow gold"', $model->sent[0]['messages'][1]['content']);
+
+        [$echo] = $this->service(json_encode(['description' => $brief]));
+        $fallback = $echo->write($spec, $materials, $conversation, 'timeless');
+
+        $this->assertSame('rules', $fallback['source']);
+        $this->assertSame(
+            'A classic ring in 18K yellow gold, set with a 1 ct round-cut colorless diamond. Classic proportions and quiet luxury. Made to order by Takshila’s jewelers.',
+            $fallback['text'],
+        );
+    }
+
     public function test_the_rules_description_follows_the_piece_and_its_stone(): void
     {
         $this->assertSame(
