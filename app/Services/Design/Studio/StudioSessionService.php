@@ -39,7 +39,10 @@ class StudioSessionService
 
     private const SKETCH_ONLY_EDIT = 'Match the attached photo or sketch';
 
-    public function __construct(private readonly StudioUnderstandService $understand) {}
+    public function __construct(
+        private readonly StudioUnderstandService $understand,
+        private readonly StudioDescriptionService $describer,
+    ) {}
 
     // ------------------------------------------------------------------ sessions
 
@@ -640,12 +643,21 @@ class StudioSessionService
 
     /**
      * Chooses a direction as v1, or, with $promote, locks the version on show as the piece to
-     * buy (that is when a Product is created).
+     * buy (that is when a Product is created). $materials are the panel's materials; $describe
+     * writes the product description for them when it is not written yet.
      *
+     * @param  array<string, mixed>|null  $materials
      * @return array<string, mixed>
      */
-    public function select(User $user, string $sessionKey, int $candidateId, bool $promote, bool $echo = true): array
-    {
+    public function select(
+        User $user,
+        string $sessionKey,
+        int $candidateId,
+        bool $promote,
+        bool $echo = true,
+        ?array $materials = null,
+        bool $describe = false,
+    ): array {
         $session = $this->find($sessionKey, $user->id);
         $candidate = DesignCandidate::query()
             ->where('design_session_id', $session->id)
@@ -668,10 +680,17 @@ class StudioSessionService
         $session->selected_candidate_id = $candidate->id;
         $messages = [];
         $product = null;
+        $description = null;
 
         if ($promote) {
+            if ($materials !== null) {
+                $meta = $this->metaOf($session);
+                $meta['materials'] = StudioPack::sanitizeMaterials($materials);
+                $session->meta = $meta;
+            }
+            $description = $this->descriptionFor($session, $candidate, $describe);
             try {
-                $product = $this->promoteCandidateToProduct($session, $candidate, $user);
+                $product = $this->promoteCandidateToProduct($session, $candidate, $user, $description);
             } catch (\Throwable $e) {
                 Log::error('Studio promote failed', ['session_id' => $session->id, 'candidate_id' => $candidate->id, 'error' => $e->getMessage()]);
 
@@ -718,6 +737,7 @@ class StudioSessionService
             'candidate' => $this->serializeCandidate($candidate),
             'product_id' => $product?->id ?? $session->product_id,
             'image_url' => $candidate->image_url,
+            'description' => $description,
         ];
     }
 
@@ -970,9 +990,9 @@ class StudioSessionService
         $message->save();
     }
 
-    private function promoteCandidateToProduct(DesignSession $session, DesignCandidate $candidate, User $user): Product
+    private function promoteCandidateToProduct(DesignSession $session, DesignCandidate $candidate, User $user, ?string $description): Product
     {
-        return DB::transaction(function () use ($session, $candidate, $user): Product {
+        return DB::transaction(function () use ($session, $candidate, $user, $description): Product {
             $meta = $this->metaOf($session);
             $generatePayload = is_array($meta['generate_payload'] ?? null) ? $meta['generate_payload'] : [];
             $name = $meta['named'] ? (string) $session->title : '';
@@ -984,6 +1004,9 @@ class StudioSessionService
                 'direction_key' => $candidate->direction_key,
                 'prompt' => $candidate->prompt_used,
             ]);
+            if ($description !== null) {
+                $productMeta['description'] = $description;
+            }
 
             $product = $session->product_id
                 ? Product::query()->whereKey($session->product_id)->where('user_id', $user->id)->first()
@@ -1021,6 +1044,86 @@ class StudioSessionService
         });
     }
 
+    /**
+     * The product description of the locked version in the materials it will be made in. It is
+     * written once (one text-model call) and reused until the version or materials change.
+     */
+    private function descriptionFor(DesignSession $session, DesignCandidate $candidate, bool $write): ?string
+    {
+        $meta = $this->metaOf($session);
+        $spec = $this->specOf($session);
+        $rendered = data_get($candidate->generation_meta, 'materials');
+        $materials = array_merge(
+            is_array($rendered) ? $rendered : StudioPack::materialsFromSpec($spec),
+            is_array($meta['materials'] ?? null) ? $meta['materials'] : [],
+        );
+        $key = sha1((string) json_encode([$candidate->id, StudioPack::materialWords($materials), $spec]));
+
+        $saved = is_array($meta['description'] ?? null) ? $meta['description'] : [];
+        $current = ($saved['key'] ?? null) === $key && is_string($saved['text'] ?? null) ? $saved['text'] : null;
+        // A description from the rules fallback is written again, in case the model is back.
+        if (! $write || ($current !== null && ($saved['source'] ?? null) === 'model')) {
+            return $current;
+        }
+
+        [$directionKey, $changes] = $this->lineageOf($session, $candidate);
+        $written = $this->describer->write($spec, $materials, $this->writtenByPerson($session), $directionKey, $changes);
+
+        $meta['description'] = ['text' => $written['text'], 'source' => $written['source'], 'key' => $key];
+        $session->meta = $meta;
+
+        return $written['text'];
+    }
+
+    /**
+     * The direction a version comes from, and what each version on the way to it changed.
+     *
+     * @return array{0: ?string, 1: list<string>}
+     */
+    private function lineageOf(DesignSession $session, DesignCandidate $candidate): array
+    {
+        $byId = $session->candidates()->get()->keyBy('id');
+        $changes = [];
+        $cursor = $candidate;
+        for ($i = 0; $i < 50 && $cursor !== null && $cursor->kind === DesignCandidate::KIND_VERSION; $i++) {
+            $note = trim((string) data_get($cursor->generation_meta, 'note'));
+            if ($note !== '' && $note !== self::SKETCH_ONLY_EDIT) {
+                array_unshift($changes, $note);
+            }
+            $cursor = $byId->get($cursor->parent_candidate_id);
+        }
+
+        return [$cursor?->direction_key, $changes];
+    }
+
+    /**
+     * Everything the person wrote, oldest first. Taps that carry no design (choosing a direction,
+     * asking for new ones), sketch-only placeholders and refused messages are left out.
+     *
+     * @return list<array{kind: ?string, text: string}>
+     */
+    private function writtenByPerson(DesignSession $session): array
+    {
+        $messages = $session->messages()->get()->values();
+        $written = [];
+        foreach ($messages as $i => $message) {
+            $kind = data_get($message->payload, 'kind');
+            $text = trim((string) $message->content);
+            if (
+                $message->role !== DesignMessage::ROLE_USER
+                || $text === ''
+                || in_array($kind, ['choice', 'regenerate'], true)
+                || in_array($text, [self::SKETCH_ONLY_BRIEF, self::SKETCH_ONLY_EDIT], true)
+                || data_get($messages->get($i + 1)?->payload, 'card.refused') !== null
+            ) {
+                continue;
+            }
+            $written[] = ['kind' => is_string($kind) ? $kind : null, 'text' => $text];
+        }
+
+        return $written;
+    }
+
     // ------------------------------------------------------------- serialization
 
     /**
@@ -1053,6 +1156,7 @@ class StudioSessionService
             'product_type_slug' => $session->product_type_slug,
             'selected_candidate_id' => $session->selected_candidate_id,
             'product_id' => $session->product_id,
+            'description' => is_string(data_get($meta, 'description.text')) ? $meta['description']['text'] : null,
             'round' => (int) ($meta['round'] ?? 0),
             'created_at' => $session->created_at?->toIso8601String(),
             'updated_at' => $session->updated_at?->toIso8601String(),

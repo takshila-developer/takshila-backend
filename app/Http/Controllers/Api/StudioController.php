@@ -117,6 +117,8 @@ class StudioController extends Controller
             'candidate_id' => ['required', 'integer'],
             'promote' => ['nullable', 'boolean'],
             'echo' => ['nullable', 'boolean'],
+            'materials' => ['nullable', 'array'],
+            'describe' => ['nullable', 'boolean'],
         ]);
 
         return $this->respond(fn () => $this->studio->select(
@@ -125,6 +127,8 @@ class StudioController extends Controller
             (int) $data['candidate_id'],
             (bool) ($data['promote'] ?? false),
             (bool) ($data['echo'] ?? true),
+            $data['materials'] ?? null,
+            (bool) ($data['describe'] ?? false),
         ));
     }
 
