@@ -5100,7 +5100,7 @@ Route::middleware('auth:sanctum')->prefix('studio')->group(function () {
     Route::post('/sessions', [$studio, 'store'])->middleware('throttle:20,1,studio-sessions');
     Route::get('/sessions/{id}', [$studio, 'show'])->where('id', $sessionId);
     Route::put('/sessions/{id}', [$studio, 'update'])->where('id', $sessionId);
-    Route::post('/sessions/{id}/select', [$studio, 'select'])->where('id', $sessionId);
+    Route::post('/sessions/{id}/select', [$studio, 'select'])->where('id', $sessionId)->middleware('throttle:30,1,studio-select');
 
     Route::post('/understand', [$studio, 'understand'])->middleware('throttle:30,1,studio-understand');
     Route::post('/directions', [$studio, 'directions'])->middleware(['throttle:10,1,studio-directions', 'permission:ai.image.generate,web']);

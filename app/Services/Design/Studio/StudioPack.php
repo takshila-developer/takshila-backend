@@ -257,6 +257,14 @@ final class StudioPack
         'Side stones' => 'side stones',
     ];
 
+    private const STYLE_WORDS = [
+        'Vintage' => 'vintage',
+        'Modern minimal' => 'minimal',
+        'Nature-inspired' => 'nature-inspired',
+        'Bold statement' => 'bold',
+        'Classic' => 'classic',
+    ];
+
     private const NAME_POOLS = [
         'style' => [
             'Vintage' => ['Margot', 'Belle', 'The Deco', 'Odette'],
@@ -1121,6 +1129,69 @@ final class StudioPack
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * The metal and centre stone of a materials snapshot in words, for example "14K rose gold"
+     * and "1.5 ct oval-cut colorless diamond". The stone is null for metal-only pieces.
+     *
+     * @param  array<string, mixed>  $materials
+     * @return array{metal: string, stone: ?string}
+     */
+    public static function materialWords(array $materials): array
+    {
+        $metal = self::metalWords($materials);
+        if (($materials['metalFamily'] ?? 'gold') === 'gold') {
+            $karat = in_array($materials['karat'] ?? null, ['10K', '14K', '18K'], true) ? $materials['karat'] : '14K';
+            $metal = $karat.' '.$metal;
+        }
+
+        $family = (string) ($materials['stoneFamily'] ?? 'diamond');
+        if ($family === 'none') {
+            return ['metal' => $metal, 'stone' => null];
+        }
+        $carat = rtrim(rtrim(number_format(self::caratOf($materials), 2, '.', ''), '0'), '.');
+        $shape = mb_strtolower((string) ($materials['stoneShape'] ?? 'Round'));
+
+        return ['metal' => $metal, 'stone' => "{$carat} ct {$shape}-cut ".self::colourWords($materials)." {$family}"];
+    }
+
+    /**
+     * A product description built from the Spec and the final materials, used when no model
+     * answers. It says what the piece is and what it is made of, never the person's own words.
+     *
+     * @param  array<string, mixed>  $spec
+     * @param  array<string, mixed>  $materials
+     */
+    public static function productDescription(array $spec, array $materials, ?string $directionKey = null): string
+    {
+        $category = (string) ($spec['category'] ?? 'Ring');
+        $plural = in_array($category, ['Earrings', 'Cufflinks'], true);
+        $words = self::materialWords($materials);
+
+        $piece = trim((self::STYLE_WORDS[$spec['style'] ?? ''] ?? '').' '.mb_strtolower($category));
+        $piece = ucfirst($plural ? $piece : self::withArticle($piece));
+        $sentences = [$words['stone'] === null
+            ? "{$piece} in polished {$words['metal']}."
+            : "{$piece} in {$words['metal']}, ".($plural ? 'each set' : 'set').' with '.self::withArticle($words['stone']).'.'];
+
+        $details = array_map(
+            fn (string $d) => self::DETAIL_PHRASES[$d] ?? mb_strtolower($d),
+            (array) ($spec['details'] ?? []),
+        );
+        if ($details !== []) {
+            $last = array_pop($details);
+            $sentences[] = 'Finished with '.($details === [] ? $last : implode(', ', $details).' and '.$last).'.';
+        }
+
+        foreach (self::DIRECTIONS as $direction) {
+            if ($direction['key'] === $directionKey) {
+                $sentences[] = $direction['lead'].'.';
+            }
+        }
+        $sentences[] = 'Made to order by Takshila’s jewelers.';
+
+        return implode(' ', $sentences);
     }
 
     // ------------------------------------------------------------ rules fallback
