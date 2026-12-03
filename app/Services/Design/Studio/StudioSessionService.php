@@ -49,11 +49,21 @@ class StudioSessionService
     public function find(string $key, int $userId): DesignSession
     {
         $session = DesignSession::findOwnedForUser($key, $userId);
-        if (! $session) {
+        if (! $session || $session->status === DesignSession::STATUS_ABANDONED) {
             throw new StudioException('That design could not be found.', 404);
         }
 
         return $session;
+    }
+
+    /**
+     * Removes a design from the person's saved designs. The row is kept (status abandoned), so
+     * products and orders made from it are untouched.
+     */
+    public function remove(DesignSession $session): void
+    {
+        $session->status = DesignSession::STATUS_ABANDONED;
+        $session->save();
     }
 
     /**

@@ -825,7 +825,7 @@ final class StudioPack
     /** A piece name the person chose: plain text, one line, within the limit. */
     public static function cleanName(string $name): string
     {
-        $name = trim(preg_replace('/\s+/', ' ', strip_tags($name)) ?? '');
+        $name = trim(preg_replace('/\s+/', ' ', str_replace(['<', '>'], '', strip_tags($name))) ?? '');
 
         return mb_substr($name, 0, self::NAME_MAX_LENGTH);
     }

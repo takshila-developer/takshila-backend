@@ -128,7 +128,7 @@ final class StudioCards
     {
         return [
             'type' => 'materials',
-            'text' => 'Now the materials. Every design can be made in any metal and stone, and the price updates as you choose. → Choose them on the right.',
+            'text' => 'Now the materials. Every design can be made in any metal and stone, and the price updates as you choose. → Choose them in the design panel.',
         ];
     }
 }
