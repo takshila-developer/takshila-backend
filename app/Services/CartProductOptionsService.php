@@ -7,6 +7,11 @@ use Illuminate\Http\Request;
 
 class CartProductOptionsService
 {
+    /** Metal weight a buyer can choose on the product page and in the Design Studio (grams). */
+    public const BUYER_WEIGHT_MIN = 1.5;
+
+    public const BUYER_WEIGHT_MAX = 5.0;
+
     /**
      * @return array{product_options: array<string, mixed>, amount: float}
      */
@@ -51,7 +56,8 @@ class CartProductOptionsService
                 'totalCaratWeight' => floatval($customerSpecs['totalCaratWeight'] ?? 1.0),
             ];
             if (isset($customerSpecs['weight'])) {
-                $calculationData['weight'] = floatval($customerSpecs['weight']);
+                $customerSpecs['weight'] = min(self::BUYER_WEIGHT_MAX, max(self::BUYER_WEIGHT_MIN, floatval($customerSpecs['weight'])));
+                $calculationData['weight'] = $customerSpecs['weight'];
             }
             if (isset($customerSpecs['ringSize'])) {
                 $calculationData['ringSize'] = number_format((float) $customerSpecs['ringSize'], 1, '.', '');
