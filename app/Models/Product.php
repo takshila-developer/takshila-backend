@@ -655,8 +655,9 @@ class Product extends Model
     }
 
     /**
-     * "Customizable · from" price for co-fabricated products: the same design and stones in sterling silver,
-     * which buyers can pick on the product page. Null when the designer locked the metal or data is missing.
+     * "Customizable · from" price for co-fabricated products: the cheapest version buyers can pick on the
+     * product page, i.e. sterling silver and a moissanite in place of a diamond or sapphire of the same carat.
+     * Respects what the designer locked; null when nothing can change or data is missing.
      */
     public function customizableFromPrice(?JewelryCalculationService $calculationService = null): ?float
     {
@@ -665,18 +666,28 @@ class Product extends Model
         }
 
         $metaData = $this->metaDataArray();
-        if (data_get($metaData, 'share_and_earn.buyer_can_change.metal_and_colour') === false) {
-            return null;
-        }
-
         $input = self::priceCalculationInput($metaData);
         if ($input === null) {
             return null;
         }
 
-        unset($input['goldKarat'], $input['goldType']);
-        $input['metalType'] = 'silver';
-        $input['goldPlating'] = 'none';
+        $canChangeMetal = data_get($metaData, 'share_and_earn.buyer_can_change.metal_and_colour') !== false;
+        $canChangeStone = data_get($metaData, 'share_and_earn.buyer_can_change.centre_stone') !== false
+            && in_array($input['stoneType'], ['diamond', 'sapphire'], true)
+            && ($canChangeMetal || $input['metalType'] !== 'platinum');
+        if (! $canChangeMetal && ! $canChangeStone) {
+            return null;
+        }
+
+        if ($canChangeMetal) {
+            unset($input['goldKarat'], $input['goldType']);
+            $input['metalType'] = 'silver';
+            $input['goldPlating'] = 'none';
+        }
+        if ($canChangeStone) {
+            $input['stoneType'] = 'moissanite';
+            $input['quality'] = 'good';
+        }
 
         return $this->priceForCalculationInput($input, $metaData, $calculationService);
     }
