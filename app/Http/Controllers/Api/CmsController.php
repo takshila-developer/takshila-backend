@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CmsSection;
 use App\Models\Media;
 use App\Models\Product;
+use App\Services\Cms\CmsProductCards;
 use App\Services\ImageUrlService;
 use App\Services\JewelryCalculationService;
 use App\Services\ProductBadgeService;
@@ -15,7 +16,7 @@ use Illuminate\Http\JsonResponse;
 class CmsController extends Controller
 {
     /** Public, cached content for a page: GET /api/v1/cms/{page} */
-    public function show(string $page): JsonResponse
+    public function show(string $page, CmsProductCards $productCards): JsonResponse
     {
         $sections = CmsSection::renderedForPage($page);
         $community = $sections['press_community']['community'] ?? null;
@@ -39,6 +40,7 @@ class CmsController extends Controller
         }
 
         if ($page === CmsSection::PAGE_NEW_HOME) {
+            $sections = $productCards->refresh($sections);
             $christmas = $sections['christmas'] ?? [];
             $christmas = is_array($christmas) ? $christmas : [];
             $christmas['products'] = $this->christmasProducts();
