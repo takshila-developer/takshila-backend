@@ -291,6 +291,24 @@ class StudioPackTest extends TestCase
         $this->assertSame('none', StudioPack::materialsFromSpec(['stone' => 'No stone'])['stoneFamily']);
     }
 
+    public function test_a_halo_turns_side_stones_on_by_default(): void
+    {
+        $this->assertFalse(StudioPack::materialsFromSpec([])['sideStones']);
+        $this->assertTrue(StudioPack::materialsFromSpec(['details' => ['Hidden halo']])['sideStones']);
+        $this->assertTrue(StudioPack::materialsFromSpec(['details' => ['Pavé band']])['sideStones']);
+        $this->assertFalse(StudioPack::materialsFromSpec(['stone' => 'No stone', 'details' => ['Halo']])['sideStones']);
+    }
+
+    public function test_pearls_are_not_offered(): void
+    {
+        $this->assertNotContains('Pearl', StudioPack::STONES);
+        $this->assertSame('not_offered', StudioPack::notOffered('A pearl necklace'));
+        $this->assertSame('not_offered', StudioPack::notOffered(null, 'Pearls for my mum'));
+        $this->assertNull(StudioPack::notOffered('A pear-shaped diamond ring'));
+        $this->assertTrue(StudioPack::isRefusalCode('not_offered'));
+        $this->assertStringContainsString('moissanite', StudioPack::refusalText('not_offered'));
+    }
+
     public function test_materials_become_image_generation_fields(): void
     {
         $payload = StudioPack::payloadFromMaterials([

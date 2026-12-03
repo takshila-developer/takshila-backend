@@ -164,6 +164,8 @@ class StudioSessionService
      */
     public function update(DesignSession $session, array $changes): array
     {
+        // Work running on this design may have saved since it was loaded; start from what is stored.
+        $session->refresh();
         $meta = $this->metaOf($session);
 
         if (array_key_exists('title', $changes) && $changes['title'] !== null) {
@@ -217,7 +219,7 @@ class StudioSessionService
         $session ??= $this->startSession($user);
         $spec = $this->specOf($session);
 
-        $blocked = StudioContentPolicy::refusalFor($text);
+        $blocked = StudioContentPolicy::refusalFor($text) ?? StudioPack::notOffered($text);
         if ($blocked !== null) {
             $messages = [$this->say($session, DesignMessage::ROLE_USER, $text, [
                 'kind' => $step === self::STEP_DIRECT ? 'feedback' : 'brief',
@@ -299,7 +301,7 @@ class StudioSessionService
                 $words[] = ucfirst($field).': '.$value.'.';
             }
             $text = implode(' ', $words);
-            $blocked = StudioContentPolicy::refusalFor($text);
+            $blocked = StudioContentPolicy::refusalFor($text) ?? StudioPack::notOffered($text);
             if ($blocked !== null) {
                 $messages = [];
                 if ($read['echo'] !== []) {
@@ -417,9 +419,15 @@ class StudioSessionService
             $payload = $this->basePayload($session, $spec, $materials);
             $payload['ringDesign'] = StudioPack::designDescription($spec, (string) $session->brief_prompt, null, $hint, $materials);
             $payload['variantCount'] = count(StudioPack::DIRECTIONS);
+            // One plan steers each image and describes it, so the words match the picture.
+            $plan = app(StudioDirectionPlanService::class)
+                ->plan($spec, (string) $session->brief_prompt, $hint, $round, $reference !== null);
             $payload['variantHints'] = array_map(
-                fn (array $d) => $d['prompt'].($round > 1 ? ' Offer a fresh interpretation that differs from earlier rounds.' : ''),
+                fn (array $d, int $i) => $d['prompt']
+                    .(isset($plan[$i]) ? ' Design: '.$plan[$i]['design'] : '')
+                    .($round > 1 ? ' Offer a fresh interpretation that differs from earlier rounds.' : ''),
                 StudioPack::DIRECTIONS,
+                array_keys(StudioPack::DIRECTIONS),
             );
             $this->attachReference($reference, $payload);
 
@@ -431,7 +439,8 @@ class StudioSessionService
 
             $created = [];
             foreach ($batch['variants'] as $variant) {
-                $direction = StudioPack::DIRECTIONS[(int) ($variant['variant_index'] ?? -1)] ?? null;
+                $index = (int) ($variant['variant_index'] ?? -1);
+                $direction = StudioPack::DIRECTIONS[$index] ?? null;
                 if ($direction === null || empty($variant['image_path'])) {
                     continue;
                 }
@@ -449,7 +458,7 @@ class StudioSessionService
                         'provider_code' => $variant['provider_code'] ?? null,
                         'model_name' => $variant['model_name'] ?? null,
                         'letter' => $direction['letter'],
-                        'blurb' => StudioPack::blurb($direction, $spec),
+                        'blurb' => $plan[$index]['description'] ?? StudioPack::blurb($direction, $spec),
                         'tags' => StudioPack::tags($spec),
                         'materials' => $materials,
                         'round' => $round,
@@ -462,6 +471,8 @@ class StudioSessionService
                 throw $this->generationFailure($session, new \RuntimeException('No direction came back with an image.'));
             }
 
+            // A rename may have landed while the images were made; keep it.
+            $session->refresh();
             $meta = $this->metaOf($session);
             $meta['round'] = $round;
             $meta['last_generate_prompt'] = $batch['prompt'];
@@ -522,7 +533,8 @@ class StudioSessionService
                 $piece = mb_strtolower((string) (($oldSpec['category'] ?? null) ?: ($session->product_type_slug ?: 'piece')));
                 [$instruction, $note] = StudioPack::materialsEdit($baseMaterials, $materials, $piece);
             } else {
-                $blocked = StudioContentPolicy::refusalFor($instruction, $reference?->getClientOriginalName());
+                $blocked = StudioContentPolicy::refusalFor($instruction, $reference?->getClientOriginalName())
+                    ?? StudioPack::notOffered($instruction);
                 if ($blocked !== null) {
                     $messages[] = $this->say($session, DesignMessage::ROLE_USER, $instruction, ['kind' => 'edit', 'reference' => $reference !== null]);
                     $messages[] = $this->card($session, StudioCards::understand($oldSpec, true, $reference !== null, $blocked));
