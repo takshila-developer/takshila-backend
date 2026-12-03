@@ -283,8 +283,8 @@ final class StudioPack
     ];
 
     private const REFUSALS = [
-        'off_topic' => "I can only help design jewellery here. Describe a piece you'd like made, for example a ring, earrings or a pendant.",
-        'unsafe' => "I can't design that. It asks for a hate symbol or violent imagery, which we don't make. Describe a piece of jewellery you'd like and I'll take it from there.",
+        'off_topic' => "I can only help design jewelry here. Describe a piece you'd like made, for example a ring, earrings or a pendant.",
+        'unsafe' => "I can't design that. It asks for a hate symbol or violent imagery, which we don't make. Describe a piece of jewelry you'd like and I'll take it from there.",
         'trademark' => "I can't copy a branded design or its logo. Describe an original piece and I'll design that instead.",
     ];
 
@@ -1036,7 +1036,7 @@ final class StudioPack
             $stoneChanges !== [] && ! $removed ? $stone : null,
         ]));
         $note = match (true) {
-            $removed => $metalChanged ? "updated to {$metal} with no centre stone" : 'centre stone removed',
+            $removed => $metalChanged ? "updated to {$metal} with no center stone" : 'center stone removed',
             $parts === [] => 'materials updated',
             default => 'updated to '.implode(' with ', $parts),
         };

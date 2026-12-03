@@ -355,7 +355,7 @@ class StudioPackTest extends TestCase
 
         [$instruction, $note] = StudioPack::materialsEdit($before, ['stoneFamily' => 'none'] + $before);
         $this->assertStringContainsString('Remove the centre stone', $instruction);
-        $this->assertSame('centre stone removed', $note);
+        $this->assertSame('center stone removed', $note);
     }
 
     public function test_refusal_codes_are_known_and_have_plain_copy(): void
