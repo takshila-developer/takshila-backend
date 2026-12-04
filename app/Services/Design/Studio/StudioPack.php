@@ -18,7 +18,7 @@ final class StudioPack
 
     public const BRIEF_MAX_LENGTH = 600;
 
-    public const TITLE_MAX_LENGTH = 34;
+    public const TITLE_MAX_LENGTH = self::NAME_MAX_LENGTH;
 
     public const NAME_MAX_LENGTH = 40;
 
@@ -730,6 +730,144 @@ final class StudioPack
     }
 
     /**
+     * Concrete design choices per piece and direction, used when the text model can't plan them.
+     * Each pair is [what the image is told to draw, what the customer reads]; {stone} and {metal}
+     * are filled from the Spec. Several options per direction so new rounds look different.
+     */
+    private const DIRECTION_PLANS = [
+        'Ring' => [
+            'timeless' => [
+                ['a four-prong cathedral setting that lifts the center stone above a slim, tapered band', 'A cathedral setting lifts the {stone} above a slim, tapered {metal} band.'],
+                ['a classic six-prong solitaire head on a crisp knife-edge band', 'Six slender prongs hold the {stone} on a crisp knife-edge {metal} band.'],
+                ['a low basket setting with a polished, softly rounded band', 'A low basket setting and a softly rounded {metal} band keep the {stone} the focus.'],
+            ],
+            'modern' => [
+                ['a low-profile bezel setting on a flat, comfort-fit band with squared edges', 'A sleek bezel holds the {stone} low on a flat, comfort-fit {metal} band.'],
+                ['a tension-style setting where the stone floats between two open ends of the band', 'The {stone} floats between the two open ends of a sculpted {metal} band.'],
+                ['an east-west set stone in a thin bezel on a slim, square-profile band', 'Turned east-west in a thin bezel, the {stone} sits on a slim square-edged {metal} band.'],
+            ],
+            'signature' => [
+                ['a split shank that opens around the center stone, with a fine milgrain edge', 'A split shank opens around the {stone}, finished with a fine milgrain edge.'],
+                ['a twisted band that rises into a sculpted crown around the stone', 'A twisted {metal} band rises into a sculpted crown around the {stone}.'],
+                ['an asymmetric band with one small accent stone set into a single shoulder', 'An asymmetric {metal} band carries one small accent stone beside the {stone}.'],
+            ],
+        ],
+        'Earrings' => [
+            'timeless' => [
+                ['classic studs in a four-prong basket setting', 'Classic {stone} studs, each held in a four-prong basket of {metal}.'],
+                ['small polished hoops with the stone set at the base', 'Polished {metal} hoops with a {stone} set where each hoop meets the lobe.'],
+            ],
+            'modern' => [
+                ['sleek huggie hoops with the stone set flush in the band', 'Sleek {metal} huggies with the {stone} set flush into the band.'],
+                ['geometric bezel studs with clean, flat edges', 'Clean geometric bezels frame each {stone} in {metal}.'],
+            ],
+            'signature' => [
+                ['drop earrings with the stone hanging below a sculpted motif', 'The {stone} hangs below a sculpted {metal} motif that moves as you do.'],
+                ['climbers that follow the curve of the ear, ending in the stone', 'Climbers follow the curve of the ear in {metal} and end in the {stone}.'],
+            ],
+        ],
+        'Necklace' => [
+            'timeless' => [
+                ['a solitaire pendant on a fine cable chain', 'A {stone} solitaire on a fine {metal} cable chain.'],
+            ],
+            'modern' => [
+                ['a bezel-set stone on a sleek bar on a fine chain', 'A bezel-set {stone} on a sleek {metal} bar.'],
+            ],
+            'signature' => [
+                ['an organic, sculpted pendant with the stone set off-center', 'An organic {metal} pendant with the {stone} set off-center.'],
+            ],
+        ],
+        'Bracelet' => [
+            'timeless' => [
+                ['a line of evenly set stones in classic prongs, tennis style', 'A tennis line of evenly set {stone}s in classic {metal} prongs.'],
+            ],
+            'modern' => [
+                ['an open cuff with a single stone set flush at one end', 'An open {metal} cuff with a single {stone} set flush at one end.'],
+            ],
+            'signature' => [
+                ['a chain bracelet with one sculpted station holding the stone', 'A fine {metal} chain with one sculpted station holding the {stone}.'],
+            ],
+        ],
+        'default' => [
+            'timeless' => [['classic, balanced proportions with polished surfaces', 'Classic, balanced proportions in polished {metal}, with the {stone} at the center.']],
+            'modern' => [['clean geometric lines and a lighter, open profile', 'Clean geometric lines and a lighter, open profile in {metal}, with the {stone} set flush.']],
+            'signature' => [['a sculpted, one-of-a-kind silhouette with a personal detail', 'A sculpted, one-of-a-kind {metal} silhouette that frames the {stone}.']],
+        ],
+        // No stones: the design is all in the metal.
+        'metal' => [
+            'timeless' => [
+                ['polished, gently domed surfaces with softly rounded edges', 'Polished, gently domed {metal} {piece} with softly rounded edges.'],
+                ['a high-polish finish with a fine milgrain border', 'High-polish {metal} {piece} edged with a fine milgrain border.'],
+            ],
+            'modern' => [
+                ['clean flat surfaces with crisp squared edges and a brushed finish', 'Clean, flat {metal} {piece} with crisp squared edges and a brushed finish.'],
+                ['a slim, open geometric profile', 'Slim, open geometric {metal} {piece} with a light, airy profile.'],
+            ],
+            'signature' => [
+                ['an organic, hand-sculpted form with one sweeping twist', 'Organic, hand-sculpted {metal} {piece} with one sweeping twist.'],
+                ['a hammered texture that catches the light', 'Hand-hammered {metal} {piece} with a texture that catches the light.'],
+            ],
+        ],
+    ];
+
+    /**
+     * Three distinct design plans (one per direction), from the Spec alone. The same plan steers the
+     * image and is the description under it.
+     *
+     * @param  array<string, mixed>  $spec
+     * @return list<array{design: string, description: string}>
+     */
+    public static function directionPlan(array $spec, int $round = 1, string $seed = ''): array
+    {
+        $category = (string) ($spec['category'] ?? 'Ring');
+        $group = match ($category) {
+            'Ring' => 'Ring',
+            'Earrings' => 'Earrings',
+            'Necklace', 'Pendant', 'Charm' => 'Necklace',
+            'Bracelet', 'Anklet' => 'Bracelet',
+            default => 'default',
+        };
+        $stoneName = $spec['stone'] ?? null;
+        $metal = mb_strtolower((string) ($spec['metal'] ?? 'gold'));
+        $stone = $stoneName === 'No stone' ? null : trim(implode(' ', array_filter([
+            isset($spec['shape']) ? mb_strtolower((string) $spec['shape']) : null,
+            isset($spec['gem']) ? mb_strtolower((string) $spec['gem']) : null,
+            mb_strtolower((string) ($stoneName ?? 'diamond')),
+        ])));
+        if ($stone === null) {
+            $group = 'metal';
+        }
+        $details = array_map(
+            fn (string $d) => self::DETAIL_PHRASES[$d] ?? mb_strtolower($d),
+            (array) ($spec['details'] ?? []),
+        );
+        $offset = abs(crc32($seed)) + max(0, $round - 1);
+
+        $plan = [];
+        foreach (self::DIRECTIONS as $i => $direction) {
+            $options = self::DIRECTION_PLANS[$group][$direction['key']];
+            [$design, $description] = $options[($offset + $i) % count($options)];
+            $description = str_replace(
+                ['{stone}', '{metal}', '{piece}'],
+                [(string) $stone, $metal, mb_strtolower($category)],
+                $description,
+            );
+            if ($details !== []) {
+                $description = rtrim($description, '.').', with '.implode(' and ', $details).'.';
+                $design .= ', with '.implode(' and ', $details);
+            }
+            $plan[] = ['design' => $design, 'description' => self::sentenceCase($description)];
+        }
+
+        return $plan;
+    }
+
+    private static function sentenceCase(string $text): string
+    {
+        return mb_strtoupper(mb_substr($text, 0, 1)).mb_substr($text, 1);
+    }
+
+    /**
      * A one-line description of a direction, built from the Spec.
      *
      * @param  array{lead: string}  $direction
@@ -819,7 +957,12 @@ final class StudioPack
             return $text;
         }
 
-        return rtrim(mb_substr($text, 0, self::TITLE_MAX_LENGTH), " \t,.;:-").'…';
+        // Whole words and no "…": the title is a name the person can edit and keep as it is.
+        $cut = mb_substr($text, 0, self::TITLE_MAX_LENGTH + 1);
+        $space = mb_strrpos($cut, ' ');
+        $cut = $space !== false && $space >= 10 ? mb_substr($cut, 0, $space) : mb_substr($text, 0, self::TITLE_MAX_LENGTH);
+
+        return rtrim($cut, " \t,.;:-");
     }
 
     /** A piece name the person chose: plain text, one line, within the limit. */

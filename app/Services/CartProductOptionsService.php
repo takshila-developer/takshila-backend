@@ -2,15 +2,44 @@
 
 namespace App\Services;
 
+use App\Models\DesignSession;
 use App\Models\Product;
 use Illuminate\Http\Request;
 
 class CartProductOptionsService
 {
-    /** Metal weight a buyer can choose on the product page and in the Design Studio (grams). */
-    public const BUYER_WEIGHT_MIN = 1.5;
+    /** Estimated metal weight of a piece that has no listed weight, e.g. a Design Studio design (grams). */
+    public const DEFAULT_PIECE_WEIGHT = 5.0;
 
-    public const BUYER_WEIGHT_MAX = 5.0;
+    /** How far a buyer may move the metal weight from the piece's estimate. */
+    public const BUYER_WEIGHT_TOLERANCE = 0.15;
+
+    /**
+     * The metal weights a buyer may choose: the estimate ±15%, in 0.1 g steps (same rule as the storefront).
+     *
+     * @return array{0: float, 1: float}
+     */
+    public static function buyerWeightRange(?float $estimate): array
+    {
+        $base = $estimate !== null && $estimate > 0 ? $estimate : self::DEFAULT_PIECE_WEIGHT;
+
+        return [
+            ceil(round($base * (1 - self::BUYER_WEIGHT_TOLERANCE) * 10, 6)) / 10,
+            floor(round($base * (1 + self::BUYER_WEIGHT_TOLERANCE) * 10, 6)) / 10,
+        ];
+    }
+
+    /** A studio design has no listed weight of its own: its weight field is what the buyer last chose. */
+    private function weightEstimate(Product $product): ?float
+    {
+        if (DesignSession::query()->where('product_id', $product->id)->exists()) {
+            return null;
+        }
+        $metaData = json_decode((string) $product->meta_data, true) ?? [];
+        $weight = floatval($metaData['weight'] ?? 0);
+
+        return $weight > 0 ? $weight : null;
+    }
 
     /**
      * @return array{product_options: array<string, mixed>, amount: float}
@@ -56,7 +85,8 @@ class CartProductOptionsService
                 'totalCaratWeight' => floatval($customerSpecs['totalCaratWeight'] ?? 1.0),
             ];
             if (isset($customerSpecs['weight'])) {
-                $customerSpecs['weight'] = min(self::BUYER_WEIGHT_MAX, max(self::BUYER_WEIGHT_MIN, floatval($customerSpecs['weight'])));
+                [$minWeight, $maxWeight] = self::buyerWeightRange($this->weightEstimate($product));
+                $customerSpecs['weight'] = min($maxWeight, max($minWeight, floatval($customerSpecs['weight'])));
                 $calculationData['weight'] = $customerSpecs['weight'];
             }
             if (isset($customerSpecs['ringSize'])) {

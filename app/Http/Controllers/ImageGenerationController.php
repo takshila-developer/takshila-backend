@@ -10,6 +10,9 @@ use App\Models\ApiUsage;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\OrderMail;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Process\Pool;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use App\Services\S3StorageService;
@@ -235,11 +238,16 @@ class ImageGenerationController extends Controller
 
         $variants = [];
         $lastVariantError = null;
+        $parallel = $this->generateVariantsInParallel($data, $variantPrompts);
         foreach ($variantPrompts as $variantIndex => $variantPrompt) {
             $variantData = $data;
             $variantData['prompt'] = $variantPrompt;
             try {
-                $variantResult = $this->generateImageAndSave($variantData, $variantData);
+                $job = $parallel[$variantIndex] ?? null;
+                if ($job !== null && ! $job['ok']) {
+                    throw new \Exception($job['error'] ?? 'Image generation failed.');
+                }
+                $variantResult = $job['result'] ?? $this->generateImageAndSave($variantData, $variantData);
                 $variantResult['prompt'] = $variantPrompt;
                 // A failed variant leaves a gap, so callers need to know which direction each image is.
                 $variantResult['variant_index'] = $variantIndex;
@@ -663,6 +671,91 @@ class ImageGenerationController extends Controller
      * Generate the image using `ai_models` + `accounts` + `providers` (see migrations).
      * Tries the default model first, then falls back to other active image models.
      */
+    /**
+     * Starts one worker process per variant (`studio:generate-variant`) so the images are made at the
+     * same time. Returns [] when that isn't possible, and the caller then makes them one by one.
+     *
+     * @param  list<string>  $variantPrompts
+     * @return array<int, array{ok: bool, result?: array<string, mixed>, error?: string}>
+     */
+    private function generateVariantsInParallel(array $data, array $variantPrompts): array
+    {
+        if (count($variantPrompts) < 2 || ! config('services.studio.parallel_images', true)) {
+            return [];
+        }
+
+        $keys = [];
+        foreach ($variantPrompts as $index => $variantPrompt) {
+            $keys[$index] = 'studio-variant:'.Str::uuid();
+            Cache::put($keys[$index], ['data' => array_merge($data, ['prompt' => $variantPrompt]), 'user_id' => Auth::id()], now()->addMinutes(10));
+        }
+
+        try {
+            $runs = Process::pool(function (Pool $pool) use ($keys) {
+                foreach ($keys as $index => $key) {
+                    $pool->as((string) $index)->path(base_path())->timeout(240)
+                        ->command([\Illuminate\Support\php_binary(), 'artisan', 'studio:generate-variant', $key]);
+                }
+            })->start()->wait();
+
+            $results = [];
+            foreach ($keys as $index => $key) {
+                $result = Cache::get($key.':result');
+                if (! is_array($result)) {
+                    Log::warning('Parallel studio image worker returned nothing', [
+                        'variant' => $index,
+                        'error' => mb_substr((string) $runs[(string) $index]?->errorOutput(), 0, 500),
+                    ]);
+
+                    return [];
+                }
+                $results[$index] = $result;
+            }
+
+            // If every worker failed, the cause may be the workers themselves: try once in this process.
+            if (! array_filter($results, fn (array $result) => $result['ok'])) {
+                Log::warning('All parallel studio image workers failed; making images one by one', [
+                    'error' => $results[array_key_first($results)]['error'] ?? null,
+                ]);
+
+                return [];
+            }
+
+            return $results;
+        } catch (\Throwable $e) {
+            Log::warning('Parallel studio image generation unavailable; making images one by one', ['error' => $e->getMessage()]);
+
+            return [];
+        } finally {
+            foreach ($keys as $key) {
+                Cache::forget($key);
+                Cache::forget($key.':result');
+            }
+        }
+    }
+
+    /**
+     * One variant, run by `studio:generate-variant` in its own process.
+     *
+     * @return array{ok: bool, result?: array<string, mixed>, error?: string}
+     */
+    public function generateVariantJob(string $key): array
+    {
+        $job = Cache::get($key);
+        if (! is_array($job) || ! is_array($job['data'] ?? null)) {
+            return ['ok' => false, 'error' => 'The image job expired.'];
+        }
+        if (! empty($job['user_id'])) {
+            Auth::onceUsingId((int) $job['user_id']);
+        }
+
+        try {
+            return ['ok' => true, 'result' => $this->generateImageAndSave($job['data'], $job['data'])];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'error' => $e->getMessage()];
+        }
+    }
+
     private function generateImageAndSave(array $data, $meta_data): array
     {
         $candidates = AiModel::imageGenerationCandidates();

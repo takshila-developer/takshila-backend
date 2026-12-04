@@ -656,7 +656,7 @@ class Product extends Model
 
     /**
      * "Customizable · from" price for co-fabricated products: the cheapest version buyers can pick on the
-     * product page, i.e. sterling silver and a moissanite in place of a diamond or sapphire of the same carat.
+     * product page, i.e. sterling silver with "No centre stone" (metal only) and no side stones.
      * Respects what the designer locked; null when nothing can change or data is missing.
      */
     public function customizableFromPrice(?JewelryCalculationService $calculationService = null): ?float
@@ -673,7 +673,7 @@ class Product extends Model
 
         $canChangeMetal = data_get($metaData, 'share_and_earn.buyer_can_change.metal_and_colour') !== false;
         $canChangeStone = data_get($metaData, 'share_and_earn.buyer_can_change.centre_stone') !== false
-            && in_array($input['stoneType'], ['diamond', 'sapphire'], true)
+            && $input['stoneType'] !== 'none'
             && ($canChangeMetal || $input['metalType'] !== 'platinum');
         if (! $canChangeMetal && ! $canChangeStone) {
             return null;
@@ -685,8 +685,9 @@ class Product extends Model
             $input['goldPlating'] = 'none';
         }
         if ($canChangeStone) {
-            $input['stoneType'] = 'moissanite';
+            $input['stoneType'] = 'none';
             $input['quality'] = 'good';
+            $input['totalCaratWeight'] = 0.0;
         }
 
         return $this->priceForCalculationInput($input, $metaData, $calculationService);

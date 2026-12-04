@@ -32,6 +32,9 @@ class CommunityController extends Controller
      */
     private const BUDGET_STOPS = [1000, 2000, 3000, 5000];
 
+    /** No real piece costs $100 or less: those prices are placeholders on test listings, kept out of the shop. */
+    private const MIN_LISTING_PRICE = 100.01;
+
     public function index(Request $request): JsonResponse
     {
         try {
@@ -50,13 +53,14 @@ class CommunityController extends Controller
                 'sort' => 'sometimes|in:asc,desc,newest',
             ]);
 
-            $minPrice = $request->filled('min_price') ? (float) $request->input('min_price') : null;
+            $requestedMinPrice = $request->filled('min_price') ? (float) $request->input('min_price') : null;
+            $minPrice = max($requestedMinPrice ?? 0.0, self::MIN_LISTING_PRICE);
             $maxPrice = $request->filled('max_price') ? (float) $request->input('max_price') : null;
             $searchTerm = trim((string) $request->input('q', ''));
             $sort = $request->input('sort');
             $sortDirection = in_array($sort, ['asc', 'desc'], true) ? $sort : null;
 
-            if ($minPrice !== null && $maxPrice !== null && $maxPrice < $minPrice) {
+            if ($requestedMinPrice !== null && $maxPrice !== null && $maxPrice < $requestedMinPrice) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'max_price' => ['The max price must be greater than or equal to the min price.'],
                 ]);
@@ -318,7 +322,7 @@ class CommunityController extends Controller
                     'products' => $items,
                     'items' => $items,
                     'designers_count' => $designersCount,
-                    'budget' => $this->budgetFilterPayload($minPrice, $maxPrice),
+                    'budget' => $this->budgetFilterPayload($requestedMinPrice, $maxPrice),
                     'pagination' => [
                         'current_page' => $page,
                         'last_page' => $lastPage,

@@ -429,9 +429,11 @@ class StudioSessionService
             $payload = $this->basePayload($session, $spec, $materials);
             $payload['ringDesign'] = StudioPack::designDescription($spec, (string) $session->brief_prompt, null, $hint, $materials);
             $payload['variantCount'] = count(StudioPack::DIRECTIONS);
-            // One plan steers each image and describes it, so the words match the picture.
+            // One plan steers each image and describes it, so the words match the picture. Without a
+            // text model the pack plans concrete, different choices per direction.
             $plan = app(StudioDirectionPlanService::class)
-                ->plan($spec, (string) $session->brief_prompt, $hint, $round, $reference !== null);
+                ->plan($spec, (string) $session->brief_prompt, $hint, $round, $reference !== null)
+                ?? StudioPack::directionPlan($spec, $round, (string) ($session->public_id ?: $session->id));
             $payload['variantHints'] = array_map(
                 fn (array $d, int $i) => $d['prompt']
                     .(isset($plan[$i]) ? ' Design: '.$plan[$i]['design'] : '')

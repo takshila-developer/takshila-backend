@@ -49,7 +49,7 @@ class ProductCustomizableFromPriceTest extends TestCase
         ]);
     }
 
-    public function test_from_price_is_silver_with_a_moissanite_of_the_same_carat(): void
+    public function test_from_price_is_silver_with_no_stones(): void
     {
         $calculator = $this->calculator();
 
@@ -58,9 +58,9 @@ class ProductCustomizableFromPriceTest extends TestCase
         $this->assertSame('silver', $input['metalType']);
         $this->assertSame('none', $input['goldPlating']);
         $this->assertArrayNotHasKey('goldKarat', $input);
-        $this->assertSame('moissanite', $input['stoneType']);
+        $this->assertSame('none', $input['stoneType']);
         $this->assertSame('good', $input['quality']);
-        $this->assertSame(1.0, $input['totalCaratWeight']);
+        $this->assertSame(0.0, $input['totalCaratWeight']);
     }
 
     public function test_designer_locks_are_respected(): void
@@ -69,7 +69,7 @@ class ProductCustomizableFromPriceTest extends TestCase
         $locked = fn (array $locks) => ['share_and_earn' => ['buyer_can_change' => $locks]];
 
         $this->product($locked(['metal_and_colour' => false]))->customizableFromPrice($calculator);
-        $this->assertSame(['gold', 'moissanite'], [$calculator->inputs[0]['metalType'], $calculator->inputs[0]['stoneType']]);
+        $this->assertSame(['gold', 'none'], [$calculator->inputs[0]['metalType'], $calculator->inputs[0]['stoneType']]);
 
         $this->product($locked(['centre_stone' => false]))->customizableFromPrice($calculator);
         $this->assertSame(['silver', 'sapphire'], [$calculator->inputs[1]['metalType'], $calculator->inputs[1]['stoneType']]);

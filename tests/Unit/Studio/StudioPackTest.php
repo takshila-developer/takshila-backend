@@ -259,8 +259,9 @@ class StudioPackTest extends TestCase
     public function test_titles_and_names_respect_their_limits(): void
     {
         $title = StudioPack::titleFromBrief('An oval diamond ring in yellow gold with a hidden halo for my wife');
-        $this->assertLessThanOrEqual(StudioPack::TITLE_MAX_LENGTH + 1, mb_strlen($title));
-        $this->assertStringEndsWith('…', $title);
+        $this->assertLessThanOrEqual(StudioPack::NAME_MAX_LENGTH, mb_strlen($title));
+        $this->assertSame('An oval diamond ring in yellow gold with', $title);
+        $this->assertSame('Plain rose gold leaf hoops, no stones', StudioPack::titleFromBrief('Plain rose gold leaf hoops, no stones'));
         $this->assertSame('Short brief', StudioPack::titleFromBrief('Short brief'));
 
         $this->assertSame(StudioPack::NAME_MAX_LENGTH, mb_strlen(StudioPack::cleanName(str_repeat('a', 80))));
