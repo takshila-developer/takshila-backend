@@ -259,7 +259,7 @@ class CmsSectionController extends Controller
     public function uploadImage(Request $request)
     {
         $validated = $request->validate([
-            'image' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp,svg', 'max:20480'],
+            'image' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:20480'],
             'page' => ['required', 'string', 'max:64'],
             'section_key' => ['required', 'string', 'max:64'],
         ]);
@@ -270,7 +270,7 @@ class CmsSectionController extends Controller
             Str::slug($validated['page']),
             Str::slug($validated['section_key']),
             (string) Str::uuid(),
-            $file->getClientOriginalExtension()
+            $file->extension()
         );
 
         $s3Service = new S3StorageService();

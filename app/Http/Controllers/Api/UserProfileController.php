@@ -43,7 +43,7 @@ class UserProfileController extends Controller
             ]);
 
             $category = $request->input('category', 'designs');
-            $perPage = (int) $request->input('per_page', 12);
+            $perPage = min(100, max(1, (int) $request->input('per_page', 12)));
             $page = (int) $request->input('page', 1);
             $includeInactive = filter_var($request->input('include_inactive', false), FILTER_VALIDATE_BOOLEAN);
 
@@ -54,7 +54,7 @@ class UserProfileController extends Controller
                 'collections' => $this->getOrdersData($request, $user, $imageUrlService, $perPage, $page),
                 'wishlist' => $this->getWishlistData($request, $user, $imageUrlService, $perPage, $page),
                 'feed' => $this->getFeedData($user, $imageUrlService, $perPage, $page, true),
-                default => $this->getProductsData($request, $user, $imageUrlService, $perPage, $page, $includeInactive, true),
+                default => $this->getProductsData($request, $user, $imageUrlService, $perPage, $page, $includeInactive, true, true),
             };
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -243,7 +243,7 @@ class UserProfileController extends Controller
     /**
      * Get products data for authenticated user profile.
      */
-    private function getProductsData(Request $request, $profileUser, ImageUrlService $imageUrlService, int $perPage, int $page, bool $includeInactive, bool $isAuthenticated): JsonResponse
+    private function getProductsData(Request $request, $profileUser, ImageUrlService $imageUrlService, int $perPage, int $page, bool $includeInactive, bool $isAuthenticated, bool $includePrivateFields = false): JsonResponse
     {
 
         $user=$request->user();
@@ -324,10 +324,6 @@ class UserProfileController extends Controller
             'id' => $profileUser->id,
             'name' => $profileUser->name,
             'username' => $profileUser->username,
-            'email' => $profileUser->email,
-            'phone' => $profileUser->phone,
-            'dob' => $profileUser->dob ? $profileUser->dob->format('Y-m-d') : null,
-            'school' => $profileUser->school,
             'location' => $profileUser->location,
             'pronounce' => $profileUser->pronounce,
             'avatar' => $profileUser->avatar ? $imageUrlService->getImageUrl($profileUser->avatar) : null,
@@ -336,13 +332,22 @@ class UserProfileController extends Controller
             'intro_video' => $profileUser->intro_video ? $imageUrlService->getImageUrl($profileUser->intro_video) : null,
             'social_links' => $profileUser->social_links,
             'active' => (bool) $profileUser->active,
-            'email_verified_at' => $profileUser->email_verified_at,
-            'has_google' => !empty($profileUser->google_id),
-            'has_facebook' => !empty($profileUser->facebook_id),
-            'is_onboarded' => (bool) $profileUser->is_onboarded,
-            'onboarding_completed_at' => $profileUser->onboarding_completed_at,
             'created_at' => $profileUser->created_at,
         ];
+
+        if ($includePrivateFields) {
+            $userData += [
+                'email' => $profileUser->email,
+                'phone' => $profileUser->phone,
+                'dob' => $profileUser->dob ? $profileUser->dob->format('Y-m-d') : null,
+                'school' => $profileUser->school,
+                'email_verified_at' => $profileUser->email_verified_at,
+                'has_google' => !empty($profileUser->google_id),
+                'has_facebook' => !empty($profileUser->facebook_id),
+                'is_onboarded' => (bool) $profileUser->is_onboarded,
+                'onboarding_completed_at' => $profileUser->onboarding_completed_at,
+            ];
+        }
 
         return response()->json([
             'success' => true,
@@ -393,7 +398,7 @@ class UserProfileController extends Controller
             ]);
 
             $category = $request->input('category', 'designs');
-            $perPage = (int) $request->input('per_page', 12);
+            $perPage = min(100, max(1, (int) $request->input('per_page', 12)));
             $page = (int) $request->input('page', 1);
             $includeInactive = filter_var($request->input('include_inactive', false), FILTER_VALIDATE_BOOLEAN);
 
@@ -411,13 +416,15 @@ class UserProfileController extends Controller
             $imageUrlService = new ImageUrlService();
             $user = $request->user();
             $isAuthenticated= isset($user) ;
+            $isOwner = $isAuthenticated && (int) $user->id === (int) $profileUser->id;
+            $includeInactive = $includeInactive && $isOwner;
 
             // Return data based on category
             return match ($category) {
                 'collections' => $this->getPublicOrdersData($request, $profileUser, $imageUrlService, $perPage, $page, $isAuthenticated),
                 'wishlist' => $this->getPublicWishlistData($request, $profileUser, $imageUrlService, $perPage, $page, $isAuthenticated),
                 'feed' => $this->getFeedData($profileUser, $imageUrlService, $perPage, $page, false),
-                default => $this->getProductsData($request, $profileUser, $imageUrlService, $perPage, $page, $includeInactive, $isAuthenticated),
+                default => $this->getProductsData($request, $profileUser, $imageUrlService, $perPage, $page, $includeInactive, $isAuthenticated, $isOwner),
             };
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([

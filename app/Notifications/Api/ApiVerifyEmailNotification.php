@@ -46,36 +46,24 @@ class ApiVerifyEmailNotification extends Notification
     }
 
     /**
-     * Get the verification URL for API.
+     * Get the verification URL for API. The signature covers only the path, and the host comes from
+     * configuration, so a forged Host header on the request that sends the email can't change the link.
      */
     protected function verificationUrl($notifiable)
     {
-        // Get API base URL - prioritize env variable, then config, then fallback
-        $apiBaseUrl = env('API_BASE_URL');
-        if (empty($apiBaseUrl)) {
-            $apiBaseUrl = config('services.api_base_url');
-        }
-        if (empty($apiBaseUrl)) {
-            $apiBaseUrl = config('app.url');
-        }
-        
-        // Ensure no trailing slash
-        $apiBaseUrl = rtrim($apiBaseUrl, '/');
-        
-        // Generate signed URL
-        $expires = now()->addMinutes(config('auth.verification.expire', 60));
-        $fullUrl = URL::temporarySignedRoute(
+        $apiBaseUrl = rtrim((string) (config('services.api_base_url') ?: config('app.url')), '/');
+
+        $path = URL::temporarySignedRoute(
             'api.verification.verify',
-            $expires,
+            now()->addMinutes(config('auth.verification.expire', 60)),
             [
                 'id' => $notifiable->getKey(),
                 'hash' => sha1($notifiable->getEmailForVerification()),
-            ]
+            ],
+            absolute: false,
         );
-        
-        // Replace the base URL with API base URL
-        $appUrl = rtrim(config('app.url'), '/');
-        return str_replace($appUrl, $apiBaseUrl, $fullUrl);
+
+        return $apiBaseUrl.$path;
     }
 
     /**

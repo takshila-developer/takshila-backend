@@ -40,7 +40,7 @@ abstract class SavedProductItemController extends Controller
 
     protected function validateProduct(Product $product): ?JsonResponse
     {
-        if (! $product->is_active) {
+        if (! $product->is_active || ! $product->isVisibleTo(Auth::user())) {
             return response()->json([
                 'success' => false,
                 'message' => 'Product is not available',

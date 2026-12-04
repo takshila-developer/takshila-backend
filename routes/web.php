@@ -21,9 +21,12 @@ Route::get('/auth/google', [App\Http\Controllers\Auth\GoogleController::class, '
 Route::get('/auth/google/callback', [App\Http\Controllers\Auth\GoogleController::class, 'handleGoogleCallback'])
     ->name('auth.google.callback');
 
+// Operational pages: staff only (they reveal AWS configuration and the full API map, and /test writes to AWS).
+$opsPagesMiddleware = ['admin', 'permission:api_logs.view,admin'];
+
 Route::get('/api-doc', function () {
     return view('api-doc');
-});
+})->middleware($opsPagesMiddleware);
 
 Route::get('/cloudwatch/health', function (CloudWatchService $cloudWatch) {
     $health = $cloudWatch->healthCheck();
@@ -45,7 +48,7 @@ Route::get('/cloudwatch/health', function (CloudWatchService $cloudWatch) {
             'application_name' => config('cloudwatch.application_name'),
         ],
     ], $health['connected'] || ! config('cloudwatch.enabled') ? 200 : 503);
-});
+})->middleware($opsPagesMiddleware);
 
 Route::get('/cloudwatch/test', function (
     CloudWatchService $cloudWatch,
@@ -101,4 +104,4 @@ Route::get('/cloudwatch/test', function (
             'error' => $cloudWatch->formatError($e),
         ], 500);
     }
-});
+})->middleware($opsPagesMiddleware);

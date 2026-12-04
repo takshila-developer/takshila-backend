@@ -135,6 +135,7 @@
                 </div>
               @endif
 
+              @if (config('auth.admin_password_login'))
               <form  class="mb-3 mt-4 pt-3" action="{{ route('admin.login') }}" method="POST">
                  @csrf
                 <div class="mb-3">
@@ -176,6 +177,7 @@
               <div class="divider my-4">
                 <div class="divider-text">or</div>
               </div>
+              @endif
 
               <a href="{{ route('auth.google', ['intent' => 'admin']) }}" class="btn btn-outline-secondary d-grid w-100 py-3 lh-1 d-flex align-items-center justify-content-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">

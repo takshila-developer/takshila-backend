@@ -256,6 +256,18 @@ class Product extends Model
         return $this->normalizedFabricationType() === self::FABRICATION_PRE_FABRICATED;
     }
 
+    /** Listed in the shop, so anyone may view and buy it. */
+    public function isPubliclyListed(): bool
+    {
+        return (bool) $this->is_active && (bool) $this->is_community_uploaded;
+    }
+
+    /** Unlisted products (drafts, private Studio designs) are visible to their owner only. */
+    public function isVisibleTo(?User $user): bool
+    {
+        return $this->isPubliclyListed() || ($user !== null && (int) $user->id === (int) $this->user_id);
+    }
+
     /**
      * Stored source of truth: Design Studio → co_fabricated; artisan/admin listings → pre_fabricated.
      */
@@ -764,7 +776,7 @@ class Product extends Model
             return null;
         }
 
-        return round((float) $result['totalPrice'] + (float) ($metaData['royalties'] ?? 0), 2);
+        return round((float) $result['totalPrice'] + max(0.0, (float) ($metaData['royalties'] ?? 0)), 2);
     }
 
     /**

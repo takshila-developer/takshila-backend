@@ -57,12 +57,19 @@ class GoogleAuthController extends Controller
             $user = User::where('email', $googleUser['email'])->first();
 
             if ($user) {
+                // An unverified account may have been registered by someone else with this address. Google has
+                // now proven who owns it, so whoever chose the existing password is signed out and locked out.
+                $takesOverUnverified = $user->email_verified_at === null;
+
                 // Update existing user (do not overwrite avatar — only set from OAuth on signup)
                 $updateData = [
                     'google_id' => $googleUser['sub'],
                     'name' => $googleUser['name'] ?? $user->name,
                     'email_verified_at' => now(), // Google users are pre-verified
                 ];
+                if ($takesOverUnverified) {
+                    $updateData['password'] = Hash::make(Str::random(64));
+                }
                 
                 // Generate username if not set
                 if (empty($user->username)) {
@@ -70,6 +77,10 @@ class GoogleAuthController extends Controller
                 }
                 
                 $user->update($updateData);
+
+                if ($takesOverUnverified) {
+                    app(RefreshTokenService::class)->revokeAllFor($user);
+                }
             } else {
                 // Create new user
                 $user = User::create([

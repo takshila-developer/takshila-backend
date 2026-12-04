@@ -34,6 +34,10 @@ return [
 
     'lifetime' => env('SESSION_LIFETIME', 21600),
 
+    // Admin portal: sign staff out after this much inactivity, and this long after sign-in (minutes).
+    'admin_idle_minutes' => env('ADMIN_SESSION_IDLE_MINUTES', 60),
+    'admin_max_minutes' => env('ADMIN_SESSION_MAX_MINUTES', 720),
+
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
     /*

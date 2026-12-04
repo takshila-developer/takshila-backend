@@ -50,6 +50,8 @@ class RoleController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        AdminPermissions::abortUnlessSuperAdmin($request->user('admin'));
+
         $validated = $this->validateRole($request);
 
         $role = Role::create([
@@ -77,6 +79,8 @@ class RoleController extends Controller
 
     public function update(Request $request, Role $role): RedirectResponse
     {
+        AdminPermissions::abortUnlessSuperAdmin($request->user('admin'));
+
         $isSuperAdmin = $role->guard_name === AdminPermissions::GUARD
             && $role->name === AdminPermissions::SUPER_ADMIN_ROLE;
 
@@ -102,6 +106,8 @@ class RoleController extends Controller
 
     public function destroy(Role $role): RedirectResponse
     {
+        AdminPermissions::abortUnlessSuperAdmin(request()->user('admin'));
+
         if ($role->guard_name === AdminPermissions::GUARD && $role->name === AdminPermissions::SUPER_ADMIN_ROLE) {
             return back()->withErrors(['role' => 'The superadmin role cannot be deleted.']);
         }

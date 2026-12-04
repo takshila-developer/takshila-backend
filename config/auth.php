@@ -116,4 +116,14 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    // Admin portal sign-in. ADMIN_PASSWORD_LOGIN=false leaves only "Sign in with Google", so the
+    // Google Workspace 2-Step Verification policy covers every staff login.
+    'admin_password_login' => (bool) env('ADMIN_PASSWORD_LOGIN', true),
+
+    // Optional comma-separated email domains allowed to use Google sign-in for the portal (e.g. takshila.co).
+    'admin_google_domains' => array_values(array_filter(array_map(
+        fn ($domain) => strtolower(trim($domain)),
+        explode(',', (string) env('ADMIN_GOOGLE_DOMAINS', ''))
+    ))),
+
 ];

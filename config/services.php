@@ -72,8 +72,8 @@ return [
     ],
 
     'recaptcha' => [
-        'site_key' => env('RECAPTCHA_SITE_KEY', '6Lfiux4sAAAAAI9MG8IGL-_Zq5ZaJPNfZvdzPko4'),
-        'secret_key' => env('RECAPTCHA_SECRET_KEY', '6Lfiux4sAAAAAJts8D16VMgoKheRhxE6PFh1l2Oc'),
+        'site_key' => env('RECAPTCHA_SITE_KEY'),
+        'secret_key' => env('RECAPTCHA_SECRET_KEY'),
     ],
 
     'api_base_url' => env('API_BASE_URL', env('APP_URL')),

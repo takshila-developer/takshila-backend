@@ -388,6 +388,7 @@ class UserController extends Controller
 
     public function edit(User $user): View
     {
+        $this->authorizeTargetUser($user);
         $user->load('roles');
 
         return view('admin.pages.users.edit', [
@@ -398,6 +399,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $this->authorizeTargetUser($user);
         $validated = $this->validatedUserData($request, $user);
         $isSelf = Auth::guard('admin')->id() === $user->id;
         $roleIds = array_map('intval', $validated['roles'] ?? []);
@@ -440,6 +442,7 @@ class UserController extends Controller
     public function userToggleStatus(Request $request): JsonResponse
     {
         $user = User::query()->findOrFail($request->integer('id'));
+        $this->authorizeTargetUser($user);
 
         if (Auth::guard('admin')->id() === $user->id) {
             return response()->json(['message' => 'You cannot deactivate your own account.'], 422);
@@ -456,6 +459,8 @@ class UserController extends Controller
 
     public function destroy(User $user): JsonResponse
     {
+        $this->authorizeTargetUser($user);
+
         if (Auth::guard('admin')->id() === $user->id) {
             return response()->json(['message' => 'You cannot delete your own account.'], 422);
         }
@@ -503,8 +508,30 @@ class UserController extends Controller
             'email_verified' => ['nullable', 'boolean'],
             'is_artisan' => ['nullable', 'boolean'],
             'roles' => ['nullable', 'array'],
-            'roles.*' => ['integer', 'exists:roles,id'],
+            'roles.*' => ['integer', $this->assignableRoleRule()],
         ]);
+    }
+
+    private function actorIsSuperAdmin(): bool
+    {
+        return AdminPermissions::isSuperAdmin(Auth::guard('admin')->user());
+    }
+
+    /** Staff accounts (any admin-guard role) can only be changed by a superadmin. */
+    private function authorizeTargetUser(User $user): void
+    {
+        abort_if(
+            ! $this->actorIsSuperAdmin() && AdminPermissions::isStaff($user),
+            403,
+            'Only a superadmin can change staff accounts.'
+        );
+    }
+
+    private function assignableRoleRule(): \Illuminate\Validation\Rules\Exists
+    {
+        $rule = Rule::exists('roles', 'id');
+
+        return $this->actorIsSuperAdmin() ? $rule : $rule->where('guard_name', UserPermissions::GUARD);
     }
 
     /**
@@ -543,6 +570,7 @@ class UserController extends Controller
     private function assignableRoles()
     {
         return Role::query()
+            ->when(! $this->actorIsSuperAdmin(), fn ($q) => $q->where('guard_name', UserPermissions::GUARD))
             ->orderBy('guard_name')
             ->orderBy('name')
             ->get()

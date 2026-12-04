@@ -38,6 +38,8 @@ class AdminUserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        AdminPermissions::abortUnlessSuperAdmin($request->user('admin'));
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -82,6 +84,7 @@ class AdminUserController extends Controller
 
     public function update(Request $request, User $admin): RedirectResponse
     {
+        AdminPermissions::abortUnlessSuperAdmin($request->user('admin'));
         $this->ensureStaffUser($admin);
 
         $validated = $request->validate([

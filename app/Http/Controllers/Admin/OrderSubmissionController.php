@@ -15,6 +15,7 @@ use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderTrackingPipeline;
 use App\Services\Order\OrderTrackingStepBuilder;
 use App\Services\S3StorageService;
+use App\Support\UploadSignature;
 
 class OrderSubmissionController extends Controller
 {
@@ -35,6 +36,8 @@ class OrderSubmissionController extends Controller
 
                     if (!in_array($extension, $allowedExtensions)) {
                         $fail('The ' . $attribute . ' must be a file of type: ' . implode(', ', $allowedExtensions) . '.');
+                    } elseif (! UploadSignature::matches($value, $extension)) {
+                        $fail('The ' . $attribute . ' is not a valid ' . strtoupper($extension) . ' file.');
                     }
                 },
             ],
@@ -267,6 +270,8 @@ class OrderSubmissionController extends Controller
 
                         if (! in_array($extension, $stageMediaExtensions, true)) {
                             $fail('The file must be an image, video, PDF, ZIP, GLB, or STL file.');
+                        } elseif (! UploadSignature::matches($value, $extension)) {
+                            $fail('The file is not a valid ' . strtoupper($extension) . ' file.');
                         }
                     },
                 ],

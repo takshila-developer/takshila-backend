@@ -20,7 +20,7 @@ class PasswordResetController extends Controller
             $request->validate([
                 'token' => 'required',
                 'email' => 'required|email',
-                'password' => 'required|string|min:8|confirmed',
+                'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::min(8)->uncompromised()],
             ]);
 
             $status = Password::reset(
