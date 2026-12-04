@@ -12,6 +12,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\ImageUrlService;
 use App\Services\ProductMediaStorage;
+use App\Services\ProductSearchService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,8 +21,6 @@ use Illuminate\Support\Str;
 
 class SearchController extends Controller
 {
-    private const MIN_QUERY_LENGTH = 2;
-
     private const DEFAULT_LIMIT = 5;
 
     private const MAX_LIMIT = 10;
@@ -41,7 +40,7 @@ class SearchController extends Controller
             ]);
 
             $term = trim($validated['q']);
-            if (mb_strlen($term) < self::MIN_QUERY_LENGTH) {
+            if (mb_strlen($term) < ProductSearchService::MIN_QUERY_LENGTH) {
                 return response()->json([
                     'success' => true,
                     'data' => array_merge([
@@ -58,7 +57,12 @@ class SearchController extends Controller
             $like = '%'.$this->escapeLike($term).'%';
             $imageUrlService = app(ImageUrlService::class);
 
-            $productSearch = $this->searchProducts($term, $like, $limit, $imageUrlService);
+            $productSearch = $this->searchProducts(
+                $term,
+                $limit,
+                $imageUrlService,
+                app(ProductSearchService::class),
+            );
             $products = $productSearch['results'];
             $people = $this->searchPeople($term, $like, $limit, $imageUrlService);
             $posts = $this->searchPosts($term, $like, $limit, $imageUrlService);
@@ -245,30 +249,22 @@ class SearchController extends Controller
      *
      * @return array{results: list<array<string, mixed>>, total: int}
      */
-    private function searchProducts(string $term, string $like, int $limit, ImageUrlService $images): array
+    private function searchProducts(
+        string $term,
+        int $limit,
+        ImageUrlService $images,
+        ProductSearchService $productSearch,
+    ): array
     {
         $query = Product::query()
             ->where('is_community_uploaded', true)
-            ->where('is_active', true)
-            ->where(function (Builder $q) use ($like) {
-                $q->where('name', 'like', $like)
-                    ->orWhere('slug', 'like', $like)
-                    ->orWhere('details', 'like', $like)
-                    ->orWhereHas('tags', fn (Builder $t) => $t->where('name', 'like', $like))
-                    ->orWhereHas('category', fn (Builder $c) => $c->where('name', 'like', $like))
-                    ->orWhereHas('user', function (Builder $u) use ($like) {
-                        $u->where('active', true)
-                            ->where(function (Builder $inner) use ($like) {
-                                $inner->where('username', 'like', $like)
-                                    ->orWhere('name', 'like', $like);
-                            });
-                    });
-            });
+            ->where('is_active', true);
+        $productSearch->applyQuery($query, $term);
 
         $total = (clone $query)->count();
         $products = $query
             ->with(['user:id,name,username', 'mediaItems'])
-            ->tap(fn (Builder $q) => $this->applyProductRelevanceOrder($q, $term))
+            ->tap(fn (Builder $q) => $productSearch->applyRelevanceOrder($q, $term))
             ->limit($limit)
             ->get();
 
@@ -352,39 +348,6 @@ class SearchController extends Controller
             'image' => $images->getProductImageUrl($product),
             'slug' => $product->slug,
         ];
-    }
-
-    /**
-     * Product ranking: name match first, then creator exact/prefix match.
-     */
-    private function applyProductRelevanceOrder(Builder $query, string $term): void
-    {
-        $escaped = $this->escapeLike($term);
-        $prefix = $escaped.'%';
-        $wordStart = '% '.$escaped.'%';
-        $lowerTerm = mb_strtolower($term);
-
-        $query->orderByRaw(
-            "CASE
-                WHEN LOWER(products.name) = ? THEN 0
-                WHEN products.name LIKE ? THEN 1
-                WHEN products.name LIKE ? THEN 2
-                WHEN EXISTS (
-                    SELECT 1 FROM users
-                    WHERE users.id = products.user_id
-                      AND users.active = 1
-                      AND (LOWER(users.username) = ? OR LOWER(users.name) = ?)
-                ) THEN 3
-                WHEN EXISTS (
-                    SELECT 1 FROM users
-                    WHERE users.id = products.user_id
-                      AND users.active = 1
-                      AND (users.username LIKE ? OR users.name LIKE ?)
-                ) THEN 4
-                ELSE 9
-            END",
-            [$lowerTerm, $prefix, $wordStart, $lowerTerm, $lowerTerm, $prefix, $prefix]
-        )->orderByDesc('created_at');
     }
 
     /**

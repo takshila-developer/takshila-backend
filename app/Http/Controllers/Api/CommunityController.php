@@ -11,6 +11,7 @@ use App\Services\ImageUrlService;
 use App\Services\JewelryCalculationService;
 use App\Services\ProductBadgeService;
 use App\Services\ProductMediaStorage;
+use App\Services\ProductSearchService;
 use App\Support\EngageableType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -98,6 +99,11 @@ class CommunityController extends Controller
                 ->where('is_active', true)
                 ->selectRaw("products.id as id, 'product' as item_type, products.created_at as created_at");
 
+            $productSearchService = app(ProductSearchService::class);
+            if ($searchTerm !== '') {
+                $productSearchService->applyQuery($productsFeedQuery, $searchTerm);
+            }
+
             if ($filterCategoryIds !== []) {
                 $productsFeedQuery->whereMatchesCategoryIdsFilter($filterCategoryIds);
             } elseif ($filterRootCategoryId) {
@@ -155,20 +161,19 @@ class CommunityController extends Controller
 
             if ($searchTerm !== '' || $sortDirection !== null) {
                 $candidateRows = (clone $productsFeedQuery)
-                    ->addSelect('products.name as product_name')
-                    ->get();
+                    ->addSelect('products.name as product_name');
 
                 if ($searchTerm !== '') {
-                    $candidateRows = $candidateRows
-                        ->map(function ($row) use ($searchTerm) {
-                            $row->match_score = $this->productNameSearchScore(
-                                (string) $row->product_name,
-                                $searchTerm,
-                            );
+                    $productSearchService->applyRelevanceOrder($candidateRows, $searchTerm);
+                }
 
-                            return $row;
-                        })
-                        ->filter(fn ($row) => $row->match_score > 0);
+                $candidateRows = $candidateRows->get();
+                if ($searchTerm !== '') {
+                    $candidateRows = $candidateRows->values()->map(function ($row, $index) {
+                        $row->match_score = $index;
+
+                        return $row;
+                    });
                 }
 
                 if ($sortDirection !== null && $candidateRows->isNotEmpty()) {
@@ -193,21 +198,15 @@ class CommunityController extends Controller
                             }
 
                             if ($searchTerm !== '' && $a->match_score !== $b->match_score) {
-                                return $b->match_score <=> $a->match_score;
+                                return $a->match_score <=> $b->match_score;
                             }
 
                             return $this->newestFirst($a, $b);
                         })
                         ->values();
-                } elseif ($searchTerm !== '') {
+                } elseif ($searchTerm !== '' && $sort === 'newest') {
                     $candidateRows = $candidateRows
-                        ->sort(function ($a, $b) use ($sort) {
-                            if ($sort !== 'newest' && $a->match_score !== $b->match_score) {
-                                return $b->match_score <=> $a->match_score;
-                            }
-
-                            return $this->newestFirst($a, $b);
-                        })
+                        ->sort(fn ($a, $b) => $this->newestFirst($a, $b))
                         ->values();
                 }
 
@@ -414,50 +413,6 @@ class CommunityController extends Controller
             array_map('intval', $values),
             fn (int $id): bool => $id > 0,
         )));
-    }
-
-    private function productNameSearchScore(string $productName, string $query): int
-    {
-        $normalize = static fn (string $value): string => trim(
-            preg_replace('/[^\pL\pN]+/u', ' ', mb_strtolower($value)) ?? ''
-        );
-
-        $normalizedName = $normalize($productName);
-        $normalizedQuery = $normalize($query);
-        if ($normalizedName === '' || $normalizedQuery === '') {
-            return 0;
-        }
-
-        $score = str_contains($normalizedName, $normalizedQuery) ? 1000 : 0;
-        $queryTokens = array_unique(explode(' ', $normalizedQuery));
-        $nameTokens = explode(' ', $normalizedName);
-
-        foreach ($queryTokens as $queryToken) {
-            $bestTokenScore = 0;
-            foreach ($nameTokens as $nameToken) {
-                if ($nameToken === $queryToken) {
-                    $bestTokenScore = 100;
-                    break;
-                }
-
-                if (str_starts_with($nameToken, $queryToken)) {
-                    $bestTokenScore = max($bestTokenScore, 80);
-
-                    continue;
-                }
-
-                if (mb_strlen($queryToken) >= 4 && mb_strlen($nameToken) >= 4) {
-                    similar_text($queryToken, $nameToken, $similarity);
-                    if ($similarity >= 75) {
-                        $bestTokenScore = max($bestTokenScore, 50);
-                    }
-                }
-            }
-
-            $score += $bestTokenScore;
-        }
-
-        return $score;
     }
 
     /**
