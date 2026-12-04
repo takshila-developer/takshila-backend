@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Hub\HubEvents;
 use App\Models\AffiliateCommission;
 use App\Models\Engagement;
 use App\Models\OrderItem;
@@ -460,6 +461,9 @@ class UserController extends Controller
         }
 
         $user->delete();
+
+        // The hub then erases the person, their events and emails.
+        app(HubEvents::class)->send('account_deleted', $user);
 
         return response()->json([
             'success' => true,

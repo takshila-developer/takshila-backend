@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Hub\HubEvents;
+use App\Hub\MarketingConsent;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
 use App\Services\ReferralService;
@@ -34,6 +36,8 @@ class RegisterController extends Controller
                 'referral_code' => 'nullable|string|max:64',
                 // Optional so older clients can still register; they are asked again in the Design Studio and at checkout.
                 'terms_accepted' => 'sometimes|accepted',
+                // "Send me design ideas and offers", unticked by default.
+                'marketing_consent' => 'sometimes|boolean',
             ], [
                 'name.regex' => 'Use letters only in your name.',
                 'name.max' => 'Keep your name under 100 characters.',
@@ -56,6 +60,10 @@ class RegisterController extends Controller
 
             if ($request->boolean('terms_accepted')) {
                 $user->acceptCurrentTerms();
+            }
+
+            if ($request->has('marketing_consent')) {
+                app(MarketingConsent::class)->record($user, $request->boolean('marketing_consent'), 'signup_form', $request);
             }
 
             try {
@@ -89,6 +97,8 @@ class RegisterController extends Controller
             } catch (\Exception $e) {
                 Log::warning('Could not establish session on register for user ID '.$user->id.' | '.$e->getMessage());
             }
+
+            app(HubEvents::class)->send('sign_up', $user, ['method' => 'email'], $request);
 
             // Return JSON response
             $response = response()->json([

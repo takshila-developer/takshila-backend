@@ -13,7 +13,7 @@ use App\Jobs\SendToAmplitude;
 class Amplitude
 {
     /**
-     * @param  array<string, scalar|null>  $properties  event properties
+     * @param  array<string, scalar|list<scalar>|null>  $properties  event properties
      * @param  array<string, mixed>  $options  top-level event fields: insert_id, revenue, price, quantity, revenueType, time
      */
     public function track(string $eventType, Actor $actor, array $properties = [], array $options = []): void

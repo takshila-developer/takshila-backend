@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Hub\MarketingConsent;
 use App\Mail\NewsletterWelcomeMail;
 use App\Models\NewsletterSubscription;
+use App\Services\Analytics\NewsletterAnalyticsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -14,10 +16,16 @@ use Illuminate\Support\Str;
 
 class NewsletterController extends Controller
 {
+    /** Where the subscribe form was (newsletter_signed_up.source); the footer is the only one today. */
+    private const SOURCES = ['footer', 'popup', 'checkout'];
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'email' => ['sometimes', 'required', 'email', 'max:255'],
+            'source' => ['sometimes', 'nullable', 'string', 'max:32'],
+            // "Send me design ideas and offers", unticked by default.
+            'marketing_consent' => ['sometimes', 'boolean'],
         ]);
         $user = $request->user();
         if (! $user) {
@@ -61,6 +69,11 @@ class NewsletterController extends Controller
             ], 409);
         }
 
+        // Only a ticked box is recorded: leaving it unticked doesn't withdraw an earlier yes.
+        if ($request->boolean('marketing_consent')) {
+            app(MarketingConsent::class)->record($user, true, 'newsletter', $request);
+        }
+
         if (
             $subscription
             && ! $subscription->trashed()
@@ -93,6 +106,8 @@ class NewsletterController extends Controller
         }
 
         $unsubscribeToken = Str::random(64);
+        // A retry after a failed welcome email reuses the active subscription: not a new sign-up.
+        $isNewSubscription = ! $subscription || $subscription->trashed();
         if ($subscription) {
             $subscription->email = $email;
             $subscription->unsubscribe_token_hash = hash('sha256', $unsubscribeToken);
@@ -104,6 +119,11 @@ class NewsletterController extends Controller
                 'email' => $email,
                 'unsubscribe_token_hash' => hash('sha256', $unsubscribeToken),
             ]);
+        }
+
+        if ($isNewSubscription) {
+            $source = in_array($validated['source'] ?? null, self::SOURCES, true) ? $validated['source'] : 'footer';
+            app(NewsletterAnalyticsService::class)->subscribed($request, $source);
         }
 
         $unsubscribeUrl = URL::signedRoute('newsletter.unsubscribe', [
@@ -151,6 +171,7 @@ class NewsletterController extends Controller
 
         if (! $record->trashed()) {
             $record->delete();
+            app(NewsletterAnalyticsService::class)->unsubscribed($record);
         }
 
         return response()->json([

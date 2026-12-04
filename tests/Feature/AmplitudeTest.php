@@ -6,7 +6,14 @@ use App\Analytics\Actor;
 use App\Analytics\ServerEvents;
 use App\Http\Middleware\CaptureAmplitudeDevice;
 use App\Jobs\SendToAmplitude;
+use App\Models\NewsletterSubscription;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderStage;
+use App\Models\OrderSubmission;
 use App\Models\User;
+use App\Services\Analytics\NewsletterAnalyticsService;
+use App\Services\Analytics\OrderAnalyticsService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -135,5 +142,160 @@ class AmplitudeTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         new Actor;
+    }
+
+    public function test_order_completed_sends_product_ids_as_a_list(): void
+    {
+        Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
+
+        app(ServerEvents::class)->orderCompleted(Actor::user(42), orderId: 'TKS-1', revenue: 900, currency: 'USD', productIds: ['12', '12', '40']);
+
+        Http::assertSent(fn (Request $r) => $r['events'][0]['event_properties']['product_ids'] === ['12', '12', '40']);
+    }
+
+    public function test_order_refunded_sends_negative_revenue(): void
+    {
+        Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
+
+        app(ServerEvents::class)->orderRefunded(Actor::user(42), orderId: 'TKS-1', refundAmount: 120.5, currency: 'USD', isPartial: false);
+
+        Http::assertSent(function (Request $r) {
+            $e = $r['events'][0];
+
+            return $e['event_type'] === 'order_refunded'
+                && $e['revenue'] == -120.5
+                && $e['price'] == -120.5
+                && $e['revenueType'] === 'refund'
+                && $e['insert_id'] === 'order_refunded:TKS-1:120.5'
+                && $e['event_properties']['is_partial'] === false;
+        });
+    }
+
+    public function test_cad_submitted_belongs_to_the_customer(): void
+    {
+        Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
+        $order = $this->order(['created_at' => now()->subHours(30)]);
+        $item = (new OrderItem)->forceFill(['id' => 77]);
+
+        app(OrderAnalyticsService::class)->cadSubmitted($order, $item, (new OrderSubmission)->forceFill(['version' => 2]));
+
+        Http::assertSent(function (Request $r) {
+            $e = $r['events'][0];
+
+            return $e['event_type'] === 'cad_submitted'
+                && $e['user_id'] === '42'
+                && $e['device_id'] === 'device-abc123'
+                && $e['insert_id'] === 'cad_submitted:77:2'
+                && $e['event_properties']['order_id'] === 'ORD-TEST-1'
+                && $e['event_properties']['order_item_id'] === '77'
+                && $e['event_properties']['revision_number'] === 2
+                && abs($e['event_properties']['hours_since_order'] - 30) < 0.2;
+        });
+    }
+
+    public function test_order_shipped_is_sent_for_the_first_piece_only(): void
+    {
+        Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
+        $order = $this->order();
+        $first = $this->piece($order, 1, ['shipping' => 'in_progress', 'delivered' => 'pending']);
+        $this->piece($order, 2, ['shipping' => 'pending', 'delivered' => 'pending']);
+
+        app(OrderAnalyticsService::class)->itemShipped($first, 'https://www.fedex.com/fedextrack/?trknbr=7712');
+
+        Http::assertSent(function (Request $r) {
+            $e = $r['events'][0];
+
+            return $e['event_type'] === 'order_shipped'
+                && $e['insert_id'] === 'order_shipped:ORD-TEST-1'
+                && $e['event_properties'] === ['order_id' => 'ORD-TEST-1', 'carrier' => 'fedex', 'has_tracking' => true];
+        });
+
+        Http::fake();
+        $order = $this->order();
+        $this->piece($order, 1, ['shipping' => 'completed', 'delivered' => 'in_progress']);
+        $second = $this->piece($order, 2, ['shipping' => 'in_progress', 'delivered' => 'pending']);
+
+        app(OrderAnalyticsService::class)->itemShipped($second, '1Z999AA10123456784');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_order_delivered_waits_for_the_last_piece(): void
+    {
+        Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
+        // No user id: is_first_order needs the database, the rest doesn't.
+        $order = $this->order(['user_id' => null]);
+        $first = $this->piece($order, 1, ['shipping' => 'completed', 'delivered' => 'completed']);
+        $second = $this->piece($order, 2, ['shipping' => 'completed', 'delivered' => 'in_progress']);
+
+        app(OrderAnalyticsService::class)->itemDelivered($first);
+        Http::assertNothingSent();
+
+        $second->stages->firstWhere('stage', 'delivered')->status = 'completed';
+        app(OrderAnalyticsService::class)->itemDelivered($second);
+
+        Http::assertSent(fn (Request $r) => $r['events'][0]['event_type'] === 'order_delivered'
+            && $r['events'][0]['device_id'] === 'device-abc123'
+            && $r['events'][0]['insert_id'] === 'order_delivered:ORD-TEST-1'
+            && $r['events'][0]['event_properties']['days_since_order'] === 20);
+    }
+
+    public function test_order_cancelled_only_for_paid_orders(): void
+    {
+        Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
+
+        app(OrderAnalyticsService::class)->orderCancelled($this->order(), 'pending', 'admin');
+        Http::assertNothingSent();
+
+        app(OrderAnalyticsService::class)->orderCancelled($this->order(), 'paid', 'admin');
+        Http::assertSent(fn (Request $r) => $r['events'][0]['event_type'] === 'order_cancelled'
+            && $r['events'][0]['insert_id'] === 'order_cancelled:ORD-TEST-1'
+            && $r['events'][0]['event_properties'] === ['order_id' => 'ORD-TEST-1', 'cancelled_by' => 'admin']);
+    }
+
+    public function test_newsletter_subscribe_and_unsubscribe_set_marketing_opt_in(): void
+    {
+        Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
+        $request = \Illuminate\Http\Request::create('/api/v1/newsletter', 'POST', server: ['HTTP_X_AMPLITUDE_DEVICE_ID' => 'device-abc123']);
+        $request->setUserResolver(fn () => (new User)->forceFill(['id' => 42]));
+
+        app(NewsletterAnalyticsService::class)->subscribed($request, 'footer');
+        app(NewsletterAnalyticsService::class)->unsubscribed((new NewsletterSubscription)->forceFill(['user_id' => 42]));
+
+        Http::assertSent(fn (Request $r) => $r['events'][0]['event_type'] === 'newsletter_signed_up'
+            && $r['events'][0]['user_id'] === '42'
+            && $r['events'][0]['device_id'] === 'device-abc123'
+            && $r['events'][0]['event_properties'] === ['source' => 'footer']);
+        Http::assertSent(fn (Request $r) => $r['events'][0]['event_type'] === '$identify'
+            && $r['events'][0]['user_properties'] === ['$set' => ['marketing_opt_in' => true]]);
+        Http::assertSent(fn (Request $r) => $r['events'][0]['event_type'] === '$identify'
+            && $r['events'][0]['user_properties'] === ['$set' => ['marketing_opt_in' => false]]);
+    }
+
+    private function order(array $attributes = []): Order
+    {
+        $order = (new Order)->forceFill(array_merge([
+            'id' => 900001,
+            'user_id' => 42,
+            'order_number' => 'ORD-TEST-1',
+            'amplitude_device_id' => 'device-abc123',
+            'created_at' => now()->subDays(20),
+        ], $attributes));
+        $order->setRelation('items', collect());
+
+        return $order;
+    }
+
+    /** An order item with its stages (stage key => status), added to the order's items. */
+    private function piece(Order $order, int $id, array $stages): OrderItem
+    {
+        $item = (new OrderItem)->forceFill(['id' => $id, 'order_id' => $order->id]);
+        $item->setRelation('order', $order);
+        $item->setRelation('stages', collect($stages)->map(
+            fn (string $status, string $stage) => (new OrderStage)->forceFill(['stage' => $stage, 'status' => $status]),
+        )->values());
+        $order->setRelation('items', $order->items->push($item));
+
+        return $item;
     }
 }

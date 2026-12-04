@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Hub\HubEvents;
 use App\Mail\WelcomeMail;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
@@ -117,6 +118,8 @@ class GoogleAuthController extends Controller
             if ($request->hasSession()) {
                 $request->session()->regenerate();
             }
+
+            app(HubEvents::class)->send($user->wasRecentlyCreated ? 'sign_up' : 'login', $user, ['method' => 'google'], $request);
 
             // Create Sanctum token
             $token = $user->createToken('google_auth_token')->plainTextToken;

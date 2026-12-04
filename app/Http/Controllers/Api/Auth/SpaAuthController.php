@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Hub\HubEvents;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
 use App\Services\CloudWatch\MonitoringContext;
@@ -53,6 +54,8 @@ class SpaAuthController extends Controller
             if ($request->hasSession()) {
                 $request->session()->regenerate();
             }
+
+            app(HubEvents::class)->send('login', $user, ['method' => 'email'], $request);
 
             return response()->json([
                 'success' => true,

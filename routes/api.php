@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\CookieConsentController;
 use App\Http\Controllers\Api\TermsAcceptanceController;
 use App\Http\Controllers\Api\NewsletterController;
+use App\Http\Controllers\Api\HubEventController;
+use App\Http\Controllers\Api\MarketingConsentController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
@@ -88,6 +90,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
     Route::post('/user/terms-acceptance', [TermsAcceptanceController::class, 'store'])
         ->middleware('throttle:10,1,terms-acceptance');
+    Route::post('/user/marketing-consent', [MarketingConsentController::class, 'update'])
+        ->middleware('throttle:10,1,marketing-consent');
+    // Page events for the Takshila hub; the server signs and sends them.
+    Route::post('/hub/events', [HubEventController::class, 'store'])
+        ->middleware('throttle:60,1,hub-events');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
@@ -2358,6 +2365,7 @@ Route::post('/place', function (Request $request) {
             'terms_accepted'          => 'required|accepted',
             'create_payment_session'  => 'nullable|boolean',
             'save_customer_info'      => 'nullable|boolean',
+            'marketing_consent'       => 'nullable|boolean',
 
             'gift'                    => 'nullable|array',
             'gift.enabled'            => 'nullable|boolean',
@@ -2787,6 +2795,21 @@ Route::post('/place', function (Request $request) {
                     'error' => $e->getMessage(),
                 ]);
             }
+        }
+
+        // Only a ticked box is recorded: leaving it unticked doesn't withdraw an earlier yes.
+        if ($request->boolean('marketing_consent')) {
+            try {
+                app(\App\Hub\MarketingConsent::class)->record($user, true, 'checkout', $request);
+            } catch (\Throwable $e) {
+                Log::warning('Checkout marketing consent not saved', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+            }
+        }
+        if ($paymentSession !== null) {
+            app(\App\Hub\HubEvents::class)->send('payment_started', $user, [
+                'order_id' => (string) $order->order_number,
+                'cart_value' => round((float) $order->amount, 2),
+            ], $request);
         }
 
         return response()->json([

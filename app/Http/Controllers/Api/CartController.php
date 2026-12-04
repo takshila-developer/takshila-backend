@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Hub\HubEvents;
 use App\Models\Cart;
 use App\Models\Product;
 use App\Services\CartProductOptionsService;
@@ -73,6 +74,12 @@ class CartController extends SavedProductItemController
                 'status' => 'active',
             ]);
 
+            app(HubEvents::class)->send('cart_item_added', $user, [
+                'product_id' => (string) $product->id,
+                'name' => $product->name,
+                'price' => round((float) $resolved['amount'], 2),
+            ], $request);
+
             $payload = $this->formatAddedItem(
                 $cartItem,
                 $product,
@@ -124,6 +131,12 @@ class CartController extends SavedProductItemController
             $product = Product::find($cartItem->product_id);
             $productName = $product ? $product->name : 'Unknown Product';
             $cartItem->delete();
+
+            app(HubEvents::class)->send('cart_item_removed', $user, [
+                'product_id' => (string) $cartItem->product_id,
+                'name' => $product?->name,
+                'price' => round((float) $cartItem->amount, 2),
+            ], request());
 
             return response()->json([
                 'success' => true,

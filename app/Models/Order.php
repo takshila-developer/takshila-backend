@@ -66,6 +66,16 @@ class Order extends Model
 
     ];
 
+    protected static function booted(): void
+    {
+        // Nothing marks orders refunded yet; whatever does (Stripe webhook, admin) sends order_refunded.
+        static::updated(function (Order $order) {
+            if ($order->wasChanged('payment_status') && $order->payment_status === 'refunded') {
+                app(\App\Services\Analytics\OrderAnalyticsService::class)->orderRefunded($order);
+            }
+        });
+    }
+
     /**
      * Unguessable token for the public order-journey page. Created once and reused.
      */
