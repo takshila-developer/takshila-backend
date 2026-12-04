@@ -11,6 +11,12 @@ class BlogSectionRenderer
         $html = [];
 
         foreach ($sections as $section) {
+            if (($section['type'] ?? 'content') === 'cta') {
+                $html[] = $this->renderCta($section);
+
+                continue;
+            }
+
             if (! empty($section['numbered'])) {
                 $numberedIndex++;
             }
@@ -35,6 +41,18 @@ class BlogSectionRenderer
         return implode("\n", $html);
     }
 
+    private function renderCta(array $section): string
+    {
+        $title = $section['title'] !== '' ? '<h2>'.e($section['title']).'</h2>' : '';
+        $button = $section['button'] !== '' && $section['href'] !== ''
+            ? '<a class="blog-cta-button" href="'.e($section['href']).'">'.e($section['button']).'</a>'
+            : '';
+        $id = ! empty($section['anchor']) ? ' id="'.e($section['anchor']).'"' : '';
+
+        return '<aside class="blog-right-cta"'.$id.'>'
+            .$title.$this->renderParagraphs($section['text']).$button.'</aside>';
+    }
+
     private function renderBlock(array $block): string
     {
         return match ($block['type']) {
@@ -43,6 +61,7 @@ class BlogSectionRenderer
             'list' => $this->renderList($block),
             'table' => $this->renderTable($block),
             'faq' => $this->renderFaq($block),
+            'cta' => $this->renderCta($block),
         };
     }
 

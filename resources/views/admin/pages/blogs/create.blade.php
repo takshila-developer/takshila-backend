@@ -37,6 +37,8 @@
                         <form id="blogForm" action="{{ route('admin.blogs.store') }}" method="POST" enctype="multipart/form-data">
                             @csrf
 
+                            @include('admin.pages.blogs.partials.left-cta-section', ['blog' => $blog])
+
                             <div class="mb-3">
                                 <label class="form-label">Title <span class="text-danger">*</span></label>
                                 <input type="text" name="title" class="form-control" value="{{ old('title') }}">
@@ -52,6 +54,11 @@
                                     <div class="text-danger">{{ $message }}</div>
                                 @enderror
                             </div>
+
+                            @include('admin.pages.blogs.partials.author-fields', [
+                                'blog' => $blog,
+                                'authorImageUrl' => $authorImageUrl,
+                            ])
 
                             <div class="card border mb-3">
                                 <div class="card-header py-2">
@@ -88,6 +95,8 @@
                                 'initialSections' => old('sections', $blog->sections ?? []),
                                 'contentMode' => $contentMode,
                             ])
+
+                            @include('admin.pages.blogs.partials.article-layout-fields', ['blog' => $blog])
 
                             <div id="blog-legacy-panel">
                             <div class="mb-3">

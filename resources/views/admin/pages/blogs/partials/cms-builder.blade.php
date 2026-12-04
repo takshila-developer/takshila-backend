@@ -27,9 +27,11 @@
             <input type="hidden" name="sections" id="blog-cms-sections" value="{{ json_encode($initialSections) }}">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="mb-0">Sections and blocks</h5>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="blog-cms-add-section">Add section</button>
             </div>
             <div id="blog-cms-sections-list"></div>
+            <div class="border-top mt-3 pt-3 d-flex justify-content-end">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="blog-cms-add-section">Add section</button>
+            </div>
             @error('sections')
                 <div class="text-danger small">{{ $message }}</div>
             @enderror
@@ -53,14 +55,16 @@ document.addEventListener('DOMContentLoaded', function () {
         highlight: 'Highlighted text',
         list: 'List',
         table: 'Table',
-        faq: 'FAQ'
+        faq: 'FAQ',
+        cta: 'Right section CTA'
     };
     const defaults = {
         text: { type: 'text', body: '' },
         highlight: { type: 'highlight', variant: 'quote', label: '', body: '' },
         list: { type: 'list', style: 'bullets', title: '', items: [{ title: '', body: '' }] },
         table: { type: 'table', caption: '', note: '', columns: ['', ''], rows: [['', '']] },
-        faq: { type: 'faq', title: 'Frequently asked questions', items: [{ q: '', a: '' }] }
+        faq: { type: 'faq', title: 'Frequently asked questions', items: [{ q: '', a: '' }] },
+        cta: { type: 'cta', title: '', text: '', button: '', href: '' }
     };
     const listStyles = {
         bullets: 'Bullets',
@@ -71,22 +75,52 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let sections = @json($initialSections);
     if (!Array.isArray(sections)) sections = [];
-    sections = sections.filter(section => section && typeof section === 'object').map(section => ({
-        title: section.title || '',
-        anchor: section.anchor || '',
-        show_heading: section.show_heading !== false,
-        numbered: Boolean(section.numbered),
-        blocks: Array.isArray(section.blocks)
+    sections = sections.filter(section => section && typeof section === 'object').map(section => {
+        if (section.type === 'cta') {
+            return {
+                type: 'content',
+                title: '',
+                anchor: section.anchor || '',
+                show_heading: false,
+                numbered: false,
+                blocks: [{
+                    type: 'cta',
+                    title: section.title || '',
+                    text: section.text || '',
+                    button: section.button || '',
+                    href: section.href || ''
+                }]
+            };
+        }
+
+        const blocks = Array.isArray(section.blocks)
             ? section.blocks
                 .filter(block => block && typeof block === 'object' && Object.prototype.hasOwnProperty.call(typeLabels, block.type))
-                .map(block => ({
-                    ...block,
-                    items: Array.isArray(block.items) ? block.items.filter(item => item && typeof item === 'object') : [],
-                    columns: Array.isArray(block.columns) ? block.columns : [],
-                    rows: Array.isArray(block.rows) ? block.rows.filter(Array.isArray) : []
-                }))
-            : []
-    }));
+                .map(block => block.type === 'cta'
+                    ? {
+                        ...block,
+                        title: block.title || '',
+                        text: block.text || '',
+                        button: block.button || '',
+                        href: block.href || ''
+                    }
+                    : {
+                        ...block,
+                        items: Array.isArray(block.items) ? block.items.filter(item => item && typeof item === 'object') : [],
+                        columns: Array.isArray(block.columns) ? block.columns : [],
+                        rows: Array.isArray(block.rows) ? block.rows.filter(Array.isArray) : []
+                    })
+            : [];
+
+        return {
+            type: 'content',
+            title: section.title || '',
+            anchor: section.anchor || '',
+            show_heading: section.show_heading !== false,
+            numbered: Boolean(section.numbered),
+            blocks
+        };
+    }).filter(Boolean);
 
     function syncInput() {
         sectionsInput.value = JSON.stringify(sections);
@@ -174,7 +208,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (block.type === 'text') {
             field(body, 'Body', block.body, value => { block.body = value; syncInput(); }, true);
         } else if (block.type === 'highlight') {
-            selectField(body, 'Style', block.variant, { quote: 'Highlighted text', box: 'Answer box' }, value => {
+            selectField(body, 'Style', block.variant, { quote: 'Blockquote', box: 'Answer box' }, value => {
                 block.variant = value;
                 render();
             });
@@ -262,6 +296,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 block.items.push({ q: '', a: '' });
                 render();
             }, 'btn btn-sm btn-outline-primary');
+        } else if (block.type === 'cta') {
+            field(body, 'Title', block.title, value => { block.title = value; syncInput(); });
+            field(body, 'Text', block.text, value => { block.text = value; syncInput(); }, true);
+            field(body, 'Button', block.button, value => { block.button = value; syncInput(); });
+            field(body, 'Button href', block.href, value => { block.href = value; syncInput(); });
         }
 
         parent.appendChild(card);
@@ -272,6 +311,18 @@ document.addEventListener('DOMContentLoaded', function () {
         sections.forEach((section, sectionIndex) => {
             const card = make('div', 'card border mb-3');
             const body = make('div', 'card-body');
+            const sectionControls = make('div', 'd-flex justify-content-between align-items-center mb-3');
+            sectionControls.appendChild(make('strong', 'text-dark', 'Content section'));
+            const sectionActions = make('div', '');
+            button(sectionActions, 'Move up', () => move(sections, sectionIndex, -1));
+            button(sectionActions, 'Move down', () => move(sections, sectionIndex, 1));
+            button(sectionActions, 'Remove', () => {
+                sections.splice(sectionIndex, 1);
+                render();
+            }, 'btn btn-sm btn-outline-danger mr-1 mb-1');
+            sectionControls.appendChild(sectionActions);
+            body.appendChild(sectionControls);
+
             field(body, 'Section title', section.title, value => { section.title = value; syncInput(); });
             field(body, 'Anchor (optional)', section.anchor, value => { section.anchor = value; syncInput(); });
             checkbox(body, 'Show title as heading', section.show_heading, value => {
@@ -283,15 +334,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 syncInput();
             });
 
-            const sectionControls = make('div', 'mt-2');
-            button(sectionControls, 'Move section up', () => move(sections, sectionIndex, -1));
-            button(sectionControls, 'Move section down', () => move(sections, sectionIndex, 1));
-            button(sectionControls, 'Remove section', () => {
-                sections.splice(sectionIndex, 1);
-                render();
-            }, 'btn btn-sm btn-outline-danger mr-1 mb-1');
-            body.appendChild(sectionControls);
-
             const blocks = make('div', 'border-top mt-3 pt-3');
             (section.blocks || []).forEach((block, blockIndex) => renderBlock(blocks, block, sectionIndex, blockIndex));
             Object.entries(typeLabels).forEach(([type, label]) => {
@@ -301,6 +343,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }, 'btn btn-sm btn-outline-primary mr-1 mb-1');
             });
             body.appendChild(blocks);
+
             card.appendChild(body);
             list.appendChild(card);
         });
@@ -321,7 +364,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     form.querySelectorAll('input[name="content_mode"]').forEach(radio => radio.addEventListener('change', setMode));
     document.getElementById('blog-cms-add-section').addEventListener('click', () => {
-        sections.push({ title: '', anchor: '', show_heading: true, numbered: false, blocks: [] });
+        sections.push({ type: 'content', title: '', anchor: '', show_heading: true, numbered: false, blocks: [] });
         render();
     });
     form.addEventListener('submit', syncInput);

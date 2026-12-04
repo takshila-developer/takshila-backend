@@ -49,4 +49,78 @@ class BlogCmsContentTest extends TestCase
         self::assertStringContainsString('<a href="https://example.com">Read more</a>', $html);
         self::assertStringNotContainsString('<script>', $html);
     }
+
+    public function test_cta_sections_keep_their_position_and_render_the_configured_link(): void
+    {
+        $sections = BlockRegistry::normalizeSections([
+            [
+                'title' => 'Introduction',
+                'blocks' => [
+                    ['type' => 'text', 'body' => 'Before CTA'],
+                    [
+                        'type' => 'cta',
+                        'title' => 'Design your piece',
+                        'text' => 'Compare metals.',
+                        'button' => 'Open studio',
+                        'href' => '/design-studio',
+                    ],
+                    ['type' => 'text', 'body' => 'After CTA'],
+                ],
+            ],
+        ]);
+
+        $html = (new BlogSectionRenderer())->render($sections);
+
+        self::assertSame('cta', $sections[0]['blocks'][1]['type']);
+        self::assertLessThan(strpos($html, 'blog-right-cta'), strpos($html, 'Before CTA'));
+        self::assertLessThan(strpos($html, 'After CTA'), strpos($html, 'blog-right-cta'));
+        self::assertStringContainsString('<a class="blog-cta-button" href="/design-studio">Open studio</a>', $html);
+    }
+
+    public function test_cta_section_discards_unsafe_hrefs(): void
+    {
+        $sections = BlockRegistry::normalizeSections([
+            [
+                'blocks' => [[
+                    'type' => 'cta',
+                    'title' => 'Design your piece',
+                    'button' => 'Open studio',
+                    'href' => 'javascript:alert(1)',
+                ]],
+            ],
+        ]);
+
+        $html = (new BlogSectionRenderer())->render($sections);
+
+        self::assertStringNotContainsString('<a ', $html);
+    }
+
+    public function test_multiple_cta_blocks_are_allowed_across_sections(): void
+    {
+        $sections = BlockRegistry::normalizeSections([
+            ['blocks' => [['type' => 'cta', 'title' => 'First CTA']]],
+            ['blocks' => [['type' => 'cta', 'title' => 'Second CTA']]],
+        ]);
+
+        $ctaBlocks = collect($sections)
+            ->flatMap(fn ($section) => $section['blocks'])
+            ->where('type', 'cta');
+
+        self::assertCount(2, $ctaBlocks);
+        self::assertSame(['First CTA', 'Second CTA'], $ctaBlocks->pluck('title')->all());
+    }
+
+    public function test_legacy_cta_sections_are_converted_to_cta_blocks(): void
+    {
+        $sections = BlockRegistry::normalizeSections([
+            ['title' => 'Introduction', 'blocks' => [['type' => 'text', 'body' => 'Before CTA']]],
+            ['type' => 'cta', 'title' => 'Design your piece', 'button' => 'Open studio', 'href' => '/studio'],
+            ['type' => 'cta', 'title' => 'Explore more', 'button' => 'Learn more', 'href' => '/learn'],
+            ['title' => 'Details', 'blocks' => [['type' => 'text', 'body' => 'After CTA']]],
+        ]);
+
+        self::assertSame('cta', $sections[0]['blocks'][1]['type']);
+        self::assertSame('Details', $sections[1]['title']);
+        self::assertCount(2, collect($sections)->flatMap(fn ($section) => $section['blocks'])->where('type', 'cta'));
+    }
 }
