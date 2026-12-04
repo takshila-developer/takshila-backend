@@ -35,7 +35,7 @@ final class StudioPack
 
     public const SHAPES = ['Oval', 'Round', 'Pear', 'Marquise', 'Princess', 'Cushion', 'Heart', 'Radiant', 'Emerald cut'];
 
-    public const STONES = ['Diamond', 'Moissanite', 'Sapphire', 'Pearl', 'No stone'];
+    public const STONES = ['Diamond', 'Moissanite', 'Sapphire', 'No stone'];
 
     public const METALS = [
         'Yellow gold', 'White gold', 'Rose gold',
@@ -118,7 +118,7 @@ final class StudioPack
         ],
         'stone' => [
             'diamonds' => 'Diamond', 'lab diamond' => 'Diamond', 'lab grown diamond' => 'Diamond', 'lab grown' => 'Diamond',
-            'moissanites' => 'Moissanite', 'sapphires' => 'Sapphire', 'pearls' => 'Pearl',
+            'moissanites' => 'Moissanite', 'sapphires' => 'Sapphire',
             'none' => 'No stone', 'no stones' => 'No stone', 'metal only' => 'No stone', 'plain' => 'No stone',
         ],
         'metal' => [
@@ -163,7 +163,6 @@ final class StudioPack
             ['Diamond', ['diamond', 'lab grown', 'lab-grown']],
             ['Moissanite', ['moissanite']],
             ['Sapphire', ['sapphire', 'ruby', 'emerald']],
-            ['Pearl', ['pearl']],
             ['No stone', ['metal only', 'no stone', 'plain']],
         ],
         'metal' => [
@@ -214,7 +213,7 @@ final class StudioPack
         'champagne', 'peach', 'lavender', 'violet', 'navy',
     ];
 
-    private const STONES_WITH_GEM = ['Diamond', 'Moissanite', 'Sapphire', 'Pearl'];
+    private const STONES_WITH_GEM = ['Diamond', 'Moissanite', 'Sapphire'];
 
     /** Ruby and emerald are coloured sapphire in the studio's stone families. */
     private const GEM_STONES = [
@@ -277,15 +276,15 @@ final class StudioPack
             'Sapphire' => ['Midnight', 'Blue Hour', 'Azure'],
             'Diamond' => ['Starlight', 'Aurora', 'Lumen'],
             'Moissanite' => ['Prism', 'Moonbeam', 'Aurelle'],
-            'Pearl' => ['Lustre', 'Tidewater', 'Sea Glass'],
         ],
         'default' => ['Lumière', 'Solstice', 'Everly'],
     ];
 
     private const REFUSALS = [
-        'off_topic' => "I can only help design jewellery here. Describe a piece you'd like made, for example a ring, earrings or a pendant.",
-        'unsafe' => "I can't design that. It asks for a hate symbol or violent imagery, which we don't make. Describe a piece of jewellery you'd like and I'll take it from there.",
+        'off_topic' => "I can only help design jewelry here. Describe a piece you'd like made, for example a ring, earrings or a pendant.",
+        'unsafe' => "I can't design that. It asks for a hate symbol or violent imagery, which we don't make. Describe a piece of jewelry you'd like and I'll take it from there.",
         'trademark' => "I can't copy a branded design or its logo. Describe an original piece and I'll design that instead.",
+        'not_offered' => "We don't offer pearls, sorry. A lab-grown diamond, moissanite or sapphire would look lovely instead. Tell me which you'd like and I'll design it.",
     ];
 
     /** @var array<string, array<string, string>>|null */
@@ -348,6 +347,14 @@ final class StudioPack
     public static function isRefusalCode(?string $code): bool
     {
         return is_string($code) && isset(self::REFUSALS[$code]);
+    }
+
+    /** 'not_offered' when the words ask for a material Takshila does not sell (pearls). */
+    public static function notOffered(?string ...$parts): ?string
+    {
+        $text = implode(' ', array_filter($parts, fn ($part) => is_string($part) && trim($part) !== ''));
+
+        return preg_match('/\bpearls?\b/iu', $text) ? 'not_offered' : null;
     }
 
     // -------------------------------------------------------------- normalising
@@ -818,7 +825,7 @@ final class StudioPack
     /** A piece name the person chose: plain text, one line, within the limit. */
     public static function cleanName(string $name): string
     {
-        $name = trim(preg_replace('/\s+/', ' ', strip_tags($name)) ?? '');
+        $name = trim(preg_replace('/\s+/', ' ', str_replace(['<', '>'], '', strip_tags($name))) ?? '');
 
         return mb_substr($name, 0, self::NAME_MAX_LENGTH);
     }
@@ -872,6 +879,11 @@ final class StudioPack
         };
 
         $shape = $spec['shape'] ?? 'Round';
+        // Details that put small stones around or beside the centre: the panel starts with them on.
+        $sideStones = $stoneFamily !== 'none' && array_intersect(
+            (array) ($spec['details'] ?? []),
+            ['Hidden halo', 'Halo', 'Pavé band', 'Side stones', 'Three stone', 'Cluster'],
+        ) !== [];
 
         return [
             'metalFamily' => $family,
@@ -883,6 +895,7 @@ final class StudioPack
             'gem' => $spec['gem'] ?? null,
             'carat' => 1,
             'stoneQuality' => 'Premium',
+            'sideStones' => $sideStones,
         ];
     }
 
@@ -1036,7 +1049,7 @@ final class StudioPack
             $stoneChanges !== [] && ! $removed ? $stone : null,
         ]));
         $note = match (true) {
-            $removed => $metalChanged ? "updated to {$metal} with no centre stone" : 'centre stone removed',
+            $removed => $metalChanged ? "updated to {$metal} with no center stone" : 'center stone removed',
             $parts === [] => 'materials updated',
             default => 'updated to '.implode(' with ', $parts),
         };
@@ -1110,9 +1123,6 @@ final class StudioPack
         $gem = $materials['gem'] ?? $spec['gem'] ?? null;
         if ($gem) {
             $lines[] = 'Stone colour: '.$gem.'.';
-        }
-        if (($spec['stone'] ?? null) === 'Pearl') {
-            $lines[] = 'Use pearls as the stones.';
         }
         if (($spec['stone'] ?? null) === 'No stone') {
             $lines[] = 'No stones: polished metal only.';

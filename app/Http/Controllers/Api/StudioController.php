@@ -59,6 +59,15 @@ class StudioController extends Controller
         return $this->respond(fn () => $this->studio->update($this->studio->find($id, (int) Auth::id()), $data));
     }
 
+    public function destroy(string $id): JsonResponse
+    {
+        return $this->respond(function () use ($id): array {
+            $this->studio->remove($this->studio->find($id, (int) Auth::id()));
+
+            return ['deleted' => true];
+        });
+    }
+
     public function understand(Request $request): JsonResponse
     {
         $data = $request->validate([
