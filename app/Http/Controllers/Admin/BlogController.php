@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use App\Models\Blog;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use App\Services\S3StorageService;
 use App\Services\ImageUrlService;
+use App\Support\BlogSectionRenderer;
+use App\Support\BlockRegistry;
 use Illuminate\Support\Facades\Log;
 
 class BlogController extends Controller
@@ -74,22 +77,17 @@ class BlogController extends Controller
 
     public function create()
     {
-        return view('admin.pages.blogs.create');
+        return view('admin.pages.blogs.create', [
+            'blog' => new Blog(),
+            'authorImageUrl' => null,
+        ]);
     }
 
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255',
-            'author_name' => 'nullable|string|max:255',
-            'meta_title' => 'nullable|string|max:255',
-            'meta_description' => 'nullable|string|max:500',
-            'canonical_url' => 'nullable|url|max:500',
-            'content' => 'required|string',
-            'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'is_published' => 'boolean',
-            'published_at' => 'nullable|date',
-        ]);
+        $this->decodeSections($request);
+        $this->normalizeSources($request);
+        $validator = Validator::make($request->all(), $this->blogRules());
 
         if ($validator->fails()) {
             toastr()->error(
@@ -97,6 +95,16 @@ class BlogController extends Controller
                 ['title' => 'Validation Error!']
             );
             return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $sections = $request->input('content_mode') === 'cms'
+            ? BlockRegistry::normalizeSections($validator->validated()['sections'])
+            : null;
+        if ($request->input('content_mode') === 'cms' && $sections === []) {
+            $errors = ['sections' => 'Add at least one section with a title or content block.'];
+            toastr()->error($errors['sections'], ['title' => 'Validation Error!']);
+
+            return redirect()->back()->withErrors($errors)->withInput();
         }
 
         $slug = Str::slug($request->title);
@@ -152,14 +160,36 @@ class BlogController extends Controller
             $publishedAt = $request->published_at ? $request->published_at : now();
         }
 
+        $content = $sections === null
+            ? $request->input('content')
+            : app(BlogSectionRenderer::class)->render($sections);
+
+        $authorImagePath = null;
+        if ($request->hasFile('author_image')) {
+            try {
+                $authorImagePath = $this->storeAuthorImage($request->file('author_image'));
+            } catch (\Exception $e) {
+                Log::error('Blog author image storage failed', ['error' => $e->getMessage()]);
+                toastr()->error('Failed to upload author image: '.$e->getMessage());
+
+                return redirect()->back()->withInput();
+            }
+        }
+
         Blog::create([
             'title' => $request->title,
             'author_name' => $request->author_name,
+            'author_about' => $request->author_about,
+            'author_image' => $authorImagePath,
             'meta_title' => $request->meta_title,
             'meta_description' => $request->meta_description,
             'canonical_url' => $request->canonical_url,
             'slug' => $slug,
-            'content' => $request->content,
+            'content' => $content,
+            'sections' => $sections,
+            'left_cta_section' => $request->input('left_cta_section'),
+            'sources' => $request->input('sources'),
+            'citation_text' => $request->citation_text,
             'thumbnail' => $thumbnailPath,
             'is_published' => $request->has('is_published'),
             'published_at' => $publishedAt,
@@ -224,7 +254,9 @@ class BlogController extends Controller
         $blog = Blog::findOrFail($id);
         $imageUrlService = new ImageUrlService();
         $thumbnailUrl = $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null;
-        return view('admin.pages.blogs.show', compact('blog', 'thumbnailUrl'));
+        $authorImageUrl = $blog->author_image ? $imageUrlService->getImageUrl($blog->author_image) : null;
+
+        return view('admin.pages.blogs.show', compact('blog', 'thumbnailUrl', 'authorImageUrl'));
     }
 
     public function edit($id)
@@ -232,24 +264,18 @@ class BlogController extends Controller
         $blog = Blog::findOrFail($id);
         $imageUrlService = new ImageUrlService();
         $thumbnailUrl = $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null;
-        return view('admin.pages.blogs.edit', compact('blog', 'thumbnailUrl'));
+        $authorImageUrl = $blog->author_image ? $imageUrlService->getImageUrl($blog->author_image) : null;
+
+        return view('admin.pages.blogs.edit', compact('blog', 'thumbnailUrl', 'authorImageUrl'));
     }
 
     public function update(Request $request, $id)
     {
         $blog = Blog::findOrFail($id);
 
-        $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255',
-            'author_name' => 'nullable|string|max:255',
-            'meta_title' => 'nullable|string|max:255',
-            'meta_description' => 'nullable|string|max:500',
-            'canonical_url' => 'nullable|url|max:500',
-            'content' => 'required|string',
-            'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            'is_published' => 'boolean',
-            'published_at' => 'nullable|date',
-        ]);
+        $this->decodeSections($request);
+        $this->normalizeSources($request);
+        $validator = Validator::make($request->all(), $this->blogRules());
 
         if ($validator->fails()) {
             toastr()->error(
@@ -257,6 +283,16 @@ class BlogController extends Controller
                 ['title' => 'Validation Error!']
             );
             return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $sections = $request->input('content_mode') === 'cms'
+            ? BlockRegistry::normalizeSections($validator->validated()['sections'])
+            : null;
+        if ($request->input('content_mode') === 'cms' && $sections === []) {
+            $errors = ['sections' => 'Add at least one section with a title or content block.'];
+            toastr()->error($errors['sections'], ['title' => 'Validation Error!']);
+
+            return redirect()->back()->withErrors($errors)->withInput();
         }
 
         // Update slug if title changed
@@ -325,14 +361,35 @@ class BlogController extends Controller
             $publishedAt = $blog->published_at;
         }
 
+        $content = $sections === null
+            ? $request->input('content')
+            : app(BlogSectionRenderer::class)->render($sections);
+
         $blog->title = $request->title;
         $blog->author_name = $request->author_name;
+        $blog->author_about = $request->author_about;
         $blog->meta_title = $request->meta_title;
         $blog->meta_description = $request->meta_description;
         $blog->canonical_url = $request->canonical_url;
-        $blog->content = $request->content;
+        $blog->content = $content;
+        $blog->sections = $sections;
+        $blog->left_cta_section = $request->input('left_cta_section');
+        $blog->sources = $request->input('sources');
+        $blog->citation_text = $request->citation_text;
         $blog->is_published = $request->has('is_published');
         $blog->published_at = $publishedAt;
+
+        if ($request->hasFile('author_image')) {
+            try {
+                $blog->author_image = $this->storeAuthorImage($request->file('author_image'));
+            } catch (\Exception $e) {
+                Log::error('Blog author image storage failed', ['error' => $e->getMessage()]);
+                toastr()->error('Failed to upload author image: '.$e->getMessage());
+
+                return redirect()->back()->withInput();
+            }
+        }
+
         $blog->save();
 
         toastr()->success('Blog updated successfully!');
@@ -356,6 +413,122 @@ class BlogController extends Controller
         
         $blog->save();
         return response()->json(['status' => $blog->is_published]);
+    }
+
+    private function decodeSections(Request $request): void
+    {
+        $sections = $request->input('sections');
+
+        if (! is_string($sections)) {
+            return;
+        }
+
+        $decoded = json_decode($sections, true);
+        $request->merge([
+            'sections' => json_last_error() === JSON_ERROR_NONE && is_array($decoded) ? $decoded : null,
+        ]);
+    }
+
+    private function normalizeSources(Request $request): void
+    {
+        $sources = $request->input('sources');
+        if (! is_array($sources)) {
+            return;
+        }
+
+        $request->merge([
+            'sources' => array_values(array_filter($sources, function ($source): bool {
+                if (! is_array($source)) {
+                    return true;
+                }
+
+                return trim((string) ($source['title'] ?? '')) !== ''
+                    || trim((string) ($source['href'] ?? '')) !== '';
+            })),
+        ]);
+    }
+
+    private function storeAuthorImage(UploadedFile $image): string
+    {
+        $fileName = 'blogs/author_'.uniqid().'.'.$image->extension();
+        $imageContent = file_get_contents($image->getRealPath());
+        if ($imageContent === false) {
+            throw new \RuntimeException('Unable to read the uploaded author image.');
+        }
+
+        $result = (new S3StorageService())->storeFile(
+            $fileName,
+            $imageContent,
+            'public',
+        );
+
+        if (! ($result['success'] ?? false) || empty($result['path'])) {
+            throw new \RuntimeException('Failed to store author image: '.($result['error'] ?? 'Unknown storage error'));
+        }
+
+        return (string) $result['path'];
+    }
+
+    private function blogRules(): array
+    {
+        return [
+            'title' => 'required|string|max:255',
+            'author_name' => 'nullable|string|max:255',
+            'author_about' => 'nullable|string|max:3000',
+            'author_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'meta_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
+            'canonical_url' => 'nullable|url|max:500',
+            'left_cta_section' => 'nullable|array',
+            'left_cta_section.title' => 'nullable|string|max:200',
+            'left_cta_section.text' => 'nullable|string|max:2000',
+            'left_cta_section.button' => 'nullable|string|max:100',
+            'left_cta_section.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
+            'sources' => 'nullable|array|max:30',
+            'sources.*' => 'array',
+            'sources.*.title' => 'nullable|string|max:500',
+            'sources.*.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
+            'citation_text' => 'nullable|string|max:3000',
+            'content_mode' => 'required|in:cms,legacy',
+            'content' => 'required_if:content_mode,legacy|string|max:5242880',
+            'sections' => 'required_if:content_mode,cms|nullable|array|max:40',
+            'sections.*' => 'array',
+            'sections.*.type' => 'nullable|string|in:content',
+            'sections.*.title' => 'nullable|string|max:200',
+            'sections.*.anchor' => 'nullable|string|max:200',
+            'sections.*.text' => 'nullable|string|max:2000',
+            'sections.*.button' => 'nullable|string|max:100',
+            'sections.*.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
+            'sections.*.show_heading' => 'nullable|boolean',
+            'sections.*.numbered' => 'nullable|boolean',
+            'sections.*.blocks' => 'nullable|array|max:60',
+            'sections.*.blocks.*' => 'array',
+            'sections.*.blocks.*.type' => 'required|string|in:text,highlight,list,table,faq,cta',
+            'sections.*.blocks.*.body' => 'nullable|string|max:20000',
+            'sections.*.blocks.*.text' => 'nullable|string|max:2000',
+            'sections.*.blocks.*.button' => 'nullable|string|max:100',
+            'sections.*.blocks.*.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
+            'sections.*.blocks.*.variant' => 'nullable|string|in:box,quote',
+            'sections.*.blocks.*.style' => 'nullable|string|in:bullets,numbered,takeaways,steps',
+            'sections.*.blocks.*.label' => 'nullable|string|max:80',
+            'sections.*.blocks.*.title' => 'nullable|string|max:200',
+            'sections.*.blocks.*.caption' => 'nullable|string|max:200',
+            'sections.*.blocks.*.note' => 'nullable|string|max:500',
+            'sections.*.blocks.*.items' => 'nullable|array|max:100',
+            'sections.*.blocks.*.items.*' => 'array',
+            'sections.*.blocks.*.items.*.title' => 'nullable|string|max:300',
+            'sections.*.blocks.*.items.*.body' => 'nullable|string|max:3000',
+            'sections.*.blocks.*.items.*.q' => 'nullable|string|max:300',
+            'sections.*.blocks.*.items.*.a' => 'nullable|string|max:3000',
+            'sections.*.blocks.*.columns' => 'nullable|array|max:20',
+            'sections.*.blocks.*.columns.*' => 'nullable|string|max:120',
+            'sections.*.blocks.*.rows' => 'nullable|array|max:100',
+            'sections.*.blocks.*.rows.*' => 'array',
+            'sections.*.blocks.*.rows.*.*' => 'nullable|string|max:500',
+            'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'is_published' => 'boolean',
+            'published_at' => 'nullable|date',
+        ];
     }
 }
 

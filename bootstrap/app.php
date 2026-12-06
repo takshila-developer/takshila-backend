@@ -38,6 +38,11 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('api/v1')
                 ->middleware('api')
                 ->group(base_path('routes/careers.php'));
+
+            // Bulk product import (scripts/jewellery-import), guarded by PRODUCT_IMPORT_KEY
+            Route::prefix('api/v1')
+                ->middleware('api')
+                ->group(base_path('routes/import.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
@@ -72,6 +77,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [
             \App\Http\Middleware\ApiMonitoringMiddleware::class,
             \App\Http\Middleware\RenewAuthSession::class,
+            \App\Http\Middleware\CaptureAmplitudeDevice::class,
         ]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminAuth::class,
@@ -79,6 +85,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
             'artisan' => \App\Http\Middleware\EnsureArtisanPortalAccess::class,
+            'product.import' => \App\Http\Middleware\EnsureProductImportKey::class,
             'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
             'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
             'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,

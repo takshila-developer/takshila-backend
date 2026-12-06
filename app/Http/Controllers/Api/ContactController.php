@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Hub\HubEvents;
 use App\Mail\ContactMessageMail;
 use App\Models\Contact;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +41,7 @@ class ContactController extends Controller
             ]);
 
             $this->notifyInbox($contact);
+            $this->sendToHub($request, $contact);
 
             return response()->json([
                 'success' => true,
@@ -109,5 +111,30 @@ class ContactController extends Controller
                 'contact_id' => $contact->id,
             ]);
         }
+    }
+
+    /**
+     * The hub shows Sales what people wrote. "Message the studio" and an order's message link open
+     * this form with ?thread=studio or ?order_number=, which makes it message_sent.
+     */
+    private function sendToHub(Request $request, Contact $contact): void
+    {
+        if (! HubEvents::enabled()) {
+            return;
+        }
+
+        parse_str((string) parse_url((string) $contact->page_url, PHP_URL_QUERY), $query);
+        $fromThread = ! empty($query['order_number']) || ($query['thread'] ?? null) === 'studio';
+        $event = $fromThread ? 'message_sent' : 'contact_form_submitted';
+        $properties = ['message' => $contact->message, 'order_id' => $contact->order_number];
+
+        $user = $request->user('sanctum');
+        if ($user !== null) {
+            app(HubEvents::class)->send($event, $user, $properties, $request);
+
+            return;
+        }
+
+        app(HubEvents::class)->sendForEmail($event, $contact->email, $contact->name, $properties, $request);
     }
 }

@@ -14,7 +14,8 @@ class CookieConsent extends Model
 {
     use Prunable;
 
-    public const ACTIONS = ['accept_all', 'reject_all', 'custom'];
+    // opt_out / opt_in come from the "Opt out of sale/sharing and targeted advertising" switch.
+    public const ACTIONS = ['accept_all', 'reject_all', 'custom', 'opt_out', 'opt_in'];
 
     // Stated in the privacy policy's Cookies section; change both together.
     public const RETENTION_YEARS = 3;
@@ -25,6 +26,7 @@ class CookieConsent extends Model
         'policy_version',
         'analytics',
         'session_replay',
+        'advertising',
         'action',
         'user_agent',
     ];
@@ -33,6 +35,7 @@ class CookieConsent extends Model
         'policy_version' => 'integer',
         'analytics' => 'boolean',
         'session_replay' => 'boolean',
+        'advertising' => 'boolean',
     ];
 
     public function user(): BelongsTo

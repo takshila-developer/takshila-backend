@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Hub\HubEvents;
 use App\Mail\WelcomeMail;
 use App\Models\User;
 use App\Services\Auth\RefreshTokenService;
@@ -114,6 +115,8 @@ class FacebookAuthController extends Controller
                 $request->session()->regenerate();
             }
 
+            app(HubEvents::class)->send($user->wasRecentlyCreated ? 'sign_up' : 'login', $user, ['method' => 'facebook'], $request);
+
             // Create Sanctum token
             $token = $user->createToken('facebook_auth_token')->plainTextToken;
 
@@ -122,6 +125,7 @@ class FacebookAuthController extends Controller
                 'message' => 'Facebook authentication successful',
                 'data' => [
                     'user' => $user->fresh()->toApiAuthPayload(),
+                    'is_new_user' => $user->wasRecentlyCreated,
                     'access_token' => $token,
                     'token_type' => 'Bearer',
                 ]

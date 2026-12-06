@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\IssueOrderCertificateJob;
 use App\Models\OrderItem;
 use App\Models\OrderStage;
+use App\Services\Analytics\OrderAnalyticsService;
 use App\Services\BlockchainApiService;
 use App\Services\Order\OrderItemTrackingService;
 use App\Services\Order\OrderTrackingPipeline;
@@ -106,11 +107,13 @@ class OrderStatusController extends Controller
             if ($newStatus === OrderStage::KEY_SHIPPING || $newStatus === 'shipping') {
                 app(\App\Services\PlatformNotificationDispatcher::class)
                     ->orderItemShipped($orderItem->fresh(['order.user']));
+                app(OrderAnalyticsService::class)->itemShipped($orderItem->fresh('order'));
             }
 
             if ($newStatus === OrderStage::KEY_DELIVERED || $newStatus === 'delivered') {
                 app(\App\Services\PlatformNotificationDispatcher::class)
                     ->orderItemDelivered($orderItem->fresh(['order.user']));
+                app(OrderAnalyticsService::class)->itemDelivered($orderItem->fresh('order'));
             }
 
             return response()->json([
@@ -229,6 +232,7 @@ class OrderStatusController extends Controller
                     $orderItem->fresh(['order.user']),
                     $request->tracking_number
                 );
+            app(OrderAnalyticsService::class)->itemShipped($orderItem->fresh('order'), $request->tracking_number);
 
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 5);
@@ -271,6 +275,7 @@ class OrderStatusController extends Controller
 
             app(\App\Services\PlatformNotificationDispatcher::class)
                 ->orderItemDelivered($orderItem->fresh(['order.user']));
+            app(OrderAnalyticsService::class)->itemDelivered($orderItem->fresh('order'));
 
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 6);
@@ -302,7 +307,9 @@ class OrderStatusController extends Controller
     {
         try {
             $orderItem = OrderItem::with('order')->findOrFail($orderItemId);
+            $previousStatus = $orderItem->order->payment_status;
             $orderItem->order->update(['payment_status' => 'cancelled']);
+            app(OrderAnalyticsService::class)->orderCancelled($orderItem->order, $previousStatus, 'admin');
 
             try {
                 (new BlockchainApiService())->updateOrderStatus($orderItem->order->order_number, 7);

@@ -1,6 +1,6 @@
-jewellery_type,name,description,metal_type,gold_karat,gold_type,stone_type,quality,carats,ring_size,weight_grams,length_inches,image_filename
-ring,"Classic Solitaire Engagement Ring","A timeless 18K gold solitaire ring featuring a brilliant round diamond, hand-polished to a mirror finish.",gold,18K,white,diamond,premium,1.0,7,,,classic-solitaire-ring.jpg
-necklace,"Rose Gold Moissanite Pendant Necklace","An 18-inch rose gold necklace with a dazzling moissanite centerpiece, perfect for everyday elegance.",gold,14K,rose,moissanite,,1.5,,12.5,18,rose-gold-moissanite-necklace.jpg
+jewellery_type,name,description,metal_type,gold_karat,gold_type,stone_type,quality,carats,ring_size,weight_grams,length_inches,image_filename,tag
+ring,"Classic Solitaire Engagement Ring","A timeless 18K gold solitaire ring featuring a brilliant round diamond, hand-polished to a mirror finish.",gold,18K,white,diamond,premium,1.0,7,,,classic-solitaire-ring.jpg, "Solitaire, For Her"
+necklace,"Rose Gold Moissanite Pendant Necklace","An 18-inch rose gold necklace with a dazzling moissanite centerpiece, perfect for everyday elegance.",gold,14K,rose,moissanite,,1.5,,12.5,18,rose-gold-moissanite-necklace.jpg,"Solitaire, For Her"
 bracelet,"Sterling Silver Diamond Tennis Bracelet","A sterling silver tennis bracelet lined with small diamonds, secured with a box clasp.",silver,,,diamond,good,2.0,,15,7,silver-diamond-tennis-bracelet.jpg
 earrings,"Silver Moissanite Stud Earrings","Classic sterling silver stud earrings featuring round moissanite stones.",silver,,,moissanite,,0.75,,4.2,,silver-moissanite-stud-earrings.jpg
 anklet,"Yellow Gold Diamond Anklet","A delicate 14K yellow gold anklet with pave-set diamonds along a fine chain.",gold,14K,yellow,diamond,excellent,0.5,,6,9,yellow-gold-diamond-anklet.jpg

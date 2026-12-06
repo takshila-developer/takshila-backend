@@ -47,6 +47,7 @@ class Order extends Model
         'nft_tx_hash',
         'nft_minted_at',
         'share_token',
+        'amplitude_device_id',
     ];
 
     protected $casts = [
@@ -64,6 +65,16 @@ class Order extends Model
         'nft_minted_at' => 'datetime',
 
     ];
+
+    protected static function booted(): void
+    {
+        // Nothing marks orders refunded yet; whatever does (Stripe webhook, admin) sends order_refunded.
+        static::updated(function (Order $order) {
+            if ($order->wasChanged('payment_status') && $order->payment_status === 'refunded') {
+                app(\App\Services\Analytics\OrderAnalyticsService::class)->orderRefunded($order);
+            }
+        });
+    }
 
     /**
      * Unguessable token for the public order-journey page. Created once and reused.

@@ -87,6 +87,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'artisan_approved_at' => 'datetime',
             'referral_attributed_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'privacy_opted_out_at' => 'datetime',
+            'marketing_consent' => 'boolean',
+            'marketing_consent_at' => 'datetime',
         ];
     }
 
@@ -138,9 +141,35 @@ class User extends Authenticatable implements MustVerifyEmail
                 ->values()
                 ->all(),
             'is_super_admin' => $this->hasRole(AdminPermissions::SUPER_ADMIN_ROLE, AdminPermissions::GUARD),
+            'is_internal' => $this->isInternalForAnalytics(),
+            'marketing_opt_in' => $this->isSubscribedToNewsletter(),
             'terms_accepted' => $this->hasAcceptedCurrentTerms(),
+            'privacy_opt_out' => $this->privacy_opted_out_at !== null,
+            // null until they've been asked; their answer otherwise.
+            'marketing_consent' => $this->marketing_consent,
             'created_at' => $this->created_at,
         ];
+    }
+
+    /**
+     * Staff and test accounts, excluded from analytics dashboards (Amplitude is_internal).
+     */
+    public function isInternalForAnalytics(): bool
+    {
+        $domain = strtolower((string) substr(strrchr((string) $this->email, '@') ?: '', 1));
+        if ($domain !== '' && in_array($domain, config('amplitude.internal_email_domains', []), true)) {
+            return true;
+        }
+
+        $this->loadMissing('roles');
+
+        return $this->roles->contains(fn ($role) => $role->guard_name === AdminPermissions::GUARD);
+    }
+
+    /** An active newsletter subscription (Amplitude marketing_opt_in). */
+    public function isSubscribedToNewsletter(): bool
+    {
+        return NewsletterSubscription::query()->where('user_id', $this->id)->exists();
     }
 
     public function hasAcceptedCurrentTerms(): bool
@@ -155,6 +184,35 @@ class User extends Authenticatable implements MustVerifyEmail
             'terms_accepted_at' => now(),
             'terms_version' => (string) config('legal.terms_version'),
         ])->save();
+    }
+
+    /** "Opt out of sale/sharing and targeted advertising", kept from the first opt-out. Not mass assignable on purpose. */
+    public function setPrivacyOptOut(bool $optedOut): void
+    {
+        if ($optedOut === ($this->privacy_opted_out_at !== null)) {
+            return;
+        }
+
+        $this->forceFill(['privacy_opted_out_at' => $optedOut ? now() : null])->save();
+    }
+
+    /**
+     * "Send me design ideas and offers": yes or no, when and where. Returns whether the answer
+     * changed. Not mass assignable on purpose.
+     */
+    public function recordMarketingConsent(bool $consent, string $source): bool
+    {
+        if ($this->marketing_consent === $consent) {
+            return false;
+        }
+
+        $this->forceFill([
+            'marketing_consent' => $consent,
+            'marketing_consent_at' => now(),
+            'marketing_consent_source' => $source,
+        ])->save();
+
+        return true;
     }
 
     /**
@@ -210,6 +268,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function orders()
     {
         return $this->hasMany(\App\Models\Order::class);
+    }
+
+    public function newsletterSubscription()
+    {
+        return $this->hasOne(NewsletterSubscription::class)->withTrashed();
     }
 
     /**

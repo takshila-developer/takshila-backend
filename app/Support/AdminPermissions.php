@@ -216,13 +216,6 @@ class AdminPermissions
                 'blogs.update',
                 'blogs.delete',
             ],
-            'blog_editor' => [
-                'dashboard.view',
-                'blogs.view',
-                'blogs.create',
-                'blogs.update',
-                'blogs.delete',
-            ],
             'support_agent' => [
                 'dashboard.view',
                 'users.view',

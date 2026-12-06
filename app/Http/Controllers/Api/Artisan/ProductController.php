@@ -418,11 +418,12 @@ class ProductController extends Controller
 
             $product->syncMediaCollection(Media::COLLECTION_PRODUCT, $productMedia);
             $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
+            $this->syncListingTags($product, $validated);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Jewellery product created successfully.',
-                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems']))],
+                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems', 'tags']))],
             ], 201);
         } catch (ValidationException $e) {
             return response()->json([
@@ -487,11 +488,12 @@ class ProductController extends Controller
             $product->save();
 
             $this->postService->persistProductStory($product, $request, $validated, $storyMedia);
+            $this->syncListingTags($product, $validated);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Jewellery product updated successfully.',
-                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems']))],
+                'data' => ['product' => $this->productPayload($product->fresh(['post.mediaItems', 'mediaItems', 'tags']))],
             ]);
         } catch (ValidationException $e) {
             return response()->json(['success' => false, 'message' => 'Validation failed', 'errors' => $e->errors()], 422);
@@ -621,7 +623,7 @@ class ProductController extends Controller
             'goldKarat' => ['nullable', 'string', 'in:10K,14K,18K'],
             'goldPlating' => ['nullable', 'string', 'in:none,yellow,white,rose'],
             'metalType' => ['required', 'string', 'in:gold,silver,platinum'],
-            'stoneType' => ['required', 'string', 'in:diamond,moissanite,sapphire'],
+            'stoneType' => ['required', 'string', 'in:diamond,moissanite,sapphire,none'],
             'diamondShape' => ['nullable', 'string', 'max:64'],
             'quality' => ['nullable', 'string', 'in:good,premium,excellent'],
             'centerStoneCarat' => ['nullable', 'numeric', 'min:0'],
@@ -631,6 +633,8 @@ class ProductController extends Controller
             'lengthInches' => ['nullable', 'numeric', 'min:0'],
             'royalties' => ['nullable', 'numeric', 'min:0'],
             'commission' => ['nullable', 'numeric', 'min:0'],
+            'tag_ids' => ['nullable', 'array'],
+            'tag_ids.*' => ['integer', 'exists:tags,id'],
         ];
 
         $rules['product_media'] = $requireProductMedia
@@ -643,9 +647,9 @@ class ProductController extends Controller
 
         $validated = $request->validate($rules);
 
-        if (($validated['metalType'] ?? '') === 'platinum' && ($validated['stoneType'] ?? '') !== 'diamond') {
+        if (($validated['metalType'] ?? '') === 'platinum' && ! in_array($validated['stoneType'] ?? '', ['diamond', 'none'], true)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'stoneType' => ['Platinum is only available with diamond.'],
+                'stoneType' => ['Platinum is only available with diamond or with no stone.'],
             ]);
         }
 

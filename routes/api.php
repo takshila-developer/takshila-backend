@@ -14,6 +14,9 @@ use App\Services\Auth\RefreshTokenService;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\CookieConsentController;
 use App\Http\Controllers\Api\TermsAcceptanceController;
+use App\Http\Controllers\Api\NewsletterController;
+use App\Http\Controllers\Api\HubEventController;
+use App\Http\Controllers\Api\MarketingConsentController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\PostController as FeedPostController;
 use App\Http\Controllers\Api\UserProfileController;
@@ -73,6 +76,13 @@ Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
 
 // Public contact submissions
 Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1,contacts');
+Route::post('/newsletter', [NewsletterController::class, 'store'])
+    ->middleware(['auth:sanctum', 'throttle:10,1,newsletter']);
+Route::get('/newsletter/unsubscribe/{subscription}/{token}', [NewsletterController::class, 'unsubscribe'])
+    ->whereNumber('subscription')
+    ->where('token', '[A-Za-z0-9]{64}')
+    ->middleware(['signed', 'throttle:30,1,newsletter-unsubscribe'])
+    ->name('newsletter.unsubscribe');
 // Public: visitors choose cookies before signing in
 Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->middleware('throttle:20,1,cookie-consents');
 Route::middleware('auth:sanctum')->group(function () {
@@ -80,6 +90,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
     Route::post('/user/terms-acceptance', [TermsAcceptanceController::class, 'store'])
         ->middleware('throttle:10,1,terms-acceptance');
+    Route::post('/user/marketing-consent', [MarketingConsentController::class, 'update'])
+        ->middleware('throttle:10,1,marketing-consent');
+    // Page events for the Takshila hub; the server signs and sends them.
+    Route::post('/hub/events', [HubEventController::class, 'store'])
+        ->middleware('throttle:60,1,hub-events');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
@@ -2170,6 +2185,9 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
                 app(\App\Services\PlatformNotificationDispatcher::class)
                     ->submissionDecision($submission->fresh(), $orderItem, true);
 
+                app(\App\Services\Analytics\OrderAnalyticsService::class)
+                    ->cadReviewed(request(), $orderItem->order, $submission->fresh(), $orderItem, true);
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Product approved submission approved successfully',
@@ -2209,6 +2227,9 @@ Route::middleware('auth:sanctum')->prefix('order-item')->group(function () {
 
                 app(\App\Services\PlatformNotificationDispatcher::class)
                     ->submissionDecision($submission->fresh(), $orderItem, false);
+
+                app(\App\Services\Analytics\OrderAnalyticsService::class)
+                    ->cadReviewed($request, $orderItem->order, $submission->fresh(), $orderItem, false);
 
                 return response()->json([
                     'success' => true,
@@ -2344,6 +2365,7 @@ Route::post('/place', function (Request $request) {
             'terms_accepted'          => 'required|accepted',
             'create_payment_session'  => 'nullable|boolean',
             'save_customer_info'      => 'nullable|boolean',
+            'marketing_consent'       => 'nullable|boolean',
 
             'gift'                    => 'nullable|array',
             'gift.enabled'            => 'nullable|boolean',
@@ -2563,6 +2585,8 @@ Route::post('/place', function (Request $request) {
             'payment_status'     => 'pending',
             'order_number'       => $orderNumber,
             'amount'             => 0, // updated below after summing items
+            // Validated by CaptureAmplitudeDevice; lets the Stripe redirect send order events.
+            'amplitude_device_id' => $request->header('X-Amplitude-Device-Id') ?: null,
         ]);
 
         $totalAmount  = 0;
@@ -2775,6 +2799,21 @@ Route::post('/place', function (Request $request) {
                     'error' => $e->getMessage(),
                 ]);
             }
+        }
+
+        // Only a ticked box is recorded: leaving it unticked doesn't withdraw an earlier yes.
+        if ($request->boolean('marketing_consent')) {
+            try {
+                app(\App\Hub\MarketingConsent::class)->record($user, true, 'checkout', $request);
+            } catch (\Throwable $e) {
+                Log::warning('Checkout marketing consent not saved', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+            }
+        }
+        if ($paymentSession !== null) {
+            app(\App\Hub\HubEvents::class)->send('payment_started', $user, [
+                'order_id' => (string) $order->order_number,
+                'cart_value' => round((float) $order->amount, 2),
+            ], $request);
         }
 
         return response()->json([
@@ -3799,6 +3838,9 @@ Route::get('/', function (Request $request) {
                     ->submissionDecision($submission->fresh(), $orderItem, true);
             }
 
+            app(\App\Services\Analytics\OrderAnalyticsService::class)
+                ->cadReviewed(request(), $order, $submission->fresh(), $orderItem, true);
+
             return response()->json([
                 'success' => true,
                 'message' => 'Product approved submission approved successfully',
@@ -3872,6 +3914,9 @@ Route::get('/', function (Request $request) {
                 app(\App\Services\PlatformNotificationDispatcher::class)
                     ->submissionDecision($submission->fresh(), $orderItem, false);
             }
+
+            app(\App\Services\Analytics\OrderAnalyticsService::class)
+                ->cadReviewed($request, $order, $submission->fresh(), $orderItem, false);
 
             return response()->json([
                 'success' => true,
@@ -4175,6 +4220,12 @@ Route::prefix('stripe/callback')->group(function () {
                     'session_id' => $sessionId
                 ]);
 
+                app(\App\Services\Analytics\OrderAnalyticsService::class)->orderPaid(
+                    $order,
+                    $session->currency ?? null,
+                    (array) ($session->payment_method_types ?? []),
+                );
+
                 // Upload product image to Pinata IPFS and mint NFT on-chain
                 try {
                     $order->loadMissing('items.product.category.parent');
@@ -4295,6 +4346,9 @@ Route::prefix('stripe/callback')->group(function () {
                         'order_number' => $order->order_number,
                         'session_id' => $sessionId
                     ]);
+
+                    app(\App\Services\Analytics\OrderAnalyticsService::class)
+                        ->paymentCancelled($order, $session->currency ?? null);
                 }
             }
 
@@ -4567,7 +4621,7 @@ Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-
                         $query->whereMatchesRootCategoryFilter((int) $request->input('root_category_id'));
                     }
                 )
-                ->with(['category', 'post.mediaItems'])
+                ->with(['category', 'post.mediaItems', 'designSession:design_sessions.id,design_sessions.product_id,design_sessions.public_id'])
                 ->withEngagementStats()
                 ->latest()
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -4590,6 +4644,7 @@ Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-
 
                 return [
                     'id' => $product->id,
+                    'design_id' => $product->analyticsDesignId(),
                     'name' => $product->name ?? 'Untitled',
                     'description' => $description,
                     'image' => $imageUrlService->getProductImageUrl($product),
@@ -5080,6 +5135,7 @@ Route::middleware('auth:sanctum')->prefix('studio')->group(function () {
     Route::post('/sessions', [$studio, 'store'])->middleware('throttle:20,1,studio-sessions');
     Route::get('/sessions/{id}', [$studio, 'show'])->where('id', $sessionId);
     Route::put('/sessions/{id}', [$studio, 'update'])->where('id', $sessionId);
+    Route::delete('/sessions/{id}', [$studio, 'destroy'])->where('id', $sessionId);
     Route::post('/sessions/{id}/select', [$studio, 'select'])->where('id', $sessionId)->middleware('throttle:30,1,studio-select');
 
     Route::post('/understand', [$studio, 'understand'])->middleware('throttle:30,1,studio-understand');
@@ -5106,11 +5162,16 @@ Route::prefix('blog')->group(function () {
                     'id' => $blog->id,
                     'title' => $blog->title,
                     'author_name' => $blog->author_name,
+                    'author_about' => $blog->author_about,
+                    'author_image' => $blog->author_image ? $imageUrlService->getImageUrl($blog->author_image) : null,
                     'meta_title' => $blog->meta_title,
                     'meta_description' => $blog->meta_description,
                     'canonical_url' => $blog->canonical_url,
                     'slug' => $blog->slug,
                     'content' => $blog->content,
+                    'left_cta_section' => $blog->left_cta_section,
+                    'sources' => $blog->sources ?? [],
+                    'citation_text' => $blog->citation_text,
                     'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
                     'published_at' => $blog->published_at ? $blog->published_at->format('Y-m-d H:i:s') : null,
                     'created_at' => $blog->created_at->format('Y-m-d H:i:s'),
@@ -5158,11 +5219,17 @@ Route::prefix('blog')->group(function () {
                         'id' => $blog->id,
                         'title' => $blog->title,
                         'author_name' => $blog->author_name,
+                        'author_about' => $blog->author_about,
+                        'author_image' => $blog->author_image ? $imageUrlService->getImageUrl($blog->author_image) : null,
                         'meta_title' => $blog->meta_title,
                         'meta_description' => $blog->meta_description,
                         'canonical_url' => $blog->canonical_url,
                         'slug' => $blog->slug,
                         'content' => $blog->content,
+                        'sections' => $blog->sections ?? [],
+                        'left_cta_section' => $blog->left_cta_section,
+                        'sources' => $blog->sources ?? [],
+                        'citation_text' => $blog->citation_text,
                         'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
                         'published_at' => $blog->published_at ? $blog->published_at->format('Y-m-d H:i:s') : null,
                         'created_at' => $blog->created_at->format('Y-m-d H:i:s'),

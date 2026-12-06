@@ -140,6 +140,23 @@ class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
+    /** The Design Studio session that produced this product, if any. */
+    public function designSession(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(DesignSession::class, 'product_id')->latestOfMany();
+    }
+
+    /**
+     * Stable design id shared with the studio's analytics events
+     * (same value the studio API returns as the session id).
+     */
+    public function analyticsDesignId(): ?string
+    {
+        $session = $this->designSession;
+
+        return $session ? ($session->public_id ?: (string) $session->id) : null;
+    }
+
     public function post()
     {
         return $this->hasOne(Post::class);
@@ -638,8 +655,9 @@ class Product extends Model
     }
 
     /**
-     * "Customizable · from" price for co-fabricated products: the same design and stones in sterling silver,
-     * which buyers can pick on the product page. Null when the designer locked the metal or data is missing.
+     * "Customizable · from" price for co-fabricated products: the cheapest version buyers can pick on the
+     * product page, i.e. sterling silver with "No centre stone" (metal only) and no side stones.
+     * Respects what the designer locked; null when nothing can change or data is missing.
      */
     public function customizableFromPrice(?JewelryCalculationService $calculationService = null): ?float
     {
@@ -648,18 +666,29 @@ class Product extends Model
         }
 
         $metaData = $this->metaDataArray();
-        if (data_get($metaData, 'share_and_earn.buyer_can_change.metal_and_colour') === false) {
-            return null;
-        }
-
         $input = self::priceCalculationInput($metaData);
         if ($input === null) {
             return null;
         }
 
-        unset($input['goldKarat'], $input['goldType']);
-        $input['metalType'] = 'silver';
-        $input['goldPlating'] = 'none';
+        $canChangeMetal = data_get($metaData, 'share_and_earn.buyer_can_change.metal_and_colour') !== false;
+        $canChangeStone = data_get($metaData, 'share_and_earn.buyer_can_change.centre_stone') !== false
+            && $input['stoneType'] !== 'none'
+            && ($canChangeMetal || $input['metalType'] !== 'platinum');
+        if (! $canChangeMetal && ! $canChangeStone) {
+            return null;
+        }
+
+        if ($canChangeMetal) {
+            unset($input['goldKarat'], $input['goldType']);
+            $input['metalType'] = 'silver';
+            $input['goldPlating'] = 'none';
+        }
+        if ($canChangeStone) {
+            $input['stoneType'] = 'none';
+            $input['quality'] = 'good';
+            $input['totalCaratWeight'] = 0.0;
+        }
 
         return $this->priceForCalculationInput($input, $metaData, $calculationService);
     }

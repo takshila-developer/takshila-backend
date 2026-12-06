@@ -1,4 +1,8 @@
 @extends('admin.layouts.app')
+@php
+    $contentMode = old('content_mode', $blog->exists && $blog->sections ? 'cms' : 'legacy');
+    $contentMode = in_array($contentMode, ['cms', 'legacy'], true) ? $contentMode : 'legacy';
+@endphp
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
         <h4 class="fw-bold py-3 mb-4 text-dark"><span class="text-muted fw-light"></span>Create Blog</h4>
@@ -17,11 +21,23 @@
                         {{ session('error') }}
                     </div>
                 @endif
+                @if ($errors->any())
+                    <div class="alert alert-danger" role="alert">
+                        <strong>Unable to save the blog:</strong>
+                        <ul class="mb-0 mt-2">
+                            @foreach ($errors->all() as $message)
+                                <li>{{ $message }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
                 <div class="card mb-4">
                     <div class="card-body">
                         <form id="blogForm" action="{{ route('admin.blogs.store') }}" method="POST" enctype="multipart/form-data">
                             @csrf
+
+                            @include('admin.pages.blogs.partials.left-cta-section', ['blog' => $blog])
 
                             <div class="mb-3">
                                 <label class="form-label">Title <span class="text-danger">*</span></label>
@@ -38,6 +54,11 @@
                                     <div class="text-danger">{{ $message }}</div>
                                 @enderror
                             </div>
+
+                            @include('admin.pages.blogs.partials.author-fields', [
+                                'blog' => $blog,
+                                'authorImageUrl' => $authorImageUrl,
+                            ])
 
                             <div class="card border mb-3">
                                 <div class="card-header py-2">
@@ -70,9 +91,17 @@
                                 </div>
                             </div>
 
+                            @include('admin.pages.blogs.partials.cms-builder', [
+                                'initialSections' => old('sections', $blog->sections ?? []),
+                                'contentMode' => $contentMode,
+                            ])
+
+                            @include('admin.pages.blogs.partials.article-layout-fields', ['blog' => $blog])
+
+                            <div id="blog-legacy-panel">
                             <div class="mb-3">
                                 <label class="form-label">Content <span class="text-danger">*</span></label>
-                                <textarea id="editor" name="content" class="form-control" rows="10" required>{{ old('content') }}</textarea>
+                                <textarea id="editor" name="content" class="form-control" rows="10">{{ old('content') }}</textarea>
                                 @error('content')
                                     <div class="text-danger">{{ $message }}</div>
                                 @enderror
@@ -83,6 +112,7 @@
                                         <h3>This is an simple editable area.</h3>
                                   </div> -->
 
+                            </div>
                             </div>
 
                             <div class="mb-3">

@@ -259,8 +259,9 @@ class StudioPackTest extends TestCase
     public function test_titles_and_names_respect_their_limits(): void
     {
         $title = StudioPack::titleFromBrief('An oval diamond ring in yellow gold with a hidden halo for my wife');
-        $this->assertLessThanOrEqual(StudioPack::TITLE_MAX_LENGTH + 1, mb_strlen($title));
-        $this->assertStringEndsWith('…', $title);
+        $this->assertLessThanOrEqual(StudioPack::NAME_MAX_LENGTH, mb_strlen($title));
+        $this->assertSame('An oval diamond ring in yellow gold with', $title);
+        $this->assertSame('Plain rose gold leaf hoops, no stones', StudioPack::titleFromBrief('Plain rose gold leaf hoops, no stones'));
         $this->assertSame('Short brief', StudioPack::titleFromBrief('Short brief'));
 
         $this->assertSame(StudioPack::NAME_MAX_LENGTH, mb_strlen(StudioPack::cleanName(str_repeat('a', 80))));
@@ -289,6 +290,24 @@ class StudioPackTest extends TestCase
 
         $this->assertSame('platinum', StudioPack::materialsFromSpec(['metal' => 'Platinum'])['metalFamily']);
         $this->assertSame('none', StudioPack::materialsFromSpec(['stone' => 'No stone'])['stoneFamily']);
+    }
+
+    public function test_a_halo_turns_side_stones_on_by_default(): void
+    {
+        $this->assertFalse(StudioPack::materialsFromSpec([])['sideStones']);
+        $this->assertTrue(StudioPack::materialsFromSpec(['details' => ['Hidden halo']])['sideStones']);
+        $this->assertTrue(StudioPack::materialsFromSpec(['details' => ['Pavé band']])['sideStones']);
+        $this->assertFalse(StudioPack::materialsFromSpec(['stone' => 'No stone', 'details' => ['Halo']])['sideStones']);
+    }
+
+    public function test_pearls_are_not_offered(): void
+    {
+        $this->assertNotContains('Pearl', StudioPack::STONES);
+        $this->assertSame('not_offered', StudioPack::notOffered('A pearl necklace'));
+        $this->assertSame('not_offered', StudioPack::notOffered(null, 'Pearls for my mum'));
+        $this->assertNull(StudioPack::notOffered('A pear-shaped diamond ring'));
+        $this->assertTrue(StudioPack::isRefusalCode('not_offered'));
+        $this->assertStringContainsString('moissanite', StudioPack::refusalText('not_offered'));
     }
 
     public function test_materials_become_image_generation_fields(): void
@@ -355,7 +374,7 @@ class StudioPackTest extends TestCase
 
         [$instruction, $note] = StudioPack::materialsEdit($before, ['stoneFamily' => 'none'] + $before);
         $this->assertStringContainsString('Remove the centre stone', $instruction);
-        $this->assertSame('centre stone removed', $note);
+        $this->assertSame('center stone removed', $note);
     }
 
     public function test_refusal_codes_are_known_and_have_plain_copy(): void
