@@ -109,3 +109,6 @@ jobs:
               php artisan config:clear
               php artisan optimize:clear
             fi
+
+            # Workers keep the code and .env they booted with; the process manager respawns them.
+            php artisan queue:restart
