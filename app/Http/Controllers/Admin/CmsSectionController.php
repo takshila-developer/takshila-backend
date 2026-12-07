@@ -258,8 +258,11 @@ class CmsSectionController extends Controller
 
     public function uploadImage(Request $request)
     {
+        $allowVideo = $request->input('section_key') === 'hero';
         $validated = $request->validate([
-            'image' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:20480'],
+            'image' => $allowVideo
+                ? ['required', 'file', 'mimes:jpeg,png,jpg,gif,webp,mp4,mov,webm', 'max:102400']
+                : ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:20480'],
             'page' => ['required', 'string', 'max:64'],
             'section_key' => ['required', 'string', 'max:64'],
         ]);

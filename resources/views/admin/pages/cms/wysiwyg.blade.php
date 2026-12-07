@@ -870,11 +870,12 @@
                 }
             });
 
-            // Image upload overlay: direct to S3, URL comes back already Bunny-CDN-prefixed.
+            // Media upload overlay: direct to S3, URL comes back already Bunny-CDN-prefixed.
             $(document).on('change', '.cms-wimg-input', function () {
                 const file = this.files && this.files[0];
                 if (!file) return;
                 const $wrap = $(this).closest('.cms-wimg');
+                const isVideo = file.type.startsWith('video/');
 
                 const formData = new FormData();
                 formData.append('image', file);
@@ -885,7 +886,16 @@
                 $.ajax({ url: UPLOAD_URL, type: 'POST', data: formData, processData: false, contentType: false })
                     .done((res) => {
                         if (res.success) {
-                            $wrap.find('.cms-wimg-preview').attr('src', res.url);
+                            $wrap.find('.cms-wimg-preview').toggle(!isVideo).attr('src', res.url);
+                            const $videoPreview = $wrap.find('.cms-wimg-video-preview');
+                            if ($videoPreview.length) {
+                                if (isVideo) {
+                                    $videoPreview.show().attr('src', res.url);
+                                    $videoPreview[0].load();
+                                } else {
+                                    $videoPreview.hide().removeAttr('src');
+                                }
+                            }
                             $wrap.find('.cms-wimg-url').val(res.url);
                             const $communityRow = $wrap.closest('.cms-community-product-row');
                             if ($communityRow.length) {
