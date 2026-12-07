@@ -23,7 +23,7 @@ class HubEvents
     /** The names the hub accepts; any other comes back as unknown_event. */
     public const EVENTS = [
         'sign_up', 'login', 'newsletter_signed_up', 'consent_changed', 'account_deleted',
-        'cart_item_added', 'buy_now_clicked', 'cart_item_removed', 'checkout_started', 'payment_started',
+        'cart_item_added', 'buy_now_clicked', 'cart_item_removed', 'cart_viewed', 'checkout_started', 'payment_started',
         'checkout_payment_cancelled', 'checkout_failed', 'payment_failed', 'order_payment_retry_clicked',
         'order_completed', 'order_refunded', 'order_cancelled', 'order_delivered',
         'contact_form_submitted', 'message_sent',
@@ -79,7 +79,7 @@ class HubEvents
      */
     public function sendMany(User $user, array $events, ?Request $request = null, array $attribution = []): void
     {
-        if (! self::enabled() || $events === []) {
+        if (! self::enabled() || $events === [] || User::isStaffEmail($user->email)) {
             return;
         }
 
@@ -97,7 +97,7 @@ class HubEvents
      */
     public function sendForEmail(string $event, string $email, ?string $name, array $properties = [], ?Request $request = null): void
     {
-        if (! self::enabled()) {
+        if (! self::enabled() || User::isStaffEmail($email)) {
             return;
         }
 

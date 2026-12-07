@@ -82,6 +82,7 @@ class OrderAnalyticsService
                 deliveryOption: self::DELIVERY_OPTION,
                 paymentMethod: count($paymentMethodTypes) === 1 ? (string) $paymentMethodTypes[0] : null,
                 productIds: $this->productIds($order),
+                productId: $firstItem?->product_id !== null ? (string) $firstItem->product_id : null,
             );
 
             $this->updateTotals($order, $actor, $this->country($order));

@@ -15,8 +15,10 @@ use App\Models\User;
 use App\Services\Analytics\NewsletterAnalyticsService;
 use App\Services\Analytics\OrderAnalyticsService;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -38,7 +40,7 @@ class AmplitudeTest extends TestCase
     {
         Queue::fake();
 
-        app(ServerEvents::class)->orderCompleted(Actor::user(42, 'device-abc123'), orderId: 'TKS-2026-0157', revenue: 2313, currency: 'USD');
+        app(ServerEvents::class)->orderCompleted(Actor::user(987654321, 'device-abc123'), orderId: 'TKS-2026-0157', revenue: 2313, currency: 'USD');
 
         Queue::assertPushedOn('default', SendToAmplitude::class, fn ($job) => $job->event['event_type'] === 'order_completed');
     }
@@ -48,13 +50,14 @@ class AmplitudeTest extends TestCase
         Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
 
         app(ServerEvents::class)->orderCompleted(
-            Actor::user(42, 'device-abc123'),
+            Actor::user(987654321, 'device-abc123'),
             orderId: 'TKS-2026-0157',
             revenue: 2313,
             currency: 'USD',
             itemCount: 1,
             hasCustomDesign: true,
             coupon: 'SPELL13',
+            productId: '3794',
         );
 
         Http::assertSent(function (Request $request) {
@@ -63,10 +66,13 @@ class AmplitudeTest extends TestCase
             return $request->url() === 'https://api2.amplitude.com/2/httpapi'
                 && $request['api_key'] === 'test-key'
                 && $e['event_type'] === 'order_completed'
-                && $e['user_id'] === '42'
+                && $e['user_id'] === '987654321'
                 && $e['device_id'] === 'device-abc123'
                 && $e['insert_id'] === 'order_completed:TKS-2026-0157'
                 && $e['revenue'] === 2313
+                && $e['price'] === 2313
+                && $e['quantity'] === 1
+                && $e['productId'] === '3794'
                 && $e['revenueType'] === 'purchase'
                 && $e['event_properties']['coupon'] === 'SPELL13'
                 && $e['event_properties']['has_custom_design'] === true
@@ -127,6 +133,25 @@ class AmplitudeTest extends TestCase
         $this->assertFalse($user('maya@takshila.co.evil.com', [])->isInternalForAnalytics());
     }
 
+    public function test_nothing_is_sent_about_takshila_co_accounts(): void
+    {
+        Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
+        $this->assertTrue(User::isStaffEmail(' Ana@Takshila.co '));
+        $this->assertFalse(User::isStaffEmail('ana@takshila.co.uk'));
+        $this->assertFalse(User::isStaffEmail(null));
+
+        DB::beginTransaction();
+        try {
+            $staff = User::factory()->create(['email' => 'qa-'.Str::random(8).'@takshila.co']);
+            app(ServerEvents::class)->orderCompleted(Actor::user($staff->id, 'device-abc123'), orderId: 'TKS-1', revenue: 900, currency: 'USD');
+            app(ServerEvents::class)->setInternal(Actor::user($staff->id), true);
+        } finally {
+            DB::rollBack();
+        }
+
+        Http::assertNothingSent();
+    }
+
     public function test_invalid_device_header_is_dropped(): void
     {
         $request = \Illuminate\Http\Request::create('/api/x', 'GET', server: ['HTTP_X_AMPLITUDE_DEVICE_ID' => '<script>']);
@@ -148,16 +173,17 @@ class AmplitudeTest extends TestCase
     {
         Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
 
-        app(ServerEvents::class)->orderCompleted(Actor::user(42), orderId: 'TKS-1', revenue: 900, currency: 'USD', productIds: ['12', '12', '40']);
+        app(ServerEvents::class)->orderCompleted(Actor::user(987654321), orderId: 'TKS-1', revenue: 900, currency: 'USD', productIds: ['12', '12', '40']);
 
-        Http::assertSent(fn (Request $r) => $r['events'][0]['event_properties']['product_ids'] === ['12', '12', '40']);
+        Http::assertSent(fn (Request $r) => $r['events'][0]['event_properties']['product_ids'] === ['12', '12', '40']
+            && ! array_key_exists('productId', $r['events'][0])); // a null top-level field is not sent
     }
 
     public function test_order_refunded_sends_negative_revenue(): void
     {
         Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
 
-        app(ServerEvents::class)->orderRefunded(Actor::user(42), orderId: 'TKS-1', refundAmount: 120.5, currency: 'USD', isPartial: false);
+        app(ServerEvents::class)->orderRefunded(Actor::user(987654321), orderId: 'TKS-1', refundAmount: 120.5, currency: 'USD', isPartial: false);
 
         Http::assertSent(function (Request $r) {
             $e = $r['events'][0];
@@ -183,7 +209,7 @@ class AmplitudeTest extends TestCase
             $e = $r['events'][0];
 
             return $e['event_type'] === 'cad_submitted'
-                && $e['user_id'] === '42'
+                && $e['user_id'] === '987654321'
                 && $e['device_id'] === 'device-abc123'
                 && $e['insert_id'] === 'cad_submitted:77:2'
                 && $e['event_properties']['order_id'] === 'ORD-TEST-1'
@@ -257,13 +283,13 @@ class AmplitudeTest extends TestCase
     {
         Http::fake(['api2.amplitude.com/*' => Http::response(['code' => 200], 200)]);
         $request = \Illuminate\Http\Request::create('/api/v1/newsletter', 'POST', server: ['HTTP_X_AMPLITUDE_DEVICE_ID' => 'device-abc123']);
-        $request->setUserResolver(fn () => (new User)->forceFill(['id' => 42]));
+        $request->setUserResolver(fn () => (new User)->forceFill(['id' => 987654321]));
 
         app(NewsletterAnalyticsService::class)->subscribed($request, 'footer');
-        app(NewsletterAnalyticsService::class)->unsubscribed((new NewsletterSubscription)->forceFill(['user_id' => 42]));
+        app(NewsletterAnalyticsService::class)->unsubscribed((new NewsletterSubscription)->forceFill(['user_id' => 987654321]));
 
         Http::assertSent(fn (Request $r) => $r['events'][0]['event_type'] === 'newsletter_signed_up'
-            && $r['events'][0]['user_id'] === '42'
+            && $r['events'][0]['user_id'] === '987654321'
             && $r['events'][0]['device_id'] === 'device-abc123'
             && $r['events'][0]['event_properties'] === ['source' => 'footer']);
         Http::assertSent(fn (Request $r) => $r['events'][0]['event_type'] === '$identify'
@@ -276,7 +302,7 @@ class AmplitudeTest extends TestCase
     {
         $order = (new Order)->forceFill(array_merge([
             'id' => 900001,
-            'user_id' => 42,
+            'user_id' => 987654321,
             'order_number' => 'ORD-TEST-1',
             'amplitude_device_id' => 'device-abc123',
             'created_at' => now()->subDays(20),

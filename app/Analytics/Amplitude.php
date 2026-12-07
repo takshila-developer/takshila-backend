@@ -3,6 +3,7 @@
 namespace App\Analytics;
 
 use App\Jobs\SendToAmplitude;
+use App\Models\User;
 
 /**
  * Low-level client. Prefer the typed methods in ServerEvents; use this directly only for
@@ -14,11 +15,12 @@ class Amplitude
 {
     /**
      * @param  array<string, scalar|list<scalar>|null>  $properties  event properties
-     * @param  array<string, mixed>  $options  top-level event fields: insert_id, revenue, price, quantity, revenueType, time
+     * @param  array<string, mixed>  $options  top-level event fields: insert_id, revenue, price, quantity, revenueType, productId, time
      */
     public function track(string $eventType, Actor $actor, array $properties = [], array $options = []): void
     {
         $properties = array_filter($properties, fn ($v) => $v !== null);
+        $options = array_filter($options, fn ($v) => $v !== null);
 
         $this->dispatch(array_merge($actor->toArray(), $options, [
             'event_type' => $eventType,
@@ -52,6 +54,9 @@ class Amplitude
     protected function dispatch(array $event): void
     {
         if (! config('amplitude.enabled') || ! config('amplitude.api_key')) {
+            return;
+        }
+        if (isset($event['user_id']) && User::isStaffEmail(User::query()->whereKey($event['user_id'])->value('email'))) {
             return;
         }
         SendToAmplitude::dispatch($event)->onQueue(config('amplitude.queue'));
