@@ -10,12 +10,6 @@ class JewelryCalculationService
     public const MARKUP_RATE = 0.10;
     public const COMMISSION_RATE = 0.035;
 
-    /**
-     * Ring-size and buyer weights are gold weights. The same piece in platinum (21.4 g/cm³) weighs about
-     * 1.6x as much as in 14K gold (13.1 g/cm³), so platinum metal and working charges use this factor.
-     */
-    public const PLATINUM_WEIGHT_FACTOR = 1.6;
-
     private $jewelryCosts;
     private $ringSizeWeights;
     private $goldPurity;
@@ -231,9 +225,8 @@ class JewelryCalculationService
                 $workingChargesCost = $effectiveWeight * ($this->jewelryCosts['workingCharges'] ?? 15.00);
             } elseif ($metalType === 'platinum') {
                 // Platinum uses diamond-side costs; metal + working charges on full piece weight
-                $platinumWeight = $effectiveWeight * self::PLATINUM_WEIGHT_FACTOR;
-                $metalCost = $platinumWeight * ($this->jewelryCosts['metalPlatinum'] ?? 60.00);
-                $workingChargesCost = $platinumWeight * (
+                $metalCost = $effectiveWeight * ($this->jewelryCosts['metalPlatinum'] ?? 60.00);
+                $workingChargesCost = $effectiveWeight * (
                     $this->jewelryCosts['workingChargesPlatinum']
                     ?? $this->jewelryCosts['castingPlatinum']
                     ?? 40.00
