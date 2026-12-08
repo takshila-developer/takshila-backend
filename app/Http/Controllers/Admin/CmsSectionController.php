@@ -48,8 +48,13 @@ class CmsSectionController extends Controller
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
         ]);
 
+        $data = CmsFormHelper::reindexLists($validated['data']);
+        if ($cmsSection->section_key === CmsSection::SECTION_CHRISTMAS_LOOKBOOK) {
+            $data['looks'] = $this->layoutChristmasLooks($data['looks'] ?? []);
+        }
+
         $cmsSection->fill([
-            'data' => CmsFormHelper::reindexLists($validated['data']),
+            'data' => $data,
             'is_active' => $request->boolean('is_active'),
             'starts_at' => $validated['starts_at'] ?? null,
             'ends_at' => $validated['ends_at'] ?? null,
@@ -60,6 +65,49 @@ class CmsSectionController extends Controller
         return redirect()
             ->route('admin.cms.index', ['page' => $cmsSection->page])
             ->with('success', "Section \"{$cmsSection->section_key}\" updated.");
+    }
+
+    /**
+     * Assign the bento layout from list order so editors only need to choose products.
+     *
+     * @param  mixed  $looks
+     * @return list<array<string, mixed>>
+     */
+    private function layoutChristmasLooks(mixed $looks): array
+    {
+        if (! is_array($looks)) {
+            return [];
+        }
+
+        $laidOut = [];
+        foreach (array_values($looks) as $index => $look) {
+            if (! is_array($look)) {
+                continue;
+            }
+
+            if ($index === 0) {
+                $size = 'hero';
+                $side = 'right';
+            } else {
+                $position = $index - 1;
+                $columnPosition = intdiv($position, 2);
+                $cardPosition = $position % 2;
+                $shortFirst = $columnPosition % 2 === 0;
+                $size = ($cardPosition === 0) === $shortFirst ? 'short' : 'tall';
+                $side = $columnPosition % 2 === 0 ? 'right' : 'left';
+            }
+
+            $hotspot = is_array($look['hotspot'] ?? null) ? $look['hotspot'] : [];
+            $look['hotspot'] = [
+                'x' => is_numeric($hotspot['x'] ?? null) ? min(100, max(0, (float) $hotspot['x'])) : 50,
+                'y' => is_numeric($hotspot['y'] ?? null) ? min(100, max(0, (float) $hotspot['y'])) : 50,
+            ];
+            $look['size'] = $size;
+            $look['side'] = $side;
+            $laidOut[] = $look;
+        }
+
+        return $laidOut;
     }
 
     /**
@@ -258,7 +306,10 @@ class CmsSectionController extends Controller
 
     public function uploadImage(Request $request)
     {
-        $allowVideo = $request->input('section_key') === 'hero';
+        $allowVideo = in_array($request->input('section_key'), [
+            'hero',
+            CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER,
+        ], true);
         $validated = $request->validate([
             'image' => $allowVideo
                 ? ['required', 'file', 'mimes:jpeg,png,jpg,gif,webp,mp4,mov,webm', 'max:102400']

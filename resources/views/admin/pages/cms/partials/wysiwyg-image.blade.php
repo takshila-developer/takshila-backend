@@ -10,7 +10,7 @@
         : $value;
     $extension = strtolower(pathinfo(parse_url((string) $value, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
     $isVideo = in_array($extension, ['mp4', 'mov', 'webm'], true);
-    $allowVideo = ($sectionKey ?? '') === 'hero';
+    $allowVideo = ($sectionKey ?? '') === 'hero' || ($allowVideo ?? false);
 @endphp
 <div class="cms-wimg {{ $wrapClass ?? 'relative inline-block' }} group/img">
     <img src="{{ $displaySrc ?: 'https://placehold.co/200x200?text=No+image' }}" alt="" class="cms-wimg-preview {{ $imgClass }} {{ $isVideo ? 'hidden' : '' }}">

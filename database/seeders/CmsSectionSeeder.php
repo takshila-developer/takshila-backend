@@ -66,13 +66,20 @@ class CmsSectionSeeder extends Seeder
             ],
 
             'hero' => [
-                'eyebrow' => 'Takshila Design Studio',
-                'heading_line1' => 'Imagine it.',
-                'heading_line2' => 'We’ll make it.',
-                'subcopy' => 'Fine jewelry designed by you with AI, hand-crafted and shipped within 15 days of your CAD approval.',
-                'image' => 'https://api.builder.io/api/v1/image/assets/TEMP/17b0e866d41507ab7951b5c0f408793f3a37bee9?width=2880',
-                'primary_cta' => ['label' => 'Start designing', 'href' => '/design-studio'],
-                'secondary_cta' => ['label' => 'Shop ready designs', 'href' => '/shop'],
+                'heroEyebrow' => 'Takshila Design Studio',
+                'heroHeadingLine' => 'Imagine it. We’ll make it.',
+                'heroSubcopy' => 'Fine jewelry designed by you with AI, hand-crafted and shipped within 15 days of your CAD approval.',
+                'heroImage' => 'https://api.builder.io/api/v1/image/assets/TEMP/17b0e866d41507ab7951b5c0f408793f3a37bee9?width=2880',
+                'heroVideo' => '',
+                'heroPrimaryCta' => ['label' => 'Start designing', 'href' => '/design-studio'],
+                'heroSecondaryCta' => ['label' => 'Shop ready designs', 'href' => '/shop'],
+                'heroMarquee' => [
+                    'GIA & IGI certified',
+                    'Hand-crafted to order',
+                    'Standard insured shipping included',
+                    'One free resize within 1 year',
+                    'Named artisans',
+                ],
             ],
 
             'trust_strip' => [
@@ -240,6 +247,33 @@ class CmsSectionSeeder extends Seeder
                 ],
                 'campaign' => $engagementCampaign,
                 'cta_label' => 'Shop all engagement rings',
+            ],
+
+            CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER => [
+                'heroImage' => 'https://api.builder.io/api/v1/image/assets/TEMP/1fe1e04cf7b1d23435af693d912016972d1c5174?width=600',
+                'heroVideo' => '',
+                'eyebrow' => 'Engagement rings',
+                'heading' => 'Shop Engagement Rings',
+                'designCtaLabel' => 'Design your own',
+                'designCtaHref' => '/design-studio',
+                'shopCtaLabel' => 'Shop the rings',
+                'shopCtaHref' => '/shop/engagement-rings',
+            ],
+
+            CmsSection::SECTION_CHRISTMAS_LOOKBOOK => [
+                'eyebrow' => 'THE CHRISTMAS LOOKBOOK',
+                'heading' => 'Shop the Christmas Look',
+                'instructions' => "Hover over or tap a dot to see the piece.\nEverything here is made to order in 14k gold.",
+                'looks' => [
+                    ['id' => 'wave-band', 'name' => 'Wave Band', 'price' => '$420', 'details' => '14k rose gold, no stone', 'image' => '', 'product_url' => '', 'hotspot' => ['x' => 59, 'y' => 60], 'side' => 'right', 'size' => 'hero'],
+                    ['id' => 'love-knot-studs', 'name' => 'Love Knot Studs', 'price' => '$340', 'details' => '14k rose gold, no stone', 'image' => '', 'product_url' => '', 'hotspot' => ['x' => 42.3, 'y' => 46], 'side' => 'right', 'size' => 'short'],
+                    ['id' => 'diamond-drop-lariat', 'name' => 'Diamond Drop Lariat', 'price' => '$1,180', 'details' => '14k rose gold, lab-grown diamond', 'image' => '', 'product_url' => '', 'hotspot' => ['x' => 42.3, 'y' => 20], 'side' => 'right', 'size' => 'tall'],
+                    ['id' => 'twist-hoops', 'name' => 'Twist Hoops', 'price' => '$360', 'details' => '14k gold, rope twist', 'image' => '', 'product_url' => '', 'hotspot' => ['x' => 28.6, 'y' => 30], 'side' => 'left', 'size' => 'tall'],
+                    ['id' => 'tennis-bracelet', 'name' => 'Tennis Bracelet', 'price' => '$1,450', 'details' => '14k gold, lab-grown diamonds', 'image' => '', 'product_url' => '', 'hotspot' => ['x' => 34.6, 'y' => 40], 'side' => 'left', 'size' => 'short'],
+                ],
+                'ctaLabel' => 'SHOP THE FULL GIFT EDIT',
+                'ctaHref' => '#gifts',
+                'deliveryNote' => 'Approve your design by Dec 8 for Christmas delivery (US).',
             ],
 
             'product_showcase' => [

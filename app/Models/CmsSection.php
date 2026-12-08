@@ -12,6 +12,10 @@ class CmsSection extends Model
     /** Default page slug for the marketing homepage. Add more as new pages adopt the CMS. */
     public const PAGE_NEW_HOME = 'new-home';
 
+    public const SECTION_ENGAGEMENT_RINGS_BANNER = 'engagement_rings_banner';
+
+    public const SECTION_CHRISTMAS_LOOKBOOK = 'christmas_lookbook';
+
     protected $fillable = [
         'page',
         'section_key',
