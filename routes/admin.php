@@ -213,6 +213,25 @@ Route::middleware(['web', 'admin'])->group(function () {
         ->middleware('permission:blogs.create|blogs.update,admin')
         ->name('blogs.upload-image');
 
+    Route::get('/blog-topics', [App\Http\Controllers\Admin\BlogTopicController::class, 'index'])
+        ->middleware('permission:blogs.view,admin')
+        ->name('blog-topics.index');
+    Route::get('/blog-topics/create', [App\Http\Controllers\Admin\BlogTopicController::class, 'create'])
+        ->middleware('permission:blogs.create,admin')
+        ->name('blog-topics.create');
+    Route::post('/blog-topics', [App\Http\Controllers\Admin\BlogTopicController::class, 'store'])
+        ->middleware('permission:blogs.create,admin')
+        ->name('blog-topics.store');
+    Route::get('/blog-topics/{blogTopic}/edit', [App\Http\Controllers\Admin\BlogTopicController::class, 'edit'])
+        ->middleware('permission:blogs.update,admin')
+        ->name('blog-topics.edit');
+    Route::put('/blog-topics/{blogTopic}', [App\Http\Controllers\Admin\BlogTopicController::class, 'update'])
+        ->middleware('permission:blogs.update,admin')
+        ->name('blog-topics.update');
+    Route::delete('/blog-topics/{blogTopic}', [App\Http\Controllers\Admin\BlogTopicController::class, 'destroy'])
+        ->middleware('permission:blogs.delete,admin')
+        ->name('blog-topics.destroy');
+
     Route::middleware('permission:blogs.create,admin')->group(function () {
         Route::get('/blogs/create', [App\Http\Controllers\Admin\BlogController::class, 'create'])->name('blogs.create');
         Route::post('/blogs', [App\Http\Controllers\Admin\BlogController::class, 'store'])->name('blogs.store');

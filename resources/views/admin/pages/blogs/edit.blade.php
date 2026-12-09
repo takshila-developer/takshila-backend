@@ -50,6 +50,22 @@
                             </div>
 
                             <div class="mb-3">
+                                <label class="form-label" for="topic_id">Topic</label>
+                                <select name="topic_id" id="topic_id" class="form-select">
+                                    <option value="">No topic</option>
+                                    @foreach ($topics as $topic)
+                                        <option value="{{ $topic->id }}" {{ (string) old('topic_id', $blog->topic_id) === (string) $topic->id ? 'selected' : '' }}>
+                                            {{ $topic->title }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('topic_id')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                                <small class="text-muted">Manage topics from the Blog Topics page.</small>
+                            </div>
+
+                            <div class="mb-3">
                                 <label class="form-label">Author Name</label>
                                 <input type="text" name="author_name" class="form-control" value="{{ old('author_name', $blog->author_name) }}" maxlength="255">
                                 @error('author_name')

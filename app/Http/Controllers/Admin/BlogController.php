@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use App\Models\Blog;
+use App\Models\BlogTopic;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -80,6 +81,7 @@ class BlogController extends Controller
         return view('admin.pages.blogs.create', [
             'blog' => new Blog(),
             'authorImageUrl' => null,
+            'topics' => BlogTopic::orderBy('title')->get(['id', 'title']),
         ]);
     }
 
@@ -177,6 +179,7 @@ class BlogController extends Controller
         }
 
         Blog::create([
+            'topic_id' => $request->input('topic_id'),
             'title' => $request->title,
             'author_name' => $request->author_name,
             'author_about' => $request->author_about,
@@ -266,7 +269,9 @@ class BlogController extends Controller
         $thumbnailUrl = $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null;
         $authorImageUrl = $blog->author_image ? $imageUrlService->getImageUrl($blog->author_image) : null;
 
-        return view('admin.pages.blogs.edit', compact('blog', 'thumbnailUrl', 'authorImageUrl'));
+        $topics = BlogTopic::orderBy('title')->get(['id', 'title']);
+
+        return view('admin.pages.blogs.edit', compact('blog', 'thumbnailUrl', 'authorImageUrl', 'topics'));
     }
 
     public function update(Request $request, $id)
@@ -366,6 +371,7 @@ class BlogController extends Controller
             : app(BlogSectionRenderer::class)->render($sections);
 
         $blog->title = $request->title;
+        $blog->topic_id = $request->input('topic_id');
         $blog->author_name = $request->author_name;
         $blog->author_about = $request->author_about;
         $blog->meta_title = $request->meta_title;
@@ -472,6 +478,7 @@ class BlogController extends Controller
     private function blogRules(): array
     {
         return [
+            'topic_id' => 'nullable|exists:blog_topics,id',
             'title' => 'required|string|max:255',
             'author_name' => 'nullable|string|max:255',
             'author_about' => 'nullable|string|max:3000',
