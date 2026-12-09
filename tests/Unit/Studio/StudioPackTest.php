@@ -377,6 +377,52 @@ class StudioPackTest extends TestCase
         $this->assertSame('center stone removed', $note);
     }
 
+    public function test_side_stone_settings_survive_cleaning(): void
+    {
+        $clean = StudioPack::sanitizeMaterials([
+            'sideStones' => 'true', 'sideStoneMatch' => false, 'sideStoneFamily' => 'sapphire',
+            'sideStoneColourId' => 'pink-rose', 'sideStoneShape' => 'Baguette', 'sideStoneCarat' => '0.5',
+            'sideStoneQuality' => 'Bogus',
+        ]);
+
+        $this->assertSame([
+            'sideStones' => true, 'sideStoneMatch' => false, 'sideStoneFamily' => 'sapphire',
+            'sideStoneShape' => 'Baguette', 'sideStoneColourId' => 'pink-rose', 'sideStoneCarat' => 0.5,
+        ], $clean);
+    }
+
+    public function test_update_design_adds_changes_and_removes_side_stones(): void
+    {
+        $before = ['metalFamily' => 'gold', 'stoneFamily' => 'diamond', 'stoneShape' => 'Round', 'carat' => 1, 'sideStones' => false];
+
+        [$instruction, $note] = StudioPack::materialsEdit($before, ['sideStones' => true, 'sideStoneCarat' => 0.3] + $before, 'ring');
+        $this->assertStringContainsString('Add small 0.3 ct round-cut colorless diamond side stones', $instruction);
+        $this->assertStringNotContainsString('the number, size and positions of the side stones', $instruction);
+        $this->assertStringContainsString('the centre stone;', $instruction);
+        $this->assertSame('updated to 0.3 ct round-cut colorless diamond side stones', $note);
+
+        $with = ['sideStones' => true, 'sideStoneCarat' => 0.3] + $before;
+        [$instruction, $note] = StudioPack::materialsEdit($with, [
+            'sideStones' => true, 'sideStoneMatch' => false, 'sideStoneFamily' => 'sapphire',
+            'sideStoneColourId' => 'royal-blue', 'sideStoneShape' => 'Baguette', 'sideStoneCarat' => 0.6,
+        ] + $with, 'ring');
+        $this->assertStringContainsString('Change the side stones to royal blue sapphire.', $instruction);
+        $this->assertStringContainsString('Recut the side stones as a baguette cut', $instruction);
+        $this->assertStringContainsString('Make the side stones larger (about 0.6 ct in total)', $instruction);
+
+        [$instruction, $note] = StudioPack::materialsEdit($with, ['sideStones' => false] + $with, 'ring');
+        $this->assertStringContainsString('Remove the side stones', $instruction);
+        $this->assertSame('side stones removed', $note);
+    }
+
+    public function test_side_stones_appear_in_the_material_words(): void
+    {
+        $words = StudioPack::materialWords(['stoneFamily' => 'diamond', 'carat' => 1, 'sideStones' => true, 'sideStoneCarat' => 0.25]);
+
+        $this->assertSame('0.25 ct round-cut colorless diamond side stones', $words['side']);
+        $this->assertNull(StudioPack::materialWords(['stoneFamily' => 'diamond'])['side']);
+    }
+
     public function test_refusal_codes_are_known_and_have_plain_copy(): void
     {
         $this->assertTrue(StudioPack::isRefusalCode('off_topic'));

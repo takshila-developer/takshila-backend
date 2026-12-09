@@ -1114,6 +1114,32 @@ final class StudioPack
             $clean['carat'] = round(max(0.05, min(10.0, (float) $raw['carat'])), 2);
         }
 
+        foreach (['sideStones', 'sideStoneMatch'] as $key) {
+            // Multipart uploads send booleans as "true"/"1".
+            $flag = isset($raw[$key]) ? filter_var($raw[$key], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null;
+            if ($flag !== null) {
+                $clean[$key] = $flag;
+            }
+        }
+        $sideEnums = [
+            'sideStoneFamily' => ['diamond', 'moissanite', 'sapphire'],
+            'sideStoneQuality' => ['Good', 'Premium', 'Excellent'],
+        ];
+        foreach ($sideEnums as $key => $allowed) {
+            if (isset($raw[$key]) && in_array($raw[$key], $allowed, true)) {
+                $clean[$key] = $raw[$key];
+            }
+        }
+        if (isset($raw['sideStoneShape']) && is_string($raw['sideStoneShape']) && preg_match('/^[A-Za-z ]{3,16}$/', $raw['sideStoneShape'])) {
+            $clean['sideStoneShape'] = $raw['sideStoneShape'];
+        }
+        if (isset($raw['sideStoneColourId']) && is_string($raw['sideStoneColourId']) && preg_match('/^[a-z\-]{3,24}$/', $raw['sideStoneColourId'])) {
+            $clean['sideStoneColourId'] = $raw['sideStoneColourId'];
+        }
+        if (isset($raw['sideStoneCarat']) && is_numeric($raw['sideStoneCarat'])) {
+            $clean['sideStoneCarat'] = round(max(0.05, min(10.0, (float) $raw['sideStoneCarat'])), 2);
+        }
+
         return $clean;
     }
 
@@ -1142,6 +1168,11 @@ final class StudioPack
         if ($metalChanged) {
             $changes[] = "Change all of the metal (band, setting and prongs) to {$metal}.";
         }
+        $side = self::sideOf($after);
+        $sideBefore = self::sideOf($before);
+        $ownSideStones = $side !== null && ! $side['match'];
+        $centreRecoloursSides = false;
+
         $stoneChanges = [];
         if ($family === 'none') {
             if ($familyBefore !== 'none') {
@@ -1151,7 +1182,10 @@ final class StudioPack
             $stoneChanges[] = "Set {$stone} as the centre stone, in a setting that suits the piece.";
         } else {
             if ($family !== $familyBefore || $colour !== self::colourWords($before)) {
-                $stoneChanges[] = "Change the centre stone and any side stones to {$colour} {$family}.";
+                $centreRecoloursSides = ! $ownSideStones;
+                $stoneChanges[] = $ownSideStones
+                    ? "Change the centre stone to {$colour} {$family}."
+                    : "Change the centre stone and any side stones to {$colour} {$family}.";
             }
             if ($shape !== mb_strtolower((string) ($before['stoneShape'] ?? 'Round'))) {
                 $stoneChanges[] = 'Recut the centre stone as '.self::withArticle($shape).' cut, reshaping only the prongs, '
@@ -1163,6 +1197,30 @@ final class StudioPack
             }
         }
         array_push($changes, ...$stoneChanges);
+
+        // Only snapshots that record side stones can say whether they moved.
+        $sideChanges = [];
+        $sideKnown = array_key_exists('sideStones', $before) && array_key_exists('sideStones', $after);
+        if ($sideKnown && $side === null && $sideBefore !== null) {
+            $sideChanges[] = 'Remove the side stones and finish where they sat in smooth polished metal.';
+        } elseif ($sideKnown && $side !== null && $sideBefore === null) {
+            $sideChanges[] = 'Add small '.self::sideWords($side).' beside the centre stone or along the band, in a setting that suits the piece.';
+        } elseif ($sideKnown && $side !== null && $sideBefore !== null) {
+            $sideStoneWords = "{$side['colour']} {$side['family']}";
+            if ($sideStoneWords !== "{$sideBefore['colour']} {$sideBefore['family']}" && ! $centreRecoloursSides) {
+                $sideChanges[] = "Change the side stones to {$sideStoneWords}.";
+            }
+            // Matched side stones keep their own cut when the centre is recut (see the recut line above).
+            if ($ownSideStones && $side['shape'] !== $sideBefore['shape']) {
+                $sideChanges[] = 'Recut the side stones as '.self::withArticle($side['shape']).' cut, keeping their positions.';
+            }
+            if (abs($side['carat'] - $sideBefore['carat']) >= 0.01) {
+                $sideChanges[] = 'Make the side stones '.($side['carat'] > $sideBefore['carat'] ? 'larger' : 'smaller')
+                    .' (about '.self::caratText($side['carat']).' ct in total), keeping their positions.';
+            }
+        }
+        array_push($changes, ...$sideChanges);
+
         if ($changes === []) {
             $changes[] = $family === 'none'
                 ? "Show the piece in {$metal} with no centre stone."
@@ -1172,13 +1230,17 @@ final class StudioPack
         $keep = [
             'the shape, width and profile of the band or chain and every detail on it',
             'the setting style and gallery',
-            'the number, size and positions of the side stones',
         ];
+        if ($sideChanges === []) {
+            $keep[] = 'the number, size and positions of the side stones';
+        }
         if (! $metalChanged) {
             $keep[] = 'the '.self::metalWords($before).' colour and finish';
         }
-        if ($stoneChanges === []) {
+        if ($stoneChanges === [] && $sideChanges === []) {
             $keep[] = 'every stone';
+        } elseif ($stoneChanges === []) {
+            $keep[] = 'the centre stone';
         }
         $keep[] = 'the proportions, camera angle, framing, background and lighting';
 
@@ -1187,14 +1249,17 @@ final class StudioPack
             .'If the photo shows a pair, make the same change to both. This is a retouch of this exact piece, not a new design.';
 
         $removed = $family === 'none' && $familyBefore !== 'none';
+        $sideRemoved = $sideChanges !== [] && $side === null;
         $parts = array_values(array_filter([
             $metalChanged ? $metal : null,
             $stoneChanges !== [] && ! $removed ? $stone : null,
+            $sideChanges !== [] && $side !== null ? self::sideWords($side) : null,
         ]));
         $note = match (true) {
             $removed => $metalChanged ? "updated to {$metal} with no center stone" : 'center stone removed',
+            $sideRemoved && $parts === [] => 'side stones removed',
             $parts === [] => 'materials updated',
-            default => 'updated to '.implode(' with ', $parts),
+            default => 'updated to '.implode(' with ', $parts).($sideRemoved ? ', no side stones' : ''),
         };
 
         return [$instruction, $note];
@@ -1237,6 +1302,60 @@ final class StudioPack
     private static function caratOf(array $materials): float
     {
         return is_numeric($materials['carat'] ?? null) ? (float) $materials['carat'] : 1.0;
+    }
+
+    private static function caratText(float $carat): string
+    {
+        return rtrim(rtrim(number_format($carat, 2, '.', ''), '0'), '.');
+    }
+
+    /**
+     * The side stones of a snapshot, or null when it has none. Matched side stones follow the centre stone.
+     *
+     * @param  array<string, mixed>  $materials
+     * @return array{match: bool, family: string, colour: string, shape: string, carat: float}|null
+     */
+    private static function sideOf(array $materials): ?array
+    {
+        if (($materials['sideStones'] ?? false) !== true) {
+            return null;
+        }
+        $centre = (string) ($materials['stoneFamily'] ?? 'diamond');
+        $match = ($materials['sideStoneMatch'] ?? true) !== false;
+        $carat = is_numeric($materials['sideStoneCarat'] ?? null) ? (float) $materials['sideStoneCarat'] : 0.3;
+
+        if ($match) {
+            $none = $centre === 'none';
+
+            return [
+                'match' => true,
+                'family' => $none ? 'diamond' : $centre,
+                'colour' => $none ? 'colorless' : self::colourWords($materials),
+                'shape' => $none ? 'round' : mb_strtolower((string) ($materials['stoneShape'] ?? 'Round')),
+                'carat' => $carat,
+            ];
+        }
+
+        $family = (string) ($materials['sideStoneFamily'] ?? 'diamond');
+        $colourId = $materials['sideStoneColourId'] ?? null;
+
+        return [
+            'match' => false,
+            'family' => $family,
+            'colour' => is_string($colourId) && $colourId !== ''
+                ? (self::ATELIER_COLOURS[$colourId] ?? str_replace('-', ' ', $colourId))
+                : ($family === 'sapphire' ? 'royal blue' : 'colorless'),
+            'shape' => mb_strtolower((string) ($materials['sideStoneShape'] ?? 'Round')),
+            'carat' => $carat,
+        ];
+    }
+
+    /**
+     * @param  array{family: string, colour: string, shape: string, carat: float}  $side
+     */
+    private static function sideWords(array $side): string
+    {
+        return self::caratText($side['carat'])." ct {$side['shape']}-cut {$side['colour']} {$side['family']} side stones";
     }
 
     private static function withArticle(string $words): string
@@ -1289,7 +1408,7 @@ final class StudioPack
      * and "1.5 ct oval-cut colorless diamond". The stone is null for metal-only pieces.
      *
      * @param  array<string, mixed>  $materials
-     * @return array{metal: string, stone: ?string}
+     * @return array{metal: string, stone: ?string, side: ?string}
      */
     public static function materialWords(array $materials): array
     {
@@ -1299,14 +1418,16 @@ final class StudioPack
             $metal = $karat.' '.$metal;
         }
 
+        $side = self::sideOf($materials);
+        $sideText = $side === null ? null : self::sideWords($side);
         $family = (string) ($materials['stoneFamily'] ?? 'diamond');
         if ($family === 'none') {
-            return ['metal' => $metal, 'stone' => null];
+            return ['metal' => $metal, 'stone' => null, 'side' => $sideText];
         }
-        $carat = rtrim(rtrim(number_format(self::caratOf($materials), 2, '.', ''), '0'), '.');
+        $carat = self::caratText(self::caratOf($materials));
         $shape = mb_strtolower((string) ($materials['stoneShape'] ?? 'Round'));
 
-        return ['metal' => $metal, 'stone' => "{$carat} ct {$shape}-cut ".self::colourWords($materials)." {$family}"];
+        return ['metal' => $metal, 'stone' => "{$carat} ct {$shape}-cut ".self::colourWords($materials)." {$family}", 'side' => $sideText];
     }
 
     /**
@@ -1327,6 +1448,9 @@ final class StudioPack
         $sentences = [$words['stone'] === null
             ? "{$piece} in polished {$words['metal']}."
             : "{$piece} in {$words['metal']}, ".($plural ? 'each set' : 'set').' with '.self::withArticle($words['stone']).'.'];
+        if ($words['side'] !== null) {
+            $sentences[] = 'Accented with '.$words['side'].'.';
+        }
 
         $details = array_map(
             fn (string $d) => self::DETAIL_PHRASES[$d] ?? mb_strtolower($d),
