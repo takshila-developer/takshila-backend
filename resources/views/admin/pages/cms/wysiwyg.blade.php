@@ -169,14 +169,15 @@
         @if ($heroSection)
             @php
                 $hero = $heroSection->data;
-                $heroImage = $hero['heroImage'] ?? $hero['image'] ?? '';
-                $heroVideo = $hero['heroVideo'] ?? '';
-                $heroImageDisplay = $heroImage && str_starts_with($heroImage, '/')
-                    ? rtrim(config('services.frontend.url'), '/').$heroImage
-                    : $heroImage;
-                $heroVideoDisplay = $heroVideo && str_starts_with($heroVideo, '/')
-                    ? rtrim(config('services.frontend.url'), '/').$heroVideo
-                    : $heroVideo;
+                $heroMedia = array_key_exists('hero_media', $hero)
+                    ? $hero['hero_media']
+                    : (($hero['heroVideo'] ?? '') ?: (($hero['heroImage'] ?? '') ?: ($hero['image'] ?? '')));
+                $heroMedia = is_string($heroMedia) ? $heroMedia : '';
+                $heroMediaExtension = strtolower(pathinfo(parse_url($heroMedia, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
+                $heroMediaIsVideo = in_array($heroMediaExtension, ['mp4', 'mov', 'webm'], true);
+                $heroMediaDisplay = $heroMedia && str_starts_with($heroMedia, '/')
+                    ? rtrim(config('services.frontend.url'), '/').$heroMedia
+                    : $heroMedia;
                 $heroHeadingLine = $hero['heroHeadingLine']
                     ?? trim(($hero['heading_line1'] ?? '').' '.($hero['heading_line2'] ?? ''));
                 $heroPrimaryCta = $hero['heroPrimaryCta'] ?? $hero['primary_cta'] ?? [];
@@ -191,14 +192,12 @@
             <form id="form-{{ $heroSection->id }}" method="POST" action="{{ route('admin.cms.update', $heroSection) }}">
                 @csrf @method('PUT')
                 <div class="flex flex-wrap items-center gap-4 bg-[#21191A] px-4 py-3 text-white">
-                    <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-300">Hero image</span>
-                    @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[heroImage]', 'value' => $heroImage, 'imgClass' => 'h-14 w-24 object-cover', 'page' => $page, 'sectionKey' => 'hero'])
-                    <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-300">Hero video (optional)</span>
-                    @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[heroVideo]', 'value' => $heroVideo, 'imgClass' => 'h-14 w-24 object-cover', 'page' => $page, 'sectionKey' => 'hero'])
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-300">Hero image or video</span>
+                    @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[hero_media]', 'value' => $heroMedia, 'imgClass' => 'h-14 w-24 object-cover', 'page' => $page, 'sectionKey' => 'hero'])
                 </div>
                 <section class="relative flex h-[560px] items-end justify-center overflow-hidden bg-[#2B1016] px-5 pb-14 sm:h-[640px] desktop:h-[900px] desktop:pb-[110px]">
-                    <img @if ($heroImageDisplay) src="{{ $heroImageDisplay }}" @endif alt="" data-hero-image-preview class="absolute inset-0 h-full w-full object-cover object-center {{ $heroImageDisplay ? '' : 'hidden' }}">
-                    <video @if ($heroVideoDisplay) src="{{ $heroVideoDisplay }}" @endif data-hero-video-preview autoplay muted loop playsinline preload="metadata" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover object-center {{ $heroVideoDisplay ? '' : 'hidden' }}"></video>
+                    <img @if ($heroMediaDisplay && ! $heroMediaIsVideo) src="{{ $heroMediaDisplay }}" @endif alt="" data-hero-image-preview class="absolute inset-0 h-full w-full object-cover object-center {{ $heroMediaDisplay && ! $heroMediaIsVideo ? '' : 'hidden' }}">
+                    <video @if ($heroMediaDisplay && $heroMediaIsVideo) src="{{ $heroMediaDisplay }}" @endif data-hero-video-preview autoplay muted loop playsinline preload="metadata" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover object-center {{ $heroMediaDisplay && $heroMediaIsVideo ? '' : 'hidden' }}"></video>
                     <span aria-hidden="true" class="absolute inset-0 bg-[linear-gradient(rgba(20,15,13,0)_45%,rgba(20,15,13,0.6)_100%)]"></span>
                     <div class="relative z-10 flex w-full flex-col items-center text-center text-[#F5EFE7]">
                         <input type="text" name="data[heroEyebrow]" value="{{ $hero['heroEyebrow'] ?? $hero['eyebrow'] ?? '' }}" class="cms-edit w-full bg-transparent text-center font-afacad text-[13px] font-semibold uppercase leading-[1.2] tracking-[2.6px] text-[#C09435]">
@@ -1090,34 +1089,45 @@
                 $.ajax({ url: UPLOAD_URL, type: 'POST', data: formData, processData: false, contentType: false })
                     .done((res) => {
                         if (res.success) {
-                            $wrap.find('.cms-wimg-preview').toggle(!isVideo).attr('src', res.url);
+                            $wrap.find('.cms-wimg-preview').toggleClass('hidden', isVideo).attr('src', res.url);
                             const $videoPreview = $wrap.find('.cms-wimg-video-preview');
                             if ($videoPreview.length) {
                                 if (isVideo) {
-                                    $videoPreview.show().attr('src', res.url);
+                                    $videoPreview.removeClass('hidden').attr('src', res.url);
                                     $videoPreview[0].load();
                                 } else {
-                                    $videoPreview.hide().removeAttr('src');
+                                    $videoPreview.addClass('hidden').removeAttr('src');
                                 }
                             }
                             $wrap.find('.cms-wimg-url').val(res.url);
-                            if (sectionKey === 'hero') {
-                                const fieldName = $wrap.find('.cms-wimg-url').attr('name');
+                            const uploadedSectionKey = $(this).data('section-key');
+                            if (uploadedSectionKey === 'hero') {
                                 const $form = $wrap.closest('form');
-                                if (fieldName === 'data[heroImage]' && !isVideo) {
-                                    $form.find('[data-hero-image-preview]').attr('src', res.url).removeClass('hidden');
-                                } else if (fieldName === 'data[heroVideo]' && isVideo) {
-                                    const $heroVideo = $form.find('[data-hero-video-preview]').attr('src', res.url).removeClass('hidden');
+                                const $heroImage = $form.find('[data-hero-image-preview]');
+                                const $heroVideo = $form.find('[data-hero-video-preview]');
+                                $heroImage.toggleClass('hidden', isVideo);
+                                $heroVideo.toggleClass('hidden', !isVideo);
+                                if (isVideo) {
+                                    $heroVideo.attr('src', res.url);
+                                    if ($heroVideo.length) $heroVideo[0].load();
+                                } else {
+                                    $heroImage.attr('src', res.url);
+                                    $heroVideo.removeAttr('src');
                                     if ($heroVideo.length) $heroVideo[0].load();
                                 }
                             }
-                            if ($(this).data('section-key') === "{{ \App\Models\CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER }}") {
-                                const fieldName = $wrap.find('.cms-wimg-url').attr('name');
+                            if (uploadedSectionKey === "{{ \App\Models\CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER }}") {
                                 const $form = $wrap.closest('form');
-                                if (fieldName === 'data[heroImage]') {
-                                    $form.find('[data-banner-image]').attr('src', res.url).removeClass('hidden');
-                                } else if (fieldName === 'data[heroVideo]') {
-                                    const $bannerVideo = $form.find('[data-banner-video]').attr('src', res.url).removeClass('hidden');
+                                const $bannerImage = $form.find('[data-banner-image]');
+                                const $bannerVideo = $form.find('[data-banner-video]');
+                                $bannerImage.toggleClass('hidden', isVideo);
+                                $bannerVideo.toggleClass('hidden', !isVideo);
+                                if (isVideo) {
+                                    $bannerVideo.attr('src', res.url);
+                                    if ($bannerVideo.length) $bannerVideo[0].load();
+                                } else {
+                                    $bannerImage.attr('src', res.url);
+                                    $bannerVideo.removeAttr('src');
                                     if ($bannerVideo.length) $bannerVideo[0].load();
                                 }
                             }

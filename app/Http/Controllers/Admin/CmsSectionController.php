@@ -49,6 +49,23 @@ class CmsSectionController extends Controller
         ]);
 
         $data = CmsFormHelper::reindexLists($validated['data']);
+        if (in_array($cmsSection->section_key, [
+            'hero',
+            CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER,
+        ], true) && (
+            array_key_exists('hero_media', $data)
+            || array_key_exists('heroMedia', $data)
+            || array_key_exists('heroImage', $data)
+            || array_key_exists('heroVideo', $data)
+            || array_key_exists('image', $data)
+        )) {
+            if (! array_key_exists('hero_media', $data) && array_key_exists('heroMedia', $data)) {
+                $data['hero_media'] = $data['heroMedia'];
+            }
+            unset($data['heroMedia']);
+            $data = CmsSection::normalizeHeroMedia($data);
+        }
+
         if ($cmsSection->section_key === CmsSection::SECTION_CHRISTMAS_LOOKBOOK) {
             $data['looks'] = $this->layoutChristmasLooks($data['looks'] ?? []);
         }

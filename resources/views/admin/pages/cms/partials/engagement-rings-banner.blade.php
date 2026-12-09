@@ -1,40 +1,34 @@
 @php
     $banner = $section->data;
-    $heroImage = $banner['heroImage'] ?? '';
-    $heroVideo = $banner['heroVideo'] ?? '';
+    $heroMedia = array_key_exists('hero_media', $banner)
+        ? $banner['hero_media']
+        : (($banner['heroVideo'] ?? '') ?: ($banner['heroImage'] ?? ''));
+    $heroMedia = is_string($heroMedia) ? $heroMedia : '';
+    $heroMediaExtension = strtolower(pathinfo(parse_url($heroMedia, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
+    $heroMediaIsVideo = in_array($heroMediaExtension, ['mp4', 'mov', 'webm'], true);
 @endphp
 @include('admin.pages.cms.partials.wysiwyg-bar', ['section' => $section, 'label' => 'Engagement rings banner'])
 <form id="form-{{ $section->id }}" method="POST" action="{{ route('admin.cms.update', $section) }}">
     @csrf @method('PUT')
     <section class="relative isolate flex min-h-[420px] w-full items-center justify-center overflow-hidden bg-[#2B1016] px-4 py-16 text-center text-[#F5EFE7]">
         <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_55%_35%,#7A443B,#2B1016_70%)]"></div>
-        @if ($heroImage)
-            <img src="{{ $heroImage }}" data-banner-image alt="" class="absolute inset-0 h-full w-full object-cover object-center">
+        @if ($heroMedia && ! $heroMediaIsVideo)
+            <img src="{{ $heroMedia }}" data-banner-image alt="" class="absolute inset-0 h-full w-full object-cover object-center">
         @else
             <img src="" data-banner-image alt="" class="absolute inset-0 hidden h-full w-full object-cover object-center">
         @endif
-        @if ($heroVideo)
-            <video src="{{ $heroVideo }}" data-banner-video autoplay muted loop playsinline class="absolute inset-0 h-full w-full object-cover object-center"></video>
+        @if ($heroMedia && $heroMediaIsVideo)
+            <video src="{{ $heroMedia }}" data-banner-video autoplay muted loop playsinline class="absolute inset-0 h-full w-full object-cover object-center"></video>
         @else
             <video data-banner-video muted autoplay loop playsinline class="absolute inset-0 hidden h-full w-full object-cover object-center"></video>
         @endif
         <div class="absolute inset-0 bg-[linear-gradient(180deg,rgba(24,9,13,0.28)_0%,rgba(24,9,13,0.58)_100%)]"></div>
         <div class="absolute right-4 top-4 z-20 flex items-center gap-2 rounded bg-[#1B1012]/75 p-2 text-left">
             <div>
-                <span class="mb-1 block text-[9px] uppercase tracking-wide text-white">Image</span>
+                <span class="mb-1 block text-[9px] uppercase tracking-wide text-white">Banner image or video</span>
                 @include('admin.pages.cms.partials.wysiwyg-image', [
-                    'name' => 'data[heroImage]',
-                    'value' => $heroImage,
-                    'imgClass' => 'h-10 w-10 rounded object-cover',
-                    'page' => $page,
-                    'sectionKey' => \App\Models\CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER,
-                ])
-            </div>
-            <div>
-                <span class="mb-1 block text-[9px] uppercase tracking-wide text-white">Video</span>
-                @include('admin.pages.cms.partials.wysiwyg-image', [
-                    'name' => 'data[heroVideo]',
-                    'value' => $heroVideo,
+                    'name' => 'data[hero_media]',
+                    'value' => $heroMedia,
                     'imgClass' => 'h-10 w-10 rounded object-cover',
                     'page' => $page,
                     'sectionKey' => \App\Models\CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER,

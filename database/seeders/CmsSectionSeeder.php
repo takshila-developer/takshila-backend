@@ -69,8 +69,7 @@ class CmsSectionSeeder extends Seeder
                 'heroEyebrow' => 'Takshila Design Studio',
                 'heroHeadingLine' => 'Imagine it. We’ll make it.',
                 'heroSubcopy' => 'Fine jewelry designed by you with AI, hand-crafted and shipped within 15 days of your CAD approval.',
-                'heroImage' => 'https://api.builder.io/api/v1/image/assets/TEMP/17b0e866d41507ab7951b5c0f408793f3a37bee9?width=2880',
-                'heroVideo' => '',
+                'hero_media' => 'https://api.builder.io/api/v1/image/assets/TEMP/17b0e866d41507ab7951b5c0f408793f3a37bee9?width=2880',
                 'heroPrimaryCta' => ['label' => 'Start designing', 'href' => '/design-studio'],
                 'heroSecondaryCta' => ['label' => 'Shop ready designs', 'href' => '/shop'],
                 'heroMarquee' => [
@@ -250,8 +249,7 @@ class CmsSectionSeeder extends Seeder
             ],
 
             CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER => [
-                'heroImage' => 'https://api.builder.io/api/v1/image/assets/TEMP/1fe1e04cf7b1d23435af693d912016972d1c5174?width=600',
-                'heroVideo' => '',
+                'hero_media' => 'https://api.builder.io/api/v1/image/assets/TEMP/1fe1e04cf7b1d23435af693d912016972d1c5174?width=600',
                 'eyebrow' => 'Engagement rings',
                 'heading' => 'Shop Engagement Rings',
                 'designCtaLabel' => 'Design your own',
