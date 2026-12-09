@@ -140,4 +140,67 @@ class StudioUnderstandServiceTest extends TestCase
         $this->assertNull($service->read('make it more modern', [], 'direct')->choose);
         $this->assertNull($service->read('thinner band, pear stone', [], 'direct')->choose);
     }
+
+    public function test_the_last_turns_and_the_design_on_show_go_with_the_message(): void
+    {
+        [$service, $model] = $this->service('{}');
+
+        $service->read('like the first one but thinner', ['category' => 'Ring'], 'refine', [
+            'turns' => [
+                ['role' => 'customer', 'text' => 'an oval ring'],
+                ['role' => 'studio', 'text' => 'Here are three directions.'],
+            ],
+            'on_show' => ['id' => 12, 'label' => 'v2', 'materials' => '14K Yellow gold'],
+            'versions' => [['id' => 11, 'label' => 'v1 (Modern)'], ['id' => 12, 'label' => 'v2']],
+        ]);
+
+        $user = $model->sent[0]['messages'][1]['content'];
+        $this->assertStringContainsString('"text":"an oval ring"', $user);
+        $this->assertStringContainsString('Design on show (JSON): {"id":12', $user);
+        $this->assertStringContainsString('Versions so far (JSON): [{"id":11', $user);
+        $this->assertStringContainsString('target_candidate', $model->sent[0]['messages'][0]['content']);
+    }
+
+    public function test_a_follow_up_can_point_at_a_known_version_or_ask_to_go_back(): void
+    {
+        $context = ['versions' => [['id' => 11, 'label' => 'v1'], ['id' => 12, 'label' => 'v2']]];
+
+        [$service] = $this->service('{"in_scope":true,"spec":{},"target_candidate":11,"revert":true}');
+        $reading = $service->read('undo that', [], 'refine', $context);
+        $this->assertSame(11, $reading->target);
+        $this->assertTrue($reading->revert);
+
+        // An id the session does not have is ignored, and so is revert without a target.
+        [$service] = $this->service('{"in_scope":true,"spec":{},"target_candidate":999,"revert":true}');
+        $reading = $service->read('undo that', [], 'refine', $context);
+        $this->assertNull($reading->target);
+        $this->assertFalse($reading->revert);
+    }
+
+    public function test_a_question_carries_a_checked_reply(): void
+    {
+        [$service] = $this->service('{"in_scope":true,"intent":"question","reply":"Moissanite is very hard, so it suits everyday wear.","spec":{"stone":"Moissanite"}}');
+        $reading = $service->read('is moissanite durable?', [], 'describe');
+        $this->assertSame('question', $reading->intent);
+        $this->assertSame('Moissanite is very hard, so it suits everyday wear.', $reading->reply);
+
+        // Prices, dates and links never reach the person.
+        foreach (['It costs $499.', 'Delivery takes 3 to 5 business days.', 'See https://example.com for more.'] as $bad) {
+            [$service] = $this->service(json_encode(['in_scope' => true, 'intent' => 'question', 'reply' => $bad, 'spec' => []]));
+            $this->assertNull($service->read('x?', [], 'describe')->reply, $bad);
+        }
+    }
+
+    public function test_without_a_model_a_known_question_gets_the_pack_answer_and_changes_nothing(): void
+    {
+        [$service] = $this->service(null);
+
+        $reading = $service->read('Is moissanite durable?', [], 'describe');
+        $this->assertSame('question', $reading->intent);
+        $this->assertStringContainsString('9.25', (string) $reading->reply);
+        $this->assertSame([], StudioPack::applyPatch([], $reading->patch));
+
+        // A request phrased as a question is still a design change.
+        $this->assertSame('design', $service->read('Can you make it in rose gold?', [], 'refine')->intent);
+    }
 }

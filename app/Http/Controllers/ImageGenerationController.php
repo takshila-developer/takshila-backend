@@ -12,7 +12,6 @@ use App\Mail\OrderMail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
-use Illuminate\Process\Pool;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use App\Services\S3StorageService;
@@ -22,6 +21,9 @@ use App\Models\Provider;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use App\Services\Ai\ImageGeneration\ImageGeneratorFactory;
+use App\Services\Ai\ProviderError;
+use App\Services\Ai\ProviderGate;
+use App\Services\Ai\RetryPolicy;
 use App\Services\ProductTaggingService;
 use App\Services\Design\Studio\TrustedImageUrl;
 use App\Support\UnverifiedDesignLimit;
@@ -204,6 +206,54 @@ class ImageGenerationController extends Controller
             set_time_limit(300);
         }
 
+        $prepared = $this->prepareCandidateVariants($data);
+        $prompt = $prepared['prompt'];
+        $variantPrompts = array_map(fn (array $variant) => (string) $variant['prompt'], $prepared['variants']);
+        $data = $prepared['variants'][0];
+
+        $variants = [];
+        $lastVariantError = null;
+        $parallel = $this->generateVariantsInParallel($data, $variantPrompts);
+        foreach ($variantPrompts as $variantIndex => $variantPrompt) {
+            $variantData = $data;
+            $variantData['prompt'] = $variantPrompt;
+            try {
+                $job = $parallel[$variantIndex] ?? null;
+                if ($job !== null && ! $job['ok']) {
+                    // One worker that failed (or vanished) leaves a gap: the others are kept, and
+                    // the images already paid for are never made again.
+                    throw new \Exception($job['error'] ?? 'Image generation failed.');
+                }
+                $variantResult = $job['result'] ?? $this->generateImageAndSave($variantData, $variantData);
+                $variantResult['prompt'] = $variantPrompt;
+                // A failed variant leaves a gap, so callers need to know which direction each image is.
+                $variantResult['variant_index'] = $variantIndex;
+                $variants[] = $variantResult;
+            } catch (\Exception $e) {
+                $lastVariantError = $e;
+                Log::warning('Candidate variant generation failed; continuing', ['variant' => $variantIndex, 'error' => $e->getMessage()]);
+            }
+        }
+
+        if ($variants === []) {
+            throw $lastVariantError ?? new \Exception('Image generation failed. Please try again.');
+        }
+
+        return [
+            'prompt' => $prompt,
+            'variants' => $variants,
+        ];
+    }
+
+    /**
+     * The request for each variant image, ready to render: the design prompt from the settings
+     * template, the customer's sketch as the reference image, and each variant's direction.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{prompt: string, variants: list<array<string, mixed>>}
+     */
+    public function prepareCandidateVariants(array $data): array
+    {
         $data['persistMode'] = 'candidate';
         $data['variantCount'] = max(1, min(3, (int) ($data['variantCount'] ?? 3)));
 
@@ -229,43 +279,29 @@ class ImageGenerationController extends Controller
         if ($hints === []) {
             $hints = self::VARIANT_STYLE_HINTS;
         }
-        $variantPrompts = [];
-        for ($i = 0; $i < $variantCount; $i++) {
-            $variantPrompts[] = $variantCount > 1
-                ? $data['prompt']."\n\n".$hints[$i % count($hints)]
-                : $data['prompt'];
-        }
-
         $variants = [];
-        $lastVariantError = null;
-        $parallel = $this->generateVariantsInParallel($data, $variantPrompts);
-        foreach ($variantPrompts as $variantIndex => $variantPrompt) {
-            $variantData = $data;
-            $variantData['prompt'] = $variantPrompt;
-            try {
-                $job = $parallel[$variantIndex] ?? null;
-                if ($job !== null && ! $job['ok']) {
-                    throw new \Exception($job['error'] ?? 'Image generation failed.');
-                }
-                $variantResult = $job['result'] ?? $this->generateImageAndSave($variantData, $variantData);
-                $variantResult['prompt'] = $variantPrompt;
-                // A failed variant leaves a gap, so callers need to know which direction each image is.
-                $variantResult['variant_index'] = $variantIndex;
-                $variants[] = $variantResult;
-            } catch (\Exception $e) {
-                $lastVariantError = $e;
-                Log::warning('Candidate variant generation failed; continuing', ['error' => $e->getMessage()]);
-            }
+        for ($i = 0; $i < $variantCount; $i++) {
+            $variants[] = array_merge($data, [
+                'prompt' => $variantCount > 1 ? $data['prompt']."\n\n".$hints[$i % count($hints)] : $data['prompt'],
+            ]);
         }
 
-        if ($variants === []) {
-            throw $lastVariantError ?? new \Exception('Image generation failed. Please try again.');
+        return ['prompt' => $prompt, 'variants' => $variants];
+    }
+
+    /**
+     * One prepared variant (see prepareCandidateVariants), made by a queued studio job.
+     *
+     * @param  array<string, mixed>  $variant
+     * @return array<string, mixed>
+     */
+    public function generateCandidateImage(array $variant): array
+    {
+        if (function_exists('set_time_limit')) {
+            set_time_limit($this->workerTimeoutSeconds());
         }
 
-        return [
-            'prompt' => $prompt,
-            'variants' => $variants,
-        ];
+        return $this->generateImageAndSave($variant, $variant);
     }
 
     /**
@@ -673,7 +709,9 @@ class ImageGenerationController extends Controller
      */
     /**
      * Starts one worker process per variant (`studio:generate-variant`) so the images are made at the
-     * same time. Returns [] when that isn't possible, and the caller then makes them one by one.
+     * same time. A worker that leaves no result (crash, timeout) counts as a failed variant: the
+     * others are kept and nothing is made twice. Returns [] only when no worker produced anything at
+     * all (the workers themselves are broken), and the caller then makes the images one by one.
      *
      * @param  list<string>  $variantPrompts
      * @return array<int, array{ok: bool, result?: array<string, mixed>, error?: string}>
@@ -691,34 +729,48 @@ class ImageGenerationController extends Controller
         }
 
         try {
-            $runs = Process::pool(function (Pool $pool) use ($keys) {
-                foreach ($keys as $index => $key) {
-                    $pool->as((string) $index)->path(base_path())->timeout(240)
-                        ->command([\Illuminate\Support\php_binary(), 'artisan', 'studio:generate-variant', $key]);
-                }
-            })->start()->wait();
-
-            $results = [];
+            $running = [];
             foreach ($keys as $index => $key) {
-                $result = Cache::get($key.':result');
-                if (! is_array($result)) {
-                    Log::warning('Parallel studio image worker returned nothing', [
-                        'variant' => $index,
-                        'error' => mb_substr((string) $runs[(string) $index]?->errorOutput(), 0, 500),
-                    ]);
-
-                    return [];
+                $running[$index] = Process::path(base_path())->timeout($this->workerTimeoutSeconds())
+                    ->start([\Illuminate\Support\php_binary(), 'artisan', 'studio:generate-variant', $key]);
+            }
+            // Each worker is waited for on its own: one that times out must not throw away the others.
+            $runs = [];
+            foreach ($running as $index => $process) {
+                try {
+                    $runs[$index] = $process->wait();
+                } catch (\Illuminate\Process\Exceptions\ProcessTimedOutException $e) {
+                    $runs[$index] = $e->result;
                 }
-                $results[$index] = $result;
             }
 
-            // If every worker failed, the cause may be the workers themselves: try once in this process.
-            if (! array_filter($results, fn (array $result) => $result['ok'])) {
-                Log::warning('All parallel studio image workers failed; making images one by one', [
-                    'error' => $results[array_key_first($results)]['error'] ?? null,
-                ]);
+            $results = [];
+            $missing = [];
+            foreach ($keys as $index => $key) {
+                $result = Cache::get($key.':result');
+                if (is_array($result)) {
+                    $results[$index] = $result;
 
+                    continue;
+                }
+                $missing[] = $index;
+                Log::warning('Parallel studio image worker returned nothing', [
+                    'variant' => $index,
+                    'exit_code' => $runs[$index]?->exitCode(),
+                    'error' => mb_substr((string) $runs[$index]?->errorOutput(), 0, 500),
+                ]);
+                $results[$index] = ['ok' => false, 'error' => 'The image worker stopped before it finished.'];
+            }
+
+            if (count($missing) === count($keys)) {
                 return [];
+            }
+            if (! array_filter($results, fn (array $result) => $result['ok'])) {
+                // The providers failed (no credit, timeouts): making the same images again here would
+                // only pay for them twice and keep the person waiting.
+                Log::warning('All parallel studio image workers failed', [
+                    'errors' => array_map(fn (array $result) => $result['error'] ?? null, $results),
+                ]);
             }
 
             return $results;
@@ -732,6 +784,22 @@ class ImageGenerationController extends Controller
                 Cache::forget($key.':result');
             }
         }
+    }
+
+    /** A worker gets the image budget plus room to save the file. */
+    private function workerTimeoutSeconds(): int
+    {
+        return $this->imageBudgetSeconds() + 20;
+    }
+
+    private function imageBudgetSeconds(): int
+    {
+        return max(20, (int) config('services.studio.image_budget_seconds', 90));
+    }
+
+    private function imageCallSeconds(): int
+    {
+        return max(10, (int) config('services.studio.image_call_seconds', 45));
     }
 
     /**
@@ -766,10 +834,18 @@ class ImageGenerationController extends Controller
         $prompt = (string) ($data['prompt'] ?? '');
         $isEdit = trim((string) ($data['editPrompt'] ?? '')) !== '';
         $lastException = null;
+        $rested = [];
+        // One image never waits longer than the budget, however many providers are tried.
+        $deadline = isset($data['_deadline_at']) ? (float) $data['_deadline_at'] : microtime(true) + $this->imageBudgetSeconds();
 
         foreach ($candidates as $aiModel) {
             if (! $aiModel->provider) {
                 continue;
+            }
+            if (RetryPolicy::timeout($this->imageCallSeconds(), $deadline) === null) {
+                Log::warning('Image budget used up; no more fallbacks', ['ai_model_id' => $aiModel->id]);
+
+                break;
             }
 
             $providerCode = strtolower((string) $aiModel->provider->code);
@@ -790,16 +866,36 @@ class ImageGenerationController extends Controller
                 continue;
             }
 
+            $scope = 'account:'.$account->id;
+            $rest = ProviderGate::exhausted($scope);
+            if ($rest !== null) {
+                // Out of credit a moment ago: go straight to the next provider.
+                $rested[] = $rest['label'];
+
+                continue;
+            }
+
             try {
-                return $this->generateWithModel($aiModel, $account, $prompt, $data, $meta_data);
+                $callDeadline = min($deadline, microtime(true) + $this->imageCallSeconds());
+
+                return $this->generateWithModel($aiModel, $account, $prompt, $data + ['_call_deadline_at' => $callDeadline], $meta_data);
             } catch (\Exception $e) {
                 $lastException = $e;
+                if ($e instanceof ProviderError && $e->restsAccount()) {
+                    ProviderGate::markExhausted($scope, $providerCode.' / '.($aiModel->name ?: 'model '.$aiModel->id), $e->getMessage());
+                }
                 Log::warning('Image generation failed for model; trying fallback', [
                     'ai_model_id' => $aiModel->id,
                     'provider_code' => strtolower((string) $aiModel->provider->code),
+                    'kind' => $e instanceof ProviderError ? $e->kind : null,
+                    'status' => $e instanceof ProviderError ? $e->status : null,
                     'error' => $e->getMessage(),
                 ]);
             }
+        }
+
+        if ($lastException === null && $rested !== []) {
+            throw new ProviderError('Every image account is out of credit: '.implode(', ', $rested).'.', ProviderError::CREDIT);
         }
 
         throw $lastException ?? new \Exception('Image generation failed on all configured models. Please try again.');
@@ -829,6 +925,9 @@ class ImageGenerationController extends Controller
             $accountId = $account->id;
             $modelName = trim((string) ($config['model_name'] ?? $aiModel->name));
             $generationOptions = ['account_id' => $accountId];
+            if (isset($data['_call_deadline_at'])) {
+                $generationOptions['deadline_at'] = (float) $data['_call_deadline_at'];
+            }
 
             if ($providerCode === Provider::CODE_GEMINI || $providerCode === 'google') {
                 $generationOptions['model'] = $modelName !== '' ? $modelName : 'gemini-3.1-flash-image-preview';
@@ -842,6 +941,9 @@ class ImageGenerationController extends Controller
                 $generationOptions['model'] = $modelName !== '' ? $modelName : 'gpt-image-2';
                 $generationOptions['size'] = (string) ($config['size'] ?? '1024x1024');
                 $generationOptions['n'] = (int) ($config['n'] ?? 1);
+                if (! empty($config['quality'])) {
+                    $generationOptions['quality'] = (string) $config['quality'];
+                }
                 $generationOptions['max_retries'] = (int) ($config['max_retries'] ?? 3);
                 $generationOptions['timeout_seconds'] = (int) ($config['timeout_seconds'] ?? 90);
             } elseif ($providerCode === Provider::CODE_FLUX || $providerCode === 'bfl') {
@@ -936,7 +1038,7 @@ class ImageGenerationController extends Controller
 
             $persistMode = strtolower((string) ($data['persistMode'] ?? $meta_data['persistMode'] ?? 'product'));
             if ($persistMode === 'candidate') {
-                $this->recordImageGenerationUsage(
+                $usageId = $this->recordImageGenerationUsage(
                     aiModel: $aiModel,
                     accountId: $accountId,
                     productId: null,
@@ -945,6 +1047,7 @@ class ImageGenerationController extends Controller
                     prompt: $prompt,
                     result: $result,
                     success: true,
+                    designSessionId: isset($data['design_session_id']) ? (int) $data['design_session_id'] : null,
                 );
 
                 return [
@@ -956,6 +1059,8 @@ class ImageGenerationController extends Controller
                     'provider_code' => $providerCode,
                     'model_name' => $modelName,
                     'persist_mode' => 'candidate',
+                    'api_usage_id' => $usageId,
+                    'latency_ms' => $result->latencyMs ?? null,
                 ];
             }
 
@@ -1047,6 +1152,8 @@ class ImageGenerationController extends Controller
                 result: isset($result) ? $result : null,
                 success: false,
                 errorMessage: $e->getMessage(),
+                statusCode: $e instanceof ProviderError ? $e->status : null,
+                designSessionId: isset($data['design_session_id']) ? (int) $data['design_session_id'] : null,
             );
 
             throw $e;
@@ -1063,7 +1170,9 @@ class ImageGenerationController extends Controller
         ?object $result,
         bool $success,
         ?string $errorMessage = null,
-    ): void {
+        ?int $statusCode = null,
+        ?int $designSessionId = null,
+    ): ?int {
         try {
             $endpoint = null;
             if ($providerCode === Provider::CODE_OPENAI) {
@@ -1077,11 +1186,12 @@ class ImageGenerationController extends Controller
             $safeRequest = $result ? $this->sanitizeApiUsageJson($result->request ?? null) : null;
             $safeResponse = $result ? $this->sanitizeApiUsageJson($result->response ?? null) : null;
 
-            ApiUsage::create([
+            $usage = ApiUsage::create([
                 'user_id' => Auth::id(),
                 'ai_model_id' => $aiModel->id,
                 'account_id' => $accountId,
                 'product_id' => $productId,
+                'design_session_id' => $designSessionId,
                 'kind' => 'image_generation',
                 'endpoint' => $endpoint,
                 'provider_code' => $providerCode !== '' ? $providerCode : null,
@@ -1089,7 +1199,7 @@ class ImageGenerationController extends Controller
                 'prompt_length' => (int) mb_strlen($prompt),
                 'images_count' => $success ? 1 : 0,
                 'success' => $success,
-                'status_code' => $result->statusCode ?? null,
+                'status_code' => $result->statusCode ?? $statusCode,
                 'latency_ms' => $result->latencyMs ?? null,
                 'error_message' => $success ? null : $errorMessage,
                 'request_json' => $safeRequest,
@@ -1099,6 +1209,8 @@ class ImageGenerationController extends Controller
                 'total_tokens' => $result->totalTokens ?? null,
                 'cost_usd' => $result->costUsd ?? null,
             ]);
+
+            return (int) $usage->id;
         } catch (\Exception $e) {
             Log::warning('Failed to record image generation usage', [
                 'user_id' => Auth::id(),
@@ -1107,6 +1219,8 @@ class ImageGenerationController extends Controller
                 'success' => $success,
                 'error' => $e->getMessage(),
             ]);
+
+            return null;
         }
     }
 

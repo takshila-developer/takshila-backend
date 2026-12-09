@@ -3,6 +3,7 @@
 namespace App\Services\Design\Studio;
 
 use App\Http\Controllers\ImageGenerationController;
+use App\Jobs\GenerateStudioDirection;
 use App\Models\Category;
 use App\Models\DesignCandidate;
 use App\Models\DesignMessage;
@@ -10,11 +11,14 @@ use App\Models\DesignSession;
 use App\Models\Media;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Ai\ProviderError;
 use App\Support\UnverifiedDesignLimit;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * One design, start to finish. The Session (Spec, transcript, directions, versions, materials)
@@ -33,11 +37,17 @@ class StudioSessionService
 
     private const BUSY_TTL_SECONDS = 300;
 
+    /** A queued round with images still pending after this long is closed as failed. */
+    public const PENDING_STALE_SECONDS = 240;
+
     private const BRIEF_MAX_LENGTH = 1500;
 
     private const SKETCH_ONLY_BRIEF = 'Design this from my photo or sketch.';
 
     private const SKETCH_ONLY_EDIT = 'Match the attached photo or sketch';
+
+    /** Set by work that hands the busy lock on to queued jobs (they release it when done). */
+    private bool $keepBusy = false;
 
     public function __construct(
         private readonly StudioUnderstandService $understand,
@@ -79,35 +89,46 @@ class StudioSessionService
             ->limit($limit)
             ->get();
 
-        return $sessions->map(function (DesignSession $session): array {
-            $selected = $session->selected_candidate_id
-                ? $session->candidates->firstWhere('id', $session->selected_candidate_id)
-                : null;
-            $thumb = $selected?->image_url ?: $session->candidates->first()?->image_url;
+        return $sessions->map(fn (DesignSession $session): array => $this->summarize($session))->values()->all();
+    }
 
-            $title = $session->title ?: (trim((string) $session->brief_prompt) !== ''
-                ? StudioPack::titleFromBrief((string) $session->brief_prompt)
-                : 'Untitled design');
+    /**
+     * One row of the saved designs list. Every action returns it too, so the client can update its
+     * list in place instead of fetching the whole list again.
+     *
+     * @return array<string, mixed>
+     */
+    public function summarize(DesignSession $session): array
+    {
+        $candidates = $session->candidates
+            ->filter(fn (DesignCandidate $c) => $c->status !== DesignCandidate::STATUS_DISCARDED && $c->image_url);
+        $selected = $session->selected_candidate_id
+            ? $candidates->firstWhere('id', $session->selected_candidate_id)
+            : null;
+        $thumb = $selected?->image_url ?: $candidates->first()?->image_url;
 
-            return [
-                'id' => $session->public_id ?: (string) $session->id,
-                'title' => $title,
-                'status' => $session->status,
-                'status_label' => match ($session->status) {
-                    DesignSession::STATUS_DRAFT, DesignSession::STATUS_CHATTING => 'Draft',
-                    DesignSession::STATUS_DIRECTING => 'Directions ready',
-                    DesignSession::STATUS_REFINING => 'Refining',
-                    DesignSession::STATUS_SELECTED => $session->product_id ? 'Finalizing' : 'Selected',
-                    default => ucfirst((string) $session->status),
-                },
-                'image_url' => $thumb,
-                'product_type_slug' => $session->product_type_slug,
-                'category_slug' => $session->category_slug,
-                'product_id' => $session->product_id,
-                'updated_at' => $session->updated_at?->toIso8601String(),
-                'created_at' => $session->created_at?->toIso8601String(),
-            ];
-        })->values()->all();
+        $title = $session->title ?: (trim((string) $session->brief_prompt) !== ''
+            ? StudioPack::titleFromBrief((string) $session->brief_prompt)
+            : 'Untitled design');
+
+        return [
+            'id' => $session->public_id ?: (string) $session->id,
+            'title' => $title,
+            'status' => $session->status,
+            'status_label' => match ($session->status) {
+                DesignSession::STATUS_DRAFT, DesignSession::STATUS_CHATTING => 'Draft',
+                DesignSession::STATUS_DIRECTING => 'Directions ready',
+                DesignSession::STATUS_REFINING => 'Refining',
+                DesignSession::STATUS_SELECTED => $session->product_id ? 'Finalizing' : 'Selected',
+                default => ucfirst((string) $session->status),
+            },
+            'image_url' => $thumb,
+            'product_type_slug' => $session->product_type_slug,
+            'category_slug' => $session->category_slug,
+            'product_id' => $session->product_id,
+            'updated_at' => $session->updated_at?->toIso8601String(),
+            'created_at' => $session->created_at?->toIso8601String(),
+        ];
     }
 
     /**
@@ -192,7 +213,9 @@ class StudioSessionService
         $session->meta = $meta;
         $session->save();
 
-        return $this->serialize($session->fresh(), false);
+        $fresh = $session->fresh(['candidates']);
+
+        return $this->serialize($fresh, false) + ['summary' => $this->summarize($fresh)];
     }
 
     // ---------------------------------------------------------------- understand
@@ -245,7 +268,7 @@ class StudioSessionService
             ));
         }
 
-        $reading = $this->understand->read($text, $spec, $step);
+        $reading = $this->understand->read($text, $spec, $step, $this->contextFor($session));
 
         $messages = [$this->say($session, DesignMessage::ROLE_USER, $text, [
             'kind' => $step === self::STEP_DIRECT ? 'feedback' : 'brief',
@@ -254,6 +277,15 @@ class StudioSessionService
 
         if ($reading->refusal !== null) {
             $messages[] = $this->card($session, StudioCards::understand($spec, true, false, $reading->refusal));
+
+            return $this->understood($session, $messages, $spec, 'stay', $reading);
+        }
+
+        if ($reading->intent === 'question' && ! $hasReference) {
+            // A question costs no image and changes nothing in the design. The pack's vetted answer wins.
+            $messages[] = $this->card($session, StudioCards::answer(StudioPack::faqAnswer($text) ?? $reading->reply));
+            $session->status = $session->status === DesignSession::STATUS_DRAFT ? DesignSession::STATUS_CHATTING : $session->status;
+            $session->save();
 
             return $this->understood($session, $messages, $spec, 'stay', $reading);
         }
@@ -286,7 +318,7 @@ class StudioSessionService
         }
 
         $vague = StudioPack::isVague($spec);
-        $messages[] = $this->card($session, StudioCards::understand($spec, $vague, $hasReference));
+        $messages[] = $this->card($session, StudioCards::understand($spec, $vague, $hasReference, null, $reading->reply));
         if ($vague) {
             $messages[] = $this->card($session, StudioCards::questions(StudioPack::questions($spec)));
         }
@@ -355,6 +387,7 @@ class StudioSessionService
 
         return [
             'session' => $this->serialize($session->fresh(), false),
+            'summary' => $this->summarize($session->fresh(['candidates'])),
             'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
             'spec' => $this->jsonSpec($spec),
             'tags' => StudioPack::tags($spec),
@@ -387,6 +420,7 @@ class StudioSessionService
         $seed = max(0, (int) ($input['seed'] ?? 0));
         $label = isset($input['label']) ? trim((string) $input['label']) : '';
         $echo = (bool) ($input['echo'] ?? true);
+        $this->expireStaleRound($session);
 
         return $this->guarded($session, function () use ($session, $tweak, $seed, $label, $echo, $reference): array {
             $spec = StudioPack::withDefaults($this->specOf($session));
@@ -443,6 +477,15 @@ class StudioSessionService
             );
             $this->attachReference($reference, $payload);
 
+            if ($this->asyncDirections()) {
+                return $this->queueDirections($session, $payload, $plan, $spec, $materials, $round, $messages, [
+                    'sessionId' => $session->public_id ?: (string) $session->id,
+                    'tweak' => $tweak,
+                    'seed' => $seed ?: null,
+                    'label' => $label !== '' ? $label : null,
+                ]);
+            }
+
             try {
                 $batch = app(ImageGenerationController::class)->generateCandidateVariants($payload);
             } catch (\Throwable $e) {
@@ -465,6 +508,7 @@ class StudioSessionService
                     'image_url' => $variant['image_path'],
                     'storage_path' => $variant['storage_path'] ?? null,
                     'status' => DesignCandidate::STATUS_ACTIVE,
+                    'api_usage_id' => $variant['api_usage_id'] ?? null,
                     'generation_meta' => [
                         'ai_model_id' => $variant['ai_model_id'] ?? null,
                         'provider_code' => $variant['provider_code'] ?? null,
@@ -500,12 +544,245 @@ class StudioSessionService
 
             return [
                 'session' => $this->serialize($session->fresh(), false),
+                'summary' => $this->summarize($session->fresh(['candidates'])),
                 'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
                 'candidates' => array_map(fn (DesignCandidate $c) => $this->serializeCandidate($c), $created),
                 'spec' => $this->jsonSpec($spec),
                 'materials_default' => $materials,
             ];
         });
+    }
+
+    // ------------------------------------------------------- queued directions
+
+    private function asyncDirections(): bool
+    {
+        return (bool) config('services.studio.async_directions', false);
+    }
+
+    /**
+     * Async directions: three pending candidates now, one queued job per image, and the client
+     * polls GET /sessions/{id} and shows each image as it lands. The busy lock is held until the
+     * last job of the round finishes (or the lock's TTL runs out).
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<array<string, mixed>>  $plan
+     * @param  array<string, mixed>  $spec
+     * @param  array<string, mixed>  $materials
+     * @param  list<DesignMessage>  $messages
+     * @param  array<string, mixed>  $retry  what the client sends to try the round again
+     * @return array<string, mixed>
+     */
+    private function queueDirections(DesignSession $session, array $payload, array $plan, array $spec, array $materials, int $round, array $messages, array $retry): array
+    {
+        try {
+            $prepared = app(ImageGenerationController::class)->prepareCandidateVariants($payload);
+        } catch (\Throwable $e) {
+            throw $this->generationFailure($session, $e);
+        }
+        $key = 'studio-round:'.Str::uuid();
+        Cache::put($key, ['user_id' => $session->user_id, 'variants' => $prepared['variants']], now()->addMinutes(20));
+
+        $created = DB::transaction(function () use ($session, $prepared, $plan, $spec, $materials, $round, $payload, $retry): array {
+            $created = [];
+            foreach (StudioPack::DIRECTIONS as $index => $direction) {
+                if (! isset($prepared['variants'][$index])) {
+                    continue;
+                }
+                $created[$index] = DesignCandidate::create([
+                    'design_session_id' => $session->id,
+                    'kind' => DesignCandidate::KIND_DIRECTION,
+                    'label' => $direction['title'],
+                    'direction_key' => $direction['key'],
+                    'prompt_used' => $prepared['variants'][$index]['prompt'],
+                    'image_url' => null,
+                    'status' => DesignCandidate::STATUS_PENDING,
+                    'generation_meta' => [
+                        'letter' => $direction['letter'],
+                        'blurb' => $plan[$index]['description'] ?? StudioPack::blurb($direction, $spec),
+                        'tags' => StudioPack::tags($spec),
+                        'materials' => $materials,
+                        'round' => $round,
+                    ],
+                    'sort_order' => $round * 10 + $index,
+                ]);
+            }
+
+            $session->refresh();
+            $meta = $this->metaOf($session);
+            $meta['round'] = $round;
+            $meta['last_generate_prompt'] = $prepared['prompt'];
+            $meta['generate_payload'] = array_intersect_key($payload, array_flip([
+                'metalType', 'goldType', 'goldKarat', 'goldPlating', 'stoneType', 'diamondShape',
+            ]));
+            $meta['pending_round'] = ['round' => $round, 'started_at' => now()->toIso8601String(), 'retry' => $retry];
+            $session->meta = $meta;
+            $session->save();
+
+            return $created;
+        });
+
+        try {
+            foreach ($created as $index => $candidate) {
+                GenerateStudioDirection::dispatch($candidate->id, $key, $index)
+                    ->onConnection((string) config('services.studio.queue_connection', 'studio'))
+                    ->onQueue((string) config('services.studio.queue', 'studio'));
+            }
+        } catch (\Throwable $e) {
+            foreach ($created as $candidate) {
+                $candidate->update(['status' => DesignCandidate::STATUS_FAILED]);
+            }
+            $meta = $this->metaOf($session->refresh());
+            unset($meta['pending_round']);
+            $session->meta = $meta;
+            $session->save();
+
+            throw $this->generationFailure($session, $e);
+        }
+
+        $this->keepBusy = true;
+
+        return [
+            'session' => $this->serialize($session->fresh(), false),
+            'summary' => $this->summarize($session->fresh(['candidates'])),
+            'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
+            'candidates' => array_map(fn (DesignCandidate $c) => $this->serializeCandidate($c), array_values($created)),
+            'pending' => true,
+            'round' => $round,
+            'spec' => $this->jsonSpec($spec),
+            'materials_default' => $materials,
+        ];
+    }
+
+    /**
+     * Makes one queued direction image (GenerateStudioDirection). Provider errors that a retry
+     * cannot fix (no credit, refused, safety) fail the candidate at once; others are thrown so the
+     * queue tries once more.
+     */
+    public function runQueuedDirection(int $candidateId, string $key, int $index): void
+    {
+        $candidate = DesignCandidate::query()->find($candidateId);
+        if (! $candidate || $candidate->status !== DesignCandidate::STATUS_PENDING) {
+            return;
+        }
+        $job = Cache::get($key);
+        $variant = is_array($job) ? ($job['variants'][$index] ?? null) : null;
+        if (! is_array($variant)) {
+            $this->failQueuedDirection($candidate, 'The image job expired.');
+
+            return;
+        }
+        if (! empty($job['user_id'])) {
+            Auth::onceUsingId((int) $job['user_id']);
+        }
+
+        try {
+            $result = app(ImageGenerationController::class)->generateCandidateImage($variant);
+        } catch (ProviderError $e) {
+            if ($e->retryable()) {
+                throw $e;
+            }
+            $this->failQueuedDirection($candidate, $e->getMessage());
+
+            return;
+        }
+
+        $meta = is_array($candidate->generation_meta) ? $candidate->generation_meta : [];
+        $candidate->fill([
+            'image_url' => $result['image_path'],
+            'storage_path' => $result['storage_path'] ?? null,
+            'status' => DesignCandidate::STATUS_ACTIVE,
+            'api_usage_id' => $result['api_usage_id'] ?? null,
+            'generation_meta' => array_merge($meta, [
+                'ai_model_id' => $result['ai_model_id'] ?? null,
+                'provider_code' => $result['provider_code'] ?? null,
+                'model_name' => $result['model_name'] ?? null,
+                'latency_ms' => $result['latency_ms'] ?? null,
+            ]),
+        ])->save();
+
+        $this->finishQueuedRound($candidate->design_session_id, (int) ($meta['round'] ?? 0));
+    }
+
+    public function failQueuedDirection(DesignCandidate $candidate, string $error): void
+    {
+        Log::warning('Studio queued direction failed', ['candidate_id' => $candidate->id, 'error' => $error]);
+        $meta = is_array($candidate->generation_meta) ? $candidate->generation_meta : [];
+        $meta['error'] = mb_substr($error, 0, 300);
+        $candidate->status = DesignCandidate::STATUS_FAILED;
+        $candidate->generation_meta = $meta;
+        $candidate->save();
+
+        $this->finishQueuedRound($candidate->design_session_id, (int) ($meta['round'] ?? 0));
+    }
+
+    /**
+     * When no image of the round is still pending: the directions card (or a failure card with
+     * Try again) goes into the transcript once, and the design is free for the next request.
+     */
+    private function finishQueuedRound(int $sessionId, int $round): void
+    {
+        $finished = DB::transaction(function () use ($sessionId, $round): bool {
+            $session = DesignSession::query()->whereKey($sessionId)->lockForUpdate()->first();
+            if (! $session) {
+                return false;
+            }
+            $meta = $this->metaOf($session);
+            if ((int) data_get($meta, 'pending_round.round') !== $round) {
+                return false;
+            }
+            $roundCandidates = $session->candidates()
+                ->where('kind', DesignCandidate::KIND_DIRECTION)
+                ->whereBetween('sort_order', [$round * 10, $round * 10 + 9])
+                ->orderBy('sort_order')
+                ->get();
+            if ($roundCandidates->contains(fn (DesignCandidate $c) => $c->status === DesignCandidate::STATUS_PENDING)) {
+                return false;
+            }
+
+            $retry = data_get($meta, 'pending_round.retry', []);
+            unset($meta['pending_round']);
+            $session->meta = $meta;
+            $ready = $roundCandidates->filter(fn (DesignCandidate $c) => $c->status === DesignCandidate::STATUS_ACTIVE && $c->image_url)->values();
+            if ($ready->isNotEmpty()) {
+                $session->status = DesignSession::STATUS_DIRECTING;
+                $session->save();
+                $cards = $ready->map(fn (DesignCandidate $c) => $this->serializeDirection($c))->all();
+                $this->card($session, StudioCards::directions($round, $cards, $round > 1));
+            } else {
+                $session->save();
+                $this->card($session, [
+                    'type' => 'generating',
+                    'status' => 'failed',
+                    'text' => 'I couldn’t render that just now. Nothing is lost, so please try again.',
+                    'error' => 'I couldn’t render that just now. Nothing is lost, so please try again.',
+                    'retry' => $retry,
+                ]);
+            }
+
+            return true;
+        });
+
+        if ($finished) {
+            Cache::forget('studio:busy:'.$sessionId);
+        }
+    }
+
+    /** A round whose jobs never ran (no worker, crash) is closed, so the design is not stuck. */
+    private function expireStaleRound(DesignSession $session): void
+    {
+        $pending = data_get($this->metaOf($session), 'pending_round');
+        if (! is_array($pending) || ! isset($pending['started_at'])) {
+            return;
+        }
+        if (now()->diffInSeconds(\Illuminate\Support\Carbon::parse($pending['started_at']), true) < self::PENDING_STALE_SECONDS) {
+            return;
+        }
+        $session->candidates()
+            ->where('status', DesignCandidate::STATUS_PENDING)
+            ->update(['status' => DesignCandidate::STATUS_FAILED]);
+        $this->finishQueuedRound($session->id, (int) $pending['round']);
+        $session->refresh();
     }
 
     // ------------------------------------------------------------------ versions
@@ -560,7 +837,7 @@ class StudioSessionService
                     ];
                 }
 
-                $reading = $this->understand->read($instruction, $oldSpec, StudioUnderstandService::STEP_REFINE);
+                $reading = $this->understand->read($instruction, $oldSpec, StudioUnderstandService::STEP_REFINE, $this->contextFor($session, true));
                 $messages[] = $this->say($session, DesignMessage::ROLE_USER, $instruction, ['kind' => 'edit', 'reference' => $reference !== null]);
 
                 if ($reading->refusal !== null) {
@@ -573,6 +850,30 @@ class StudioSessionService
                         'spec' => $this->jsonSpec($oldSpec),
                         'source' => $reading->source,
                     ];
+                }
+
+                if ($reading->intent === 'question' && $reference === null) {
+                    $messages[] = $this->card($session, StudioCards::answer(StudioPack::faqAnswer($instruction) ?? $reading->reply));
+
+                    return [
+                        'session' => $this->serialize($session->fresh(), false),
+                        'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
+                        'version' => null,
+                        'spec' => $this->jsonSpec($oldSpec),
+                        'source' => $reading->source,
+                    ];
+                }
+
+                $pointed = $reading->target !== null ? $this->baseCandidate($session, $reading->target) : null;
+                if ($pointed !== null && $reading->revert && $reference === null) {
+                    // "Undo that" / "go back to the gold one": show that version again, no new image.
+                    return $this->revertTo($session, $pointed, $messages, $oldSpec, $reading->source);
+                }
+                if ($pointed !== null) {
+                    // "Like the first one but thinner": the change is made on the version they named.
+                    $base = $pointed;
+                    $renderedWith = data_get($base->generation_meta, 'materials');
+                    $baseMaterials = is_array($renderedWith) ? $renderedWith : StudioPack::materialsFromSpec($oldSpec);
                 }
 
                 $spec = StudioPack::applyPatch($oldSpec, $reading->patch);
@@ -654,6 +955,7 @@ class StudioSessionService
 
             return [
                 'session' => $this->serialize($session->fresh(), false),
+                'summary' => $this->summarize($session->fresh(['candidates'])),
                 'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
                 'version' => $this->serializeCandidate($candidate),
                 'spec' => $this->jsonSpec($spec),
@@ -661,6 +963,90 @@ class StudioSessionService
                 'materials_default' => StudioPack::materialsFromSpec($spec),
             ];
         });
+    }
+
+    /**
+     * Shows an earlier version again as the one on show, without making a new image.
+     *
+     * @param  list<DesignMessage>  $messages
+     * @param  array<string, mixed>  $spec
+     * @return array<string, mixed>
+     */
+    private function revertTo(DesignSession $session, DesignCandidate $target, array $messages, array $spec, string $source): array
+    {
+        $session->candidates()
+            ->where('id', '!=', $target->id)
+            ->where('status', DesignCandidate::STATUS_SELECTED)
+            ->update(['status' => DesignCandidate::STATUS_ACTIVE]);
+        $target->status = DesignCandidate::STATUS_SELECTED;
+        $target->save();
+        $session->selected_candidate_id = $target->id;
+        $session->status = DesignSession::STATUS_REFINING;
+        $session->save();
+
+        $label = $target->kind === DesignCandidate::KIND_DIRECTION ? 'v1' : (string) $target->label;
+        $note = $target->kind === DesignCandidate::KIND_DIRECTION
+            ? $target->label.' direction'
+            : (string) (data_get($target->generation_meta, 'note') ?: 'Earlier version');
+        $messages[] = $this->card($session, StudioCards::version($label, $note, $target->image_url, $target->id, StudioCards::revertedText($label)));
+        $materials = data_get($target->generation_meta, 'materials');
+
+        return [
+            'session' => $this->serialize($session->fresh(), false),
+            'summary' => $this->summarize($session->fresh(['candidates'])),
+            'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
+            'version' => $this->serializeCandidate($target),
+            'reverted' => true,
+            'spec' => $this->jsonSpec($spec),
+            'materials' => is_array($materials) ? $materials : StudioPack::materialsFromSpec($spec),
+            'materials_default' => StudioPack::materialsFromSpec($spec),
+            'source' => $source,
+        ];
+    }
+
+    /**
+     * The last few turns and the design on show, for reading a follow-up ("like the first one").
+     *
+     * @return array{turns: list<array{role: string, text: string}>, on_show: array<string, mixed>|null, versions?: list<array<string, mixed>>}
+     */
+    private function contextFor(DesignSession $session, bool $withVersions = false): array
+    {
+        $turns = [];
+        foreach ($session->messages()->latest('id')->limit(8)->get()->reverse() as $message) {
+            $text = $message->role === DesignMessage::ROLE_USER
+                ? trim((string) $message->content)
+                : trim((string) data_get($message->payload, 'card.text', $message->content));
+            if ($text !== '') {
+                $turns[] = ['role' => $message->role === DesignMessage::ROLE_USER ? 'customer' : 'studio', 'text' => $text];
+            }
+        }
+
+        $describe = function (DesignCandidate $c): array {
+            $materials = data_get($c->generation_meta, 'materials');
+            $words = is_array($materials) ? StudioPack::materialWords($materials) : [];
+
+            return array_filter([
+                'id' => $c->id,
+                'label' => $c->kind === DesignCandidate::KIND_DIRECTION ? 'v1 ('.$c->label.')' : $c->label,
+                'direction' => $c->direction_key,
+                'change' => data_get($c->generation_meta, 'note'),
+                'materials' => implode(', ', array_filter($words)),
+            ], fn ($v) => $v !== null && $v !== '');
+        };
+
+        $candidates = $session->candidates()
+            ->whereNotNull('image_url')
+            ->whereNotIn('status', [DesignCandidate::STATUS_DISCARDED, DesignCandidate::STATUS_PENDING, DesignCandidate::STATUS_FAILED])
+            ->orderBy('id')
+            ->get();
+        $onShow = $session->selected_candidate_id ? $candidates->firstWhere('id', $session->selected_candidate_id) : null;
+
+        $context = ['turns' => array_slice($turns, -4), 'on_show' => $onShow ? $describe($onShow) : null];
+        if ($withVersions) {
+            $context['versions'] = $candidates->map($describe)->values()->all();
+        }
+
+        return $context;
     }
 
     // -------------------------------------------------------------------- select
@@ -757,6 +1143,7 @@ class StudioSessionService
 
         return [
             'session' => $this->serialize($session->fresh(), false),
+            'summary' => $this->summarize($session->fresh(['candidates'])),
             'messages' => array_map(fn (DesignMessage $m) => $this->serializeMessage($m), $messages),
             'candidate' => $this->serializeCandidate($candidate),
             'product_id' => $product?->id ?? $session->product_id,
@@ -817,10 +1204,14 @@ class StudioSessionService
             throw new StudioException('Your last request is still being made. Give it a moment.', 409, 'STUDIO_BUSY');
         }
 
+        $this->keepBusy = false;
         try {
             return $work();
         } finally {
-            Cache::forget($key);
+            if (! $this->keepBusy) {
+                Cache::forget($key);
+            }
+            $this->keepBusy = false;
         }
     }
 
@@ -855,6 +1246,7 @@ class StudioSessionService
             'category_slug' => $session->category_slug,
             'product_type_slug' => $session->product_type_slug ?: strtolower((string) ($spec['category'] ?? 'ring')),
             'persistMode' => 'candidate',
+            'design_session_id' => $session->id,
         ]);
     }
 
@@ -1182,6 +1574,7 @@ class StudioSessionService
             'product_id' => $session->product_id,
             'description' => is_string(data_get($meta, 'description.text')) ? $meta['description']['text'] : null,
             'round' => (int) ($meta['round'] ?? 0),
+            'pending' => $this->pendingRoundOf($meta),
             'created_at' => $session->created_at?->toIso8601String(),
             'updated_at' => $session->updated_at?->toIso8601String(),
         ];
@@ -1189,13 +1582,34 @@ class StudioSessionService
         if ($withTranscript) {
             $data['messages'] = $session->messages->map(fn (DesignMessage $m) => $this->serializeMessage($m))->values()->all();
             $data['candidates'] = $session->candidates
-                ->filter(fn (DesignCandidate $c) => $c->status !== DesignCandidate::STATUS_DISCARDED)
+                ->filter(fn (DesignCandidate $c) => ! in_array($c->status, [DesignCandidate::STATUS_DISCARDED, DesignCandidate::STATUS_FAILED], true))
                 ->map(fn (DesignCandidate $c) => $this->serializeCandidate($c))
                 ->values()
                 ->all();
         }
 
         return $data;
+    }
+
+    /**
+     * The queued round still being made, or null. A round older than PENDING_STALE_SECONDS is not
+     * reported (its jobs never ran); the next /directions closes it.
+     *
+     * @param  array<string, mixed>  $meta
+     * @return array{round: int, started_at: ?string}|null
+     */
+    private function pendingRoundOf(array $meta): ?array
+    {
+        $pending = $meta['pending_round'] ?? null;
+        if (! is_array($pending) || ! isset($pending['round'])) {
+            return null;
+        }
+        $started = isset($pending['started_at']) ? \Illuminate\Support\Carbon::parse($pending['started_at']) : null;
+        if ($started !== null && $started->lt(now()->subSeconds(self::PENDING_STALE_SECONDS))) {
+            return null;
+        }
+
+        return ['round' => (int) $pending['round'], 'started_at' => $pending['started_at'] ?? null];
     }
 
     /**
@@ -1248,6 +1662,12 @@ class StudioSessionService
     private function serializeCandidate(DesignCandidate $candidate): array
     {
         $meta = is_array($candidate->generation_meta) ? $candidate->generation_meta : [];
+        $status = $candidate->status;
+        if ($status === DesignCandidate::STATUS_PENDING
+            && $candidate->created_at !== null
+            && $candidate->created_at->lt(now()->subSeconds(self::PENDING_STALE_SECONDS))) {
+            $status = DesignCandidate::STATUS_FAILED;
+        }
 
         return [
             'id' => $candidate->id,
@@ -1256,7 +1676,7 @@ class StudioSessionService
             'direction_key' => $candidate->direction_key,
             'letter' => $meta['letter'] ?? null,
             'image_url' => $candidate->image_url,
-            'status' => $candidate->status,
+            'status' => $status,
             'sort_order' => $candidate->sort_order,
             'parent_candidate_id' => $candidate->parent_candidate_id,
             'note' => is_string($meta['note'] ?? null) ? $meta['note'] : null,

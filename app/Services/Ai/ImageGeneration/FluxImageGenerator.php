@@ -4,6 +4,8 @@ namespace App\Services\Ai\ImageGeneration;
 
 use App\Models\Account;
 use App\Models\Provider;
+use App\Services\Ai\ProviderError;
+use App\Services\Ai\RetryPolicy;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -76,17 +78,25 @@ final class FluxImageGenerator implements ImageGeneratorInterface
             'x-key' => $apiKey,
             'Content-Type' => 'application/json',
         ];
+        $runDeadline = isset($options['deadline_at']) ? (float) $options['deadline_at'] : null;
 
-        $submitTimeout = (int) ($options['submit_timeout_seconds'] ?? 120);
+        $submitTimeout = RetryPolicy::timeout((int) ($options['submit_timeout_seconds'] ?? 120), $runDeadline);
+        if ($submitTimeout === null) {
+            throw new ProviderError('FLUX image generation ran out of time.', ProviderError::TIMEOUT, null, 'flux');
+        }
 
         $t0 = microtime(true);
-        $response = Http::timeout($submitTimeout)
-            ->withHeaders($headers)
-            ->post($submitUrl, [
-                'prompt' => $prompt,
-                'width' => $width,
-                'height' => $height,
-            ]);
+        try {
+            $response = Http::timeout($submitTimeout)
+                ->withHeaders($headers)
+                ->post($submitUrl, [
+                    'prompt' => $prompt,
+                    'width' => $width,
+                    'height' => $height,
+                ]);
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            throw new ProviderError('FLUX could not be reached.', RetryPolicy::isTimeout($e) ? ProviderError::TIMEOUT : ProviderError::SERVER, null, 'flux', $e);
+        }
         $submitLatencyMs = (int) round((microtime(true) - $t0) * 1000);
 
         if ($response->failed()) {
@@ -94,7 +104,7 @@ final class FluxImageGenerator implements ImageGeneratorInterface
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
-            throw new \Exception('FLUX image generation could not be started. Please try again.');
+            throw ProviderError::fromResponse('flux', $response->status(), (string) $response->body());
         }
 
         $submitJson = $response->json();
@@ -109,6 +119,9 @@ final class FluxImageGenerator implements ImageGeneratorInterface
         ]);
 
         $deadline = microtime(true) + $maxPollSeconds;
+        if ($runDeadline !== null && $runDeadline > 0) {
+            $deadline = min($deadline, $runDeadline);
+        }
         $pollTimeout = (int) ($options['poll_timeout_seconds'] ?? 60);
 
         $lastPollLatencyMs = null;
@@ -117,12 +130,17 @@ final class FluxImageGenerator implements ImageGeneratorInterface
             usleep((int) round($pollIntervalSec * 1_000_000));
 
             $t1 = microtime(true);
-            $poll = Http::timeout($pollTimeout)
-                ->withHeaders([
-                    'accept' => 'application/json',
-                    'x-key' => $apiKey,
-                ])
-                ->get($pollingUrl);
+            try {
+                $poll = Http::timeout(max(1, min($pollTimeout, (int) ceil($deadline - microtime(true)))))
+                    ->withHeaders([
+                        'accept' => 'application/json',
+                        'x-key' => $apiKey,
+                    ])
+                    ->get($pollingUrl);
+            } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                Log::warning('BFL poll connection failure', ['message' => $e->getMessage()]);
+                continue;
+            }
             $lastPollLatencyMs = (int) round((microtime(true) - $t1) * 1000);
 
             if ($poll->failed()) {
@@ -163,13 +181,17 @@ final class FluxImageGenerator implements ImageGeneratorInterface
                 );
             }
 
+            if (in_array($status, ['Request Moderated', 'Content Moderated'], true)) {
+                throw new ProviderError('FLUX declined the request for safety (moderated).', ProviderError::SAFETY, $poll->status(), 'flux');
+            }
+
             if (in_array($status, ['Error', 'Failed'], true)) {
                 $detail = is_array($pollJson) ? json_encode($pollJson) : (string) $poll->body();
                 Log::warning('BFL generation failed', ['response' => $detail]);
-                throw new \Exception('FLUX image generation failed. Please try again.');
+                throw new ProviderError('FLUX image generation failed.', ProviderError::SERVER, $poll->status(), 'flux');
             }
         }
 
-        throw new \Exception('FLUX image generation timed out. Please try again.');
+        throw new ProviderError('FLUX image generation timed out.', ProviderError::TIMEOUT, null, 'flux');
     }
 }

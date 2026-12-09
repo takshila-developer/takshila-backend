@@ -3,8 +3,10 @@
 namespace App\Services\Design\Studio;
 
 /**
- * What one message told us: a patch to the Spec, or a refusal, or the direction it picked.
- * The model only ever fills this; the words the person reads are built from it by the studio.
+ * What one message told us: a patch to the Spec, or a refusal, or the direction it picked, or a
+ * version it points at (target) and whether it only asks to go back to it (revert). A question
+ * (intent "question") carries its answer in reply; a design message may carry one short line.
+ * The studio checks every reply before the person reads it.
  */
 final class StudioReading
 {
@@ -16,5 +18,9 @@ final class StudioReading
         public readonly ?string $refusal = null,
         public readonly ?string $choose = null,
         public readonly string $source = 'model',
+        public readonly ?int $target = null,
+        public readonly bool $revert = false,
+        public readonly ?string $reply = null,
+        public readonly string $intent = 'design',
     ) {}
 }

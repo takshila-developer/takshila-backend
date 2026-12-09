@@ -4717,10 +4717,36 @@ Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-
     });
 });
 
+// Uptime check for the Takshila hub (Product health). Signed callers also get the studio's AI state.
+Route::get('/health', [\App\Http\Controllers\Api\HealthController::class, 'show'])->middleware('throttle:60,1,health');
+
 // Calculation API Routes
 Route::prefix('calculate')->group(function () {
 
-    // Calculate jewelry price
+    // Many quotes in one request (the studio's "from" prices for every stone type). Up to 12
+    // items, each priced exactly like /price; one bad item does not fail the others.
+    Route::post('/prices', function (Request $request) {
+        $request->validate([
+            'items' => 'required|array|min:1|max:12',
+            'items.*' => 'array',
+        ]);
+        $quotes = app(\App\Services\PriceQuoteService::class);
+        $results = [];
+        foreach ($request->input('items') as $item) {
+            try {
+                $results[] = ['success' => true, 'data' => $quotes->quote((array) $item)];
+            } catch (ValidationException $e) {
+                $results[] = ['success' => false, 'message' => 'Validation failed', 'errors' => $e->errors()];
+            } catch (\Throwable $e) {
+                Log::error('Calculation API error (batch): '.$e->getMessage());
+                $results[] = ['success' => false, 'message' => 'Calculation failed'];
+            }
+        }
+
+        return response()->json(['success' => true, 'message' => 'success', 'data' => ['quotes' => $results]]);
+    })->middleware('throttle:60,1,calculate-prices');
+
+    // Calculate jewelry price. Keep in step with App\Services\PriceQuoteService (used by /prices).
     Route::post('/price', function (Request $request) {
         try {
             // Validate request

@@ -12,3 +12,4 @@ Artisan::command('inspire', function () {
 Schedule::command('email:send-verification-reminders')->dailyAt('09:00');
 Schedule::command('sanctum:prune-expired', ['--hours' => 24])->dailyAt('03:30');
 Schedule::command('model:prune', ['--model' => [CookieConsent::class]])->dailyAt('03:00');
+Schedule::command('studio:check-ai-balances')->hourly()->withoutOverlapping();

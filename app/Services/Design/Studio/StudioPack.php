@@ -1347,6 +1347,71 @@ final class StudioPack
         return implode(' ', $sentences);
     }
 
+    // ---------------------------------------------------------------------- FAQ
+
+    /**
+     * Short answers to the questions people ask mid-design, so a question costs no image and
+     * works without the text model. Each entry: [words that name the topic, answer].
+     * Facts follow docs/faq/build-process-and-customer-faq.md (agentic-sdlc); keep them in step.
+     */
+    private const FAQ = [
+        [
+            ['durable', 'durability', 'scratch', 'everyday', 'hard', 'hardness', 'last', 'tough'],
+            'All our stones are made for everyday wear. Diamond is the hardest (10 on the Mohs scale), moissanite is close behind at 9.25 and sapphire is 9. For the metal, 14K gold is a little tougher than 18K, and platinum is the hardest-wearing.',
+        ],
+        [
+            ['lab grown', 'lab-grown', 'lab diamond', 'real diamond', 'mined'],
+            'Our diamonds are lab-grown: physically, chemically and optically the same as mined diamonds, graded the same way, and certified. They are simply made above ground.',
+        ],
+        [
+            ['ring size', 'what size', 'my size', 'measure', 'sizing', 'resize', 'too small', 'too big'],
+            'Choose the ring size in the design panel; the size guide there shows how to measure at home. If it doesn\'t fit, one resize or small adjustment is free within 60 days of delivery.',
+        ],
+        [
+            ['deliver', 'delivery', 'shipping', 'ship', 'arrive', 'how long', 'when will', 'dispatch'],
+            'Every piece is made to order. Once you approve the final CAD it usually takes 3 to 5 weeks to dispatch, depending on the design and the stones, and it ships insured and tracked, signed for on delivery.',
+        ],
+        [
+            ['slim finger', 'thin finger', 'short finger', 'small hand', 'petite', 'wide finger', 'long finger', 'suit my', 'suits my', 'flatter'],
+            'Elongated stones (oval, pear, marquise) on a slim band make fingers look longer and slimmer. Wider bands and round or cushion stones suit longer fingers. Tell me which way you lean and I\'ll design it.',
+        ],
+        [
+            ['14k or 18k', '18k or 14k', '14k vs', '18k vs', 'difference between', 'which metal', 'which gold', 'silver or gold', 'platinum or gold'],
+            '18K gold has a richer colour; 14K is a little harder and lighter on the budget. Platinum is naturally white and the most durable. Sterling silver, plain or gold-plated, is the most affordable.',
+        ],
+        [
+            ['clean', 'care for', 'look after', 'polish', 'tarnish'],
+            'Warm water, a drop of mild soap and a soft brush keep any piece bright. Take it off for swimming, the gym and cleaning products. Silver can tarnish over time; a polishing cloth brings it back.',
+        ],
+        [
+            ['warranty', 'guarantee', 'return', 'broken', 'repair'],
+            'Every piece has a craftsmanship warranty against manufacturing defects, and one resize or minor adjustment is free within 60 days of delivery. Pieces are made to order, so check the made-to-order policy before buying.',
+        ],
+    ];
+
+    /**
+     * The pack's answer when the text is a question about one of the FAQ topics, else null.
+     * "Can you make it in rose gold?" is a design request, not a question for this list.
+     */
+    public static function faqAnswer(string $text): ?string
+    {
+        $lower = mb_strtolower(trim(Str::ascii($text)));
+        $question = str_ends_with($lower, '?')
+            || (bool) preg_match('/^(?:is|are|can|could|how|what|which|when|where|why|do|does|will|would|should|tell me)\b/u', $lower);
+        if (! $question) {
+            return null;
+        }
+        foreach (self::FAQ as [$words, $answer]) {
+            foreach ($words as $word) {
+                if (str_contains($lower, $word)) {
+                    return $answer;
+                }
+            }
+        }
+
+        return null;
+    }
+
     // ------------------------------------------------------------ rules fallback
 
     /**

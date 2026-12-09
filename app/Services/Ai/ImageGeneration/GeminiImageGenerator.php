@@ -4,7 +4,10 @@ namespace App\Services\Ai\ImageGeneration;
 
 use App\Models\Account;
 use App\Models\Provider;
+use App\Services\Ai\ProviderError;
+use App\Services\Ai\RetryPolicy;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 final class GeminiImageGenerator implements ImageGeneratorInterface
 {
@@ -82,66 +85,86 @@ final class GeminiImageGenerator implements ImageGeneratorInterface
             $payload['generationConfig'] = $extra;
         }
 
-        $maxRetries = (int) ($options['max_retries'] ?? 3);
+        $maxRetries = max(1, (int) ($options['max_retries'] ?? 3));
+        $deadline = isset($options['deadline_at']) ? (float) $options['deadline_at'] : null;
 
-        for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+        for ($attempt = 1; ; $attempt++) {
+            $timeout = RetryPolicy::timeout((int) ($options['timeout_seconds'] ?? 120), $deadline);
+            if ($timeout === null) {
+                throw new ProviderError('Gemini image generation ran out of time.', ProviderError::TIMEOUT, null, 'gemini');
+            }
+
+            $t0 = microtime(true);
             try {
-                $t0 = microtime(true);
-                $response = Http::timeout((int) ($options['timeout_seconds'] ?? 120))
+                $response = Http::timeout($timeout)
                     ->withHeaders([
                         'Content-Type' => 'application/json',
                     ])
                     ->post($url, $payload);
-                $latencyMs = (int) round((microtime(true) - $t0) * 1000);
-
-                if ($response->failed()) {
-                    if ($attempt === $maxRetries) {
-                        throw new \Exception('Image generation service is currently unavailable. Please try again in a few moments.');
-                    }
-                    sleep(min(2 * $attempt, 5));
+            } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                // A request we stopped waiting for may still be billed, so it is never sent again.
+                if (RetryPolicy::isTimeout($e)) {
+                    throw new ProviderError('Gemini image generation timed out.', ProviderError::TIMEOUT, null, 'gemini', $e);
+                }
+                if ($attempt < $maxRetries && RetryPolicy::pause($attempt, $deadline)) {
                     continue;
                 }
-
-                $responseData = $response->json();
-                $binary = $this->extractImageFromGenerateContent($responseData);
-                if ($binary !== null && $binary !== '') {
-                    $usage = is_array($responseData) ? ($responseData['usageMetadata'] ?? null) : null;
-                    $inputTokens = is_array($usage) && isset($usage['promptTokenCount']) ? (int) $usage['promptTokenCount'] : null;
-                    $outputTokens = is_array($usage) && isset($usage['candidatesTokenCount']) ? (int) $usage['candidatesTokenCount'] : null;
-                    $totalTokens = is_array($usage) && isset($usage['totalTokenCount']) ? (int) $usage['totalTokenCount'] : null;
-
-                    return new ImageGenerationResult(
-                        provider: 'gemini',
-                        model: $model,
-                        imageUrl: '',
-                        imageBinary: $binary,
-                        request: [
-                            'url' => $safeUrl,
-                            'payload' => $payload,
-                        ],
-                        response: is_array($responseData) ? $responseData : null,
-                        statusCode: $response->status(),
-                        latencyMs: $latencyMs,
-                        inputTokens: $inputTokens,
-                        outputTokens: $outputTokens,
-                        totalTokens: $totalTokens,
-                    );
-                }
-
-                if ($attempt === $maxRetries) {
-                    throw new \Exception('Failed to generate image. Please try again.');
-                }
-
-                sleep(min(2 * $attempt, 5));
-            } catch (\Illuminate\Http\Client\ConnectionException $e) {
-                if ($attempt === $maxRetries) {
-                    throw new \Exception('Unable to connect to image generation service. Please check your internet connection and try again.');
-                }
-                sleep(min(2 * $attempt, 5));
+                throw new ProviderError('Gemini could not be reached.', ProviderError::SERVER, null, 'gemini', $e);
             }
-        }
+            $latencyMs = (int) round((microtime(true) - $t0) * 1000);
 
-        throw new \Exception('Unable to generate image after multiple attempts. Please try again in a few moments.');
+            if ($response->failed()) {
+                $error = ProviderError::fromResponse('gemini', $response->status(), (string) $response->body());
+                Log::error('Gemini image generation HTTP failure', [
+                    'attempt' => $attempt,
+                    'kind' => $error->kind,
+                    'status' => $response->status(),
+                    'latency_ms' => $latencyMs,
+                    'model' => $model,
+                    'response_body' => mb_substr((string) $response->body(), 0, 2000),
+                ]);
+                if ($error->retryable() && $attempt < $maxRetries && RetryPolicy::pause($attempt, $deadline)) {
+                    continue;
+                }
+                throw $error;
+            }
+
+            $responseData = $response->json();
+            $binary = is_array($responseData) ? $this->extractImageFromGenerateContent($responseData) : null;
+            if ($binary !== null && $binary !== '') {
+                $usage = is_array($responseData) ? ($responseData['usageMetadata'] ?? null) : null;
+                $inputTokens = is_array($usage) && isset($usage['promptTokenCount']) ? (int) $usage['promptTokenCount'] : null;
+                $outputTokens = is_array($usage) && isset($usage['candidatesTokenCount']) ? (int) $usage['candidatesTokenCount'] : null;
+                $totalTokens = is_array($usage) && isset($usage['totalTokenCount']) ? (int) $usage['totalTokenCount'] : null;
+
+                return new ImageGenerationResult(
+                    provider: 'gemini',
+                    model: $model,
+                    imageUrl: '',
+                    imageBinary: $binary,
+                    request: [
+                        'url' => $safeUrl,
+                        'payload' => $payload,
+                    ],
+                    response: is_array($responseData) ? $responseData : null,
+                    statusCode: $response->status(),
+                    latencyMs: $latencyMs,
+                    inputTokens: $inputTokens,
+                    outputTokens: $outputTokens,
+                    totalTokens: $totalTokens,
+                );
+            }
+
+            $finish = strtoupper((string) data_get($responseData, 'candidates.0.finishReason', data_get($responseData, 'promptFeedback.blockReason', '')));
+            if (preg_match('/SAFETY|PROHIBITED|BLOCK|RECITATION/', $finish) === 1) {
+                throw new ProviderError("Gemini declined the request for safety ({$finish}).", ProviderError::SAFETY, $response->status(), 'gemini');
+            }
+            // A text-only answer now and then is normal for Gemini; one more try usually brings the image.
+            if ($attempt < min(2, $maxRetries) && RetryPolicy::pause($attempt, $deadline)) {
+                continue;
+            }
+            throw new ProviderError('Gemini returned no image.', ProviderError::EMPTY, $response->status(), 'gemini');
+        }
     }
 
     /**

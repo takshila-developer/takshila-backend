@@ -11,6 +11,9 @@ class StudioDirectionPlanService
 {
     private const MAX_OUTPUT_TOKENS = 600;
 
+    /** The plan holds up every image, so it gets less time than a chat reply; the pack plan stands in. */
+    private const TIMEOUT_SECONDS = 5;
+
     private const MAX_BRIEF_LENGTH = 1200;
 
     private const MIN_DESCRIPTION_LENGTH = 25;
@@ -50,7 +53,7 @@ class StudioDirectionPlanService
             'round' => $round > 1 ? $round : null,
         ], fn ($value) => $value !== null && $value !== []);
 
-        $result = $this->model->completeJson([
+        $result = $this->model->withTimeout(self::TIMEOUT_SECONDS)->completeJson([
             ['role' => 'system', 'content' => $this->systemPrompt()],
             [
                 'role' => 'user',
