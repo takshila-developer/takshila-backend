@@ -8,7 +8,7 @@ use App\Models\Product;
 /**
  * Events the page may relay to the hub through our API (the hub key stays on the server), with
  * the properties the hub gets for each. The page sends its Amplitude properties; anything not
- * listed here is dropped. Sign-up, login, cart, payment, order, newsletter and contact events
+ * listed here is dropped. Sign-up, login, cart changes, payment, order, newsletter and contact events
  * are sent by the server where they happen, so the page can't send those.
  */
 class BrowserEvents
@@ -16,6 +16,7 @@ class BrowserEvents
     /** event => [hub property => page property] */
     private const EVENTS = [
         // Account, cart and checkout: sent for every signed-in visitor.
+        'cart_viewed' => ['cart_value' => 'cart_value', 'item_count' => 'item_count'],
         'buy_now_clicked' => ['product_id' => 'product_id', 'price' => 'price'],
         'checkout_started' => ['cart_value' => 'value', 'item_count' => 'item_count'],
         'checkout_failed' => ['reason' => 'reason'],

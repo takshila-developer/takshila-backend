@@ -14,6 +14,8 @@
     $reviewSection = $byKey['review'] ?? null;
     $carouselSection = $byKey['experience_carousel'] ?? null;
     $engagementSection = $byKey['engagement'] ?? null;
+    $engagementRingsBannerSection = $byKey[\App\Models\CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER] ?? null;
+    $christmasLookbookSection = $byKey[\App\Models\CmsSection::SECTION_CHRISTMAS_LOOKBOOK] ?? null;
     $showcaseSection = $byKey['product_showcase'] ?? null;
     $pressSection = $byKey['press_community'] ?? null;
     $techSection = $byKey['technology_strip'] ?? null;
@@ -45,6 +47,9 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .animate-cauldron-float { animation: cauldron-float 4s ease-in-out infinite; }
         @keyframes cauldron-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+        .animate-cms-marquee { animation: cms-marquee 30s linear infinite; }
+        @keyframes cms-marquee { to { transform: translateX(-50%); } }
+        @media (prefers-reduced-motion: reduce) { .animate-cms-marquee { animation: none; } }
 
         /* Editable text affordance: invisible until the content manager interacts with it. */
         .cms-edit { background: transparent; border: 1px dashed transparent; border-radius: 4px; padding: 1px 3px; margin: -1px -3px; }
@@ -164,39 +169,89 @@
         @if ($heroSection)
             @php
                 $hero = $heroSection->data;
+                $heroMedia = array_key_exists('hero_media', $hero)
+                    ? $hero['hero_media']
+                    : (($hero['heroVideo'] ?? '') ?: (($hero['heroImage'] ?? '') ?: ($hero['image'] ?? '')));
+                $heroMedia = is_string($heroMedia) ? $heroMedia : '';
+                $heroMediaExtension = strtolower(pathinfo(parse_url($heroMedia, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
+                $heroMediaIsVideo = in_array($heroMediaExtension, ['mp4', 'mov', 'webm'], true);
+                $heroMediaDisplay = $heroMedia && str_starts_with($heroMedia, '/')
+                    ? rtrim(config('services.frontend.url'), '/').$heroMedia
+                    : $heroMedia;
+                $heroHeadingLine = $hero['heroHeadingLine']
+                    ?? trim(($hero['heading_line1'] ?? '').' '.($hero['heading_line2'] ?? ''));
+                $heroPrimaryCta = $hero['heroPrimaryCta'] ?? $hero['primary_cta'] ?? [];
+                $heroSecondaryCta = $hero['heroSecondaryCta'] ?? $hero['secondary_cta'] ?? [];
+                $heroMarquee = $hero['heroMarquee'] ?? collect($trustSection?->data['items'] ?? [])
+                    ->map(fn ($item) => is_array($item) ? ($item['title'] ?? '') : $item)
+                    ->filter()
+                    ->values()
+                    ->all();
             @endphp
             @include('admin.pages.cms.partials.wysiwyg-bar', ['section' => $heroSection, 'label' => 'Hero'])
             <form id="form-{{ $heroSection->id }}" method="POST" action="{{ route('admin.cms.update', $heroSection) }}">
                 @csrf @method('PUT')
-                <section class="relative flex min-h-[500px] items-end overflow-hidden bg-[#2A1A14] px-5 pb-14 pt-24 desktop:h-[700px] desktop:px-[72px] desktop:pb-[88px]">
-                    <div class="absolute inset-0 z-0">
-                        @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[image]', 'value' => $hero['image'] ?? '', 'imgClass' => 'h-full w-full object-cover object-center', 'wrapClass' => 'block h-full w-full', 'page' => $page, 'sectionKey' => 'hero'])
-                    </div>
-                    <span class="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#140F0D]/60 to-[#140F0D]/00"></span>
-                    <div class="relative z-10 flex max-w-[620px] flex-col items-start gap-5 text-[#F5EFE7]">
-                        <input type="text" name="data[eyebrow]" value="{{ $hero['eyebrow'] ?? '' }}" class="cms-edit text-[#F5EFE7] uppercase tracking-[3.12px] font-afacad font-medium text-[13px] bg-transparent w-full">
-                        <h1 class="font-cormorant text-[clamp(40px,7vw,72px)] font-medium leading-[104%] tracking-[-.02em] w-full">
-                            <input type="text" name="data[heading_line1]" value="{{ $hero['heading_line1'] ?? '' }}" class="cms-edit block w-full bg-transparent">
-                            <input type="text" name="data[heading_line2]" value="{{ $hero['heading_line2'] ?? '' }}" class="cms-edit block w-full bg-transparent italic">
+                <div class="flex flex-wrap items-center gap-4 bg-[#21191A] px-4 py-3 text-white">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-gray-300">Hero image or video</span>
+                    @include('admin.pages.cms.partials.wysiwyg-image', ['name' => 'data[hero_media]', 'value' => $heroMedia, 'imgClass' => 'h-14 w-24 object-cover', 'page' => $page, 'sectionKey' => 'hero'])
+                </div>
+                <section class="relative flex h-[560px] items-end justify-center overflow-hidden bg-[#2B1016] px-5 pb-14 sm:h-[640px] desktop:h-[900px] desktop:pb-[110px]">
+                    <img @if ($heroMediaDisplay && ! $heroMediaIsVideo) src="{{ $heroMediaDisplay }}" @endif alt="" data-hero-image-preview class="absolute inset-0 h-full w-full object-cover object-center {{ $heroMediaDisplay && ! $heroMediaIsVideo ? '' : 'hidden' }}">
+                    <video @if ($heroMediaDisplay && $heroMediaIsVideo) src="{{ $heroMediaDisplay }}" @endif data-hero-video-preview autoplay muted loop playsinline preload="metadata" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover object-center {{ $heroMediaDisplay && $heroMediaIsVideo ? '' : 'hidden' }}"></video>
+                    <span aria-hidden="true" class="absolute inset-0 bg-[linear-gradient(rgba(20,15,13,0)_45%,rgba(20,15,13,0.6)_100%)]"></span>
+                    <div class="relative z-10 flex w-full flex-col items-center text-center text-[#F5EFE7]">
+                        <input type="text" name="data[heroEyebrow]" value="{{ $hero['heroEyebrow'] ?? $hero['eyebrow'] ?? '' }}" class="cms-edit w-full bg-transparent text-center font-afacad text-[13px] font-semibold uppercase leading-[1.2] tracking-[2.6px] text-[#C09435]">
+                        <h1 class="mt-5 w-full max-w-[900px] font-cormorant text-balance text-[clamp(36px,6vw,80px)] font-medium leading-[1.1] text-[#F5EFE7]">
+                            <input type="text" name="data[heroHeadingLine]" value="{{ $heroHeadingLine }}" class="cms-edit w-full bg-transparent text-center">
                         </h1>
-                        <textarea name="data[subcopy]" class="cms-edit cms-autogrow w-full max-w-[440px] resize-none bg-transparent font-afacad text-base leading-[1.65]" rows="2">{{ $hero['subcopy'] ?? '' }}</textarea>
-                        <div class="mt-2 flex flex-wrap items-center gap-5">
-                            <span class="flex items-center gap-3 rounded-[5px] bg-[#C09435] px-6 py-4 font-afacad text-[11px] font-semibold uppercase tracking-[1.6px] text-white">
-                                <input type="text" name="data[primary_cta][label]" value="{{ $hero['primary_cta']['label'] ?? '' }}" class="cms-edit bg-transparent text-white">
-                                <span class="text-[9px] normal-case">href:</span>
-                                <input type="text" name="data[primary_cta][href]" value="{{ $hero['primary_cta']['href'] ?? '' }}" class="cms-edit w-20 bg-transparent text-white normal-case">
+                        <textarea name="data[heroSubcopy]" class="cms-edit cms-autogrow mt-[14px] w-full max-w-[460px] resize-none bg-transparent text-center font-afacad text-base font-normal leading-6 text-[#F5EFE7]" rows="2">{{ $hero['heroSubcopy'] ?? $hero['subcopy'] ?? '' }}</textarea>
+                        <div class="mt-7 flex w-full flex-col items-center gap-5 desktop:w-auto desktop:flex-row desktop:gap-7">
+                            <span class="flex w-full items-center justify-center gap-[10px] rounded-[5px] bg-[#C09435] px-5 py-[19px] font-montserrat text-[13px] font-semibold uppercase leading-[1.2] tracking-[2.08px] text-white sm:w-auto">
+                                <input type="text" name="data[heroPrimaryCta][label]" value="{{ $heroPrimaryCta['label'] ?? '' }}" class="cms-edit bg-transparent text-center text-white">
+                                <input type="text" name="data[heroPrimaryCta][href]" value="{{ $heroPrimaryCta['href'] ?? '' }}" class="cms-edit w-28 bg-transparent text-center text-[10px] normal-case text-white" aria-label="Primary CTA destination">
                             </span>
-                            <span class="border-b border-[#F5EFE7] pb-1 font-afacad text-xs font-medium uppercase tracking-[2px] text-[#F5EFE7]">
-                                <input type="text" name="data[secondary_cta][label]" value="{{ $hero['secondary_cta']['label'] ?? '' }}" class="cms-edit bg-transparent text-[#F5EFE7]">
+                            <span class="border-b border-[#F5EFE7] pb-1 font-afacad text-[14px] font-medium uppercase tracking-[2.52px] text-[#F5EFE7]">
+                                <input type="text" name="data[heroSecondaryCta][label]" value="{{ $heroSecondaryCta['label'] ?? '' }}" class="cms-edit bg-transparent text-center text-[#F5EFE7]">
+                                <input type="text" name="data[heroSecondaryCta][href]" value="{{ $heroSecondaryCta['href'] ?? '/shop' }}" class="cms-edit ml-2 w-24 bg-transparent text-center text-[10px] normal-case text-[#F5EFE7]" aria-label="Secondary CTA destination">
                             </span>
                         </div>
                     </div>
                 </section>
+                <section aria-label="Why Takshila" class="relative flex h-12 items-center overflow-hidden bg-[#2B1016] desktop:h-[58px]">
+                    @php
+                        $heroMarquee = is_array($heroMarquee) ? array_values($heroMarquee) : [];
+                    @endphp
+                    <div class="flex w-max animate-cms-marquee">
+                        @foreach ([false, true] as $copy)
+                            <ul @if ($copy) aria-hidden="true" @else id="hero_marquee_rows" @endif class="flex min-w-full shrink-0 items-center justify-around gap-[22px] pr-[22px] desktop:gap-7 desktop:pr-7">
+                                @foreach ($heroMarquee as $i => $item)
+                                    <li @if (! $copy) data-row @endif class="flex shrink-0 items-center gap-[22px] whitespace-nowrap font-afacad text-xs font-semibold uppercase leading-3 tracking-[1.6px] text-[#F5EFE7] desktop:gap-7 desktop:text-[14px] desktop:leading-[14px] desktop:tracking-[2px]">
+                                        @if ($copy)
+                                            <span>{{ is_array($item) ? ($item['title'] ?? '') : $item }}</span>
+                                        @else
+                                            <input type="text" name="data[heroMarquee][{{ $i }}]" value="{{ is_array($item) ? ($item['title'] ?? '') : $item }}" class="cms-edit min-w-20 bg-transparent text-center">
+                                            <button type="button" data-remove-row class="text-red-300" aria-label="Remove marquee item">&times;</button>
+                                        @endif
+                                        <span aria-hidden="true" class="flex h-3 w-3 shrink-0 items-center justify-center text-[#C09435]">
+                                            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M6 0l1.4 4.6L12 6 7.4 7.4 6 12 4.6 7.4 0 6l4.6-1.4z" /></svg>
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endforeach
+                    </div>
+                    <button type="button" data-add-row="hero_marquee" class="absolute right-3 z-20 rounded-full border border-white/60 bg-[#2B1016] px-2 py-1 text-[10px] text-white">+ Add item</button>
+                </section>
+                <template id="hero_marquee_template">
+                    <li data-row class="flex shrink-0 items-center gap-[22px] whitespace-nowrap font-afacad text-xs font-semibold uppercase leading-3 tracking-[1.6px] text-[#F5EFE7] desktop:gap-7 desktop:text-[14px] desktop:leading-[14px] desktop:tracking-[2px]">
+                        <input type="text" name="data[heroMarquee][__INDEX__]" value="" class="cms-edit min-w-20 bg-transparent text-center">
+                        <button type="button" data-remove-row class="text-red-300" aria-label="Remove marquee item">&times;</button>
+                    </li>
+                </template>
             </form>
         @endif
 
-        {{-- ================= TRUST STRIP ================= --}}
-        @if ($trustSection)
+        @if ($trustSection && $page !== \App\Models\CmsSection::PAGE_NEW_HOME)
             @php
                 $trust = $trustSection->data['items'] ?? [];
             @endphp
@@ -207,16 +262,16 @@
                     <div id="trust_rows" class="contents">
                         @foreach ($trust as $i => $item)
                             <div data-row class="flex w-fit max-w-full flex-col gap-1">
-                                <input type="text" name="data[items][{{ $i }}][title]" value="{{ $item['title'] ?? '' }}" class="cms-edit font-cormorant text-lg font-medium leading-tight text-[#F5E9DA] bg-transparent">
-                                <input type="text" name="data[items][{{ $i }}][detail]" value="{{ $item['detail'] ?? '' }}" class="cms-edit font-afacad text-xs text-[#F0D79A] bg-transparent">
+                                <input type="text" name="data[items][{{ $i }}][title]" value="{{ $item['title'] ?? '' }}" class="cms-edit bg-transparent font-cormorant text-lg font-medium leading-tight text-[#F5E9DA]">
+                                <input type="text" name="data[items][{{ $i }}][detail]" value="{{ $item['detail'] ?? '' }}" class="cms-edit bg-transparent font-afacad text-xs text-[#F0D79A]">
                                 <button type="button" data-remove-row class="self-start text-[10px] text-red-300">Remove</button>
                             </div>
                         @endforeach
                     </div>
                     <template id="trust_template">
                         <div data-row class="flex w-fit max-w-full flex-col gap-1">
-                            <input type="text" name="data[items][__INDEX__][title]" value="" class="cms-edit font-cormorant text-lg font-medium leading-tight text-[#F5E9DA] bg-transparent">
-                            <input type="text" name="data[items][__INDEX__][detail]" value="" class="cms-edit font-afacad text-xs text-[#F0D79A] bg-transparent">
+                            <input type="text" name="data[items][__INDEX__][title]" value="" class="cms-edit bg-transparent font-cormorant text-lg font-medium leading-tight text-[#F5E9DA]">
+                            <input type="text" name="data[items][__INDEX__][detail]" value="" class="cms-edit bg-transparent font-afacad text-xs text-[#F0D79A]">
                             <button type="button" data-remove-row class="self-start text-[10px] text-red-300">Remove</button>
                         </div>
                     </template>
@@ -348,6 +403,14 @@
             </form>
         @endif
 
+        {{-- ================= CHRISTMAS LOOKBOOK ================= --}}
+        @if ($christmasLookbookSection)
+            @include('admin.pages.cms.partials.christmas-lookbook', [
+                'section' => $christmasLookbookSection,
+                'page' => $page,
+            ])
+        @endif
+
         {{-- ================= HALLOWEEN ================= --}}
         @if ($halloweenSection)
             @php
@@ -458,6 +521,14 @@
                     </div>
                 </section>
             </form>
+        @endif
+
+        {{-- ================= ENGAGEMENT RINGS BANNER ================= --}}
+        @if ($engagementRingsBannerSection)
+            @include('admin.pages.cms.partials.engagement-rings-banner', [
+                'section' => $engagementRingsBannerSection,
+                'page' => $page,
+            ])
         @endif
 
         {{-- ================= COMPARE CARDS ================= --}}
@@ -847,6 +918,44 @@
             function autogrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
             $('.cms-autogrow').each(function () { autogrow(this); }).on('input', function () { autogrow(this); });
 
+            function reflowChristmasLookbook() {
+                const $container = $('#christmas_lookbook_rows');
+                if (!$container.length) return;
+
+                const rows = $container.find('[data-look-row]').detach().toArray();
+                const columns = [];
+                $container.empty();
+
+                rows.forEach((row, index) => {
+                    let columnIndex = 0;
+                    let size = 'hero';
+                    let side = 'right';
+
+                    if (index > 0) {
+                        const position = index - 1;
+                        const columnPosition = Math.floor(position / 2);
+                        const cardPosition = position % 2;
+                        columnIndex = columnPosition + 1;
+                        const shortFirst = columnPosition % 2 === 0;
+                        size = (cardPosition === 0) === shortFirst ? 'short' : 'tall';
+                        side = columnPosition % 2 === 0 ? 'right' : 'left';
+                    }
+
+                    if (!columns[columnIndex]) {
+                        columns[columnIndex] = $('<div class="flex shrink-0 flex-col gap-4"></div>')
+                            .css('width', columnIndex === 0 ? '420px' : '290px');
+                        $container.append(columns[columnIndex]);
+                    }
+
+                    const $row = $(row);
+                    $row.css('width', columnIndex === 0 ? '100%' : '290px');
+                    $row.find('[data-look-size]').val(size);
+                    $row.find('[data-look-side]').val(side);
+                    $row.find('[data-look-image]').css('height', size === 'hero' ? '420px' : size === 'tall' ? '280px' : '190px');
+                    columns[columnIndex].append($row);
+                });
+            }
+
             // Generic repeatable list: clone the block's <template>, swap in a fresh index.
             $(document).on('click', '[data-add-row]', function () {
                 const blockId = $(this).data('add-row');
@@ -855,11 +964,105 @@
                 const html = template.innerHTML.split('__INDEX__').join(String(rowCounter++));
                 $('#' + blockId + '_rows').append(html);
                 $('#' + blockId + '_rows').find('.cms-autogrow').each(function () { autogrow(this); });
+                if (blockId === 'christmas_lookbook') reflowChristmasLookbook();
             });
 
             $(document).on('click', '[data-remove-row]', function () {
-                $(this).closest('[data-row]').remove();
+                const $row = $(this).closest('[data-row]');
+                const isChristmasLook = $row.closest('#christmas_lookbook_rows').length > 0;
+                $row.remove();
+                if (isChristmasLook) reflowChristmasLookbook();
             });
+
+            function clearChristmasLookProduct($row) {
+                $row.find('[data-look-id], [data-look-name-value], [data-look-price-value], [data-look-details-value], [data-look-image-value]').val('');
+                $row.find('[data-look-name], [data-look-price], [data-look-details]').text('');
+                $row.find('[data-look-image-preview]').attr('src', '').addClass('hidden');
+            }
+
+            function fetchChristmasLookProduct($row, force) {
+                const $url = $row.find('[data-look-url]');
+                const url = $url.val().trim();
+                const $status = $row.find('[data-look-fetch-status]');
+
+                if (!url) {
+                    if (force) $status.text('Paste a product URL first.').css('color', '#dc2626');
+                    return;
+                }
+                if (!force && url === $row.attr('data-resolved-url')) return;
+                if (url === $row.attr('data-fetching-url')) return;
+
+                $row.attr('data-fetching-url', url);
+                $status.text('Looking up product…').css('color', '#6b7280');
+                $.ajax({ url: RESOLVE_URL, type: 'POST', data: { url: url, _token: CSRF } })
+                    .done((res) => {
+                        if ($url.val().trim() !== url) return;
+                        const product = res.product;
+                        $row.find('[data-look-id]').val(String(product.product_id));
+                        $row.find('[data-look-name-value]').val(product.name);
+                        $row.find('[data-look-price-value]').val(product.price);
+                        $row.find('[data-look-details-value]').val(product.detail);
+                        $row.find('[data-look-image-value]').val(product.image);
+                        $row.find('[data-look-name]').text(product.name);
+                        $row.find('[data-look-price]').text(product.price);
+                        $row.find('[data-look-details]').text(product.detail);
+                        $row.find('[data-look-image-preview]').attr('src', product.image).removeClass('hidden');
+                        $row.attr('data-resolved-url', url);
+                        $status.text('Product details loaded. Save this section to publish.').css('color', '#16a34a');
+                    })
+                    .fail((xhr) => {
+                        if ($url.val().trim() === url) {
+                            $status.text(xhr.responseJSON?.message || "Couldn't resolve product URL.").css('color', '#dc2626');
+                        }
+                    })
+                    .always(() => {
+                        if ($row.attr('data-fetching-url') === url) $row.removeAttr('data-fetching-url');
+                    });
+            }
+
+            $(document).on('input', '[data-look-url]', function () {
+                const $row = $(this).closest('[data-look-row]');
+                const url = $(this).val().trim();
+                if (url !== $row.attr('data-resolved-url')) {
+                    clearChristmasLookProduct($row);
+                    $row.removeAttr('data-resolved-url');
+                }
+                $row.find('[data-look-fetch-status]').text('');
+            });
+            $(document).on('focusout', '[data-look-url]', function () {
+                fetchChristmasLookProduct($(this).closest('[data-look-row]'), false);
+            });
+            $(document).on('click', '[data-fetch-look-product]', function () {
+                fetchChristmasLookProduct($(this).closest('[data-look-row]'), true);
+            });
+            $(document).on('input', '[data-look-hotspot-x], [data-look-hotspot-y]', function () {
+                const $row = $(this).closest('[data-look-row]');
+                const xValue = $row.find('[data-look-hotspot-x]').val();
+                const yValue = $row.find('[data-look-hotspot-y]').val();
+                if (xValue === '' || yValue === '') return;
+                const x = Number(xValue);
+                const y = Number(yValue);
+                if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+                $row.find('[data-look-hotspot]').css({
+                    left: Math.min(100, Math.max(0, x)) + '%',
+                    top: Math.min(100, Math.max(0, y)) + '%',
+                });
+            });
+            $(document).on('submit', 'form', function (event) {
+                const $rows = $(this).find('#christmas_lookbook_rows [data-look-row]');
+                const $unresolved = $rows.filter(function () {
+                    const $row = $(this);
+                    const url = $row.find('[data-look-url]').val().trim();
+                    return url !== '' && url !== $row.attr('data-resolved-url');
+                });
+                if ($unresolved.length) {
+                    event.preventDefault();
+                    $unresolved.each(function () {
+                        fetchChristmasLookProduct($(this), false);
+                    });
+                }
+            });
+            reflowChristmasLookbook();
 
             $(document).on('input', '.cms-product-url', function () {
                 const $row = $(this).closest('[data-row]');
@@ -870,11 +1073,12 @@
                 }
             });
 
-            // Image upload overlay: direct to S3, URL comes back already Bunny-CDN-prefixed.
+            // Media upload overlay: direct to S3, URL comes back already Bunny-CDN-prefixed.
             $(document).on('change', '.cms-wimg-input', function () {
                 const file = this.files && this.files[0];
                 if (!file) return;
                 const $wrap = $(this).closest('.cms-wimg');
+                const isVideo = file.type.startsWith('video/');
 
                 const formData = new FormData();
                 formData.append('image', file);
@@ -885,8 +1089,48 @@
                 $.ajax({ url: UPLOAD_URL, type: 'POST', data: formData, processData: false, contentType: false })
                     .done((res) => {
                         if (res.success) {
-                            $wrap.find('.cms-wimg-preview').attr('src', res.url);
+                            $wrap.find('.cms-wimg-preview').toggleClass('hidden', isVideo).attr('src', res.url);
+                            const $videoPreview = $wrap.find('.cms-wimg-video-preview');
+                            if ($videoPreview.length) {
+                                if (isVideo) {
+                                    $videoPreview.removeClass('hidden').attr('src', res.url);
+                                    $videoPreview[0].load();
+                                } else {
+                                    $videoPreview.addClass('hidden').removeAttr('src');
+                                }
+                            }
                             $wrap.find('.cms-wimg-url').val(res.url);
+                            const uploadedSectionKey = $(this).data('section-key');
+                            if (uploadedSectionKey === 'hero') {
+                                const $form = $wrap.closest('form');
+                                const $heroImage = $form.find('[data-hero-image-preview]');
+                                const $heroVideo = $form.find('[data-hero-video-preview]');
+                                $heroImage.toggleClass('hidden', isVideo);
+                                $heroVideo.toggleClass('hidden', !isVideo);
+                                if (isVideo) {
+                                    $heroVideo.attr('src', res.url);
+                                    if ($heroVideo.length) $heroVideo[0].load();
+                                } else {
+                                    $heroImage.attr('src', res.url);
+                                    $heroVideo.removeAttr('src');
+                                    if ($heroVideo.length) $heroVideo[0].load();
+                                }
+                            }
+                            if (uploadedSectionKey === "{{ \App\Models\CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER }}") {
+                                const $form = $wrap.closest('form');
+                                const $bannerImage = $form.find('[data-banner-image]');
+                                const $bannerVideo = $form.find('[data-banner-video]');
+                                $bannerImage.toggleClass('hidden', isVideo);
+                                $bannerVideo.toggleClass('hidden', !isVideo);
+                                if (isVideo) {
+                                    $bannerVideo.attr('src', res.url);
+                                    if ($bannerVideo.length) $bannerVideo[0].load();
+                                } else {
+                                    $bannerImage.attr('src', res.url);
+                                    $bannerVideo.removeAttr('src');
+                                    if ($bannerVideo.length) $bannerVideo[0].load();
+                                }
+                            }
                             const $communityRow = $wrap.closest('.cms-community-product-row');
                             if ($communityRow.length) {
                                 $communityRow.find('.cms-product-url').val('');

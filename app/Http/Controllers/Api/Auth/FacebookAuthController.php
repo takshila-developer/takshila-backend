@@ -54,11 +54,18 @@ class FacebookAuthController extends Controller
             $user = User::where('email', $facebookUser['email'])->first();
 
             if ($user) {
+                // Same as Google: an unverified account may belong to whoever registered the address first.
+                $takesOverUnverified = $user->email_verified_at === null;
+
                 // Update existing user (do not overwrite avatar — only set from OAuth on signup)
                 $updateData = [
                     'facebook_id' => $facebookUser['id'],
                     'name' => $facebookUser['name'] ?? $user->name,
                 ];
+                if ($takesOverUnverified) {
+                    $updateData['password'] = Hash::make(Str::random(64));
+                    $updateData['email_verified_at'] = now();
+                }
                 
                 // Generate username if not set
                 if (empty($user->username)) {
@@ -66,6 +73,10 @@ class FacebookAuthController extends Controller
                 }
                 
                 $user->update($updateData);
+
+                if ($takesOverUnverified) {
+                    app(RefreshTokenService::class)->revokeAllFor($user);
+                }
             } else {
                 // Create new user
                 $user = User::create([

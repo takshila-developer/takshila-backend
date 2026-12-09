@@ -18,6 +18,10 @@ class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
+        if (! config('auth.admin_password_login')) {
+            return back()->withErrors(['email' => 'Please sign in with Google.']);
+        }
+
         $credentials = $request->validate([
             'email' => 'required|email',
             'password' => 'required',

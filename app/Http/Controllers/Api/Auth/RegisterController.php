@@ -27,7 +27,7 @@ class RegisterController extends Controller
                 'name' => ['required', 'string', 'max:100', "regex:/^[\\pL\\pM][\\pL\\pM\\s',.\\-]*$/u"],
                 'username' => 'required|string|max:255|unique:users',
                 'email' => 'required|string|email|max:255|unique:users',
-                'password' => 'required|string|min:8|confirmed',
+                'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::min(8)->uncompromised()],
                 'phone' => 'nullable|string|max:20',
                 'dob' => 'nullable|date',
                 'avatar' => 'nullable|url',

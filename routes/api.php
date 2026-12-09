@@ -34,6 +34,7 @@ use App\Mail\WelcomeMail;
 use App\Http\Controllers\Api\CommunityController as ApiCommunityController;
 use App\Http\Controllers\Api\CommunityPublishController;
 use App\Http\Controllers\Api\SearchController;
+use App\Http\Controllers\Api\BlogController as ApiBlogController;
 use App\Models\Product;
 use App\Models\Engagement;
 use App\Models\Order;
@@ -66,7 +67,7 @@ use Stripe\Checkout\Session as StripeSession;
 Route::post('/register', [App\Http\Controllers\Api\Auth\RegisterController::class, 'register'])
     ->middleware('throttle:10,1,register');
 Route::get('/register/availability', [App\Http\Controllers\Api\Auth\RegisterController::class, 'availability'])
-    ->middleware('throttle:30,1,register-availability');
+    ->middleware('throttle:15,1,register-availability');
 Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'login'])
     ->middleware('throttle:10,1,login');
 // Cookie-based auth for first-party SPA clients (Sanctum SPA mode)
@@ -225,39 +226,26 @@ Route::prefix('email')->group(function () {
             Log::error('Email verification error: ' . $e->getMessage());
             return $verifiedPage('error');
         }
-    })->name('api.verification.verify')->middleware('signed');
+    })->name('api.verification.verify')->middleware('signed:relative');
 
 
-    // Resend verification email (unauthenticated - for users who just registered)
+    // Resend verification email (unauthenticated - for users who just registered).
+    // Same reply whether or not the address has an account, so it can't be used to look up users.
     Route::post('/verification-notification', function (Request $request) {
         try {
             $request->validate([
-                'email' => 'required|email|exists:users,email',
-            ], [
-                'email.exists' => 'We could not find a user with that email address.',
+                'email' => 'required|email',
             ]);
 
             $user = User::where('email', $request->email)->first();
 
-            if (!$user) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'We could not find a user with that email address.'
-                ], 404);
+            if ($user && ! $user->hasVerifiedEmail()) {
+                $user->notify(new \App\Notifications\Api\ApiVerifyEmailNotification());
             }
-
-            if ($user->hasVerifiedEmail()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Email already verified'
-                ], 400);
-            }
-
-            $user->notify(new \App\Notifications\Api\ApiVerifyEmailNotification());
 
             return response()->json([
                 'success' => true,
-                'message' => 'Verification link sent successfully'
+                'message' => 'If that email needs verifying, we have sent a new link. Please check your inbox.'
             ]);
 
         } catch (ValidationException $e) {
@@ -637,6 +625,9 @@ Route::prefix('product')->group(function () {
     Route::get('/{id}/share-meta', function (Request $request, $id) {
         try {
             $product = Product::with('user')->findOrFail($id);
+            if (! $product->isPubliclyListed()) {
+                throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(Product::class, [$id]);
+            }
 
             // Check if request is from Facebook/Meta crawler
             $userAgent = $request->header('User-Agent', '');
@@ -1115,6 +1106,8 @@ Route::middleware('auth:sanctum')->prefix('product')->group(function () {
                 'images' => 'required|array|min:1',
                 'images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:8192',
                 'meta_data' => 'sometimes|array',
+                'meta_data.royalties' => 'sometimes|nullable|numeric|min:0|max:100000',
+                'meta_data.weight' => 'sometimes|nullable|numeric|min:0',
                 'is_community_uploaded' => 'sometimes|boolean',
                 'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
                 'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
@@ -1953,6 +1946,12 @@ Route::post('/create-checkout-session', function (Request $request) {
             if (! $cart->product) {
                 continue;
             }
+            if (! $cart->product->isVisibleTo($user)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'An item in your cart is no longer available. Please remove it and try again.',
+                ], 422);
+            }
             $blocked = \App\Services\Design\Studio\StudioContentPolicy::refusalForProduct($cart->product);
             if ($blocked !== null) {
                 return response()->json([
@@ -2326,11 +2325,11 @@ Route::get('/checkout-session', function (Request $request) {
 })->middleware(['auth:sanctum', 'permission:checkout.view,web']);
 
 Route::post('/apply-discount', [CheckoutDiscountController::class, 'apply'])
-    ->middleware('permission:checkout.create,web');
+    ->middleware(['permission:checkout.create,web', 'throttle:discount-codes']);
 Route::post('/remove-discount', [CheckoutDiscountController::class, 'remove'])
     ->middleware('permission:checkout.create,web');
 Route::post('/preview-discount', [CheckoutDiscountController::class, 'preview'])
-    ->middleware('permission:checkout.view,web');
+    ->middleware(['permission:checkout.view,web', 'throttle:discount-codes']);
 
 Route::post('/place', function (Request $request) {
     try {
@@ -3687,7 +3686,7 @@ Route::get('/', function (Request $request) {
             });
         }   
         $orders = $query->orderBy('created_at', 'desc')
-            ->paginate($request->input('per_page', 15));
+            ->paginate(min(100, max(1, (int) $request->input('per_page', 15))));
 
         $imageUrlService = new ImageUrlService();
         $trackingPresenter = new OrderCustomerTrackingPresenter;
@@ -4160,11 +4159,27 @@ Route::prefix('stripe/callback')->group(function () {
             }
 
             // Check if payment was successful
-            if ($session->payment_status === 'paid' && $order->payment_status !== 'paid') {
-                // Update payment status
-                $order->update([
-                    'payment_status' => 'paid',
+            if ($session->payment_status === 'paid'
+                && abs((int) $session->amount_total - (int) round((float) $order->amount * 100)) > 1) {
+                Log::critical('Stripe callback: paid amount does not match order total', [
+                    'order_id' => $order->id,
+                    'session_id' => $sessionId,
+                    'amount_total' => $session->amount_total,
+                    'currency' => $session->currency,
+                    'order_amount' => $order->amount,
                 ]);
+
+                return redirect()->away(env('API_FRONTEND_URL', 'https://takshila.co') . '/order-failed?error=payment_review');
+            }
+
+            // Flip to paid atomically so a repeated or concurrent callback can't run the follow-up work twice.
+            $markedPaid = $session->payment_status === 'paid'
+                && Order::whereKey($order->id)
+                    ->where(fn ($query) => $query->whereNull('payment_status')->orWhere('payment_status', '!=', 'paid'))
+                    ->update(['payment_status' => 'paid', 'updated_at' => now()]) === 1;
+
+            if ($markedPaid) {
+                $order->refresh();
 
                 try {
                     app(\App\Services\PlatformNotificationDispatcher::class)
@@ -4603,7 +4618,7 @@ Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-
             $user = $request->user();
 
             // Get pagination parameters
-            $perPage = $request->get('per_page', 12);
+            $perPage = min(100, max(1, (int) $request->get('per_page', 12)));
             $page = $request->get('page', 1);
 
             $categoryIds = Product::categoryIdsFromRequest($request);
@@ -4703,10 +4718,36 @@ Route::middleware(['auth:sanctum', 'permission:products.view,web'])->prefix('my-
     });
 });
 
+// Uptime check for the Takshila hub (Product health). Signed callers also get the studio's AI state.
+Route::get('/health', [\App\Http\Controllers\Api\HealthController::class, 'show'])->middleware('throttle:60,1,health');
+
 // Calculation API Routes
 Route::prefix('calculate')->group(function () {
 
-    // Calculate jewelry price
+    // Many quotes in one request (the studio's "from" prices for every stone type). Up to 12
+    // items, each priced exactly like /price; one bad item does not fail the others.
+    Route::post('/prices', function (Request $request) {
+        $request->validate([
+            'items' => 'required|array|min:1|max:12',
+            'items.*' => 'array',
+        ]);
+        $quotes = app(\App\Services\PriceQuoteService::class);
+        $results = [];
+        foreach ($request->input('items') as $item) {
+            try {
+                $results[] = ['success' => true, 'data' => $quotes->quote((array) $item)];
+            } catch (ValidationException $e) {
+                $results[] = ['success' => false, 'message' => 'Validation failed', 'errors' => $e->errors()];
+            } catch (\Throwable $e) {
+                Log::error('Calculation API error (batch): '.$e->getMessage());
+                $results[] = ['success' => false, 'message' => 'Calculation failed'];
+            }
+        }
+
+        return response()->json(['success' => true, 'message' => 'success', 'data' => ['quotes' => $results]]);
+    })->middleware('throttle:60,1,calculate-prices');
+
+    // Calculate jewelry price. Keep in step with App\Services\PriceQuoteService (used by /prices).
     Route::post('/price', function (Request $request) {
         try {
             // Validate request
@@ -4954,8 +4995,12 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'totalCaratWeight' => 'required|numeric|min:0',
                 'ringDesign' => 'sometimes|string',
                 'ringSize' => 'sometimes|numeric',
+                'weight' => 'sometimes|nullable|numeric|min:0',
+                'sideStoneCarat' => 'sometimes|nullable|numeric|min:0',
+                'lengthInches' => 'sometimes|nullable|numeric|min:0',
                 'price' => 'sometimes|numeric|min:0',
                 'commission' => 'sometimes|numeric|min:0',
+                'royalties' => 'sometimes|nullable|numeric|min:0|max:100000',
                 'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
                 'category_slug' => ['nullable', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
                 'product_type_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->where('status', 1)],
@@ -5002,9 +5047,9 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'ringSize' => $request->ringSize ?? null,
                 'weight' => $request->weight ?? null,
                 'lengthInches' => $request->lengthInches ?? null,
-                'price' => $request->price ?? 0,
+                'price' => 0,
                 'commission' => $request->commission ?? 0,
-                'royalties' => $request->royalties ?? 0,
+                'royalties' => (float) ($request->royalties ?? 0),
                 'category_id' => $request->input('product_type_id') ?? $request->input('category_id'),
                 'category_slug' => $request->input('product_type_slug') ?? $request->input('category_slug'),
                 'product_type_id' => $request->input('product_type_id'),
@@ -5013,6 +5058,15 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'editPrompt' => $request->input('editPrompt'),
                 'referenceImageUrl' => $request->input('referenceImageUrl'),
                 ];
+
+            // The stored price is what the shop shows when it cannot price the design itself, so never take it from the client.
+            $calculationInput = Product::priceCalculationInput($data);
+            if ($calculationInput !== null) {
+                $calculated = (new \App\Services\JewelryCalculationService())->calculatePrice($calculationInput);
+                if ($calculated['success']) {
+                    $data['price'] = round((float) $calculated['totalPrice'] + $data['royalties'], 2);
+                }
+            }
 
             // Create a request with JSON content (as controller expects)
             $jsonRequest = Request::create('/generate-image', 'POST', [], [], [], [], json_encode($data));
@@ -5120,7 +5174,7 @@ Route::middleware('auth:sanctum')->prefix('generate')->group(function () {
                 'error' => $e->getMessage()
             ], 500);
         }
-    })->middleware('permission:ai.image.generate,web');
+    })->middleware(['throttle:ai-image', 'permission:ai.image.generate,web']);
 });
 
 // Design Studio chat: understand a message (one text-model call), make three directions,
@@ -5145,111 +5199,7 @@ Route::middleware('auth:sanctum')->prefix('studio')->group(function () {
 
 // Blog API Routes (Public)
 Route::prefix('blog')->group(function () {
-
-    // Get all published blogs (paginated)
-    Route::get('/', function (Request $request) {
-        try {
-            $perPage = $request->get('per_page', 10);
-            $page = $request->get('page', 1);
-
-            $blogs = \App\Models\Blog::where('is_published', true)
-                ->latest('published_at')
-                ->paginate($perPage, ['*'], 'page', $page);
-
-            $imageUrlService = new ImageUrlService();
-            $data = $blogs->map(function ($blog) use ($imageUrlService) {
-                return [
-                    'id' => $blog->id,
-                    'title' => $blog->title,
-                    'author_name' => $blog->author_name,
-                    'author_about' => $blog->author_about,
-                    'author_image' => $blog->author_image ? $imageUrlService->getImageUrl($blog->author_image) : null,
-                    'meta_title' => $blog->meta_title,
-                    'meta_description' => $blog->meta_description,
-                    'canonical_url' => $blog->canonical_url,
-                    'slug' => $blog->slug,
-                    'content' => $blog->content,
-                    'left_cta_section' => $blog->left_cta_section,
-                    'sources' => $blog->sources ?? [],
-                    'citation_text' => $blog->citation_text,
-                    'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
-                    'published_at' => $blog->published_at ? $blog->published_at->format('Y-m-d H:i:s') : null,
-                    'created_at' => $blog->created_at->format('Y-m-d H:i:s'),
-                ];
-            });
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'blogs' => $data,
-                    'pagination' => [
-                        'current_page' => $blogs->currentPage(),
-                        'last_page' => $blogs->lastPage(),
-                        'per_page' => $blogs->perPage(),
-                        'total' => $blogs->total(),
-                        'from' => $blogs->firstItem(),
-                        'to' => $blogs->lastItem(),
-                    ]
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            Log::error('Blog API error: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch blogs',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
-
-    // Get single blog by slug
-    Route::get('/{slug}', function ($slug) {
-        try {
-            $blog = \App\Models\Blog::where('slug', $slug)
-                ->where('is_published', true)
-                ->firstOrFail();
-
-            $imageUrlService = new ImageUrlService();
-
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'blog' => [
-                        'id' => $blog->id,
-                        'title' => $blog->title,
-                        'author_name' => $blog->author_name,
-                        'author_about' => $blog->author_about,
-                        'author_image' => $blog->author_image ? $imageUrlService->getImageUrl($blog->author_image) : null,
-                        'meta_title' => $blog->meta_title,
-                        'meta_description' => $blog->meta_description,
-                        'canonical_url' => $blog->canonical_url,
-                        'slug' => $blog->slug,
-                        'content' => $blog->content,
-                        'sections' => $blog->sections ?? [],
-                        'left_cta_section' => $blog->left_cta_section,
-                        'sources' => $blog->sources ?? [],
-                        'citation_text' => $blog->citation_text,
-                        'thumbnail' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
-                        'published_at' => $blog->published_at ? $blog->published_at->format('Y-m-d H:i:s') : null,
-                        'created_at' => $blog->created_at->format('Y-m-d H:i:s'),
-                        'updated_at' => $blog->updated_at->format('Y-m-d H:i:s'),
-                    ]
-                ]
-            ]);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Blog not found'
-            ], 404);
-        } catch (\Exception $e) {
-            Log::error('Blog API error: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to fetch blog',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    });
+    Route::get('/', [ApiBlogController::class, 'index']);
+    Route::get('/topics/{slug}', [ApiBlogController::class, 'topic']);
+    Route::get('/{slug}', [ApiBlogController::class, 'show']);
 });

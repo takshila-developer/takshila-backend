@@ -43,6 +43,18 @@ return [
             'after_commit' => false,
         ],
 
+        // Design Studio images (GenerateStudioDirection). An image may take up to ~110 s, so a job is
+        // only handed to another worker after 180 s: a running render must never be paid for twice.
+        // Worker: php artisan queue:work studio --queue=studio --timeout=150 --tries=2
+        'studio' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => env('STUDIO_QUEUE', 'studio'),
+            'retry_after' => 180,
+            'after_commit' => true,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

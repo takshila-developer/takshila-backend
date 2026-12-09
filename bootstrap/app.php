@@ -54,6 +54,18 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Admin/API hosts must never show up in search results (takshila.co is the only indexable site).
         $middleware->append(\App\Http\Middleware\NoIndexResponses::class);
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->append(\App\Http\Middleware\RedactServerErrorDetails::class);
+
+        // Only answer for our own host names, so redirects and emailed links can't be pointed elsewhere
+        // through a forged Host header. APP_URL's host is always trusted; add others with TRUSTED_HOSTS.
+        $middleware->trustHosts(at: fn () => array_map(
+            fn (string $host): string => '^'.preg_quote($host).'$',
+            array_values(array_unique(array_filter([
+                parse_url((string) config('app.url'), PHP_URL_HOST),
+                ...config('app.trusted_hosts', []),
+            ]))),
+        ), subdomains: false);
 
         // IMPORTANT:
         // Don't replace the default "web" middleware stack. Sanctum's SPA cookie auth

@@ -132,6 +132,16 @@ class HubTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_nothing_is_sent_about_takshila_co_addresses(): void
+    {
+        Queue::fake();
+
+        app(HubEvents::class)->send('login', $this->user(['email' => 'ana@takshila.co']));
+        app(HubEvents::class)->sendForEmail('contact_form_submitted', 'Ops@Takshila.co', 'Ops', ['message' => 'Test']);
+
+        Queue::assertNothingPushed();
+    }
+
     public function test_addresses_become_a_country_code_and_state_name(): void
     {
         $place = new \ReflectionMethod(HubEvents::class, 'place');
@@ -176,23 +186,26 @@ class HubTest extends TestCase
                 ['event' => 'page_view', 'event_id' => (string) Str::uuid(), 'ms_ago' => 1500, 'properties' => ['page_path' => '/shop', 'page_title' => 'Shop']],
                 ['event' => 'order_completed', 'event_id' => (string) Str::uuid(), 'properties' => ['revenue' => 99999]],
                 ['event' => 'checkout_started', 'event_id' => (string) Str::uuid(), 'properties' => ['value' => 640, 'item_count' => 1, 'product_ids' => ['12']]],
+                ['event' => 'cart_viewed', 'event_id' => (string) Str::uuid(), 'properties' => ['item_count' => 2, 'cart_value' => 1280.5]],
             ],
             'attribution' => ['utm_source' => 'instagram', 'landing_page' => '/design-studio'],
         ], ['X-Timezone' => 'America/New_York'])
             ->assertStatus(202)
-            ->assertJson(['accepted' => 2]);
+            ->assertJson(['accepted' => 3]);
 
         Queue::assertPushed(SendToHub::class, function (SendToHub $job) {
-            [$view, $checkout] = $job->events;
+            [$view, $checkout, $cart] = $job->events;
 
-            return count($job->events) === 2
+            return count($job->events) === 3
                 && $view['event'] === 'page_view'
                 && $view['properties'] === ['path' => '/shop']
                 && $view['user']['id'] === '987654321'
                 && $view['user']['timezone'] === 'America/New_York'
                 && $view['attribution'] === ['utm_source' => 'instagram', 'landing_page' => '/design-studio']
                 && $checkout['event'] === 'checkout_started'
-                && $checkout['properties'] === ['cart_value' => 640, 'item_count' => 1];
+                && $checkout['properties'] === ['cart_value' => 640, 'item_count' => 1]
+                && $cart['event'] === 'cart_viewed'
+                && $cart['properties'] === ['cart_value' => 1280.5, 'item_count' => 2];
         });
     }
 

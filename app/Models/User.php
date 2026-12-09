@@ -156,14 +156,21 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function isInternalForAnalytics(): bool
     {
-        $domain = strtolower((string) substr(strrchr((string) $this->email, '@') ?: '', 1));
-        if ($domain !== '' && in_array($domain, config('amplitude.internal_email_domains', []), true)) {
+        if (self::isStaffEmail($this->email)) {
             return true;
         }
 
         $this->loadMissing('roles');
 
         return $this->roles->contains(fn ($role) => $role->guard_name === AdminPermissions::GUARD);
+    }
+
+    /** anyone@takshila.co: no events about them are sent to Amplitude, GA4 or the hub. */
+    public static function isStaffEmail(?string $email): bool
+    {
+        $domain = strtolower((string) substr(strrchr(trim((string) $email), '@') ?: '', 1));
+
+        return $domain !== '' && in_array($domain, config('amplitude.internal_email_domains', []), true);
     }
 
     /** An active newsletter subscription (Amplitude marketing_opt_in). */

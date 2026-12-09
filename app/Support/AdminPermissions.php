@@ -262,4 +262,20 @@ class AdminPermissions
             ->where('guard_name', self::GUARD)
             ->exists();
     }
+
+    public static function isSuperAdmin(?User $user): bool
+    {
+        return (bool) $user?->hasRole(self::SUPER_ADMIN_ROLE, self::GUARD);
+    }
+
+    /** Staff accounts, roles and permissions are managed by superadmins only, so no permission can grant more. */
+    public static function abortUnlessSuperAdmin(?User $user): void
+    {
+        abort_unless(self::isSuperAdmin($user), 403, 'Only a superadmin can manage staff accounts, roles and permissions.');
+    }
+
+    public static function isStaff(User $user): bool
+    {
+        return $user->roles()->where('guard_name', self::GUARD)->exists();
+    }
 }

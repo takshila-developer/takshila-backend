@@ -19,6 +19,15 @@ class CmsController extends Controller
     public function show(string $page, CmsProductCards $productCards): JsonResponse
     {
         $sections = CmsSection::renderedForPage($page);
+        foreach (['hero', CmsSection::SECTION_ENGAGEMENT_RINGS_BANNER] as $heroSectionKey) {
+            if (isset($sections[$heroSectionKey]) && is_array($sections[$heroSectionKey])) {
+                $sections[$heroSectionKey] = CmsSection::normalizeHeroMedia($sections[$heroSectionKey]);
+                $sections[$heroSectionKey]['is_video'] = $this->isVideoMedia(
+                    $sections[$heroSectionKey]['hero_media']
+                );
+            }
+        }
+
         $community = $sections['press_community']['community'] ?? null;
 
         if (is_array($community)) {
@@ -52,6 +61,13 @@ class CmsController extends Controller
             'page' => $page,
             'sections' => $sections,
         ]);
+    }
+
+    private function isVideoMedia(string $media): bool
+    {
+        $extension = strtolower(pathinfo(parse_url($media, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
+
+        return in_array($extension, ['mp4', 'mov', 'webm'], true);
     }
 
     /**

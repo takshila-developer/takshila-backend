@@ -10,9 +10,10 @@ final class StudioCards
 {
     /**
      * @param  array<string, mixed>  $spec
+     * @param  ?string  $reply  a checked line from the model (StudioReply), used before the template's lead-in
      * @return array<string, mixed>
      */
-    public static function understand(array $spec, bool $vague, bool $hasReference = false, ?string $refusal = null): array
+    public static function understand(array $spec, bool $vague, bool $hasReference = false, ?string $refusal = null, ?string $reply = null): array
     {
         if ($refusal !== null) {
             return [
@@ -26,6 +27,8 @@ final class StudioCards
 
         $tags = StudioPack::tags($spec);
         $text = match (true) {
+            $reply !== null && ! $vague => $reply.' I have everything I need to start.',
+            $reply !== null => $reply.' A couple of quick questions will help me get it just right.',
             ! $vague => 'Lovely, I have everything I need to start.',
             $tags !== [] => 'Here’s what I’ve got so far. A couple of quick questions will help me get it just right.',
             default => 'That’s a little open, so here are a few quick questions to get us started.',
@@ -91,6 +94,26 @@ final class StudioCards
     public static function switchedText(string $title): string
     {
         return "Switched to ‘{$title}’. You’re back on v1 of this direction. Ask for a change anytime.";
+    }
+
+    public static function revertedText(string $label): string
+    {
+        return "Back to {$label}, as it was. Tell me what you’d like to change next.";
+    }
+
+    /**
+     * The answer to a question asked mid-design. No image is made and the design is unchanged.
+     *
+     * @return array<string, mixed>
+     */
+    public static function answer(?string $text): array
+    {
+        return [
+            'type' => 'answer',
+            'text' => ($text !== null && trim($text) !== '')
+                ? $text
+                : 'Good question. Our team can answer that in detail through Contact us. Meanwhile, tell me anything you’d like to change in the design.',
+        ];
     }
 
     public static function editedText(string $label, string $note): string

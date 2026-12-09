@@ -4,6 +4,8 @@ namespace App\Services\Ai\ImageGeneration;
 
 use App\Models\Account;
 use App\Models\Provider;
+use App\Services\Ai\ProviderError;
+use App\Services\Ai\RetryPolicy;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -51,6 +53,10 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
             'size' => (string) ($options['size'] ?? '1024x1024'),
             'n' => (int) ($options['n'] ?? 1),
         ];
+        $quality = trim((string) ($options['quality'] ?? ''));
+        if (in_array($quality, ['low', 'medium', 'high', 'auto'], true)) {
+            $payload['quality'] = $quality;
+        }
 
         // With input images (the design being edited, a customer sketch) the result must follow them.
         $images = [];
@@ -66,166 +72,129 @@ final class OpenAiImageGenerator implements ImageGeneratorInterface
             $payload['images'] = $images;
         }
 
-        $maxRetries = (int) ($options['max_retries'] ?? 3);
+        $maxRetries = max(1, (int) ($options['max_retries'] ?? 3));
+        $deadline = isset($options['deadline_at']) ? (float) $options['deadline_at'] : null;
 
-        for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
+        for ($attempt = 1; ; $attempt++) {
+            $timeout = RetryPolicy::timeout((int) ($options['timeout_seconds'] ?? 90), $deadline);
+            if ($timeout === null) {
+                throw new ProviderError('OpenAI image generation ran out of time.', ProviderError::TIMEOUT, null, 'openai');
+            }
+
+            $t0 = microtime(true);
             try {
-                $t0 = microtime(true);
-                $response = Http::timeout((int) ($options['timeout_seconds'] ?? 90))
+                $response = Http::timeout($timeout)
                     ->withHeaders([
                         'Content-Type' => 'application/json',
                         'Authorization' => "Bearer {$apiKey}",
                     ])
                     ->post($apiUrl, $payload);
-                $latencyMs = (int) round((microtime(true) - $t0) * 1000);
-
-                if ($response->failed()) {
-                    $status = $response->status();
-                    $body = $response->body();
-                    if (is_string($body) && mb_strlen($body) > 8000) {
-                        $body = mb_substr($body, 0, 8000) . '… [truncated]';
-                    }
-
-                    $json = null;
-                    try {
-                        $tmp = $response->json();
-                        $json = is_array($tmp) ? $tmp : null;
-                    } catch (\Throwable $ignored) {
-                        $json = null;
-                    }
-
-                    // Always log the real OpenAI error (status/body) for debugging.
-                    Log::error('OpenAI image generation HTTP failure', [
-                        'attempt' => $attempt,
-                        'max_retries' => $maxRetries,
-                        'status' => $status,
-                        'latency_ms' => $latencyMs,
-                        'model' => $model,
-                        'url' => $apiUrl,
-                        // Avoid logging secrets. Payload includes prompt, which is useful for reproducing.
-                        'payload' => array_diff_key($payload, ['images' => true]) + ['images_count' => count($images)],
-                        'response_json' => $json,
-                        'response_body' => $body,
-                    ]);
-
-                    if ($attempt === $maxRetries) {
-                        throw new \Exception("Image generation service is currently unavailable. Please try again in a few moments.");
-                    }
-
-                    sleep(min(2 * $attempt, 5));
-                    continue;
-                }
-
-                $responseData = $response->json();
-                $dataItem = is_array($responseData['data'][0] ?? null) ? $responseData['data'][0] : null;
-
-                $imageBinary = null;
-                $imageUrl = null;
-
-                if ($dataItem !== null) {
-                    $b64 = $dataItem['b64_json'] ?? null;
-                    if (is_string($b64) && trim($b64) !== '') {
-                        $decoded = base64_decode($b64, true);
-                        if (is_string($decoded) && $decoded !== '') {
-                            $imageBinary = $decoded;
-                        }
-                    }
-
-                    if ($imageBinary === null) {
-                        $url = $dataItem['url'] ?? null;
-                        if (is_string($url) && trim($url) !== '') {
-                            $imageUrl = $url;
-                        }
-                    }
-                }
-
-                if ($imageBinary === null && ($imageUrl === null || trim($imageUrl) === '')) {
-                    if ($attempt === $maxRetries) {
-                        throw new \Exception("Failed to generate image. Please try again.");
-                    }
-
-                    sleep(min(2 * $attempt, 5));
-                    continue;
-                }
-
-                $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
-
-                $this->recordOpenAiMonitoring(
-                    $model,
-                    isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : 0,
-                    isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : 0,
-                    $latencyMs,
-                );
-
-                return new ImageGenerationResult(
-                    provider: 'openai',
-                    model: $model,
-                    imageUrl: $imageUrl ?? '',
-                    imageBinary: $imageBinary,
-                    request: [
-                        'url' => $apiUrl,
-                        'payload' => $payload,
-                    ],
-                    response: is_array($responseData) ? $responseData : null,
-                    statusCode: $response->status(),
-                    latencyMs: $latencyMs,
-                    inputTokens: isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : null,
-                    outputTokens: isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : null,
-                    totalTokens: isset($usage['total_tokens']) ? (int) $usage['total_tokens'] : null,
-                );
             } catch (\Illuminate\Http\Client\ConnectionException $e) {
                 Log::warning('OpenAI image generation connection failure', [
                     'attempt' => $attempt,
-                    'max_retries' => $maxRetries,
                     'model' => $model,
                     'url' => $apiUrl,
+                    'timeout' => $timeout,
                     'message' => $e->getMessage(),
                 ]);
-                if ($attempt === $maxRetries) {
-                    throw new \Exception("Unable to connect to image generation service. Please check your internet connection and try again.");
+                // A request we stopped waiting for may still be billed, so it is never sent again.
+                if (RetryPolicy::isTimeout($e)) {
+                    throw new ProviderError('OpenAI image generation timed out.', ProviderError::TIMEOUT, null, 'openai', $e);
                 }
-
-                sleep(min(2 * $attempt, 5));
-                continue;
-            } catch (\Exception $e) {
-                Log::error('OpenAI image generation unexpected exception', [
-                    'attempt' => $attempt,
-                    'max_retries' => $maxRetries,
-                    'model' => $model,
-                    'url' => $apiUrl,
-                    'message' => $e->getMessage(),
-                    'exception' => get_class($e),
-                ]);
-                if (
-                    strpos($e->getMessage(), 'Image generation service') !== false ||
-                    strpos($e->getMessage(), 'Unable to connect') !== false ||
-                    strpos($e->getMessage(), 'Failed to generate') !== false
-                ) {
-                    if ($attempt === $maxRetries) {
-                        throw $e;
-                    }
-
-                    sleep(min(2 * $attempt, 5));
+                if ($attempt < $maxRetries && RetryPolicy::pause($attempt, $deadline)) {
                     continue;
                 }
+                throw new ProviderError('OpenAI could not be reached.', ProviderError::SERVER, null, 'openai', $e);
+            }
+            $latencyMs = (int) round((microtime(true) - $t0) * 1000);
 
-                if ($attempt === $maxRetries) {
-                    if (
-                        strpos($e->getMessage(), 'timeout') !== false ||
-                        strpos($e->getMessage(), 'timed out') !== false ||
-                        strpos($e->getMessage(), 'cURL error 28') !== false
-                    ) {
-                        throw new \Exception("Image generation is taking longer than expected. Please try again.");
-                    }
-                    throw new \Exception("Unable to generate image at this time. Please try again later.");
+            if ($response->failed()) {
+                $status = $response->status();
+                $body = (string) $response->body();
+                $error = ProviderError::fromResponse('openai', $status, $body);
+                if (mb_strlen($body) > 8000) {
+                    $body = mb_substr($body, 0, 8000).'… [truncated]';
+                }
+                $json = null;
+                try {
+                    $tmp = $response->json();
+                    $json = is_array($tmp) ? $tmp : null;
+                } catch (\Throwable) {
+                    $json = null;
                 }
 
-                sleep(min(2 * $attempt, 5));
-                continue;
-            }
-        }
+                Log::error('OpenAI image generation HTTP failure', [
+                    'attempt' => $attempt,
+                    'kind' => $error->kind,
+                    'status' => $status,
+                    'latency_ms' => $latencyMs,
+                    'model' => $model,
+                    'url' => $apiUrl,
+                    // Avoid logging secrets. Payload includes prompt, which is useful for reproducing.
+                    'payload' => array_diff_key($payload, ['images' => true]) + ['images_count' => count($images)],
+                    'response_json' => $json,
+                    'response_body' => $body,
+                ]);
 
-        throw new \Exception("Unable to generate image after multiple attempts. Please try again in a few moments.");
+                if ($error->retryable() && $attempt < $maxRetries && RetryPolicy::pause($attempt, $deadline)) {
+                    continue;
+                }
+                throw $error;
+            }
+
+            $responseData = $response->json();
+            $dataItem = is_array($responseData['data'][0] ?? null) ? $responseData['data'][0] : null;
+
+            $imageBinary = null;
+            $imageUrl = null;
+
+            if ($dataItem !== null) {
+                $b64 = $dataItem['b64_json'] ?? null;
+                if (is_string($b64) && trim($b64) !== '') {
+                    $decoded = base64_decode($b64, true);
+                    if (is_string($decoded) && $decoded !== '') {
+                        $imageBinary = $decoded;
+                    }
+                }
+
+                if ($imageBinary === null) {
+                    $url = $dataItem['url'] ?? null;
+                    if (is_string($url) && trim($url) !== '') {
+                        $imageUrl = $url;
+                    }
+                }
+            }
+
+            if ($imageBinary === null && ($imageUrl === null || trim($imageUrl) === '')) {
+                throw new ProviderError('OpenAI returned no image.', ProviderError::EMPTY, $response->status(), 'openai');
+            }
+
+            $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+
+            $this->recordOpenAiMonitoring(
+                $model,
+                isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : 0,
+                isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : 0,
+                $latencyMs,
+            );
+
+            return new ImageGenerationResult(
+                provider: 'openai',
+                model: $model,
+                imageUrl: $imageUrl ?? '',
+                imageBinary: $imageBinary,
+                request: [
+                    'url' => $apiUrl,
+                    'payload' => $payload,
+                ],
+                response: is_array($responseData) ? $responseData : null,
+                statusCode: $response->status(),
+                latencyMs: $latencyMs,
+                inputTokens: isset($usage['input_tokens']) ? (int) $usage['input_tokens'] : null,
+                outputTokens: isset($usage['output_tokens']) ? (int) $usage['output_tokens'] : null,
+                totalTokens: isset($usage['total_tokens']) ? (int) $usage['total_tokens'] : null,
+            );
+        }
     }
 
     private function recordOpenAiMonitoring(string $model, int $tokensIn, int $tokensOut, int $latencyMs): void

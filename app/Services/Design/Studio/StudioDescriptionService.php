@@ -62,6 +62,7 @@ class StudioDescriptionService
             'piece' => $spec['category'] ?? 'Ring',
             'metal' => $words['metal'],
             'center_stone' => $words['stone'] ?? 'none, polished metal only',
+            'side_stones' => $words['side'],
             'style' => $spec['style'] ?? null,
             'occasion' => $spec['occasion'] ?? null,
             'details' => $spec['details'] ?? [],

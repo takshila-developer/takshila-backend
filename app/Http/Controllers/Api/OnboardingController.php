@@ -66,7 +66,7 @@ class OnboardingController extends Controller
             'product_type_slug' => ['sometimes', 'string', 'max:64', Rule::exists('categories', 'slug')->where('status', 1)],
         ]);
 
-        $perPage = $request->input('per_page', 12);
+        $perPage = min(100, max(1, (int) $request->input('per_page', 12)));
         $page = $request->input('page', 1);
 
         // Get products that are active and community uploaded

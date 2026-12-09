@@ -298,9 +298,6 @@ class UserPermissions
                 'artisan.orders.view',
                 'artisan.orders.update',
                 'artisan.categories.view',
-                'artisan.categories.create',
-                'artisan.categories.update',
-                'artisan.categories.delete',
             ],
             self::AFFILIATE_ROLE => [
                 'affiliate.access',

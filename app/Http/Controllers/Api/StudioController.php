@@ -20,9 +20,17 @@ class StudioController extends Controller
 {
     public function __construct(private readonly StudioSessionService $studio) {}
 
-    public function pack(): JsonResponse
+    public function pack(Request $request): JsonResponse
     {
-        return $this->ok(StudioPack::describe());
+        $pack = StudioPack::describe();
+        $etag = '"'.sha1((string) json_encode($pack)).'"';
+        // The pack only changes with a deploy: browsers keep it for a day and revalidate cheaply.
+        $headers = ['Cache-Control' => 'private, max-age=86400', 'ETag' => $etag];
+        if (trim((string) $request->header('If-None-Match')) === $etag) {
+            return response()->json(null, 304, $headers);
+        }
+
+        return $this->ok($pack)->withHeaders($headers);
     }
 
     public function index(Request $request): JsonResponse
@@ -98,7 +106,7 @@ class StudioController extends Controller
             $data['session_id'],
             $data,
             $request->file('reference_image'),
-        ));
+        ), 200, fn (array $result) => ! empty($result['pending']) ? 202 : 200);
     }
 
     public function versions(Request $request): JsonResponse
@@ -145,11 +153,14 @@ class StudioController extends Controller
      * Runs a studio action and turns its outcome into the uniform JSON envelope.
      *
      * @param  \Closure(): array<string, mixed>  $work
+     * @param  (\Closure(array<string, mixed>): int)|null  $statusFor  a status that depends on the result (202 for queued work)
      */
-    private function respond(\Closure $work, int $status = 200): JsonResponse
+    private function respond(\Closure $work, int $status = 200, ?\Closure $statusFor = null): JsonResponse
     {
         try {
-            return $this->ok($work(), $status);
+            $result = $work();
+
+            return $this->ok($result, $statusFor ? $statusFor($result) : $status);
         } catch (StudioException $e) {
             return response()->json(array_filter([
                 'success' => false,

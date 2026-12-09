@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Services\ImageUrlService;
 use App\Support\Countries;
+use App\Support\SafeHtml;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -64,6 +66,15 @@ class JobPosting extends Model
     public function applications(): HasMany
     {
         return $this->hasMany(JobApplication::class);
+    }
+
+    /** Rendered as HTML on the careers page and in the admin portal, so it is sanitised on the way in and out. */
+    protected function description(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => SafeHtml::clean($value),
+            set: fn (?string $value) => SafeHtml::clean($value),
+        );
     }
 
     public function scopePublished($query)

@@ -45,7 +45,7 @@ class WishlistController extends SavedProductItemController
             }
 
             $user = Auth::user();
-            $resolved = (new CartProductOptionsService())->resolve($product, $request);
+            $resolved = (new CartProductOptionsService())->resolve($product, $request, strict: false);
 
             $wishlistItem = Wishlist::updateOrCreate(
                 [

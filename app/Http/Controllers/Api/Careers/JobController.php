@@ -44,7 +44,7 @@ class JobController extends Controller
                 $query->where('employment_type', $request->input('employment_type'));
             }
 
-            $perPage = min((int) $request->input('per_page', 50), 100);
+            $perPage = min(100, max(1, (int) $request->input('per_page', 50)));
             $jobs = $query->paginate($perPage);
 
             $data = $jobs->getCollection()->map(fn (JobPosting $job) => $job->forApi());

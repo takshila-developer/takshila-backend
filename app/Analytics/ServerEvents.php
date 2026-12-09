@@ -18,9 +18,11 @@ class ServerEvents
      * **P0** · Payment succeeds. Send from the server once per order, with revenue, so Amplitude revenue charts work.
      *
      * @param  string  $orderId  Order number, e.g. ORD20261201…
+     * @param  int|float  $revenue  Order total in USD
      * @param  string  $designId  Studio design of the first custom item
      * @param  string  $paymentMethod  Stripe payment method type: card, klarna, affirm, amazon_pay, afterpay_clearpay…
      * @param  list<string>  $productIds  Database ids (as strings) of the products, one per piece
+     * @param  string  $productId  The main piece (the studio design, else the first piece); also sent as Amplitude's top-level productId
      */
     public function orderCompleted(
         Actor $actor,
@@ -37,6 +39,7 @@ class ServerEvents
         ?string $deliveryOption = null,
         ?string $paymentMethod = null,
         ?array $productIds = null,
+        ?string $productId = null,
     ): void {
         $this->amplitude->track('order_completed', $actor, [
             'order_id' => $orderId,
@@ -52,6 +55,7 @@ class ServerEvents
             'delivery_option' => $deliveryOption,
             'payment_method' => $paymentMethod,
             'product_ids' => $productIds,
+            'product_id' => $productId,
         ], [
             // Same id = same event: a retried request or a repeated click is counted once.
             'insert_id' => 'order_completed:'.$orderId,
@@ -60,6 +64,7 @@ class ServerEvents
             'price' => $revenue,
             'quantity' => 1,
             'revenueType' => 'purchase',
+            'productId' => $productId,
         ]);
     }
 

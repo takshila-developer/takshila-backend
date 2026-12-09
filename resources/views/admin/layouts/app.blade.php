@@ -263,8 +263,12 @@
                         </li>
                         @endcanany
                         @can('blogs.view')
-                        <li>
-                            <a href="{{ route('admin.blogs.index') }}" class="waves-effect"><i class="far fa-newspaper"></i><span>Blogs</span></a>
+                        <li class="{{ request()->routeIs('admin.blogs.*', 'admin.blog-topics.*') ? 'mm-active' : '' }}">
+                            <a href="javascript: void(0);" class="has-arrow waves-effect"><i class="far fa-newspaper"></i><span>Blogs</span></a>
+                            <ul class="sub-menu" aria-expanded="false">
+                                <li><a href="{{ route('admin.blogs.index') }}">All Blogs</a></li>
+                                <li><a href="{{ route('admin.blog-topics.index') }}">Topics</a></li>
+                            </ul>
                         </li>
                         @endcan
                         @can('discounts.view')

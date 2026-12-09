@@ -73,7 +73,7 @@ class CommunityController extends Controller
                 ]);
             }
 
-            $perPage = max(1, (int) $request->get('per_page', 12));
+            $perPage = min(100, max(1, (int) $request->get('per_page', 12)));
             $page = max(1, (int) $request->get('page', 1));
             $user = auth('sanctum')->user();
 

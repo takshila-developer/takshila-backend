@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\OrderItem;
 use App\Services\Order\OrderItemTrackingService;
+use App\Support\UploadSignature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -29,6 +30,8 @@ class OrderProductionStageController extends Controller
 
                     if (! in_array($extension, $allowedExtensions, true)) {
                         $fail('Each file must be an image, video, PDF, ZIP, GLB, or STL.');
+                    } elseif (! UploadSignature::matches($value, $extension)) {
+                        $fail('The file is not a valid ' . strtoupper($extension) . ' file.');
                     }
                 },
             ],

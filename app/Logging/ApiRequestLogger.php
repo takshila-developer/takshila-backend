@@ -142,7 +142,6 @@ class ApiRequestLogger
 
         return [
             'id' => $user?->getAuthIdentifier(),
-            'email' => $user?->email,
             'authenticated' => Auth::check(),
         ];
     }
@@ -202,7 +201,7 @@ class ApiRequestLogger
      */
     private function extractResponseBody(Response $response, ?string $content, int $status): mixed
     {
-        if (! config('cloudwatch.log_response_body', true)) {
+        if (! config('cloudwatch.log_response_body', false) && $status < 400) {
             return ['_omitted' => true, 'reason' => 'disabled'];
         }
 

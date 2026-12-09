@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Cookie as SymfonyCookie;
 
@@ -32,6 +33,21 @@ class RefreshTokenService
     public function lifetimeMinutes(): int
     {
         return max(1, (int) config('session.lifetime', 21600));
+    }
+
+    /** Signs the user out everywhere: refresh cookies, API tokens and, with the database driver, sessions. */
+    public function revokeAllFor(User $user): void
+    {
+        AuthRefreshToken::query()
+            ->where('user_id', $user->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        $user->tokens()->delete();
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+        }
     }
 
     public function issue(Request $request, User $user): SymfonyCookie

@@ -15,7 +15,8 @@ return [
     // (e.g. 'analytics') once a worker runs it: `queue:work --queue=default,analytics`.
     'queue' => env('AMPLITUDE_QUEUE', 'default'),
 
-    // Emails on these domains are flagged is_internal = true (User::isInternalForAnalytics).
-    // Anyone holding a role on the admin guard (portal staff) is flagged as well.
+    // Events about emails on these domains are not sent at all (User::isStaffEmail): not to
+    // Amplitude, GA4 or the hub. Anyone holding a role on the admin guard (portal staff) is
+    // still tracked, flagged is_internal = true (User::isInternalForAnalytics).
     'internal_email_domains' => ['takshila.co'],
 ];

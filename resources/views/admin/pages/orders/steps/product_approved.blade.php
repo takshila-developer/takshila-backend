@@ -45,7 +45,7 @@
                             <div class="file-preview-item">
                                 @if ($isImage)
                                     <img src="{{ $file['url'] }}" alt="{{ $file['name'] ?? 'File' }}"
-                                        onclick="window.open('{{ $file['url'] }}', '_blank')" style="cursor: pointer;">
+                                        onclick="window.open(@js($file['url']), '_blank')" style="cursor: pointer;">
                                 @elseif($isVideo)
                                     <video controls style="width: 100%; height: 150px;">
                                         <source src="{{ $file['url'] }}" type="video/{{ $extension }}">

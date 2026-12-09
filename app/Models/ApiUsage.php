@@ -21,6 +21,7 @@ class ApiUsage extends Model
         'ai_model_id',
         'account_id',
         'product_id',
+        'design_session_id',
         'kind',
         'endpoint',
         'provider_code',

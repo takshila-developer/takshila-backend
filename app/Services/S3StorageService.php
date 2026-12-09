@@ -8,6 +8,25 @@ use Exception;
 
 class S3StorageService
 {
+    /** Types served inline. Anything else (HTML, SVG, scripts, unknown) is stored as an attachment so it never renders as a page. */
+    private const INLINE_TYPES_BY_EXTENSION = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'avif' => 'image/avif',
+        'mp4' => 'video/mp4',
+        'm4v' => 'video/x-m4v',
+        'mov' => 'video/quicktime',
+        'webm' => 'video/webm',
+        'avi' => 'video/x-msvideo',
+        'mkv' => 'video/x-matroska',
+        'pdf' => 'application/pdf',
+        'glb' => 'model/gltf-binary',
+        'stl' => 'model/stl',
+    ];
+
     private $s3Disk;
     private $publicDisk;
     private $useS3;
@@ -111,7 +130,7 @@ class S3StorageService
         try {
             // Put WITHOUT ACL options first. Buckets with "Bucket owner enforced"
             // reject PutObjectAcl / visibility and can fail the whole write.
-            $stored = $this->s3Disk->put($path, $content);
+            $stored = $this->s3Disk->put($path, $content, self::uploadOptions($path, $content));
 
             if (! $stored || ! $this->s3Disk->exists($path)) {
                 throw new Exception('S3 put failed or object missing after write: ' . $path);
@@ -143,6 +162,26 @@ class S3StorageService
 
             throw $e;
         }
+    }
+
+    /**
+     * S3 put options with an explicit Content-Type: from the extension when it is a known media type,
+     * otherwise from the bytes when those are a known media type, otherwise a download.
+     *
+     * @return array<string, string>
+     */
+    public static function uploadOptions(string $path, $content): array
+    {
+        $type = self::INLINE_TYPES_BY_EXTENSION[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? null;
+
+        if ($type === null && is_string($content) && $content !== '') {
+            $sniffed = (new \finfo(FILEINFO_MIME_TYPE))->buffer(substr($content, 0, 4096)) ?: '';
+            $type = in_array($sniffed, self::INLINE_TYPES_BY_EXTENSION, true) ? $sniffed : null;
+        }
+
+        return $type !== null
+            ? ['ContentType' => $type]
+            : ['ContentType' => 'application/octet-stream', 'ContentDisposition' => 'attachment'];
     }
 
     /**

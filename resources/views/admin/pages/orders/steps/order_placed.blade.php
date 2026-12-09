@@ -90,7 +90,7 @@
                         <div class="file-preview-item">
                             @if ($isImage)
                                 <img src="{{ $attachment['url'] }}" alt="Attachment"
-                                    onclick="window.open('{{ $attachment['url'] }}', '_blank')"
+                                    onclick="window.open(@js($attachment['url']), '_blank')"
                                     style="cursor: pointer;">
                             @else
                                 <div class="file-icon">
