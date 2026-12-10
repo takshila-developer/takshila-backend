@@ -50,6 +50,14 @@
                             </div>
 
                             <div class="mb-3">
+                                <label class="form-label">Description</label>
+                                <textarea name="description" class="form-control" rows="4" maxlength="5000" placeholder="Short description shown below the blog title">{{ old('description', $blog->description) }}</textarea>
+                                @error('description')
+                                    <div class="text-danger">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
                                 <label class="form-label" for="topic_id">Topic</label>
                                 <select name="topic_id" id="topic_id" class="form-select">
                                     <option value="">No topic</option>
@@ -101,6 +109,14 @@
                                         <label class="form-label">Meta Description</label>
                                         <textarea name="meta_description" class="form-control" rows="3" maxlength="500" placeholder="Short summary for search results (max 500 chars)">{{ old('meta_description', $blog->meta_description) }}</textarea>
                                         @error('meta_description')
+                                            <div class="text-danger">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Read Time</label>
+                                        <input type="text" name="read_time" class="form-control" value="{{ old('read_time', $blog->read_time) }}" maxlength="50" placeholder="e.g. 7 min read">
+                                        <small class="text-muted">Optional. Leave blank to calculate from the blog content.</small>
+                                        @error('read_time')
                                             <div class="text-danger">{{ $message }}</div>
                                         @enderror
                                     </div>

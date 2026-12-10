@@ -12,10 +12,13 @@ class BlogTopic extends Model
         'title',
         'slug',
         'cover_image',
+        'description',
+        'coming_soon',
         'faqs',
     ];
 
     protected $casts = [
+        'coming_soon' => 'boolean',
         'faqs' => 'array',
     ];
 
@@ -27,9 +30,8 @@ class BlogTopic extends Model
     public function latestPublishedBlog(): HasOne
     {
         return $this->hasOne(Blog::class, 'topic_id')
-            ->ofMany(
-                ['published_at' => 'max', 'id' => 'max'],
-                fn ($query) => $query->where('is_published', true),
-            );
+            ->where('is_published', true)
+            ->orderByDesc('published_at')
+            ->orderByDesc('id');
     }
 }

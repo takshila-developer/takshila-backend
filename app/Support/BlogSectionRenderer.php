@@ -77,8 +77,9 @@ class BlogSectionRenderer
     {
         if ($block['variant'] === 'box') {
             $label = $block['label'] !== '' ? '<strong>'.e($block['label']).'</strong>' : '';
+            $excerptAttribute = ! empty($block['is_excerpt']) ? ' data-blog-excerpt="true"' : '';
 
-            return '<aside class="blog-highlight-box">'.$label.'<p>'.Markup::inline($block['body']).'</p></aside>';
+            return '<aside class="blog-highlight-box"'.$excerptAttribute.'>'.$label.'<p>'.Markup::inline($block['body']).'</p></aside>';
         }
 
         return '<blockquote class="blog-highlight">'.$this->renderParagraphs($block['body']).'</blockquote>';

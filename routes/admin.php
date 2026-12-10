@@ -241,6 +241,7 @@ Route::middleware(['web', 'admin'])->group(function () {
         Route::get('/blogs/{id}', [App\Http\Controllers\Admin\BlogController::class, 'show'])->name('blogs.show')->where('id', '[0-9]+');
     });
     Route::middleware('permission:blogs.update,admin')->group(function () {
+        Route::post('/blogs/faqs', [App\Http\Controllers\Admin\BlogController::class, 'updateFaqs'])->name('blogs.faqs.update');
         Route::get('/blogs/{id}/edit', [App\Http\Controllers\Admin\BlogController::class, 'edit'])->name('blogs.edit');
         Route::put('/blogs/{id}', [App\Http\Controllers\Admin\BlogController::class, 'update'])->name('blogs.update');
         Route::post('/blogs/toggle-published', [App\Http\Controllers\Admin\BlogController::class, 'togglePublished'])->name('blogs.toggle-published');

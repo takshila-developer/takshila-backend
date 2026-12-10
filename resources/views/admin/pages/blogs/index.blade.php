@@ -13,6 +13,55 @@
                 @endcan
             </div>
         </div>
+        @if (session('success'))
+            <div class="alert alert-success" role="alert">{{ session('success') }}</div>
+        @endif
+        @if ($errors->any())
+            <div class="alert alert-danger" role="alert">
+                <strong>Unable to save journal FAQs:</strong>
+                <ul class="mb-0 mt-2">
+                    @foreach ($errors->all() as $message)
+                        <li>{{ $message }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-1">Journal FAQs</h5>
+                    <small class="text-muted">These FAQs appear on the main Journal page and are separate from blog FAQs.</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="add-journal-faq">Add FAQ</button>
+            </div>
+            <div class="card-body">
+                <form action="{{ route('admin.blogs.faqs.update') }}" method="POST">
+                    @csrf
+                    <div id="journal-faq-list">
+                        @forelse (old('faqs', $faqs) as $index => $faq)
+                            <div class="journal-faq-row border rounded p-3 mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong class="journal-faq-number">FAQ {{ $index + 1 }}</strong>
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-journal-faq">Remove</button>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Question</label>
+                                    <input type="text" class="form-control journal-faq-question" name="faqs[{{ $index }}][question]" value="{{ $faq['question'] ?? '' }}" maxlength="500">
+                                </div>
+                                <div>
+                                    <label class="form-label">Answer</label>
+                                    <textarea class="form-control journal-faq-answer" name="faqs[{{ $index }}][answer]" rows="3" maxlength="5000">{{ $faq['answer'] ?? '' }}</textarea>
+                                </div>
+                            </div>
+                        @empty
+                        @endforelse
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Journal FAQs</button>
+                </form>
+            </div>
+        </div>
+
         <div class="card">
             <h5 class="card-header">Blogs</h5>
             <div class="table-responsive text-nowrap p-3">
@@ -39,6 +88,35 @@
 @section('script')
     <script>
         $(document).ready(function() {
+            const faqList = document.getElementById('journal-faq-list');
+
+            function reindexJournalFaqs() {
+                faqList.querySelectorAll('.journal-faq-row').forEach((row, index) => {
+                    row.querySelector('.journal-faq-number').textContent = 'FAQ ' + (index + 1);
+                    row.querySelector('.journal-faq-question').name = 'faqs[' + index + '][question]';
+                    row.querySelector('.journal-faq-answer').name = 'faqs[' + index + '][answer]';
+                });
+            }
+
+            document.getElementById('add-journal-faq').addEventListener('click', function () {
+                const row = document.createElement('div');
+                row.className = 'journal-faq-row border rounded p-3 mb-3';
+                row.innerHTML = '<div class="d-flex justify-content-between align-items-center mb-2"><strong class="journal-faq-number"></strong><button type="button" class="btn btn-sm btn-outline-danger remove-journal-faq">Remove</button></div>' +
+                    '<div class="mb-2"><label class="form-label">Question</label><input type="text" class="form-control journal-faq-question" maxlength="500"></div>' +
+                    '<div><label class="form-label">Answer</label><textarea class="form-control journal-faq-answer" rows="3" maxlength="5000"></textarea></div>';
+                faqList.appendChild(row);
+                reindexJournalFaqs();
+            });
+
+            faqList.addEventListener('click', function (event) {
+                if (event.target.closest('.remove-journal-faq')) {
+                    event.target.closest('.journal-faq-row').remove();
+                    reindexJournalFaqs();
+                }
+            });
+
+            reindexJournalFaqs();
+
             var table = $('#blogsTable').DataTable({
                 processing: true,
                 serverSide: true,

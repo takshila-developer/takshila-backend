@@ -73,7 +73,9 @@ class BlogController extends Controller
                 ->rawColumns(['thumbnail', 'title', 'is_published', 'action'])
                 ->make(true);
         }
-        return view('admin.pages.blogs.index');
+        return view('admin.pages.blogs.index', [
+            'faqs' => Blog::globalFaqs(),
+        ]);
     }
 
     public function create()
@@ -181,6 +183,7 @@ class BlogController extends Controller
         Blog::create([
             'topic_id' => $request->input('topic_id'),
             'title' => $request->title,
+            'description' => $request->description,
             'author_name' => $request->author_name,
             'author_about' => $request->author_about,
             'author_image' => $authorImagePath,
@@ -196,6 +199,7 @@ class BlogController extends Controller
             'thumbnail' => $thumbnailPath,
             'is_published' => $request->has('is_published'),
             'published_at' => $publishedAt,
+            'read_time' => $request->input('read_time'),
         ]);
 
         toastr()->success('Blog created successfully!');
@@ -371,6 +375,7 @@ class BlogController extends Controller
             : app(BlogSectionRenderer::class)->render($sections);
 
         $blog->title = $request->title;
+        $blog->description = $request->description;
         $blog->topic_id = $request->input('topic_id');
         $blog->author_name = $request->author_name;
         $blog->author_about = $request->author_about;
@@ -384,6 +389,7 @@ class BlogController extends Controller
         $blog->citation_text = $request->citation_text;
         $blog->is_published = $request->has('is_published');
         $blog->published_at = $publishedAt;
+        $blog->read_time = $request->input('read_time');
 
         if ($request->hasFile('author_image')) {
             try {
@@ -419,6 +425,30 @@ class BlogController extends Controller
         
         $blog->save();
         return response()->json(['status' => $blog->is_published]);
+    }
+
+    public function updateFaqs(Request $request)
+    {
+        $faqs = $request->input('faqs', []);
+        $request->merge([
+            'faqs' => array_values(array_filter(
+                is_array($faqs) ? $faqs : [],
+                fn ($faq) => is_array($faq)
+                    && (trim((string) ($faq['question'] ?? '')) !== ''
+                        || trim((string) ($faq['answer'] ?? '')) !== ''),
+            )),
+        ]);
+
+        $validated = $request->validate([
+            'faqs' => 'nullable|array|max:50',
+            'faqs.*' => 'array',
+            'faqs.*.question' => 'required|string|max:500',
+            'faqs.*.answer' => 'required|string|max:5000',
+        ]);
+
+        Blog::setGlobalFaqs($validated['faqs'] ?? []);
+
+        return redirect()->route('admin.blogs.index')->with('success', 'Journal FAQs updated successfully.');
     }
 
     private function decodeSections(Request $request): void
@@ -480,11 +510,13 @@ class BlogController extends Controller
         return [
             'topic_id' => 'nullable|exists:blog_topics,id',
             'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
             'author_name' => 'nullable|string|max:255',
             'author_about' => 'nullable|string|max:3000',
             'author_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string|max:500',
+            'read_time' => 'nullable|string|max:50',
             'canonical_url' => 'nullable|url|max:500',
             'left_cta_section' => 'nullable|array',
             'left_cta_section.title' => 'nullable|string|max:200',
@@ -516,6 +548,7 @@ class BlogController extends Controller
             'sections.*.blocks.*.button' => 'nullable|string|max:100',
             'sections.*.blocks.*.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
             'sections.*.blocks.*.variant' => 'nullable|string|in:box,quote',
+            'sections.*.blocks.*.is_excerpt' => 'nullable|boolean',
             'sections.*.blocks.*.style' => 'nullable|string|in:bullets,numbered,takeaways,steps',
             'sections.*.blocks.*.label' => 'nullable|string|max:80',
             'sections.*.blocks.*.title' => 'nullable|string|max:200',

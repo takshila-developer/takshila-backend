@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     const defaults = {
         text: { type: 'text', body: '' },
-        highlight: { type: 'highlight', variant: 'quote', label: '', body: '' },
+        highlight: { type: 'highlight', variant: 'quote', label: '', body: '', is_excerpt: false },
         list: { type: 'list', style: 'bullets', title: '', items: [{ title: '', body: '' }] },
         table: { type: 'table', caption: '', note: '', columns: ['', ''], rows: [['', '']] },
         faq: { type: 'faq', title: 'Frequently asked questions', items: [{ q: '', a: '' }] },
@@ -213,6 +213,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 render();
             });
             if (block.variant === 'box') field(body, 'Label', block.label, value => { block.label = value; syncInput(); });
+            if (block.variant === 'box') {
+                checkbox(body, 'Use this answer box as the blog excerpt', block.is_excerpt, value => {
+                    block.is_excerpt = value;
+                    syncInput();
+                });
+            }
             field(body, 'Text', block.body, value => { block.body = value; syncInput(); }, true);
         } else if (block.type === 'list') {
             selectField(body, 'List style', block.style, listStyles, value => {

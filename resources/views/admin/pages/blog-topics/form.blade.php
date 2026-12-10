@@ -38,6 +38,18 @@
                     </div>
 
                     <div class="mb-3">
+                        <label class="form-label" for="description">Description</label>
+                        <textarea id="description" name="description" class="form-control" rows="4" maxlength="5000">{{ old('description', $topic->description) }}</textarea>
+                        <small class="text-muted">Shown on the journal topic card and topic page.</small>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input type="hidden" name="coming_soon" value="0">
+                        <input type="checkbox" id="coming_soon" name="coming_soon" value="1" class="form-check-input" @checked(old('coming_soon', $topic->coming_soon))>
+                        <label class="form-check-label" for="coming_soon">Mark topic as coming soon</label>
+                    </div>
+
+                    <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
                                 <h5 class="mb-1">FAQs</h5>

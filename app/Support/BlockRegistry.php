@@ -26,7 +26,7 @@ class BlockRegistry
     {
         return [
             'text' => ['type' => 'text', 'body' => ''],
-            'highlight' => ['type' => 'highlight', 'variant' => 'quote', 'label' => '', 'body' => ''],
+            'highlight' => ['type' => 'highlight', 'variant' => 'quote', 'label' => '', 'body' => '', 'is_excerpt' => false],
             'list' => ['type' => 'list', 'style' => 'bullets', 'title' => '', 'items' => [['title' => '', 'body' => '']]],
             'table' => ['type' => 'table', 'caption' => '', 'note' => '', 'columns' => ['', ''], 'rows' => [['', '']]],
             'faq' => ['type' => 'faq', 'title' => 'Frequently asked questions', 'items' => [['q' => '', 'a' => '']]],
@@ -129,6 +129,8 @@ class BlockRegistry
                     'variant' => in_array($block['variant'] ?? '', ['box', 'quote'], true) ? $block['variant'] : 'quote',
                     'label' => self::cleanString($block['label'] ?? '', 80),
                     'body' => $body,
+                    'is_excerpt' => ($block['variant'] ?? '') === 'box'
+                        && filter_var($block['is_excerpt'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 ];
 
             case 'list':

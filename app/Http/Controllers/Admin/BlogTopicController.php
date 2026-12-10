@@ -86,6 +86,8 @@ class BlogTopicController extends Controller
         return $request->validate([
             'title' => 'required|string|max:255',
             'cover_image' => ($request->isMethod('post') ? 'required' : 'nullable').'|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'description' => 'nullable|string|max:5000',
+            'coming_soon' => 'sometimes|boolean',
             'faqs' => 'nullable|array|max:50',
             'faqs.*' => 'array',
             'faqs.*.question' => 'required|string|max:500',
