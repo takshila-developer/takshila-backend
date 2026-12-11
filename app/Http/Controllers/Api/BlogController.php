@@ -8,6 +8,7 @@ use App\Models\BlogTopic;
 use App\Services\ImageUrlService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 
 class BlogController extends Controller
@@ -51,7 +52,7 @@ class BlogController extends Controller
                 'blogs' => $blogs->getCollection()->map(fn (Blog $blog) => $this->blogListing($blog)),
                 'topics' => $topics,
                 'total_answers' => (int) $totalAnswers,
-                'faqs' => Blog::globalFaqs(),
+                'faqs' => $this->journalFaqs(),
                 'pagination' => [
                     'current_page' => $blogs->currentPage(),
                     'last_page' => $blogs->lastPage(),
@@ -181,17 +182,62 @@ class BlogController extends Controller
         ]);
     }
 
+    /**
+     * Journal-page FAQs with their optional linked blog resolved. A link to a
+     * blog that is missing or unpublished is returned as null.
+     */
+    private function journalFaqs(): array
+    {
+        $faqs = Blog::globalFaqs();
+        $linkedBlogs = $this->linkedBlogs($faqs);
+
+        return array_map(fn (array $faq) => [
+            'question' => $faq['question'],
+            'answer' => $faq['answer'],
+            'blog' => $this->linkedBlog($faq, $linkedBlogs),
+        ], $faqs);
+    }
+
     private function numberedFaqs(array $faqs): array
     {
-        return collect($faqs)
+        $faqs = collect($faqs)
             ->filter(fn ($faq) => is_array($faq)
                 && isset($faq['question'], $faq['answer']))
-            ->values()
+            ->values();
+        $linkedBlogs = $this->linkedBlogs($faqs->all());
+
+        return $faqs
             ->map(fn (array $faq, int $index) => [
                 'number' => $index + 1,
                 'question' => $faq['question'],
                 'answer' => $faq['answer'],
+                'blog' => $this->linkedBlog($faq, $linkedBlogs),
             ])
             ->all();
+    }
+
+    /** Published blogs referenced by the FAQs' blog_id, keyed by id (one query). */
+    private function linkedBlogs(array $faqs): Collection
+    {
+        $blogIds = collect($faqs)->pluck('blog_id')->filter()->unique()->values();
+
+        return $blogIds->isEmpty()
+            ? collect()
+            : Blog::whereIn('id', $blogIds)
+                ->where('is_published', true)
+                ->get(['id', 'title', 'slug'])
+                ->keyBy('id');
+    }
+
+    /** A missing or unpublished linked blog resolves to null. */
+    private function linkedBlog(array $faq, Collection $linkedBlogs): ?array
+    {
+        $blog = isset($faq['blog_id']) ? $linkedBlogs->get((int) $faq['blog_id']) : null;
+
+        return $blog ? [
+            'id' => $blog->id,
+            'title' => $blog->title,
+            'slug' => $blog->slug,
+        ] : null;
     }
 }

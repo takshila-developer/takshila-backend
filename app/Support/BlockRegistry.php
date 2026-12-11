@@ -12,8 +12,11 @@ class BlockRegistry
         'list' => 'Bullet points',
         'table' => 'Table',
         'faq' => 'FAQ',
+        'terms' => 'Terms used',
         'cta' => 'Right section CTA',
     ];
+
+    public const TERMS_DEFAULT_TITLE = 'Terms used in this guide';
 
     public const LIST_STYLES = [
         'bullets' => 'Bullets',
@@ -30,6 +33,7 @@ class BlockRegistry
             'list' => ['type' => 'list', 'style' => 'bullets', 'title' => '', 'items' => [['title' => '', 'body' => '']]],
             'table' => ['type' => 'table', 'caption' => '', 'note' => '', 'columns' => ['', ''], 'rows' => [['', '']]],
             'faq' => ['type' => 'faq', 'title' => 'Frequently asked questions', 'items' => [['q' => '', 'a' => '']]],
+            'terms' => ['type' => 'terms', 'title' => self::TERMS_DEFAULT_TITLE, 'items' => [['term' => '', 'definition' => '']]],
             'cta' => ['type' => 'cta', 'title' => '', 'text' => '', 'button' => '', 'href' => ''],
         ];
     }
@@ -189,6 +193,23 @@ class BlockRegistry
                 return $items ? [
                     'type' => 'faq',
                     'title' => self::cleanString($block['title'] ?? '', 120) ?: 'Frequently asked questions',
+                    'items' => $items,
+                ] : null;
+
+            case 'terms':
+                $items = collect($block['items'] ?? [])
+                    ->filter(fn ($item) => is_array($item))
+                    ->map(fn ($item) => [
+                        'term' => self::cleanString($item['term'] ?? '', 200),
+                        'definition' => self::cleanString($item['definition'] ?? '', 2000),
+                    ])
+                    ->filter(fn ($item) => $item['term'] !== '' && $item['definition'] !== '')
+                    ->values()
+                    ->all();
+
+                return $items ? [
+                    'type' => 'terms',
+                    'title' => self::cleanString($block['title'] ?? '', 120) ?: self::TERMS_DEFAULT_TITLE,
                     'items' => $items,
                 ] : null;
 

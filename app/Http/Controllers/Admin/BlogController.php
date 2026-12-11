@@ -75,6 +75,7 @@ class BlogController extends Controller
         }
         return view('admin.pages.blogs.index', [
             'faqs' => Blog::globalFaqs(),
+            'blogOptions' => Blog::orderBy('title')->get(['id', 'title', 'is_published']),
         ]);
     }
 
@@ -444,9 +445,14 @@ class BlogController extends Controller
             'faqs.*' => 'array',
             'faqs.*.question' => 'required|string|max:500',
             'faqs.*.answer' => 'required|string|max:5000',
+            'faqs.*.blog_id' => 'nullable|integer|exists:blogs,id',
         ]);
 
-        Blog::setGlobalFaqs($validated['faqs'] ?? []);
+        Blog::setGlobalFaqs(array_map(fn (array $faq) => [
+            'question' => $faq['question'],
+            'answer' => $faq['answer'],
+            'blog_id' => isset($faq['blog_id']) ? (int) $faq['blog_id'] : null,
+        ], $validated['faqs'] ?? []));
 
         return redirect()->route('admin.blogs.index')->with('success', 'Journal FAQs updated successfully.');
     }
@@ -542,7 +548,7 @@ class BlogController extends Controller
             'sections.*.numbered' => 'nullable|boolean',
             'sections.*.blocks' => 'nullable|array|max:60',
             'sections.*.blocks.*' => 'array',
-            'sections.*.blocks.*.type' => 'required|string|in:text,highlight,list,table,faq,cta',
+            'sections.*.blocks.*.type' => 'required|string|in:text,highlight,list,table,faq,terms,cta',
             'sections.*.blocks.*.body' => 'nullable|string|max:20000',
             'sections.*.blocks.*.text' => 'nullable|string|max:2000',
             'sections.*.blocks.*.button' => 'nullable|string|max:100',
@@ -560,6 +566,8 @@ class BlogController extends Controller
             'sections.*.blocks.*.items.*.body' => 'nullable|string|max:3000',
             'sections.*.blocks.*.items.*.q' => 'nullable|string|max:300',
             'sections.*.blocks.*.items.*.a' => 'nullable|string|max:3000',
+            'sections.*.blocks.*.items.*.term' => 'nullable|string|max:200',
+            'sections.*.blocks.*.items.*.definition' => 'nullable|string|max:2000',
             'sections.*.blocks.*.columns' => 'nullable|array|max:20',
             'sections.*.blocks.*.columns.*' => 'nullable|string|max:120',
             'sections.*.blocks.*.rows' => 'nullable|array|max:100',

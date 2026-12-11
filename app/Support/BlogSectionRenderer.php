@@ -61,6 +61,7 @@ class BlogSectionRenderer
             'list' => $this->renderList($block),
             'table' => $this->renderTable($block),
             'faq' => $this->renderFaq($block),
+            'terms' => $this->renderTerms($block),
             'cta' => $this->renderCta($block),
         };
     }
@@ -137,5 +138,15 @@ class BlogSectionRenderer
         }
 
         return '<div class="blog-faq"><h3>'.e($block['title']).'</h3>'.implode('', $items).'</div>';
+    }
+
+    private function renderTerms(array $block): string
+    {
+        $items = [];
+        foreach ($block['items'] as $item) {
+            $items[] = '<dt>'.e($item['term']).'</dt><dd>'.Markup::inline($item['definition']).'</dd>';
+        }
+
+        return '<div class="blog-terms"><h3>'.e($block['title']).'</h3><dl>'.implode('', $items).'</dl></div>';
     }
 }

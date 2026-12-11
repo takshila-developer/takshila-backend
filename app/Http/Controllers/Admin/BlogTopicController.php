@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Blog;
 use App\Models\BlogTopic;
 use App\Services\ImageUrlService;
 use App\Services\S3StorageService;
@@ -23,6 +24,7 @@ class BlogTopicController extends Controller
         return view('admin.pages.blog-topics.form', [
             'topic' => new BlogTopic(),
             'coverImageUrl' => null,
+            'blogOptions' => $this->blogOptions(),
         ]);
     }
 
@@ -46,6 +48,7 @@ class BlogTopicController extends Controller
             'coverImageUrl' => $blogTopic->cover_image
                 ? app(ImageUrlService::class)->getImageUrl($blogTopic->cover_image)
                 : null,
+            'blogOptions' => $this->blogOptions(),
         ]);
     }
 
@@ -83,7 +86,7 @@ class BlogTopicController extends Controller
             )),
         ]);
 
-        return $request->validate([
+        $data = $request->validate([
             'title' => 'required|string|max:255',
             'cover_image' => ($request->isMethod('post') ? 'required' : 'nullable').'|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'description' => 'nullable|string|max:5000',
@@ -92,7 +95,21 @@ class BlogTopicController extends Controller
             'faqs.*' => 'array',
             'faqs.*.question' => 'required|string|max:500',
             'faqs.*.answer' => 'required|string|max:5000',
+            'faqs.*.blog_id' => 'nullable|integer|exists:blogs,id',
         ]);
+
+        $data['faqs'] = array_map(fn (array $faq) => [
+            'question' => $faq['question'],
+            'answer' => $faq['answer'],
+            'blog_id' => isset($faq['blog_id']) ? (int) $faq['blog_id'] : null,
+        ], $data['faqs'] ?? []);
+
+        return $data;
+    }
+
+    private function blogOptions()
+    {
+        return Blog::orderBy('title')->get(['id', 'title', 'is_published']);
     }
 
     private function uniqueSlug(string $title, ?int $ignoreId = null): string

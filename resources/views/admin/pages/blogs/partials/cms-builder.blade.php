@@ -56,6 +56,7 @@ document.addEventListener('DOMContentLoaded', function () {
         list: 'List',
         table: 'Table',
         faq: 'FAQ',
+        terms: 'Terms used',
         cta: 'Right section CTA'
     };
     const defaults = {
@@ -64,6 +65,7 @@ document.addEventListener('DOMContentLoaded', function () {
         list: { type: 'list', style: 'bullets', title: '', items: [{ title: '', body: '' }] },
         table: { type: 'table', caption: '', note: '', columns: ['', ''], rows: [['', '']] },
         faq: { type: 'faq', title: 'Frequently asked questions', items: [{ q: '', a: '' }] },
+        terms: { type: 'terms', title: 'Terms used in this guide', items: [{ term: '', definition: '' }] },
         cta: { type: 'cta', title: '', text: '', button: '', href: '' }
     };
     const listStyles = {
@@ -300,6 +302,25 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             button(body, 'Add question', () => {
                 block.items.push({ q: '', a: '' });
+                render();
+            }, 'btn btn-sm btn-outline-primary');
+        } else if (block.type === 'terms') {
+            field(body, 'Heading', block.title, value => { block.title = value; syncInput(); });
+            block.items = Array.isArray(block.items) ? block.items : [];
+            block.items.forEach((item, itemIndex) => {
+                const itemCard = make('div', 'border rounded p-2 mb-2');
+                field(itemCard, 'Term', item.term, value => { item.term = value; syncInput(); });
+                field(itemCard, 'Definition', item.definition, value => { item.definition = value; syncInput(); }, true);
+                button(itemCard, 'Up', () => move(block.items, itemIndex, -1));
+                button(itemCard, 'Down', () => move(block.items, itemIndex, 1));
+                button(itemCard, 'Remove term', () => {
+                    block.items.splice(itemIndex, 1);
+                    render();
+                }, 'btn btn-sm btn-outline-danger mr-1 mb-1');
+                body.appendChild(itemCard);
+            });
+            button(body, 'Add term', () => {
+                block.items.push({ term: '', definition: '' });
                 render();
             }, 'btn btn-sm btn-outline-primary');
         } else if (block.type === 'cta') {

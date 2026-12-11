@@ -106,6 +106,7 @@ class BlogTopicApiTest extends TestCase
                 'number' => 1,
                 'question' => 'What is learning?',
                 'answer' => 'Learning is a process.',
+                'blog' => null,
             ])
             ->assertJsonCount(1, 'data.blogs')
             ->assertJsonCount(2, 'data.faqs');
