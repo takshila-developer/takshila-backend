@@ -357,7 +357,7 @@ class CmsSectionSeeder extends Seeder
                     '/assets/Footericons/Pinterest.svg',
                     '/assets/Footericons/Linkedin.svg',
                 ],
-                'email' => 'hello@takshila.com',
+                'email' => 'hello@takshila.co',
                 'copyright' => '© 2026 Takshila, Inc. All rights reserved. · Zephyrhills, FL',
                 'payments' => ['VISA', 'MC', 'AMEX', 'PAYPAL', 'APPLE PAY', 'KLARNA'],
             ],
