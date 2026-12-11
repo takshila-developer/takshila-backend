@@ -7,6 +7,7 @@ Install dependencies: pip install -r requirements.txt
 Usage:
   export TAKSHILA_IMPORT_KEY=<PRODUCT_IMPORT_KEY from the server .env>
   python3 import_jewellery.py products.csv --email owner@example.com --base-url https://development.takshila.cloud/api/v1
+  python3 import_jewellery.py test-import.csv --email anjith.c@takshila.co --base-url https://development.takshila.cloud/api/v1
   python3 import_jewellery.py products.csv --dry-run
 
 Products are created like Design Studio designs shared to the community (co-fabricated, published), owned by
