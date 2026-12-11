@@ -32,7 +32,7 @@ class BlockRegistry
             'highlight' => ['type' => 'highlight', 'variant' => 'quote', 'label' => '', 'body' => '', 'is_excerpt' => false],
             'list' => ['type' => 'list', 'style' => 'bullets', 'title' => '', 'items' => [['title' => '', 'body' => '']]],
             'table' => ['type' => 'table', 'caption' => '', 'note' => '', 'columns' => ['', ''], 'rows' => [['', '']]],
-            'faq' => ['type' => 'faq', 'title' => 'Frequently asked questions', 'items' => [['q' => '', 'a' => '']]],
+            'faq' => ['type' => 'faq', 'items' => [['q' => '', 'a' => '']]],
             'terms' => ['type' => 'terms', 'title' => self::TERMS_DEFAULT_TITLE, 'items' => [['term' => '', 'definition' => '']]],
             'cta' => ['type' => 'cta', 'title' => '', 'text' => '', 'button' => '', 'href' => ''],
         ];
@@ -192,7 +192,6 @@ class BlockRegistry
 
                 return $items ? [
                     'type' => 'faq',
-                    'title' => self::cleanString($block['title'] ?? '', 120) ?: 'Frequently asked questions',
                     'items' => $items,
                 ] : null;
 

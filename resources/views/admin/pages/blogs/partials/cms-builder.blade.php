@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', function () {
         highlight: { type: 'highlight', variant: 'quote', label: '', body: '', is_excerpt: false },
         list: { type: 'list', style: 'bullets', title: '', items: [{ title: '', body: '' }] },
         table: { type: 'table', caption: '', note: '', columns: ['', ''], rows: [['', '']] },
-        faq: { type: 'faq', title: 'Frequently asked questions', items: [{ q: '', a: '' }] },
+        faq: { type: 'faq', items: [{ q: '', a: '' }] },
         terms: { type: 'terms', title: 'Terms used in this guide', items: [{ term: '', definition: '' }] },
         cta: { type: 'cta', title: '', text: '', button: '', href: '' }
     };
@@ -286,7 +286,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 render();
             }, 'btn btn-sm btn-outline-primary');
         } else if (block.type === 'faq') {
-            field(body, 'Heading', block.title, value => { block.title = value; syncInput(); });
+            // FAQ heading comes from the section title, so the block has none.
+            delete block.title;
             block.items = Array.isArray(block.items) ? block.items : [];
             block.items.forEach((item, itemIndex) => {
                 const itemCard = make('div', 'border rounded p-2 mb-2');

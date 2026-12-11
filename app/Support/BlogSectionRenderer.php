@@ -137,7 +137,7 @@ class BlogSectionRenderer
                 .'</summary><p>'.Markup::inline($item['a']).'</p></details>';
         }
 
-        return '<div class="blog-faq"><h3>'.e($block['title']).'</h3>'.implode('', $items).'</div>';
+        return '<div class="blog-faq">'.implode('', $items).'</div>';
     }
 
     private function renderTerms(array $block): string
