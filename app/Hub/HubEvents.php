@@ -22,7 +22,7 @@ class HubEvents
 {
     /** The names the hub accepts; any other comes back as unknown_event. */
     public const EVENTS = [
-        'sign_up', 'login', 'newsletter_signed_up', 'consent_changed', 'account_deleted',
+        'sign_up', 'login', 'newsletter_signed_up', 'consent_changed', 'account_deleted', 'auth_prompt_shown',
         'cart_item_added', 'buy_now_clicked', 'cart_item_removed', 'cart_viewed', 'checkout_started', 'payment_started',
         'checkout_payment_cancelled', 'checkout_failed', 'payment_failed', 'order_payment_retry_clicked',
         'order_completed', 'order_refunded', 'order_cancelled', 'order_delivered',
@@ -33,6 +33,9 @@ class HubEvents
         'wishlist_item_added', 'wishlist_item_removed', 'referral_link_shared', 'faq_opened',
         'process_stage_viewed', 'community_post_opened', 'user_followed', 'cad_review_opened',
     ];
+
+    /** Events that may tie a guest's activity (X-Visitor-Id) to the account they sign up or sign in to. */
+    private const MERGES_VISITOR = ['sign_up', 'login'];
 
     /** The hub keeps at most 40 properties per event, strings up to 2,000 characters. */
     private const MAX_PROPERTIES = 40;
@@ -83,11 +86,49 @@ class HubEvents
             return;
         }
 
+        $visitorId = $this->visitorId($request);
+        if ($visitorId !== null) {
+            $events = array_map(function (array $event) use ($visitorId): array {
+                if (in_array($event['event'], self::MERGES_VISITOR, true)) {
+                    $event['properties'] = ($event['properties'] ?? []) + ['anon_id' => self::anonId($visitorId)];
+                }
+
+                return $event;
+            }, $events);
+        }
+
         try {
             $this->queue($events, $this->person($user, $request), $this->consent($user), $attribution);
         } catch (Throwable $e) {
             $this->logFailure($events, $e);
         }
+    }
+
+    /**
+     * Queues a signed-out visitor's page events. The hub knows them only by their browser's
+     * anonymous id (no email), so they show as New visitors until they sign up.
+     *
+     * @param  list<array{event: string, properties?: array<string, mixed>, event_id?: string, occurred_at?: Carbon}>  $events
+     * @param  array<string, string>  $attribution
+     */
+    public function sendForVisitor(string $visitorId, array $events, ?Request $request = null, array $attribution = []): void
+    {
+        if (! self::enabled() || $events === [] || ! Str::isUuid($visitorId)) {
+            return;
+        }
+
+        try {
+            $person = array_filter(['id' => self::anonId($visitorId), 'timezone' => $this->timezone($request)]);
+            $this->queue($events, $person, null, $attribution);
+        } catch (Throwable $e) {
+            $this->logFailure($events, $e);
+        }
+    }
+
+    /** The hub's id for a browser's anonymous visitor id. */
+    public static function anonId(string $visitorId): string
+    {
+        return 'anon_'.strtolower($visitorId);
     }
 
     /**
@@ -232,6 +273,14 @@ class HubEvents
         return is_string($timezone) && in_array($timezone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)
             ? $timezone
             : null;
+    }
+
+    /** The browser's anonymous visitor id (X-Visitor-Id header), set once analytics are allowed. */
+    private function visitorId(?Request $request): ?string
+    {
+        $visitorId = $request?->header('X-Visitor-Id');
+
+        return is_string($visitorId) && Str::isUuid($visitorId) ? $visitorId : null;
     }
 
     /**

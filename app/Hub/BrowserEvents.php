@@ -42,7 +42,11 @@ class BrowserEvents
         'community_post_opened' => [],
         'user_followed' => [],
         'cad_review_opened' => [],
+        'auth_prompt_shown' => ['reason' => 'reason', 'product_id' => 'product_id', 'design_id' => 'design_id'],
     ];
+
+    /** What a signed-out visitor's page may relay (POST /hub/visitor-events). */
+    private const GUEST_EVENTS = ['page_view', 'studio_opened', 'product_viewed', 'auth_prompt_shown'];
 
     /** Page values are short ids, names and paths. */
     private const MAX_STRING = 300;
@@ -56,6 +60,11 @@ class BrowserEvents
     public static function allows(string $event): bool
     {
         return array_key_exists($event, self::EVENTS);
+    }
+
+    public static function allowsGuest(string $event): bool
+    {
+        return in_array($event, self::GUEST_EVENTS, true);
     }
 
     /**

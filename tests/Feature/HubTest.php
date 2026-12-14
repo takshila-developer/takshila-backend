@@ -216,6 +216,63 @@ class HubTest extends TestCase
         ])->assertStatus(401);
     }
 
+    public function test_a_guest_relays_only_visitor_events_under_an_anonymous_id(): void
+    {
+        Queue::fake();
+        $visitorId = (string) Str::uuid();
+
+        $this->postJson('/api/v1/hub/visitor-events', [
+            'visitor_id' => $visitorId,
+            'events' => [
+                ['event' => 'page_view', 'event_id' => (string) Str::uuid(), 'properties' => ['page_path' => '/design-studio']],
+                ['event' => 'cart_viewed', 'event_id' => (string) Str::uuid(), 'properties' => ['cart_value' => 100]],
+                ['event' => 'auth_prompt_shown', 'event_id' => (string) Str::uuid(), 'properties' => ['reason' => 'save_design', 'target_path' => '/x']],
+            ],
+            'attribution' => ['utm_source' => 'pinterest'],
+        ], ['X-Timezone' => 'Europe/London'])
+            ->assertStatus(202)
+            ->assertJson(['accepted' => 2]);
+
+        Queue::assertPushed(SendToHub::class, function (SendToHub $job) use ($visitorId) {
+            [$view, $prompt] = $job->events;
+
+            return count($job->events) === 2
+                && $view['user'] === ['id' => 'anon_'.$visitorId, 'timezone' => 'Europe/London']
+                && ! array_key_exists('consent', $view)
+                && $view['properties'] === ['path' => '/design-studio']
+                && $view['attribution'] === ['utm_source' => 'pinterest']
+                && $prompt['event'] === 'auth_prompt_shown'
+                && $prompt['properties'] === ['reason' => 'save_design'];
+        });
+    }
+
+    public function test_a_guest_relay_needs_a_uuid_visitor_id(): void
+    {
+        Queue::fake();
+
+        $this->postJson('/api/v1/hub/visitor-events', [
+            'visitor_id' => 'not-a-uuid',
+            'events' => [['event' => 'page_view', 'event_id' => (string) Str::uuid()]],
+        ])->assertStatus(422);
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_sign_up_and_login_carry_the_guest_anonymous_id(): void
+    {
+        Queue::fake();
+        $visitorId = (string) Str::uuid();
+        $request = \Illuminate\Http\Request::create('/api/v1/register', 'POST', server: ['HTTP_X_VISITOR_ID' => $visitorId]);
+
+        app(HubEvents::class)->send('sign_up', $this->user(), ['method' => 'email'], $request);
+        app(HubEvents::class)->send('cart_item_added', $this->user(), ['product_id' => '12'], $request);
+
+        Queue::assertPushed(SendToHub::class, fn (SendToHub $job) => $job->events[0]['event'] === 'sign_up'
+            && $job->events[0]['properties'] === ['method' => 'email', 'anon_id' => 'anon_'.$visitorId]);
+        Queue::assertPushed(SendToHub::class, fn (SendToHub $job) => $job->events[0]['event'] === 'cart_item_added'
+            && $job->events[0]['properties'] === ['product_id' => '12']);
+    }
+
     private function user(array $attributes = []): User
     {
         return (new User)->forceFill(array_merge([
