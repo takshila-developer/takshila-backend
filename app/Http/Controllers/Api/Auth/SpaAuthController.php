@@ -127,12 +127,16 @@ class SpaAuthController extends Controller
 
     public function me(Request $request)
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
+
+        if (! $user) {
+            return response()->noContent();
+        }
 
         return response()->json([
             'success' => true,
             'data' => [
-                'user' => $user?->toApiAuthPayload(),
+                'user' => $user->toApiAuthPayload(),
             ],
         ]);
     }

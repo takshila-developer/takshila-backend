@@ -74,6 +74,8 @@ Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'lo
 Route::post('/spa/login', [SpaAuthController::class, 'login'])
     ->middleware('throttle:10,1,spa-login');
 Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
+// Public so a guest gets 204 instead of a 401 console error; RenewAuthSession has already restored any live session.
+Route::get('/spa/user', [SpaAuthController::class, 'me']);
 
 // Public contact submissions
 Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1,contacts');
@@ -87,7 +89,6 @@ Route::get('/newsletter/unsubscribe/{subscription}/{token}', [NewsletterControll
 // Public: visitors choose cookies before signing in
 Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->middleware('throttle:20,1,cookie-consents');
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
     Route::post('/user/terms-acceptance', [TermsAcceptanceController::class, 'store'])
         ->middleware('throttle:10,1,terms-acceptance');
@@ -521,13 +522,24 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 Route::get('/product-types', function () {
     try {
-        $types = \App\Models\Category::jewelleryTypeOptions()
+        $options = \App\Models\Category::jewelleryTypeOptions();
+        // Lets the shop hide category tiles that would open an empty page.
+        $liveCounts = Product::query()
+            ->where('is_community_uploaded', true)
+            ->where('is_active', true)
+            ->whereIn('category_id', $options->pluck('id'))
+            ->selectRaw('category_id, COUNT(*) as aggregate')
+            ->groupBy('category_id')
+            ->pluck('aggregate', 'category_id');
+
+        $types = $options
             ->map(fn (\App\Models\Category $c) => [
                 'id' => $c->id,
                 'slug' => $c->slug,
                 'name' => $c->name,
                 'parent_id' => $c->parent_id,
                 'sort_order' => $c->sort_order,
+                'product_count' => (int) ($liveCounts[$c->id] ?? 0),
             ]);
 
         return response()->json([

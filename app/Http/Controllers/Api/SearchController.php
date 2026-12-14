@@ -171,6 +171,14 @@ class SearchController extends Controller
 
         $tagsQuery = Tag::query()
             ->where('is_active', true)
+            // Trending: words people can browse by, not karat codes or numbers ("14k", "123").
+            ->whereRaw('CHAR_LENGTH(name) >= 3')
+            ->whereRaw("name NOT REGEXP '^[0-9]+[a-zA-Z]?$'")
+            ->withCount(['products as live_product_count' => function (Builder $q) {
+                $q->where('is_community_uploaded', true)->where('is_active', true);
+            }])
+            ->having('live_product_count', '>', 0)
+            ->orderByDesc('live_product_count')
             ->orderBy('name');
 
         if ($hasTerm) {
@@ -199,6 +207,17 @@ class SearchController extends Controller
      * @return list<array<string, mixed>>
      */
     private function buildPopularCategories(string $term): array
+    {
+        $matching = $this->popularCategories($term);
+
+        // A search with no matching category still shows the top categories to browse.
+        return $matching === [] && $term !== '' ? $this->popularCategories('') : $matching;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function popularCategories(string $term): array
     {
         $hasTerm = mb_strlen($term) >= 1;
         $like = $hasTerm ? '%'.$this->escapeLike($term).'%' : null;
