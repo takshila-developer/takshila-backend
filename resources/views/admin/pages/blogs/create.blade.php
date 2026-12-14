@@ -1,7 +1,8 @@
 @extends('admin.layouts.app')
 @php
-    $contentMode = old('content_mode', $blog->exists && $blog->sections ? 'cms' : 'legacy');
-    $contentMode = in_array($contentMode, ['cms', 'legacy'], true) ? $contentMode : 'legacy';
+    // New articles start in the visual editor: the Journal article page only renders structured sections.
+    $contentMode = old('content_mode', 'cms');
+    $contentMode = in_array($contentMode, ['cms', 'legacy'], true) ? $contentMode : 'cms';
 @endphp
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
@@ -36,6 +37,11 @@
                     <div class="card-body">
                         <form id="blogForm" action="{{ route('admin.blogs.store') }}" method="POST" enctype="multipart/form-data">
                             @csrf
+
+                            @include('admin.pages.blogs.partials.cms-builder', [
+                                'initialSections' => old('sections', $blog->sections ?? []),
+                                'contentMode' => $contentMode,
+                            ])
 
                             @include('admin.pages.blogs.partials.left-cta-section', ['blog' => $blog])
 
@@ -122,11 +128,6 @@
                                     </div>
                                 </div>
                             </div>
-
-                            @include('admin.pages.blogs.partials.cms-builder', [
-                                'initialSections' => old('sections', $blog->sections ?? []),
-                                'contentMode' => $contentMode,
-                            ])
 
                             @include('admin.pages.blogs.partials.article-layout-fields', ['blog' => $blog])
 

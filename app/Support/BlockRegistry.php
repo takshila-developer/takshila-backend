@@ -40,7 +40,7 @@ class BlockRegistry
 
     public static function emptySection(): array
     {
-        return ['type' => 'content', 'title' => '', 'anchor' => '', 'show_heading' => true, 'numbered' => false, 'blocks' => []];
+        return ['type' => 'content', 'title' => '', 'label' => '', 'anchor' => '', 'show_heading' => true, 'numbered' => false, 'blocks' => []];
     }
 
     public static function normalizeSections(array $sections): array
@@ -75,6 +75,7 @@ class BlockRegistry
                     $normalized[] = [
                         'type' => 'content',
                         'title' => '',
+                        'label' => '',
                         'anchor' => $anchor,
                         'show_heading' => false,
                         'numbered' => false,
@@ -104,6 +105,8 @@ class BlockRegistry
             $normalized[] = [
                 'type' => 'content',
                 'title' => $title,
+                // Small label above the heading. Empty = automatic ("Question 01 of 03" or the title).
+                'label' => self::cleanString($section['label'] ?? '', 120),
                 'anchor' => $anchor,
                 'show_heading' => filter_var($section['show_heading'] ?? true, FILTER_VALIDATE_BOOLEAN),
                 'numbered' => filter_var($section['numbered'] ?? false, FILTER_VALIDATE_BOOLEAN),

@@ -540,6 +540,7 @@ class BlogController extends Controller
             'sections.*' => 'array',
             'sections.*.type' => 'nullable|string|in:content',
             'sections.*.title' => 'nullable|string|max:200',
+            'sections.*.label' => 'nullable|string|max:120',
             'sections.*.anchor' => 'nullable|string|max:200',
             'sections.*.text' => 'nullable|string|max:2000',
             'sections.*.button' => 'nullable|string|max:100',

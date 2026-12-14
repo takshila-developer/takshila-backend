@@ -24,7 +24,9 @@ class BlogSectionRenderer
             $html[] = '<section id="'.e($section['anchor']).'">';
 
             if (! empty($section['show_heading']) && ! empty($section['title'])) {
-                if (! empty($section['numbered'])) {
+                if (! empty($section['label'])) {
+                    $html[] = '<p class="blog-question-label">'.e($section['label']).'</p>';
+                } elseif (! empty($section['numbered'])) {
                     $html[] = '<p class="blog-question-label">Question '.sprintf('%02d', $numberedIndex)
                         .' of '.sprintf('%02d', $numberedTotal).'</p>';
                 }

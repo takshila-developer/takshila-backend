@@ -39,6 +39,11 @@
                             @csrf
                             @method('PUT')
 
+                            @include('admin.pages.blogs.partials.cms-builder', [
+                                'initialSections' => old('sections', $blog->sections ?? []),
+                                'contentMode' => $contentMode,
+                            ])
+
                             @include('admin.pages.blogs.partials.left-cta-section', ['blog' => $blog])
 
                             <div class="mb-3">
@@ -130,11 +135,6 @@
                                     </div>
                                 </div>
                             </div>
-
-                            @include('admin.pages.blogs.partials.cms-builder', [
-                                'initialSections' => old('sections', $blog->sections ?? []),
-                                'contentMode' => $contentMode,
-                            ])
 
                             @include('admin.pages.blogs.partials.article-layout-fields', ['blog' => $blog])
 
