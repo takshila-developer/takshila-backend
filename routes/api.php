@@ -86,6 +86,8 @@ Route::get('/newsletter/unsubscribe/{subscription}/{token}', [NewsletterControll
     ->name('newsletter.unsubscribe');
 // Public: visitors choose cookies before signing in
 Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->middleware('throttle:20,1,cookie-consents');
+// Public: a signed-out visitor's page events for the Takshila hub (New visitors); the server signs and sends them.
+Route::post('/hub/visitor-events', [HubEventController::class, 'storeForVisitor'])->middleware('throttle:30,1,hub-visitor-events');
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);

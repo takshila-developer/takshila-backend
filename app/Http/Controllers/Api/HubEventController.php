@@ -7,6 +7,7 @@ use App\Hub\BrowserEvents;
 use App\Hub\HubEvents;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Relays a signed-in customer's page events to the hub. The page can't hold the hub key, so it
@@ -20,7 +21,29 @@ class HubEventController extends Controller
 
     public function store(Request $request, BrowserEvents $browserEvents, HubEvents $hub): JsonResponse
     {
-        $validated = $request->validate([
+        $validated = $request->validate(self::rules());
+        $events = $this->events($validated['events'], $browserEvents, BrowserEvents::allows(...));
+
+        $hub->sendMany($request->user(), $events, $request, array_filter($validated['attribution'] ?? []));
+
+        return response()->json(['success' => true, 'accepted' => count($events)], 202);
+    }
+
+    /** A signed-out visitor's page events, known to the hub only by the browser's anonymous id. */
+    public function storeForVisitor(Request $request, BrowserEvents $browserEvents, HubEvents $hub): JsonResponse
+    {
+        $validated = $request->validate(self::rules() + ['visitor_id' => ['required', 'uuid']]);
+        $events = $this->events($validated['events'], $browserEvents, BrowserEvents::allowsGuest(...));
+
+        $hub->sendForVisitor($validated['visitor_id'], $events, $request, array_filter($validated['attribution'] ?? []));
+
+        return response()->json(['success' => true, 'accepted' => count($events)], 202);
+    }
+
+    /** @return array<string, list<string>> */
+    private static function rules(): array
+    {
+        return [
             'events' => ['required', 'array', 'min:1', 'max:'.self::MAX_EVENTS],
             'events.*.event' => ['required', 'string', 'max:64'],
             'events.*.event_id' => ['required', 'uuid'],
@@ -29,11 +52,19 @@ class HubEventController extends Controller
             'events.*.properties' => ['nullable', 'array', 'max:30'],
             'attribution' => ['nullable', 'array:utm_source,utm_campaign,landing_page,gclid,fbclid'],
             'attribution.*' => ['nullable', 'string', 'max:300'],
-        ]);
+        ];
+    }
 
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @param  callable(string): bool  $allows
+     * @return list<array{event: string, event_id: string, occurred_at: Carbon, properties: array<string, scalar>}>
+     */
+    private function events(array $items, BrowserEvents $browserEvents, callable $allows): array
+    {
         $events = [];
-        foreach ($validated['events'] as $item) {
-            if (! BrowserEvents::allows($item['event'])) {
+        foreach ($items as $item) {
+            if (! $allows($item['event'])) {
                 continue;
             }
 
@@ -45,8 +76,6 @@ class HubEventController extends Controller
             ];
         }
 
-        $hub->sendMany($request->user(), $events, $request, array_filter($validated['attribution'] ?? []));
-
-        return response()->json(['success' => true, 'accepted' => count($events)], 202);
+        return $events;
     }
 }
