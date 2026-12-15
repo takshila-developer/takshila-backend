@@ -198,7 +198,8 @@ class DiscountService
         CheckoutSession $session,
         User $user,
         string $code,
-        ?string $affiliateRef = null
+        ?string $affiliateRef = null,
+        bool $exactCodeOnly = false
     ): array {
         if ($session->status !== 'INITIATED') {
             throw ValidationException::withMessages([
@@ -206,10 +207,14 @@ class DiscountService
             ]);
         }
 
-        $resolved = $this->resolveApplicablePromoCode($code);
+        // A code typed into the promo field must be a real discount code; referral codes and
+        // affiliate slugs only resolve to their owner's promo when they arrive as a shared ?ref= link.
+        $resolved = $exactCodeOnly
+            ? $this->findByCode($code)?->code
+            : $this->resolveApplicablePromoCode($code);
         if (! $resolved) {
             throw ValidationException::withMessages([
-                'code' => ['Discount code not found.'],
+                'code' => ["This code isn't valid."],
             ]);
         }
 

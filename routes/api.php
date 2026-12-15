@@ -2362,7 +2362,7 @@ Route::post('/place', function (Request $request) {
             'shipping.city'           => 'required|string|max:255',
             'shipping.country'        => 'required|string|max:255',
             'shipping.state'          => 'required|string|max:255',
-            'shipping.zip'            => 'required|string|max:20',
+            'shipping.zip'            => ['required', 'string', 'regex:/^\d{5}(-\d{4})?$/'],
             'shipping.address2'       => 'nullable|string',
 
             'same_address'            => 'required|boolean',
@@ -2371,7 +2371,7 @@ Route::post('/place', function (Request $request) {
             'billing.city'            => 'required_if:same_address,false|string|max:255',
             'billing.country'         => 'required_if:same_address,false|string|max:255',
             'billing.state'           => 'required_if:same_address,false|string|max:255',
-            'billing.zip'             => 'required_if:same_address,false|string|max:20',
+            'billing.zip'             => ['required_if:same_address,false', 'nullable', 'string', 'regex:/^\d{5}(-\d{4})?$/'],
             'billing.address2'        => 'nullable|string',
 
             'additional_details'      => 'nullable|string|max:1000',
@@ -2403,6 +2403,9 @@ Route::post('/place', function (Request $request) {
 
             'attachments'             => 'nullable|array',
             'attachments.*'           => 'file|mimes:jpeg,png,jpg,gif,pdf,doc,docx|max:5120',
+        ], [
+            'shipping.zip.regex' => 'Enter a 5-digit US ZIP code, like 10001.',
+            'billing.zip.regex' => 'Enter a 5-digit US ZIP code for the billing address, like 10001.',
         ]);
 
         $giftPackagingCatalog = [
