@@ -8,6 +8,7 @@ class BlockRegistry
 {
     public const TYPES = [
         'text' => 'Text',
+        'image' => 'Image',
         'highlight' => 'Highlighted text',
         'list' => 'Bullet points',
         'table' => 'Table',
@@ -17,6 +18,11 @@ class BlockRegistry
     ];
 
     public const TERMS_DEFAULT_TITLE = 'Terms used in this guide';
+
+    /** A web address with a real host, a site path (/design-studio) or an in-page anchor (#faq). No spaces, no other schemes. */
+    public const HREF_PATTERN = '/^(?:https?:\/\/[^\s\/?#.]+(?:\.[^\s\/?#.]+)+(?:[\/?#]\S*)?|\/(?!\/)\S*|#\S*)$/i';
+
+    public const IMAGE_SRC_PATTERN = '/^(?:https?:\/\/[^\s\/?#]+\S*|\/(?!\/)\S*)$/i';
 
     public const LIST_STYLES = [
         'bullets' => 'Bullets',
@@ -29,6 +35,7 @@ class BlockRegistry
     {
         return [
             'text' => ['type' => 'text', 'body' => ''],
+            'image' => ['type' => 'image', 'src' => '', 'alt' => '', 'caption' => ''],
             'highlight' => ['type' => 'highlight', 'variant' => 'quote', 'label' => '', 'body' => '', 'is_excerpt' => false],
             'list' => ['type' => 'list', 'style' => 'bullets', 'title' => '', 'items' => [['title' => '', 'body' => '']]],
             'table' => ['type' => 'table', 'caption' => '', 'note' => '', 'columns' => ['', ''], 'rows' => [['', '']]],
@@ -124,6 +131,19 @@ class BlockRegistry
                 $body = self::cleanString($block['body'] ?? '', 20000);
 
                 return $body === '' ? null : ['type' => 'text', 'body' => $body];
+
+            case 'image':
+                $src = self::cleanString($block['src'] ?? '', 2048);
+                if (! preg_match(self::IMAGE_SRC_PATTERN, $src)) {
+                    return null;
+                }
+
+                return [
+                    'type' => 'image',
+                    'src' => $src,
+                    'alt' => self::cleanString($block['alt'] ?? '', 300),
+                    'caption' => self::cleanString($block['caption'] ?? '', 200),
+                ];
 
             case 'highlight':
                 $body = self::cleanString($block['body'] ?? '', 5000);
@@ -241,6 +261,6 @@ class BlockRegistry
     {
         $href = self::cleanString($value, 2048);
 
-        return preg_match('/^(https?:\/\/|\/|#)/i', $href) ? $href : '';
+        return preg_match(self::HREF_PATTERN, $href) ? $href : '';
     }
 }

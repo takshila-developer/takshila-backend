@@ -4,11 +4,13 @@
 
     - Section/block content is kept in the `sections` hidden input as JSON (the same contract BlockRegistry::normalizeSections expects).
     - Page-level fields (title, description, author, left CTA, sources, citation, cover, author image) are NOT duplicated:
-      the canvas edits the existing form controls, so the regular fields below stay the single source of truth.
+      the canvas edits the hidden form controls in partials/form-fields, which stay the single source of truth.
+    - Saving goes through fetch (JSON errors are shown in place), and unsaved work is kept as a draft in localStorage.
 --}}
 @php
     use App\Support\BlockRegistry;
 
+    $allowLegacy = $allowLegacy ?? false;
     if (is_string($initialSections)) {
         $decodedSections = json_decode($initialSections, true);
         $initialSections = is_array($decodedSections) ? $decodedSections : [];
@@ -26,6 +28,12 @@
         'authorImageUrl' => $authorImageUrl ?? null,
         'createdAt' => $blog->created_at?->toIso8601String(),
         'updatedAt' => $blog->updated_at?->toIso8601String(),
+        'isNew' => ! $blog->exists,
+        'draftKey' => 'takshila.blogDraft.'.($blog->exists ? $blog->id : 'new'),
+        'uploadUrl' => route('admin.blogs.upload-image'),
+        'keepAliveUrl' => route('admin.blogs.keep-alive'),
+        'maxImageBytes' => 20 * 1024 * 1024,
+        'maxCoverBytes' => 2 * 1024 * 1024,
     ];
     $visualEditorScript = 'dashboard/assets/js/blog-visual-editor.js';
     $visualEditorVersion = is_file(public_path($visualEditorScript)) ? filemtime(public_path($visualEditorScript)) : null;
@@ -34,18 +42,28 @@
 <div class="card border mb-4">
     <div class="card-body p-0">
         <div id="blog-visual-editor">
+            <div class="bve-head">
             <div class="bve-bar">
                 <div class="bve-bar-group">
                     <strong class="bve-bar-title">Article editor</strong>
-                    <div class="bve-seg" role="radiogroup" aria-label="Content mode">
-                        <label class="bve-seg-item">
-                            <input type="radio" name="content_mode" id="content_mode_cms" value="cms" {{ $contentMode === 'cms' ? 'checked' : '' }}>
-                            <span>Visual sections</span>
-                        </label>
-                        <label class="bve-seg-item">
-                            <input type="radio" name="content_mode" id="content_mode_legacy" value="legacy" {{ $contentMode === 'legacy' ? 'checked' : '' }}>
-                            <span>Rich-text (legacy)</span>
-                        </label>
+                    @if ($allowLegacy)
+                        <div class="bve-seg" role="radiogroup" aria-label="Content mode">
+                            <label class="bve-seg-item">
+                                <input type="radio" name="content_mode" id="content_mode_cms" value="cms" {{ $contentMode === 'cms' ? 'checked' : '' }}>
+                                <span>Visual sections</span>
+                            </label>
+                            <label class="bve-seg-item">
+                                <input type="radio" name="content_mode" id="content_mode_legacy" value="legacy" {{ $contentMode === 'legacy' ? 'checked' : '' }}>
+                                <span>Rich-text (legacy)</span>
+                            </label>
+                        </div>
+                    @else
+                        <input type="hidden" name="content_mode" value="cms">
+                    @endif
+                    <div class="bve-seg" role="group" aria-label="Format selected text" data-bve-format-group>
+                        <button type="button" class="bve-btn bve-fmt" data-bve-format="bold" title="Bold (Ctrl/⌘+B)" disabled><b>B</b></button>
+                        <button type="button" class="bve-btn bve-fmt" data-bve-format="italic" title="Italic (Ctrl/⌘+I)" disabled><i>I</i></button>
+                        <button type="button" class="bve-btn bve-fmt" data-bve-format="link" title="Link (Ctrl/⌘+K)" disabled>Link</button>
                     </div>
                 </div>
                 <div class="bve-bar-group">
@@ -59,12 +77,17 @@
                         <button type="button" class="bve-btn" data-bve-zoom="actual">100%</button>
                     </div>
                     <button type="button" class="bve-btn" data-bve-action="fullscreen">Full screen</button>
+                    <span class="bve-status" data-bve-status aria-live="polite"></span>
+                    <button type="submit" class="bve-btn bve-save" data-bve-action="save" title="Save (Ctrl/⌘+S)">Save</button>
                 </div>
             </div>
             <p class="bve-hint" data-bve-hint>
-                Click any text to edit it in place. Hover a section or block for its controls; use <b>+</b> to add blocks.
-                Text fields support <code>**bold**</code>, <code>*italic*</code> and <code>[link](https://…)</code>.
+                Click any text to edit it. Select words and use <b>B</b>, <i>I</i> or <b>Link</b> above to format them.
+                Press Enter for a new paragraph (in bullet points, for the next point). Paste lists and Google Sheets tables straight in.
+                Use <b>+</b> to add blocks, including images.
             </p>
+            <div class="bve-notices" data-bve-notices></div>
+            </div>
             <div class="bve-viewport" data-bve-viewport>
                 <div id="bve-canvas" data-bve-canvas></div>
             </div>
@@ -102,6 +125,50 @@
     #blog-visual-editor .bve-hint { margin: 0; padding: 7px 14px; background: #2a303d; color: rgba(255,255,255,.7); font-size: 12px; }
     #blog-visual-editor .bve-hint code { color: #F0D79A; background: none; padding: 0; }
     #blog-visual-editor.is-preview .bve-hint { display: none; }
+    /* The theme's overflow:hidden on .main-content would stop the toolbar (and article aside) from sticking. */
+    .main-content { overflow: clip; }
+    #blog-visual-editor .bve-head { position: sticky; top: 70px; z-index: 40; }
+    #blog-visual-editor.is-fullscreen .bve-head { top: 0; }
+    #blog-visual-editor .bve-fmt { min-width: 30px; font-family: Georgia, serif; font-size: 13px; }
+    #blog-visual-editor .bve-fmt[data-bve-format="link"] { font-family: inherit; font-size: 12px; }
+    #blog-visual-editor .bve-save { background: #C09435; border-color: #C09435; color: #fff; font-weight: 600; padding: 5px 16px; }
+    #blog-visual-editor .bve-save:hover { background: #a77f2e; }
+    #blog-visual-editor .bve-save:disabled { opacity: .6; cursor: progress; }
+    #blog-visual-editor .bve-status { color: rgba(255,255,255,.65); font-size: 11.5px; }
+    #blog-visual-editor .bve-status.is-dirty { color: #F0D79A; }
+    #blog-visual-editor .bve-status.is-error { color: #ffb4ac; }
+
+    /* Notices: draft restore, save errors */
+    #blog-visual-editor .bve-notices:empty { display: none; }
+    #blog-visual-editor .bve-notices { max-height: 45vh; overflow-y: auto; }
+    #blog-visual-editor .bve-notice { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 10px 14px; font-size: 13px; line-height: 1.45; border-bottom: 1px solid rgba(0,0,0,.08); }
+    #blog-visual-editor .bve-notice.is-info { background: #fff8e6; color: #5c4513; }
+    #blog-visual-editor .bve-notice.is-error { background: #fdecea; color: #7d231b; }
+    #blog-visual-editor .bve-notice.is-success { background: #e9f6ee; color: #1d5b34; }
+    #blog-visual-editor .bve-notice-body { flex: 1 1 420px; }
+    #blog-visual-editor .bve-notice-actions { display: flex; gap: 8px; }
+    #blog-visual-editor .bve-notice button { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 5px; padding: 3px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    #blog-visual-editor .bve-notice button.is-primary { background: #1f2430; border-color: #1f2430; color: #fff; }
+    #blog-visual-editor .bve-notice ul { margin: 6px 0 0; padding-left: 18px; }
+    #blog-visual-editor .bve-notice li { margin: 2px 0; }
+    #blog-visual-editor .bve-notice li button { border: 0; padding: 0; text-decoration: underline; font-weight: 500; font-size: 13px; text-align: left; }
+
+    /* Field-level messages + error flash */
+    #blog-visual-editor .bve-msg { display: block; margin: 4px 0 2px; font: 500 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; text-transform: none; color: #b4443c; text-align: left; }
+    #blog-visual-editor .bve-flash { animation: bve-flash 1.6s ease-out 1; border-radius: 8px; }
+    @keyframes bve-flash { 0%, 40% { box-shadow: 0 0 0 4px rgba(180,68,60,.45); } 100% { box-shadow: 0 0 0 4px rgba(180,68,60,0); } }
+
+    /* Image block */
+    #blog-visual-editor .bve-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 220px; padding: 24px; border: 2px dashed rgba(109,59,84,.35); border-radius: 16px; background: rgba(255,255,255,.4); color: #6d3b54; font: 500 14px/1.4 system-ui, sans-serif; text-align: center; cursor: pointer; }
+    #blog-visual-editor .bve-dropzone:hover,
+    #blog-visual-editor .bve-dropzone:focus-visible,
+    #blog-visual-editor .bve-dropzone.is-over { border-color: #C09435; background: rgba(255,255,255,.75); outline: none; }
+    #blog-visual-editor .bve-dropzone svg { width: 28px; height: 28px; }
+    #blog-visual-editor .bve-dropzone small { color: #7a5d63; font-size: 12px; }
+    #blog-visual-editor .bve-dropzone.is-busy { cursor: progress; }
+    #blog-visual-editor .bve-dropzone .bve-msg { text-align: center; font-size: 13px; }
+    #blog-visual-editor .bve-alt { display: flex; align-items: center; gap: 8px; font: 500 12px/1.4 system-ui, sans-serif; color: #7a5d63; }
+    #blog-visual-editor .bve-alt .bve-edit { flex: 1; font: 400 13px/1.5 system-ui, sans-serif; border-color: rgba(109,59,84,.25); background: rgba(255,255,255,.5); }
     #blog-visual-editor .bve-viewport { overflow: clip; }
     #blog-visual-editor.is-actual .bve-viewport { overflow-x: auto; }
     #bve-canvas { width: 1168px; margin: 0 auto; }
@@ -120,6 +187,8 @@
     #bve-canvas img { display: block; max-width: 100%; }
     #bve-canvas a { color: inherit; text-decoration: inherit; }
     #bve-canvas a:hover { color: inherit; }
+    /* The admin theme forces `a { text-decoration: none !important }`. */
+    #bve-canvas a.underline { text-decoration-line: underline !important; text-underline-offset: 3px; }
     #bve-canvas button { background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
     #bve-canvas .bve-page { font-size: 16px; line-height: 1.5; letter-spacing: normal; }
 

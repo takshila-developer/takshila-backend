@@ -59,6 +59,7 @@ class BlogSectionRenderer
     {
         return match ($block['type']) {
             'text' => $this->renderParagraphs($block['body']),
+            'image' => $this->renderImage($block),
             'highlight' => $this->renderHighlight($block),
             'list' => $this->renderList($block),
             'table' => $this->renderTable($block),
@@ -76,13 +77,21 @@ class BlogSectionRenderer
         ));
     }
 
+    private function renderImage(array $block): string
+    {
+        $caption = $block['caption'] !== '' ? '<figcaption>'.e($block['caption']).'</figcaption>' : '';
+
+        return '<figure class="blog-image"><img src="'.e($block['src']).'" alt="'.e($block['alt']).'" loading="lazy">'
+            .$caption.'</figure>';
+    }
+
     private function renderHighlight(array $block): string
     {
         if ($block['variant'] === 'box') {
             $label = $block['label'] !== '' ? '<strong>'.e($block['label']).'</strong>' : '';
             $excerptAttribute = ! empty($block['is_excerpt']) ? ' data-blog-excerpt="true"' : '';
 
-            return '<aside class="blog-highlight-box"'.$excerptAttribute.'>'.$label.'<p>'.Markup::inline($block['body']).'</p></aside>';
+            return '<aside class="blog-highlight-box"'.$excerptAttribute.'>'.$label.$this->renderParagraphs($block['body']).'</aside>';
         }
 
         return '<blockquote class="blog-highlight">'.$this->renderParagraphs($block['body']).'</blockquote>';
@@ -136,7 +145,7 @@ class BlogSectionRenderer
         $items = [];
         foreach ($block['items'] as $index => $item) {
             $items[] = '<details'.($index === 0 ? ' open' : '').'><summary>'.e($item['q'])
-                .'</summary><p>'.Markup::inline($item['a']).'</p></details>';
+                .'</summary>'.$this->renderParagraphs($item['a']).'</details>';
         }
 
         return '<div class="blog-faq">'.implode('', $items).'</div>';

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Markup;
 use App\Support\SafeHtml;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -60,7 +61,7 @@ class Blog extends Model
                             && ($block['variant'] ?? null) === 'box'
                             && ! empty($block['is_excerpt'])
                             && ! empty($block['body'])) {
-                            return trim(strip_tags((string) $block['body']));
+                            return trim(strip_tags(Markup::plain((string) $block['body'])));
                         }
                     }
                 }

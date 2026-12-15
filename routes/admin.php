@@ -212,6 +212,10 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/blogs/upload-image', [App\Http\Controllers\Admin\BlogController::class, 'uploadImage'])
         ->middleware('permission:blogs.create|blogs.update,admin')
         ->name('blogs.upload-image');
+    // Pinged by the blog editor while someone is writing, so the idle timeout does not sign them out mid-article.
+    Route::get('/blogs/keep-alive', fn () => response()->noContent())
+        ->middleware('permission:blogs.create|blogs.update,admin')
+        ->name('blogs.keep-alive');
 
     Route::get('/blog-topics', [App\Http\Controllers\Admin\BlogTopicController::class, 'index'])
         ->middleware('permission:blogs.view,admin')
