@@ -12,6 +12,7 @@
         "laravel/socialite": "^5.16",
         "laravel/tinker": "^2.9",
         "league/flysystem-aws-s3-v3": "^3.0",
+        "maxmind-db/reader": "^1.12",
         "spatie/laravel-permission": "^6.21",
         "stripe/stripe-php": "^17.4",
         "symfony/html-sanitizer": "^7.4",
