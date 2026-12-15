@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Hub\GeoIp;
 use App\Hub\HubClient;
 use App\Hub\HubEvents;
 use App\Hub\MarketingConsent;
@@ -244,6 +245,50 @@ class HubTest extends TestCase
                 && $prompt['event'] === 'auth_prompt_shown'
                 && $prompt['properties'] === ['reason' => 'save_design'];
         });
+    }
+
+    public function test_a_guest_and_a_customer_without_an_address_are_placed_by_their_ip(): void
+    {
+        Queue::fake();
+        $this->mock(GeoIp::class)->shouldReceive('lookup')->with('203.0.113.7')
+            ->andReturn(['country' => 'US', 'region' => 'Colorado', 'city' => 'Denver']);
+        $visitorId = (string) Str::uuid();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->postJson('/api/v1/hub/visitor-events', [
+            'visitor_id' => $visitorId,
+            'events' => [['event' => 'page_view', 'event_id' => (string) Str::uuid(), 'properties' => ['page_path' => '/shop']]],
+        ])->assertStatus(202);
+        $request = \Illuminate\Http\Request::create('/api/v1/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.7']);
+        app(HubEvents::class)->send('login', $this->user(), ['method' => 'email'], $request);
+
+        $place = ['country' => 'US', 'region' => 'Colorado', 'city' => 'Denver'];
+        Queue::assertPushed(SendToHub::class, fn (SendToHub $job) => $job->events[0]['user'] === ['id' => 'anon_'.$visitorId] + $place);
+        Queue::assertPushed(SendToHub::class, fn (SendToHub $job) => $job->events[0]['event'] === 'login'
+            && array_intersect_key($job->events[0]['user'], $place) === $place);
+    }
+
+    public function test_an_admin_request_does_not_place_the_customer(): void
+    {
+        Queue::fake();
+        $this->mock(GeoIp::class)->shouldNotReceive('lookup');
+        $admin = $this->user(['id' => 987654322, 'email' => 'admin@example.com']);
+        $request = \Illuminate\Http\Request::create('/admin/users/1', 'DELETE', server: ['REMOTE_ADDR' => '203.0.113.7']);
+        $request->setUserResolver(fn () => $admin);
+
+        app(HubEvents::class)->send('account_deleted', $this->user(), [], $request);
+
+        Queue::assertPushed(SendToHub::class, fn (SendToHub $job) => ! array_key_exists('country', $job->events[0]['user']));
+    }
+
+    public function test_geoip_skips_private_addresses_and_a_missing_database(): void
+    {
+        config(['hub.geoip_path' => storage_path('framework/testing/no-such.mmdb')]);
+        GeoIp::forget();
+
+        $this->assertSame([], (new GeoIp)->lookup('127.0.0.1'));
+        $this->assertSame([], (new GeoIp)->lookup('10.1.2.3'));
+        $this->assertSame([], (new GeoIp)->lookup(null));
+        $this->assertSame([], (new GeoIp)->lookup('8.8.8.8'));
     }
 
     public function test_a_guest_relay_needs_a_uuid_visitor_id(): void

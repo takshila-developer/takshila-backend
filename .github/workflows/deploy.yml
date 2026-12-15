@@ -124,6 +124,9 @@ jobs:
               php artisan optimize:clear
             fi
 
+            # The hub's visitor places; a failed download must not stop the deploy.
+            php artisan hub:update-geoip --if-missing || echo "WARNING: GeoIP download failed; hub places stay empty until it succeeds."
+
             # Ensure queue workers pick up the freshly deployed code.
             # queue:restart signals running workers to stop gracefully after their
             # current job; the process manager (Supervisor/systemd) then respawns

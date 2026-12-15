@@ -118,7 +118,11 @@ class HubEvents
         }
 
         try {
-            $person = array_filter(['id' => self::anonId($visitorId), 'timezone' => $this->timezone($request)]);
+            $person = array_filter([
+                'id' => self::anonId($visitorId),
+                ...$this->ipPlace($request),
+                'timezone' => $this->timezone($request),
+            ]);
             $this->queue($events, $person, null, $attribution);
         } catch (Throwable $e) {
             $this->logFailure($events, $e);
@@ -199,9 +203,25 @@ class HubEvents
             'email' => $user->email,
             'first_name' => $firstName,
             'last_name' => $lastName,
-            ...$this->location($user),
+            ...($this->location($user) ?: $this->ipPlace($request, $user)),
             'timezone' => $this->timezone($request),
         ], fn ($value) => $value !== null && $value !== '');
+    }
+
+    /**
+     * Where the request came from (local GeoIP database), for people with no saved address.
+     * Skipped when someone else (an admin) made the request about this customer.
+     *
+     * @return array<string, string>
+     */
+    private function ipPlace(?Request $request, ?User $user = null): array
+    {
+        if ($request === null || ($user !== null && $request->user() !== null && ! $request->user()->is($user))) {
+            return [];
+        }
+        $geo = app(GeoIp::class)->lookup($request->ip());
+
+        return $geo === [] ? [] : $this->place($geo['country'] ?? null, $geo['region'] ?? null, $geo['city'] ?? null);
     }
 
     /**

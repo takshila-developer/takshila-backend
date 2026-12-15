@@ -11,4 +11,7 @@ return [
 
     // Same queue as Amplitude: the one `php artisan queue:work` processes.
     'queue' => env('TAKSHILA_HUB_QUEUE', 'default'),
+
+    // DB-IP City Lite database (php artisan hub:update-geoip): a visitor's place when no address is saved.
+    'geoip_path' => env('TAKSHILA_HUB_GEOIP_PATH', storage_path('app/geoip/dbip-city-lite.mmdb')),
 ];
