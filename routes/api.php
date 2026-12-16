@@ -74,6 +74,8 @@ Route::post('/login', [App\Http\Controllers\Api\Auth\LoginController::class, 'lo
 Route::post('/spa/login', [SpaAuthController::class, 'login'])
     ->middleware('throttle:10,1,spa-login');
 Route::post('/spa/refresh', [SpaAuthController::class, 'refresh']);
+// Public so a guest gets 204 instead of a 401 console error; RenewAuthSession has already restored any live session.
+Route::get('/spa/user', [SpaAuthController::class, 'me']);
 
 // Public contact submissions
 Route::post('/contacts', [ContactController::class, 'store'])->middleware('throttle:8,1,contacts');
@@ -89,7 +91,6 @@ Route::post('/cookie-consents', [CookieConsentController::class, 'store'])->midd
 // Public: a signed-out visitor's page events for the Takshila hub (New visitors); the server signs and sends them.
 Route::post('/hub/visitor-events', [HubEventController::class, 'storeForVisitor'])->middleware('throttle:30,1,hub-visitor-events');
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/spa/user', [SpaAuthController::class, 'me']);
     Route::post('/spa/logout', [SpaAuthController::class, 'logout']);
     Route::post('/user/terms-acceptance', [TermsAcceptanceController::class, 'store'])
         ->middleware('throttle:10,1,terms-acceptance');
@@ -523,13 +524,24 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 Route::get('/product-types', function () {
     try {
-        $types = \App\Models\Category::jewelleryTypeOptions()
+        $options = \App\Models\Category::jewelleryTypeOptions();
+        // Lets the shop hide category tiles that would open an empty page.
+        $liveCounts = Product::query()
+            ->where('is_community_uploaded', true)
+            ->where('is_active', true)
+            ->whereIn('category_id', $options->pluck('id'))
+            ->selectRaw('category_id, COUNT(*) as aggregate')
+            ->groupBy('category_id')
+            ->pluck('aggregate', 'category_id');
+
+        $types = $options
             ->map(fn (\App\Models\Category $c) => [
                 'id' => $c->id,
                 'slug' => $c->slug,
                 'name' => $c->name,
                 'parent_id' => $c->parent_id,
                 'sort_order' => $c->sort_order,
+                'product_count' => (int) ($liveCounts[$c->id] ?? 0),
             ]);
 
         return response()->json([
@@ -2350,7 +2362,7 @@ Route::post('/place', function (Request $request) {
             'shipping.city'           => 'required|string|max:255',
             'shipping.country'        => 'required|string|max:255',
             'shipping.state'          => 'required|string|max:255',
-            'shipping.zip'            => 'required|string|max:20',
+            'shipping.zip'            => ['required', 'string', 'regex:/^\d{5}(-\d{4})?$/'],
             'shipping.address2'       => 'nullable|string',
 
             'same_address'            => 'required|boolean',
@@ -2359,7 +2371,7 @@ Route::post('/place', function (Request $request) {
             'billing.city'            => 'required_if:same_address,false|string|max:255',
             'billing.country'         => 'required_if:same_address,false|string|max:255',
             'billing.state'           => 'required_if:same_address,false|string|max:255',
-            'billing.zip'             => 'required_if:same_address,false|string|max:20',
+            'billing.zip'             => ['required_if:same_address,false', 'nullable', 'string', 'regex:/^\d{5}(-\d{4})?$/'],
             'billing.address2'        => 'nullable|string',
 
             'additional_details'      => 'nullable|string|max:1000',
@@ -2391,6 +2403,9 @@ Route::post('/place', function (Request $request) {
 
             'attachments'             => 'nullable|array',
             'attachments.*'           => 'file|mimes:jpeg,png,jpg,gif,pdf,doc,docx|max:5120',
+        ], [
+            'shipping.zip.regex' => 'Enter a 5-digit US ZIP code, like 10001.',
+            'billing.zip.regex' => 'Enter a 5-digit US ZIP code for the billing address, like 10001.',
         ]);
 
         $giftPackagingCatalog = [

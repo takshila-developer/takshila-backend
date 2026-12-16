@@ -8,12 +8,21 @@ class BlockRegistry
 {
     public const TYPES = [
         'text' => 'Text',
+        'image' => 'Image',
         'highlight' => 'Highlighted text',
         'list' => 'Bullet points',
         'table' => 'Table',
         'faq' => 'FAQ',
+        'terms' => 'Terms used',
         'cta' => 'Right section CTA',
     ];
+
+    public const TERMS_DEFAULT_TITLE = 'Terms used in this guide';
+
+    /** A web address with a real host, a site path (/design-studio) or an in-page anchor (#faq). No spaces, no other schemes. */
+    public const HREF_PATTERN = '/^(?:https?:\/\/[^\s\/?#.]+(?:\.[^\s\/?#.]+)+(?:[\/?#]\S*)?|\/(?!\/)\S*|#\S*)$/i';
+
+    public const IMAGE_SRC_PATTERN = '/^(?:https?:\/\/[^\s\/?#]+\S*|\/(?!\/)\S*)$/i';
 
     public const LIST_STYLES = [
         'bullets' => 'Bullets',
@@ -26,17 +35,19 @@ class BlockRegistry
     {
         return [
             'text' => ['type' => 'text', 'body' => ''],
-            'highlight' => ['type' => 'highlight', 'variant' => 'quote', 'label' => '', 'body' => ''],
+            'image' => ['type' => 'image', 'src' => '', 'alt' => '', 'caption' => ''],
+            'highlight' => ['type' => 'highlight', 'variant' => 'quote', 'label' => '', 'body' => '', 'is_excerpt' => false],
             'list' => ['type' => 'list', 'style' => 'bullets', 'title' => '', 'items' => [['title' => '', 'body' => '']]],
             'table' => ['type' => 'table', 'caption' => '', 'note' => '', 'columns' => ['', ''], 'rows' => [['', '']]],
-            'faq' => ['type' => 'faq', 'title' => 'Frequently asked questions', 'items' => [['q' => '', 'a' => '']]],
+            'faq' => ['type' => 'faq', 'items' => [['q' => '', 'a' => '']]],
+            'terms' => ['type' => 'terms', 'title' => self::TERMS_DEFAULT_TITLE, 'items' => [['term' => '', 'definition' => '']]],
             'cta' => ['type' => 'cta', 'title' => '', 'text' => '', 'button' => '', 'href' => ''],
         ];
     }
 
     public static function emptySection(): array
     {
-        return ['type' => 'content', 'title' => '', 'anchor' => '', 'show_heading' => true, 'numbered' => false, 'blocks' => []];
+        return ['type' => 'content', 'title' => '', 'label' => '', 'anchor' => '', 'show_heading' => true, 'numbered' => false, 'blocks' => []];
     }
 
     public static function normalizeSections(array $sections): array
@@ -71,6 +82,7 @@ class BlockRegistry
                     $normalized[] = [
                         'type' => 'content',
                         'title' => '',
+                        'label' => '',
                         'anchor' => $anchor,
                         'show_heading' => false,
                         'numbered' => false,
@@ -100,6 +112,8 @@ class BlockRegistry
             $normalized[] = [
                 'type' => 'content',
                 'title' => $title,
+                // Small label above the heading. Empty = automatic ("Question 01 of 03" or the title).
+                'label' => self::cleanString($section['label'] ?? '', 120),
                 'anchor' => $anchor,
                 'show_heading' => filter_var($section['show_heading'] ?? true, FILTER_VALIDATE_BOOLEAN),
                 'numbered' => filter_var($section['numbered'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -118,6 +132,19 @@ class BlockRegistry
 
                 return $body === '' ? null : ['type' => 'text', 'body' => $body];
 
+            case 'image':
+                $src = self::cleanString($block['src'] ?? '', 2048);
+                if (! preg_match(self::IMAGE_SRC_PATTERN, $src)) {
+                    return null;
+                }
+
+                return [
+                    'type' => 'image',
+                    'src' => $src,
+                    'alt' => self::cleanString($block['alt'] ?? '', 300),
+                    'caption' => self::cleanString($block['caption'] ?? '', 200),
+                ];
+
             case 'highlight':
                 $body = self::cleanString($block['body'] ?? '', 5000);
                 if ($body === '') {
@@ -129,6 +156,8 @@ class BlockRegistry
                     'variant' => in_array($block['variant'] ?? '', ['box', 'quote'], true) ? $block['variant'] : 'quote',
                     'label' => self::cleanString($block['label'] ?? '', 80),
                     'body' => $body,
+                    'is_excerpt' => ($block['variant'] ?? '') === 'box'
+                        && filter_var($block['is_excerpt'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 ];
 
             case 'list':
@@ -186,7 +215,23 @@ class BlockRegistry
 
                 return $items ? [
                     'type' => 'faq',
-                    'title' => self::cleanString($block['title'] ?? '', 120) ?: 'Frequently asked questions',
+                    'items' => $items,
+                ] : null;
+
+            case 'terms':
+                $items = collect($block['items'] ?? [])
+                    ->filter(fn ($item) => is_array($item))
+                    ->map(fn ($item) => [
+                        'term' => self::cleanString($item['term'] ?? '', 200),
+                        'definition' => self::cleanString($item['definition'] ?? '', 2000),
+                    ])
+                    ->filter(fn ($item) => $item['term'] !== '' && $item['definition'] !== '')
+                    ->values()
+                    ->all();
+
+                return $items ? [
+                    'type' => 'terms',
+                    'title' => self::cleanString($block['title'] ?? '', 120) ?: self::TERMS_DEFAULT_TITLE,
                     'items' => $items,
                 ] : null;
 
@@ -216,6 +261,6 @@ class BlockRegistry
     {
         $href = self::cleanString($value, 2048);
 
-        return preg_match('/^(https?:\/\/|\/|#)/i', $href) ? $href : '';
+        return preg_match(self::HREF_PATTERN, $href) ? $href : '';
     }
 }

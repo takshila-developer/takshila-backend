@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Support\BlogSectionRenderer;
 use App\Support\BlockRegistry;
+use App\Support\Markup;
 use Tests\TestCase;
 
 class BlogCmsContentTest extends TestCase
@@ -48,6 +49,28 @@ class BlogCmsContentTest extends TestCase
         self::assertStringContainsString('<strong>Bold</strong>', $html);
         self::assertStringContainsString('<a href="https://example.com">Read more</a>', $html);
         self::assertStringNotContainsString('<script>', $html);
+    }
+
+    public function test_answer_box_can_be_marked_as_excerpt(): void
+    {
+        $sections = BlockRegistry::normalizeSections([
+            [
+                'blocks' => [[
+                    'type' => 'highlight',
+                    'variant' => 'box',
+                    'label' => 'The short answer',
+                    'body' => 'This is the excerpt.',
+                    'is_excerpt' => true,
+                ]],
+            ],
+        ]);
+
+        self::assertTrue($sections[0]['blocks'][0]['is_excerpt']);
+
+        $html = (new BlogSectionRenderer())->render($sections);
+
+        self::assertStringContainsString('data-blog-excerpt="true"', $html);
+        self::assertStringContainsString('This is the excerpt.', $html);
     }
 
     public function test_cta_sections_keep_their_position_and_render_the_configured_link(): void
@@ -122,5 +145,60 @@ class BlogCmsContentTest extends TestCase
         self::assertSame('cta', $sections[0]['blocks'][1]['type']);
         self::assertSame('Details', $sections[1]['title']);
         self::assertCount(2, collect($sections)->flatMap(fn ($section) => $section['blocks'])->where('type', 'cta'));
+    }
+
+    public function test_image_blocks_keep_uploaded_images_and_drop_invalid_sources(): void
+    {
+        $sections = BlockRegistry::normalizeSections([
+            [
+                'title' => 'Photos',
+                'blocks' => [
+                    ['type' => 'image', 'src' => 'https://takshila.b-cdn.net/blogs/content_1.jpg', 'alt' => 'Ring on a hand', 'caption' => 'Our <b>oval</b> solitaire'],
+                    ['type' => 'image', 'src' => 'javascript:alert(1)', 'alt' => 'Bad'],
+                    ['type' => 'image', 'src' => ''],
+                ],
+            ],
+        ]);
+
+        self::assertCount(1, $sections[0]['blocks']);
+        self::assertSame('Our oval solitaire', $sections[0]['blocks'][0]['caption']);
+
+        $html = (new BlogSectionRenderer())->render($sections);
+
+        self::assertStringContainsString('<img src="https://takshila.b-cdn.net/blogs/content_1.jpg" alt="Ring on a hand" loading="lazy">', $html);
+        self::assertStringContainsString('<figcaption>Our oval solitaire</figcaption>', $html);
+    }
+
+    public function test_links_must_be_real_addresses(): void
+    {
+        foreach (['https://example.com/guide?a=1', 'http://www.gia.edu', '/design-studio', '#faq'] as $valid) {
+            self::assertSame(1, preg_match(BlockRegistry::HREF_PATTERN, $valid), $valid);
+        }
+        foreach (['not a url', 'javascript:alert(1)', 'https://notaurl', 'www.example.com', 'https://exa mple.com', '//evil.com', 'mailto:hi@takshila.co'] as $invalid) {
+            self::assertSame(0, preg_match(BlockRegistry::HREF_PATTERN, $invalid), $invalid);
+        }
+    }
+
+    public function test_each_line_of_a_text_block_is_its_own_paragraph(): void
+    {
+        $sections = BlockRegistry::normalizeSections([
+            ['blocks' => [['type' => 'text', 'body' => "First paragraph.\n\nSecond paragraph.\nThird paragraph."]]],
+        ]);
+
+        $html = (new BlogSectionRenderer())->render($sections);
+
+        self::assertSame(3, substr_count($html, '<p>'));
+        self::assertStringContainsString('<p>Second paragraph.</p>', $html);
+    }
+
+    public function test_inline_links_with_invalid_addresses_stay_as_text(): void
+    {
+        self::assertSame('See [the guide](not-a-link)', (string) Markup::inline('See [the guide](not-a-link)'));
+        self::assertSame('See <a href="/guides">the guide</a>', (string) Markup::inline('See [the guide](/guides)'));
+    }
+
+    public function test_plain_text_strips_inline_formatting(): void
+    {
+        self::assertSame('A bold and italic link.', Markup::plain('A **bold** and *italic* [link](https://example.com).'));
     }
 }

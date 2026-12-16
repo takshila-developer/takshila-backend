@@ -212,6 +212,29 @@ Route::middleware(['web', 'admin'])->group(function () {
     Route::post('/blogs/upload-image', [App\Http\Controllers\Admin\BlogController::class, 'uploadImage'])
         ->middleware('permission:blogs.create|blogs.update,admin')
         ->name('blogs.upload-image');
+    // Pinged by the blog editor while someone is writing, so the idle timeout does not sign them out mid-article.
+    Route::get('/blogs/keep-alive', fn () => response()->noContent())
+        ->middleware('permission:blogs.create|blogs.update,admin')
+        ->name('blogs.keep-alive');
+
+    Route::get('/blog-topics', [App\Http\Controllers\Admin\BlogTopicController::class, 'index'])
+        ->middleware('permission:blogs.view,admin')
+        ->name('blog-topics.index');
+    Route::get('/blog-topics/create', [App\Http\Controllers\Admin\BlogTopicController::class, 'create'])
+        ->middleware('permission:blogs.create,admin')
+        ->name('blog-topics.create');
+    Route::post('/blog-topics', [App\Http\Controllers\Admin\BlogTopicController::class, 'store'])
+        ->middleware('permission:blogs.create,admin')
+        ->name('blog-topics.store');
+    Route::get('/blog-topics/{blogTopic}/edit', [App\Http\Controllers\Admin\BlogTopicController::class, 'edit'])
+        ->middleware('permission:blogs.update,admin')
+        ->name('blog-topics.edit');
+    Route::put('/blog-topics/{blogTopic}', [App\Http\Controllers\Admin\BlogTopicController::class, 'update'])
+        ->middleware('permission:blogs.update,admin')
+        ->name('blog-topics.update');
+    Route::delete('/blog-topics/{blogTopic}', [App\Http\Controllers\Admin\BlogTopicController::class, 'destroy'])
+        ->middleware('permission:blogs.delete,admin')
+        ->name('blog-topics.destroy');
 
     Route::get('/blog-topics', [App\Http\Controllers\Admin\BlogTopicController::class, 'index'])
         ->middleware('permission:blogs.view,admin')
@@ -241,6 +264,7 @@ Route::middleware(['web', 'admin'])->group(function () {
         Route::get('/blogs/{id}', [App\Http\Controllers\Admin\BlogController::class, 'show'])->name('blogs.show')->where('id', '[0-9]+');
     });
     Route::middleware('permission:blogs.update,admin')->group(function () {
+        Route::post('/blogs/faqs', [App\Http\Controllers\Admin\BlogController::class, 'updateFaqs'])->name('blogs.faqs.update');
         Route::get('/blogs/{id}/edit', [App\Http\Controllers\Admin\BlogController::class, 'edit'])->name('blogs.edit');
         Route::put('/blogs/{id}', [App\Http\Controllers\Admin\BlogController::class, 'update'])->name('blogs.update');
         Route::post('/blogs/toggle-published', [App\Http\Controllers\Admin\BlogController::class, 'togglePublished'])->name('blogs.toggle-published');

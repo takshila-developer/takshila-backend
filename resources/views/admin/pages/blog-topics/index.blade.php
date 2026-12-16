@@ -22,6 +22,7 @@
                         <tr>
                             <th>Topic</th>
                             <th>Slug</th>
+                            <th>Status</th>
                             <th>Blogs</th>
                             <th>Actions</th>
                         </tr>
@@ -31,6 +32,13 @@
                             <tr>
                                 <td>{{ $topic->title }}</td>
                                 <td>{{ $topic->slug }}</td>
+                                <td>
+                                    @if ($topic->coming_soon)
+                                        <span class="badge bg-warning text-dark">Coming soon</span>
+                                    @else
+                                        <span class="badge bg-success">Published</span>
+                                    @endif
+                                </td>
                                 <td>{{ $topic->blogs_count }}</td>
                                 <td>
                                     @can('blogs.update')
@@ -46,7 +54,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="text-center text-muted">No blog topics have been created.</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted">No blog topics have been created.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

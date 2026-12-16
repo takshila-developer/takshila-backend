@@ -14,7 +14,10 @@ use App\Services\S3StorageService;
 use App\Services\ImageUrlService;
 use App\Support\BlogSectionRenderer;
 use App\Support\BlockRegistry;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\MessageBag;
 
 class BlogController extends Controller
 {
@@ -73,7 +76,10 @@ class BlogController extends Controller
                 ->rawColumns(['thumbnail', 'title', 'is_published', 'action'])
                 ->make(true);
         }
-        return view('admin.pages.blogs.index');
+        return view('admin.pages.blogs.index', [
+            'faqs' => Blog::globalFaqs(),
+            'blogOptions' => Blog::orderBy('title')->get(['id', 'title', 'is_published']),
+        ]);
     }
 
     public function create()
@@ -89,24 +95,19 @@ class BlogController extends Controller
     {
         $this->decodeSections($request);
         $this->normalizeSources($request);
-        $validator = Validator::make($request->all(), $this->blogRules());
+        $validator = Validator::make($request->all(), $this->blogRules(), $this->blogMessages(), $this->blogAttributes());
 
         if ($validator->fails()) {
-            toastr()->error(
-                $validator->errors()->first(),
-                ['title' => 'Validation Error!']
-            );
-            return redirect()->back()->withErrors($validator)->withInput();
+            return $this->validationFailed($request, $validator->errors());
         }
 
         $sections = $request->input('content_mode') === 'cms'
             ? BlockRegistry::normalizeSections($validator->validated()['sections'])
             : null;
         if ($request->input('content_mode') === 'cms' && $sections === []) {
-            $errors = ['sections' => 'Add at least one section with a title or content block.'];
-            toastr()->error($errors['sections'], ['title' => 'Validation Error!']);
-
-            return redirect()->back()->withErrors($errors)->withInput();
+            return $this->validationFailed($request, new MessageBag([
+                'sections' => 'Add at least one section with a title or content block.',
+            ]));
         }
 
         $slug = Str::slug($request->title);
@@ -152,8 +153,8 @@ class BlogController extends Controller
                 Log::error('Blog thumbnail storage failed', [
                     'error' => $e->getMessage()
                 ]);
-                toastr()->error('Failed to upload thumbnail: ' . $e->getMessage());
-                return redirect()->back()->withInput();
+
+                return $this->saveFailed($request, 'Failed to upload the cover image: ' . $e->getMessage());
             }
         }
 
@@ -172,15 +173,15 @@ class BlogController extends Controller
                 $authorImagePath = $this->storeAuthorImage($request->file('author_image'));
             } catch (\Exception $e) {
                 Log::error('Blog author image storage failed', ['error' => $e->getMessage()]);
-                toastr()->error('Failed to upload author image: '.$e->getMessage());
 
-                return redirect()->back()->withInput();
+                return $this->saveFailed($request, 'Failed to upload the author photo: '.$e->getMessage());
             }
         }
 
-        Blog::create([
+        $blog = Blog::create([
             'topic_id' => $request->input('topic_id'),
             'title' => $request->title,
+            'description' => $request->description,
             'author_name' => $request->author_name,
             'author_about' => $request->author_about,
             'author_image' => $authorImagePath,
@@ -196,9 +197,20 @@ class BlogController extends Controller
             'thumbnail' => $thumbnailPath,
             'is_published' => $request->has('is_published'),
             'published_at' => $publishedAt,
+            'read_time' => $request->input('read_time'),
         ]);
 
         toastr()->success('Blog created successfully!');
+        if ($request->expectsJson()) {
+            // The editor keeps the writer in the article: the new post opens in its edit page.
+            return response()->json([
+                'success' => true,
+                'message' => 'Blog created successfully!',
+                'redirect' => route('admin.blogs.edit', $blog->id),
+                'blog' => $this->savedBlogPayload($blog),
+            ]);
+        }
+
         return redirect()->route('admin.blogs.index');
     }
 
@@ -280,24 +292,19 @@ class BlogController extends Controller
 
         $this->decodeSections($request);
         $this->normalizeSources($request);
-        $validator = Validator::make($request->all(), $this->blogRules());
+        $validator = Validator::make($request->all(), $this->blogRules(), $this->blogMessages(), $this->blogAttributes());
 
         if ($validator->fails()) {
-            toastr()->error(
-                $validator->errors()->first(),
-                ['title' => 'Validation Error!']
-            );
-            return redirect()->back()->withErrors($validator)->withInput();
+            return $this->validationFailed($request, $validator->errors());
         }
 
         $sections = $request->input('content_mode') === 'cms'
             ? BlockRegistry::normalizeSections($validator->validated()['sections'])
             : null;
         if ($request->input('content_mode') === 'cms' && $sections === []) {
-            $errors = ['sections' => 'Add at least one section with a title or content block.'];
-            toastr()->error($errors['sections'], ['title' => 'Validation Error!']);
-
-            return redirect()->back()->withErrors($errors)->withInput();
+            return $this->validationFailed($request, new MessageBag([
+                'sections' => 'Add at least one section with a title or content block.',
+            ]));
         }
 
         // Update slug if title changed
@@ -346,8 +353,8 @@ class BlogController extends Controller
                 Log::error('Blog thumbnail storage failed', [
                     'error' => $e->getMessage()
                 ]);
-                toastr()->error('Failed to upload thumbnail: ' . $e->getMessage());
-                return redirect()->back()->withInput();
+
+                return $this->saveFailed($request, 'Failed to upload the cover image: ' . $e->getMessage());
             }
         }
 
@@ -371,6 +378,7 @@ class BlogController extends Controller
             : app(BlogSectionRenderer::class)->render($sections);
 
         $blog->title = $request->title;
+        $blog->description = $request->description;
         $blog->topic_id = $request->input('topic_id');
         $blog->author_name = $request->author_name;
         $blog->author_about = $request->author_about;
@@ -384,19 +392,28 @@ class BlogController extends Controller
         $blog->citation_text = $request->citation_text;
         $blog->is_published = $request->has('is_published');
         $blog->published_at = $publishedAt;
+        $blog->read_time = $request->input('read_time');
 
         if ($request->hasFile('author_image')) {
             try {
                 $blog->author_image = $this->storeAuthorImage($request->file('author_image'));
             } catch (\Exception $e) {
                 Log::error('Blog author image storage failed', ['error' => $e->getMessage()]);
-                toastr()->error('Failed to upload author image: '.$e->getMessage());
 
-                return redirect()->back()->withInput();
+                return $this->saveFailed($request, 'Failed to upload the author photo: '.$e->getMessage());
             }
         }
 
         $blog->save();
+
+        if ($request->expectsJson()) {
+            // Saving from the editor keeps the writer on the page.
+            return response()->json([
+                'success' => true,
+                'message' => 'Blog updated successfully!',
+                'blog' => $this->savedBlogPayload($blog),
+            ]);
+        }
 
         toastr()->success('Blog updated successfully!');
         return redirect()->route('admin.blogs.index');
@@ -419,6 +436,72 @@ class BlogController extends Controller
         
         $blog->save();
         return response()->json(['status' => $blog->is_published]);
+    }
+
+    public function updateFaqs(Request $request)
+    {
+        $faqs = $request->input('faqs', []);
+        $request->merge([
+            'faqs' => array_values(array_filter(
+                is_array($faqs) ? $faqs : [],
+                fn ($faq) => is_array($faq)
+                    && (trim((string) ($faq['question'] ?? '')) !== ''
+                        || trim((string) ($faq['answer'] ?? '')) !== ''),
+            )),
+        ]);
+
+        $validated = $request->validate([
+            'faqs' => 'nullable|array|max:50',
+            'faqs.*' => 'array',
+            'faqs.*.question' => 'required|string|max:500',
+            'faqs.*.answer' => 'required|string|max:5000',
+            'faqs.*.blog_id' => 'nullable|integer|exists:blogs,id',
+        ]);
+
+        Blog::setGlobalFaqs(array_map(fn (array $faq) => [
+            'question' => $faq['question'],
+            'answer' => $faq['answer'],
+            'blog_id' => isset($faq['blog_id']) ? (int) $faq['blog_id'] : null,
+        ], $validated['faqs'] ?? []));
+
+        return redirect()->route('admin.blogs.index')->with('success', 'Journal FAQs updated successfully.');
+    }
+
+    private function validationFailed(Request $request, MessageBag $errors): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $errors->first(), 'errors' => $errors->toArray()], 422);
+        }
+
+        toastr()->error($errors->first(), ['title' => 'Validation Error!']);
+
+        return redirect()->back()->withErrors($errors)->withInput();
+    }
+
+    private function saveFailed(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], 500);
+        }
+
+        toastr()->error($message);
+
+        return redirect()->back()->withInput();
+    }
+
+    /** What the editor needs to stay in step with the saved record without reloading. */
+    private function savedBlogPayload(Blog $blog): array
+    {
+        $imageUrlService = new ImageUrlService();
+
+        return [
+            'id' => $blog->id,
+            'slug' => $blog->slug,
+            'updated_at' => $blog->updated_at?->toIso8601String(),
+            'published_at' => $blog->published_at?->format('Y-m-d\TH:i'),
+            'thumbnail_url' => $blog->thumbnail ? $imageUrlService->getImageUrl($blog->thumbnail) : null,
+            'author_image_url' => $blog->author_image ? $imageUrlService->getImageUrl($blog->author_image) : null,
+        ];
     }
 
     private function decodeSections(Request $request): void
@@ -477,24 +560,28 @@ class BlogController extends Controller
 
     private function blogRules(): array
     {
+        $href = ['nullable', 'string', 'max:2048', 'regex:'.BlockRegistry::HREF_PATTERN];
+
         return [
             'topic_id' => 'nullable|exists:blog_topics,id',
             'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
             'author_name' => 'nullable|string|max:255',
             'author_about' => 'nullable|string|max:3000',
             'author_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'meta_title' => 'nullable|string|max:255',
             'meta_description' => 'nullable|string|max:500',
+            'read_time' => 'nullable|string|max:50',
             'canonical_url' => 'nullable|url|max:500',
             'left_cta_section' => 'nullable|array',
             'left_cta_section.title' => 'nullable|string|max:200',
             'left_cta_section.text' => 'nullable|string|max:2000',
             'left_cta_section.button' => 'nullable|string|max:100',
-            'left_cta_section.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
+            'left_cta_section.href' => $href,
             'sources' => 'nullable|array|max:30',
             'sources.*' => 'array',
             'sources.*.title' => 'nullable|string|max:500',
-            'sources.*.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
+            'sources.*.href' => $href,
             'citation_text' => 'nullable|string|max:3000',
             'content_mode' => 'required|in:cms,legacy',
             'content' => 'required_if:content_mode,legacy|string|max:5242880',
@@ -502,20 +589,24 @@ class BlogController extends Controller
             'sections.*' => 'array',
             'sections.*.type' => 'nullable|string|in:content',
             'sections.*.title' => 'nullable|string|max:200',
+            'sections.*.label' => 'nullable|string|max:120',
             'sections.*.anchor' => 'nullable|string|max:200',
             'sections.*.text' => 'nullable|string|max:2000',
             'sections.*.button' => 'nullable|string|max:100',
-            'sections.*.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
+            'sections.*.href' => $href,
             'sections.*.show_heading' => 'nullable|boolean',
             'sections.*.numbered' => 'nullable|boolean',
             'sections.*.blocks' => 'nullable|array|max:60',
             'sections.*.blocks.*' => 'array',
-            'sections.*.blocks.*.type' => 'required|string|in:text,highlight,list,table,faq,cta',
+            'sections.*.blocks.*.type' => 'required|string|in:'.implode(',', array_keys(BlockRegistry::TYPES)),
             'sections.*.blocks.*.body' => 'nullable|string|max:20000',
             'sections.*.blocks.*.text' => 'nullable|string|max:2000',
             'sections.*.blocks.*.button' => 'nullable|string|max:100',
-            'sections.*.blocks.*.href' => ['nullable', 'string', 'max:2048', 'regex:/^(https?:\/\/|\/|#)/i'],
+            'sections.*.blocks.*.href' => $href,
+            'sections.*.blocks.*.src' => ['nullable', 'string', 'max:2048', 'regex:'.BlockRegistry::IMAGE_SRC_PATTERN],
+            'sections.*.blocks.*.alt' => 'nullable|string|max:300',
             'sections.*.blocks.*.variant' => 'nullable|string|in:box,quote',
+            'sections.*.blocks.*.is_excerpt' => 'nullable|boolean',
             'sections.*.blocks.*.style' => 'nullable|string|in:bullets,numbered,takeaways,steps',
             'sections.*.blocks.*.label' => 'nullable|string|max:80',
             'sections.*.blocks.*.title' => 'nullable|string|max:200',
@@ -527,14 +618,64 @@ class BlogController extends Controller
             'sections.*.blocks.*.items.*.body' => 'nullable|string|max:3000',
             'sections.*.blocks.*.items.*.q' => 'nullable|string|max:300',
             'sections.*.blocks.*.items.*.a' => 'nullable|string|max:3000',
+            'sections.*.blocks.*.items.*.term' => 'nullable|string|max:200',
+            'sections.*.blocks.*.items.*.definition' => 'nullable|string|max:2000',
             'sections.*.blocks.*.columns' => 'nullable|array|max:20',
             'sections.*.blocks.*.columns.*' => 'nullable|string|max:120',
             'sections.*.blocks.*.rows' => 'nullable|array|max:100',
             'sections.*.blocks.*.rows.*' => 'array',
             'sections.*.blocks.*.rows.*.*' => 'nullable|string|max:500',
-            'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'thumbnail' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'is_published' => 'boolean',
             'published_at' => 'nullable|date',
+        ];
+    }
+
+    private function blogMessages(): array
+    {
+        $link = 'needs a full web address (https://…), a page path starting with / (like /design-studio) or a #section link, with no spaces.';
+
+        return [
+            'title.required' => 'Add a title for the article.',
+            'canonical_url.url' => 'The canonical URL must be a full web address, like https://takshila.co/blog/your-post.',
+            'left_cta_section.href.regex' => 'The left CTA button link '.$link,
+            'sources.*.href.regex' => 'Source :position link '.$link,
+            'sections.required_if' => 'Add at least one section with a title or content block.',
+            'sections.max' => 'An article can have at most 40 sections.',
+            'sections.*.href.regex' => 'Section :position: the CTA link '.$link,
+            'sections.*.blocks.max' => 'Section :position can have at most 60 blocks.',
+            'sections.*.blocks.*.type.in' => 'Section :position, block :second-position has an unknown block type.',
+            'sections.*.blocks.*.href.regex' => 'Section :position, block :second-position: the button link '.$link,
+            'sections.*.blocks.*.src.regex' => 'Section :position, block :second-position: the image address is not valid. Upload the image again.',
+            'thumbnail.image' => 'The cover image must be a JPEG, PNG, GIF or WebP file.',
+            'thumbnail.mimes' => 'The cover image must be a JPEG, PNG, GIF or WebP file.',
+            'thumbnail.max' => 'The cover image must be 2 MB or smaller.',
+            'author_image.image' => 'The author photo must be a JPEG, PNG, GIF or WebP file.',
+            'author_image.mimes' => 'The author photo must be a JPEG, PNG, GIF or WebP file.',
+            'author_image.max' => 'The author photo must be 2 MB or smaller.',
+        ];
+    }
+
+    /** Readable names for the remaining default messages (e.g. "too long"); :position placeholders are filled per field. */
+    private function blogAttributes(): array
+    {
+        return [
+            'left_cta_section.title' => 'left CTA title',
+            'left_cta_section.text' => 'left CTA text',
+            'left_cta_section.button' => 'left CTA button label',
+            'sources' => 'sources',
+            'sources.*.title' => 'source :position title',
+            'sections.*.title' => 'section :position heading',
+            'sections.*.label' => 'section :position label',
+            'sections.*.blocks.*.body' => 'text in section :position, block :second-position',
+            'sections.*.blocks.*.title' => 'title in section :position, block :second-position',
+            'sections.*.blocks.*.text' => 'text in section :position, block :second-position',
+            'sections.*.blocks.*.button' => 'button label in section :position, block :second-position',
+            'sections.*.blocks.*.caption' => 'caption in section :position, block :second-position',
+            'sections.*.blocks.*.alt' => 'image description in section :position, block :second-position',
+            'sections.*.blocks.*.items' => 'items in section :position, block :second-position',
+            'sections.*.blocks.*.columns' => 'table columns in section :position, block :second-position',
+            'sections.*.blocks.*.rows' => 'table rows in section :position, block :second-position',
         ];
     }
 }

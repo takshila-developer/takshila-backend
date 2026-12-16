@@ -21,6 +21,7 @@ class CheckoutDiscountController extends Controller
             $data = $request->validate([
                 'code' => 'required|string|max:64',
                 'affiliate_ref' => 'nullable|string|max:64',
+                'exact' => 'sometimes|boolean',
             ]);
 
             $session = $this->activeSession($request);
@@ -28,7 +29,8 @@ class CheckoutDiscountController extends Controller
                 $session,
                 $request->user(),
                 $data['code'],
-                $data['affiliate_ref'] ?? null
+                $data['affiliate_ref'] ?? null,
+                (bool) ($data['exact'] ?? false)
             );
 
             return response()->json([

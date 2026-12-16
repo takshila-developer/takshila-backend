@@ -38,6 +38,18 @@
                     </div>
 
                     <div class="mb-3">
+                        <label class="form-label" for="description">Description</label>
+                        <textarea id="description" name="description" class="form-control" rows="4" maxlength="5000">{{ old('description', $topic->description) }}</textarea>
+                        <small class="text-muted">Shown on the journal topic card and topic page.</small>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input type="hidden" name="coming_soon" value="0">
+                        <input type="checkbox" id="coming_soon" name="coming_soon" value="1" class="form-check-input" @checked(old('coming_soon', $topic->coming_soon))>
+                        <label class="form-check-label" for="coming_soon">Mark topic as coming soon</label>
+                    </div>
+
+                    <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
                                 <h5 class="mb-1">FAQs</h5>
@@ -61,10 +73,27 @@
                                     <label class="form-label">Answer</label>
                                     <textarea class="form-control faq-answer" name="faqs[{{ $index }}][answer]" rows="3" maxlength="5000">{{ $faq['answer'] ?? '' }}</textarea>
                                 </div>
+                                <div class="mt-2">
+                                    <label class="form-label">Linked blog <small class="text-muted">(optional, shows "Read the full answer in …")</small></label>
+                                    <select class="form-control faq-blog" name="faqs[{{ $index }}][blog_id]">
+                                        <option value="">— None —</option>
+                                        @foreach ($blogOptions as $blogOption)
+                                            <option value="{{ $blogOption->id }}" @selected((string) ($faq['blog_id'] ?? '') === (string) $blogOption->id)>
+                                                {{ $blogOption->title }}{{ $blogOption->is_published ? '' : ' (draft)' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
                             </div>
                         @empty
                         @endforelse
                     </div>
+                    <template id="faq-blog-options">
+                        <option value="">— None —</option>
+                        @foreach ($blogOptions as $blogOption)
+                            <option value="{{ $blogOption->id }}">{{ $blogOption->title }}{{ $blogOption->is_published ? '' : ' (draft)' }}</option>
+                        @endforeach
+                    </template>
 
                     <div class="mt-4">
                         <button type="submit" class="btn btn-primary">{{ $topic->exists ? 'Update Topic' : 'Save Topic' }}</button>
@@ -86,6 +115,7 @@
                     row.querySelector('.faq-number').textContent = 'FAQ ' + (index + 1);
                     row.querySelector('.faq-question').name = 'faqs[' + index + '][question]';
                     row.querySelector('.faq-answer').name = 'faqs[' + index + '][answer]';
+                    row.querySelector('.faq-blog').name = 'faqs[' + index + '][blog_id]';
                 });
             }
 
@@ -94,7 +124,11 @@
                 row.className = 'faq-row border rounded p-3 mb-3';
                 row.innerHTML = '<div class="d-flex justify-content-between align-items-center mb-2"><strong class="faq-number"></strong><button type="button" class="btn btn-sm btn-outline-danger remove-faq">Remove</button></div>' +
                     '<div class="mb-2"><label class="form-label">Question</label><input type="text" class="form-control faq-question" maxlength="500"></div>' +
-                    '<div><label class="form-label">Answer</label><textarea class="form-control faq-answer" rows="3" maxlength="5000"></textarea></div>';
+                    '<div><label class="form-label">Answer</label><textarea class="form-control faq-answer" rows="3" maxlength="5000"></textarea></div>' +
+                    '<div class="mt-2"><label class="form-label">Linked blog <small class="text-muted">(optional, shows "Read the full answer in …")</small></label><select class="form-control faq-blog"></select></div>';
+                row.querySelector('.faq-blog').appendChild(
+                    document.getElementById('faq-blog-options').content.cloneNode(true)
+                );
                 list.appendChild(row);
                 reindexFaqs();
             });

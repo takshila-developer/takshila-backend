@@ -27,7 +27,19 @@ class BlogTopicApiTest extends TestCase
             $table->string('title');
             $table->string('slug')->unique();
             $table->string('cover_image')->nullable();
+            $table->text('description')->nullable();
+            $table->boolean('coming_soon')->default(false);
             $table->json('faqs')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key_name')->unique();
+            $table->text('value')->nullable();
+            $table->string('type')->default('string');
+            $table->string('group_name')->nullable();
+            $table->boolean('status')->default(true);
             $table->timestamps();
         });
 
@@ -35,6 +47,7 @@ class BlogTopicApiTest extends TestCase
             $table->id();
             $table->foreignId('topic_id')->nullable();
             $table->string('title');
+            $table->text('description')->nullable();
             $table->string('slug')->unique();
             $table->text('content');
             $table->string('author_name')->nullable();
@@ -50,6 +63,7 @@ class BlogTopicApiTest extends TestCase
             $table->string('thumbnail')->nullable();
             $table->boolean('is_published')->default(false);
             $table->timestamp('published_at')->nullable();
+            $table->string('read_time', 50)->nullable();
             $table->timestamps();
         });
     }
@@ -65,7 +79,11 @@ class BlogTopicApiTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.topics.0.slug', 'learning')
+            ->assertJsonPath('data.topics.0.description', 'Learn the fundamentals.')
+            ->assertJsonPath('data.topics.0.coming_soon', true)
+            ->assertJsonPath('data.topics.0.blog_count', 2)
             ->assertJsonPath('data.topics.0.latest_blog.id', $latest->id)
+            ->assertJsonPath('data.topics.0.latest_blog.description', 'Blog description.')
             ->assertJsonPath('data.blogs.0.slug', 'latest-post');
     }
 
@@ -79,15 +97,132 @@ class BlogTopicApiTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.topic.title', 'Learning')
+            ->assertJsonPath('data.topic.description', 'Learn the fundamentals.')
+            ->assertJsonPath('data.topic.coming_soon', true)
             ->assertJsonPath('data.blogs.0.slug', 'published-post')
+            ->assertJsonPath('data.blogs.0.description', 'Blog description.')
             ->assertJsonMissingPath('data.blogs.0.content')
             ->assertJsonPath('data.faqs.0', [
                 'number' => 1,
                 'question' => 'What is learning?',
                 'answer' => 'Learning is a process.',
+                'blog' => null,
             ])
             ->assertJsonCount(1, 'data.blogs')
             ->assertJsonCount(2, 'data.faqs');
+    }
+
+    public function test_blog_detail_returns_description(): void
+    {
+        $topic = $this->topic();
+        $this->blog($topic, 'published-post', '2026-02-01 10:00:00');
+
+        $response = $this->getJson('/api/v1/blog/published-post');
+
+        $response->assertOk()
+            ->assertJsonPath('data.blog.description', 'Blog description.');
+    }
+
+    public function test_blog_index_returns_marked_answer_box_excerpt_and_read_time(): void
+    {
+        $topic = $this->topic();
+        $this->blog(
+            $topic,
+            'excerpt-post',
+            '2026-02-01 10:00:00',
+            true,
+            [
+                [
+                    'title' => 'Answer',
+                    'blocks' => [[
+                        'type' => 'highlight',
+                        'variant' => 'box',
+                        'label' => 'The short answer',
+                        'body' => 'This is the cover excerpt.',
+                        'is_excerpt' => true,
+                    ]],
+                ],
+            ],
+        );
+
+        $response = $this->getJson('/api/v1/blog');
+
+        $response->assertOk()
+            ->assertJsonPath('data.blogs.0.excerpt', 'This is the cover excerpt.')
+            ->assertJsonPath('data.blogs.0.read_time', '1 min read')
+            ->assertJsonPath('data.blogs.0.published_at', '2026-02-01 10:00:00');
+    }
+
+    public function test_blog_index_returns_custom_read_time(): void
+    {
+        $topic = $this->topic();
+        $this->blog(
+            $topic,
+            'custom-read-time',
+            '2026-02-01 10:00:00',
+            true,
+            [],
+            '9 min read',
+        );
+
+        $response = $this->getJson('/api/v1/blog');
+
+        $response->assertOk()
+            ->assertJsonPath('data.blogs.0.read_time', '9 min read');
+    }
+
+    public function test_blog_index_returns_total_answers_from_published_blogs(): void
+    {
+        $topic = $this->topic();
+        $this->blog(
+            $topic,
+            'published-post',
+            '2026-02-01 10:00:00',
+            true,
+            [
+                [
+                    'blocks' => [[
+                        'type' => 'faq',
+                        'items' => [
+                            ['q' => 'First?', 'a' => 'First answer.'],
+                            ['q' => 'Second?', 'a' => 'Second answer.'],
+                        ],
+                    ]],
+                ],
+            ],
+        );
+        $this->blog(
+            $topic,
+            'draft-post',
+            null,
+            false,
+            [
+                [
+                    'blocks' => [[
+                        'type' => 'faq',
+                        'items' => [['q' => 'Draft?', 'a' => 'Draft answer.']],
+                    ]],
+                ],
+            ],
+        );
+
+        $response = $this->getJson('/api/v1/blog');
+
+        $response->assertOk()
+            ->assertJsonPath('data.total_answers', 2);
+    }
+
+    public function test_blog_index_returns_global_journal_faqs(): void
+    {
+        Blog::setGlobalFaqs([
+            ['question' => 'What is the journal?', 'answer' => 'A collection of guides.'],
+        ]);
+
+        $response = $this->getJson('/api/v1/blog');
+
+        $response->assertOk()
+            ->assertJsonPath('data.faqs.0.question', 'What is the journal?')
+            ->assertJsonPath('data.faqs.0.answer', 'A collection of guides.');
     }
 
     private function topic(): BlogTopic
@@ -95,6 +230,8 @@ class BlogTopicApiTest extends TestCase
         return BlogTopic::create([
             'title' => 'Learning',
             'slug' => 'learning',
+            'description' => 'Learn the fundamentals.',
+            'coming_soon' => true,
             'faqs' => [
                 ['question' => 'What is learning?', 'answer' => 'Learning is a process.'],
                 ['question' => 'Why learn?', 'answer' => 'To build knowledge.'],
@@ -102,13 +239,23 @@ class BlogTopicApiTest extends TestCase
         ]);
     }
 
-    private function blog(BlogTopic $topic, string $slug, ?string $publishedAt, bool $isPublished = true): Blog
+    private function blog(
+        BlogTopic $topic,
+        string $slug,
+        ?string $publishedAt,
+        bool $isPublished = true,
+        array $sections = [],
+        ?string $readTime = null,
+    ): Blog
     {
         return Blog::create([
             'topic_id' => $topic->id,
             'title' => str_replace('-', ' ', ucfirst($slug)),
+            'description' => 'Blog description.',
             'slug' => $slug,
             'content' => '<p>Blog content.</p>',
+            'sections' => $sections,
+            'read_time' => $readTime,
             'meta_description' => 'Blog summary.',
             'is_published' => $isPublished,
             'published_at' => $publishedAt,
