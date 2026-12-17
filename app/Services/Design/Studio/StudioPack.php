@@ -1266,6 +1266,81 @@ final class StudioPack
     }
 
     /**
+     * When the message only asks to see the piece on show from another angle ("top down angle of
+     * this ring"), the view it asks for, else null. Any word beyond the view (a change, a version) means null.
+     */
+    public static function viewOnly(string $text): ?string
+    {
+        $lower = self::viewText($text);
+        $view = self::viewAsked($lower);
+        if ($view === null) {
+            return null;
+        }
+
+        $patterns = array_merge(...array_values(self::VIEW_PHRASES), ...array_values(self::VIEW_FROM));
+        $rest = preg_replace(self::anyPhrase([...$patterns, ...self::VIEW_ANY]), ' ', $lower) ?? $lower;
+        foreach (preg_split("/[^a-z0-9']+/", $rest, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            if (! in_array($word, self::VIEW_FILLER, true)) {
+                return null;
+            }
+        }
+
+        return $view;
+    }
+
+    /** The view a message asks for ("top down angle", "how does it look from the side"), else null. */
+    public static function viewAsked(string $text): ?string
+    {
+        $lower = self::viewText($text);
+        foreach (self::VIEW_PHRASES as $view => $patterns) {
+            if (preg_match(self::anyPhrase($patterns), $lower)) {
+                return $view;
+            }
+        }
+        // "From the top" is a view only next to a seeing word: "remove the stone from the top" is a change.
+        if (preg_match('/\b(?:show|see|view|look|looks|looking|angle|shot|photo|picture|image|render|perspective|seen)\b/', $lower)) {
+            foreach (self::VIEW_FROM as $view => $patterns) {
+                if (preg_match(self::anyPhrase($patterns), $lower)) {
+                    return $view;
+                }
+            }
+        }
+
+        return preg_match(self::anyPhrase(self::VIEW_ANY), $lower) ? 'another' : null;
+    }
+
+    /**
+     * The edit that shows the same piece from another angle: the camera moves, the piece does not.
+     *
+     * @return array{0: string, 1: string} the instruction and the version note
+     */
+    public static function viewEdit(?string $view, string $piece = 'piece'): array
+    {
+        [$note, $camera] = self::VIEWS[$view ?? 'another'] ?? self::VIEWS['another'];
+
+        $instruction = "Using the provided photo of the {$piece}, show the same {$piece} {$camera}. Only the camera viewpoint changes.\n"
+            .'Keep the piece exactly as it is: the shape, width and profile of the band or chain and every detail on it; '
+            .'the setting style and gallery; the number, cut, size, colour and positions of every stone; the metal colour and finish. '
+            .'Keep the same plain background and soft studio lighting. Draw any part the photo does not show so it matches the parts it does. '
+            .'If the photo shows a pair, show both from this view. This is the same piece seen from another angle, not a new design.';
+
+        return [$instruction, $note];
+    }
+
+    private static function viewText(string $text): string
+    {
+        return mb_strtolower(Str::ascii($text));
+    }
+
+    /**
+     * @param  list<string>  $patterns
+     */
+    private static function anyPhrase(array $patterns): string
+    {
+        return '/\b(?:'.implode('|', $patterns).')(?![a-z])/u';
+    }
+
+    /**
      * @param  array<string, mixed>  $materials
      */
     private static function metalWords(array $materials): string
@@ -1472,6 +1547,57 @@ final class StudioPack
     }
 
     // ---------------------------------------------------------------------- FAQ
+
+    /** Views of the piece on show a person can ask for: [version note, where the camera is]. */
+    private const VIEWS = [
+        'top' => ['top-down view', 'from directly above, looking straight down (a top-down view)'],
+        'side' => ['side view', 'from the side, in profile, with the camera level with it'],
+        'back' => ['back view', 'from behind, showing the back'],
+        'below' => ['view from below', 'from below, showing the underside'],
+        'front' => ['front view', 'straight on from the front'],
+        'angle' => ['three-quarter view', 'from a three-quarter angle, about 45 degrees to one side and a little above'],
+        'close' => ['close-up', 'in a close-up that fills the frame with the centre stone or main detail'],
+        'another' => ['another angle', 'from a clearly different camera angle than the photo, such as a three-quarter view from a little above'],
+    ];
+
+    /** Phrases (regex, lowercase ASCII) that ask for a view on their own. */
+    private const VIEW_PHRASES = [
+        'top' => ['top[\s-]*down', 'top[\s-]*(?:view|angle|shot|perspective)', "bird(?:'?s)?[\s-]*eye", 'overhead', 'aerial', 'plan view', 'face[\s-]*up'],
+        'side' => ['side[\s-]*(?:view|angle|shot|perspective|profile|on)', 'profile[\s-]*(?:view|angle|shot)', 'in profile'],
+        'back' => ['(?:back|rear)[\s-]*(?:view|angle|shot)'],
+        'below' => ['(?:bottom|underside)[\s-]*(?:view|angle|shot)', 'under[\s-]*side', "worm(?:'?s)?[\s-]*eye"],
+        'front' => ['front[\s-]*(?:view|angle|shot|on)', 'face[\s-]*on', 'head[\s-]*on', 'straight[\s-]*on'],
+        'angle' => ['three[\s-]*quarters?(?:[\s-]*(?:view|angle|shot))?', '3\/4(?:[\s-]*(?:view|angle|shot))?', '45[\s-]*degrees?[\s-]*(?:view|angle)', 'isometric', 'angled[\s-]*(?:view|shot)'],
+        'close' => ['close[\s-]*up', 'zoom(?:ed)?[\s-]*in', 'macro', 'detail[\s-]*(?:view|shot)'],
+    ];
+
+    /** Directions that are a view only next to a seeing word. */
+    private const VIEW_FROM = [
+        'top' => ['from (?:the )?(?:top|above)', 'looking down'],
+        'side' => ['from (?:the |one )?side'],
+        'back' => ['from (?:the )?back', 'from behind'],
+        'below' => ['from (?:below|beneath|underneath|under|the bottom)'],
+        'front' => ['from (?:the )?front'],
+    ];
+
+    /** "Another angle", "rotate it": a view, but not which one. */
+    private const VIEW_ANY = [
+        '(?:another|different|other|new|second|more|all)[\s-]*(?:camera[\s-]*)?(?:angles?|views?|perspectives?)',
+        'rotated?',
+        'turn(?:ed)?[\s-]*(?:it[\s-]*)?(?:around|over)',
+    ];
+
+    /** Words a view request may carry besides the view: "can you show me the top view of this ring please". */
+    private const VIEW_FILLER = [
+        'a', 'an', 'the', 'this', 'that', 'these', 'those', 'it', 'its', "it's", 'them', 'me', 'us', 'my', 'our', 'i', 'we', 'you',
+        'please', 'pls', 'plz', 'can', 'could', 'would', 'will', 'may', 'show', 'see', 'view', 'look', 'looks', 'looking', 'like',
+        'let', 'lets', "let's", 'give', 'get', 'make', 'do', 'does', 'how', 'what', 'is', 'be', 'from', 'of', 'in', 'on', 'at', 'to',
+        'as', 'and', 'just', 'now', 'also', 'again', 'too', 'angle', 'shot', 'perspective', 'picture', 'photo', 'image', 'render',
+        'seen', 'want', 'id', "i'd", 'love', 'need', 'try', 'thanks', 'thank', 'one', 'version', 'piece', 'design', 'same', 'exact',
+        'camera', 'ring', 'rings', 'band', 'earring', 'earrings', 'stud', 'studs', 'hoop', 'hoops', 'necklace', 'chain', 'pendant',
+        'bracelet', 'bangle', 'anklet', 'brooch', 'cufflink', 'cufflinks', 'charm', 'pair', 'jewellery', 'jewelry', 'stone', 'stones',
+        'setting',
+    ];
 
     /**
      * Short answers to the questions people ask mid-design, so a question costs no image and

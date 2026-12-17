@@ -432,4 +432,56 @@ class StudioPackTest extends TestCase
         $this->assertNotSame('', StudioPack::refusalText('unsafe'));
         $this->assertStringContainsString('logo', StudioPack::refusalText('trademark'));
     }
+
+    /**
+     * @return array<string, array{0: string, 1: ?string}>
+     */
+    public static function viewRequests(): array
+    {
+        return [
+            'top down angle' => ['top down angle of this ring', 'top'],
+            'top-down view' => ['Can you show me a top-down view?', 'top'],
+            'from above' => ['Show it from above please', 'top'],
+            'bird’s eye' => ['bird’s eye view', 'top'],
+            'side' => ['How does it look from the side?', 'side'],
+            'side profile' => ['side profile of the ring', 'side'],
+            'underside' => ['show the underside', 'below'],
+            'close-up' => ['close-up of the stone', 'close'],
+            'three-quarter' => ['3/4 view', 'angle'],
+            'another angle' => ['Show me a different angle', 'another'],
+            'rotate' => ['rotate it', 'another'],
+            'a change' => ['make the band thinner', null],
+            'from the top with no seeing word' => ['remove the stone from the top', null],
+            'side stones' => ['add side stones', null],
+            'view plus a change' => ['top view in rose gold', null],
+            'close up a gap' => ['close up the gap between the stones', null],
+            'a version' => ['show v1 from above', null],
+        ];
+    }
+
+    #[DataProvider('viewRequests')]
+    public function test_a_request_for_another_view_is_told_apart_from_a_change(string $text, ?string $view): void
+    {
+        $this->assertSame($view, StudioPack::viewOnly($text));
+    }
+
+    public function test_the_view_is_still_found_when_the_message_asks_for_more(): void
+    {
+        $this->assertSame('top', StudioPack::viewAsked('top view in rose gold'));
+        $this->assertSame('top', StudioPack::viewAsked('show v1 from above'));
+        $this->assertNull(StudioPack::viewAsked('make the band thinner'));
+    }
+
+    public function test_a_view_edit_moves_the_camera_and_keeps_the_piece(): void
+    {
+        [$instruction, $note] = StudioPack::viewEdit('top', 'ring');
+
+        $this->assertStringStartsWith('Using the provided photo of the ring, show the same ring from directly above', $instruction);
+        $this->assertStringContainsString('Only the camera viewpoint changes.', $instruction);
+        $this->assertStringContainsString('not a new design', $instruction);
+        $this->assertStringNotContainsString('Create an image', $instruction);
+        $this->assertSame('top-down view', $note);
+
+        $this->assertSame('another angle', StudioPack::viewEdit(null, 'earrings')[1]);
+    }
 }

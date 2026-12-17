@@ -815,11 +815,12 @@ class StudioSessionService
             $spec = $oldSpec;
             $renderedWith = data_get($base->generation_meta, 'materials');
             $baseMaterials = is_array($renderedWith) ? $renderedWith : StudioPack::materialsFromSpec($oldSpec);
+            $piece = mb_strtolower((string) (($oldSpec['category'] ?? null) ?: ($session->product_type_slug ?: 'piece')));
+            $editOnly = $updateMaterials;
             $messages = [];
 
             if ($updateMaterials) {
                 $materials = array_merge($baseMaterials, StudioPack::sanitizeMaterials((array) ($input['materials'] ?? [])));
-                $piece = mb_strtolower((string) (($oldSpec['category'] ?? null) ?: ($session->product_type_slug ?: 'piece')));
                 [$instruction, $note] = StudioPack::materialsEdit($baseMaterials, $materials, $piece);
             } else {
                 $blocked = StudioContentPolicy::refusalFor($instruction, $reference?->getClientOriginalName())
@@ -876,24 +877,31 @@ class StudioSessionService
                     $baseMaterials = is_array($renderedWith) ? $renderedWith : StudioPack::materialsFromSpec($oldSpec);
                 }
 
-                $spec = StudioPack::applyPatch($oldSpec, $reading->patch);
-                $this->saveSpec($session, $spec);
+                if ($reading->intent === 'view' && $reference === null) {
+                    // The same piece from another angle: only the camera moves, so the design template is left out.
+                    $materials = $baseMaterials;
+                    [$instruction, $note] = StudioPack::viewEdit(StudioPack::viewAsked($instruction), $piece);
+                    $editOnly = true;
+                } else {
+                    $spec = StudioPack::applyPatch($oldSpec, $reading->patch);
+                    $this->saveSpec($session, $spec);
 
-                // Only what the instruction changed moves in the materials; everything else stays as rendered.
-                $materials = $baseMaterials;
-                $before = StudioPack::materialsFromSpec($oldSpec);
-                foreach (StudioPack::materialsFromSpec($spec) as $key => $value) {
-                    if (($before[$key] ?? null) !== $value) {
-                        $materials[$key] = $value;
+                    // Only what the instruction changed moves in the materials; everything else stays as rendered.
+                    $materials = $baseMaterials;
+                    $before = StudioPack::materialsFromSpec($oldSpec);
+                    foreach (StudioPack::materialsFromSpec($spec) as $key => $value) {
+                        if (($before[$key] ?? null) !== $value) {
+                            $materials[$key] = $value;
+                        }
                     }
+                    $note = StudioPack::noteFromInstruction($instruction);
                 }
-                $note = StudioPack::noteFromInstruction($instruction);
             }
 
             $payload = $this->basePayload($session, $spec, $materials);
             $payload['ringDesign'] = StudioPack::designDescription($spec, (string) $session->brief_prompt, null, null, $materials);
             $payload['editPrompt'] = $instruction;
-            $payload['editOnly'] = $updateMaterials;
+            $payload['editOnly'] = $editOnly;
             $payload['referenceImageUrl'] = $base->image_url;
             $payload['variantCount'] = 1;
             $this->attachReference($reference, $payload);
