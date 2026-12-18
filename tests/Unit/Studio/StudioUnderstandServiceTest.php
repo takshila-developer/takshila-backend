@@ -203,4 +203,35 @@ class StudioUnderstandServiceTest extends TestCase
         // A request phrased as a question is still a design change.
         $this->assertSame('design', $service->read('Can you make it in rose gold?', [], 'refine')->intent);
     }
+
+    public function test_asking_for_another_view_of_the_version_on_show_needs_no_model_call(): void
+    {
+        [$service, $model] = $this->service('{"in_scope":true,"intent":"question","reply":"I can help with design changes, but I am unable to generate images or change the viewing angle."}');
+
+        $reading = $service->read('top down angle of this ring', ['category' => 'Ring'], 'refine');
+
+        $this->assertSame(0, $model->calls);
+        $this->assertSame('view', $reading->intent);
+        $this->assertSame([], StudioPack::applyPatch([], $reading->patch));
+    }
+
+    public function test_the_model_can_mark_a_view_but_only_while_refining(): void
+    {
+        [$service] = $this->service('{"in_scope":true,"intent":"view","spec":{}}');
+
+        $this->assertSame('view', $service->read('what would it look like on its side', [], 'refine')->intent);
+        $this->assertSame('design', $service->read('what would it look like on its side', [], 'describe')->intent);
+    }
+
+    public function test_a_reply_saying_the_studio_cannot_make_images_never_reaches_the_person(): void
+    {
+        foreach ([
+            'I can help with design changes, but I am unable to generate images or change the viewing angle.',
+            'Sorry, I can’t show a different view.',
+            'I cannot create new images.',
+        ] as $bad) {
+            [$service] = $this->service(json_encode(['in_scope' => true, 'intent' => 'question', 'reply' => $bad, 'spec' => []]));
+            $this->assertNull($service->read('x?', [], 'refine')->reply, $bad);
+        }
+    }
 }

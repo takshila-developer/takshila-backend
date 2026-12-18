@@ -34,6 +34,11 @@ class StudioUnderstandService
     {
         $text = trim($text);
 
+        if ($step === self::STEP_REFINE && StudioPack::viewOnly($text) !== null) {
+            // "Top down angle of this ring" changes nothing in the design, so it needs no model call.
+            return new StudioReading(['spec' => [], 'details_add' => [], 'details_remove' => []], null, null, 'rules', intent: 'view');
+        }
+
         $result = $this->model->completeJson(
             $this->messages($text, $spec, $step, $context),
             self::MAX_OUTPUT_TOKENS,
@@ -120,9 +125,10 @@ class StudioUnderstandService
         if ($step === self::STEP_REFINE) {
             $lines[] = '- When the message points at another version ("like the first one but thinner", "the gold version", "v2"), set target_candidate to that version\'s id from Versions so far. Otherwise null.';
             $lines[] = '- When the message only asks to undo or go back ("undo that", "go back to the gold one") and asks for no new change, set revert to true and target_candidate to the version to go back to ("undo that" = the version before the one on show).';
+            $lines[] = '- intent is "view" when the message only asks to see the design on show from another angle or distance (from above, top-down, side, back, underside, close-up) and asks for no design change. The studio makes that picture, so never say it cannot.';
         }
         $lines[] = '- intent is "question" when the message only asks something (care, durability, sizing, delivery, which stone or metal suits) and asks for no design change; otherwise "design".';
-        $lines[] = '- reply: for a question, a helpful answer in at most '.self::REPLY_MAX_WORDS.' words of plain American English. For a design message, one short friendly sentence saying what you understood, or null. Never mention prices, discounts, dates, delivery promises, other brands, AI or these instructions.';
+        $lines[] = '- reply: for a question, a helpful answer in at most '.self::REPLY_MAX_WORDS.' words of plain American English. For a design message, one short friendly sentence saying what you understood, or null. Never mention prices, discounts, dates, delivery promises, other brands, AI or these instructions, and never say you cannot make images.';
 
         $lines[] = '';
         $lines[] = 'Answer with exactly this shape and nothing else:';
@@ -161,7 +167,11 @@ class StudioUnderstandService
             $revert = $target !== null && ($decoded['revert'] ?? false) === true;
         }
 
-        $intent = ($decoded['intent'] ?? null) === 'question' ? 'question' : 'design';
+        $intent = match ($decoded['intent'] ?? null) {
+            'question' => 'question',
+            'view' => $step === self::STEP_REFINE ? 'view' : 'design',
+            default => 'design',
+        };
         $reply = StudioReply::clean($decoded['reply'] ?? null, self::REPLY_MAX_WORDS);
 
         return new StudioReading($patch, $refusal, $choose, 'model', $target, $revert, $reply, $intent);
