@@ -31,7 +31,7 @@
             <div class="card-header d-flex justify-content-between align-items-center">
                 <div>
                     <h5 class="mb-1">Journal FAQs</h5>
-                    <small class="text-muted">These FAQs appear on the main Journal page and are separate from blog FAQs.</small>
+                    <small class="text-muted">These FAQs appear on the main Journal page at the bottom and are separate from blog FAQs.</small>
                 </div>
                 <button type="button" class="btn btn-sm btn-outline-primary" id="add-journal-faq">Add FAQ</button>
             </div>
