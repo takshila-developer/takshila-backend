@@ -1,5 +1,5 @@
 @extends('admin.layouts.app')
-
+ 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
         <h4 class="fw-bold py-3 mb-4 text-dark">{{ $topic->exists ? 'Edit Blog Topic' : 'Create Blog Topic' }}</h4>
